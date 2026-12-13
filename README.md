@@ -1,0 +1,413 @@
+# OpenPOS — Punto de venta en C++ / Qt6 / SQLite
+
+Sistema de punto de venta para una máquina o para varias cajas que comparten
+una base central (ver "Varias cajas"), con roles **Administrador**, **Gerente**
+y **Vendedor**.
+
+Este proyecto **ya fue compilado y probado** (CMake + Qt6 en Linux) y arranca
+correctamente, crea la base de datos y el usuario administrador por defecto.
+
+## Compilar
+
+Requisitos: Qt6 >= 6.4 (Widgets, Sql, Network, PrintSupport), CMake >= 3.16, un
+compilador C++17, el driver de SQLite de Qt (`libqt6sql6-sqlite` en Debian/Ubuntu)
+y OpenSSL >= 3 con sus encabezados (`libssl-dev` en Debian/Ubuntu; en Arch viene
+con `openssl`; en Windows, el instalador de OpenSSL para desarrolladores), que se
+usa para el HTTPS del escáner de teléfono.
+
+
+```bash
+sudo pacman -S qt6-base qt6-tools cmake gcc
+```
+
+En Debian/Ubuntu:
+
+```bash
+sudo apt install cmake qt6-base-dev libqt6sql6-sqlite qt6-base-dev-tools libssl-dev
+```
+
+Compilar:
+
+```bash
+mkdir build && cd build
+cmake ..
+make -j$(nproc)
+./OpenPOS
+```
+
+El ejecutable crea automáticamente `pos.db` (SQLite) en `~/.local/share/OpenPOS/`
+(Windows: `%LOCALAPPDATA%\OpenPOS\`) la primera vez que se ejecuta, junto con un
+usuario administrador por defecto. Ahí vive todo (configuración, usuarios,
+productos con sus imágenes, ventas), así que borrar `build/` o recompilar no
+pierde datos. Si venías de la versión anterior, que se llamaba QtPOS, la
+primera vez copia tu base de `~/.local/share/QtPOS/` y la clave del escáner
+(lo viejo no se borra). Usuario inicial:
+
+- **Usuario:** `admin`
+- **Contraseña:** `admin123`
+
+Cámbiala en cuanto entres (Usuarios → Restablecer contraseña).
+
+## Varias cajas (base central)
+
+Por defecto cada computadora guarda sus datos en su propio `pos.db`. Para que
+varias cajas compartan productos, existencias, usuarios, ventas, devoluciones
+y cortes, usa una base central **PostgreSQL** en una computadora de la red:
+
+1. En el servidor instala PostgreSQL y crea un usuario y una base:
+   ```bash
+   sudo -u postgres createuser -P openpos      # pide la contraseña
+   sudo -u postgres createdb -O openpos openpos
+   ```
+2. Activa el cifrado, sin consola (igual en Windows y Linux): instala OpenPOS
+   en la computadora del servidor, abre **Datos en esta computadora** → **Base
+   central**, pon Servidor `localhost`, la base y el usuario de las cajas, y
+   toca **Preparar servidor…**. Pide la contraseña del administrador de
+   PostgreSQL (`postgres`) y la red de las cajas (p. ej. `192.168.1.0/24`).
+   OpenPOS crea un certificado propio (gratis), activa el cifrado, cambia
+   `pg_hba.conf` para que desde la red solo se entre cifrado (guarda una copia
+   de antes) y muestra la **huella**: anótala. Si lo pide, reinicia el servicio
+   de PostgreSQL (Windows: Servicios → postgresql → Reiniciar). Se puede
+   repetir sin cambiar la huella. Permite el puerto 5432 en el firewall solo
+   para la red local.
+3. (Opcional, si prefieres hacerlo a mano: certificado con `openssl` en la
+   carpeta de datos, `ssl = on`, `listen_addresses = '*'` y líneas `hostssl`
+   en `pg_hba.conf`.)
+4. En cada caja, en la pantalla de inicio de sesión toca **Datos en esta
+   computadora** → **Base central**, escribe IP, base, usuario y contraseña y
+   toca **Probar conexión**. OpenPOS muestra la huella del certificado del
+   servidor: compárala con la que anotaste y, si coincide, confirma. Toca
+   **Guardar** y vuelve a abrir OpenPOS. La primera caja crea las tablas y el
+   usuario `admin / admin123` (cámbialo).
+
+Todo lo que viaja entre cajas y servidor va cifrado, y cada caja solo habla
+con el servidor cuya huella confirmó: otro equipo en la red no puede hacerse
+pasar por él. Si cambias el certificado del servidor, cada caja dejará de
+conectar hasta que vuelvas a confirmar la huella nueva en **Probar
+conexión** (te avisa que cambió). Las cajas configuradas antes de esta
+versión piden confirmar la huella la primera vez que abren.
+
+Notas:
+- Para llevar a la central lo que ya tenías en `pos.db`: en esa misma ventana,
+  con los datos del servidor escritos, toca **Migrar datos de esta
+  computadora** antes de Guardar. Copia todo (usuarios, productos con fotos,
+  ventas, devoluciones, cortes, entradas de inventario y la configuración de la
+  tienda) en una sola transacción: si algo falla, la central queda como estaba.
+  Solo funciona con una base central vacía (a lo más con el admin que crea la
+  primera caja, que se reemplaza por tus usuarios). El `pos.db` local no se
+  modifica. Para juntar varias cajas que ya tienen datos propios, migra una y
+  pasa los productos de las demás con **Exportar/Importar**; su historial se
+  queda en cada `pos.db`.
+- La contraseña de la base queda en `OpenPOS.conf` de cada caja
+  (`~/.config/OpenPOS/` o el registro en Windows). Quien use esa computadora
+  puede leerla y entrar a la base directamente.
+- **Venta sin conexión.** Cada caja guarda una copia de productos, usuarios y
+  configuración (`cache-central.db`, junto a `pos.db`), que se actualiza al
+  arrancar, al reconectar y cada 10 minutos. Si la central no responde, la
+  caja sigue buscando productos, iniciando sesión y **vendiendo**: cada venta
+  queda pendiente en esa copia (con su ticket impreso) y la barra de estado
+  dice "Sin conexión con la base central · N ventas pendientes". Cada 5 s se
+  revisa en segundo plano si volvió el servidor; al volver se reconecta solo
+  y sube las ventas pendientes, una por una y completas. Cada venta lleva un
+  identificador único, así que una que ya había llegado no se duplica.
+  Mientras tanto: devoluciones, inventario, productos, usuarios y
+  configuración dan error (necesitan la central), y **el corte de caja queda
+  bloqueado** hasta que se suban todas las ventas pendientes.
+  Límites: las existencias de la copia solo restan lo vendido en esa caja (dos
+  cajas sin conexión pueden vender la última pieza y quedar en negativo); un
+  precio o contraseña cambiados en la central no llegan hasta reconectar; un
+  producto dado de alta en otra caja en los últimos 10 minutos antes de la
+  caída no aparece. Si la caja nunca tuvo conexión (no tiene copia), al abrir
+  se ofrece reintentar o cambiar la conexión. Si el servidor cae de golpe, la
+  acción en curso puede tardar hasta ~10 s en fallar; después la caja ya
+  trabaja con la copia sin esperas.
+- El logo del ticket es una ruta de archivo: ponlo en la misma ruta en cada
+  caja, o esa caja imprime sin logo.
+- Cada caja sigue teniendo su propio escáner de teléfono (su IP y su código).
+- Windows: junto a `OpenPOS.exe` deben ir `sqldrivers/qsqlpsql.dll`
+  (`windeployqt` lo copia) y `libpq.dll` con sus DLL (vienen con PostgreSQL).
+- Pruebas contra PostgreSQL: `OPENPOS_TEST_PG="host:puerto:base:usuario"
+  ./build/DatabaseTest` (y `./build/MigrationTest`), cada una sobre una base
+  vacía. Sin la variable, MigrationTest se salta.
+
+## Actualizar
+
+Si instalaste clonando el repo público, cierra OpenPOS y corre (igual en
+Windows, Linux y macOS; solo necesita `git` y `cmake`):
+
+```bash
+cmake -P scripts/update.cmake
+```
+
+Baja la última versión (del remoto `origin`) y recompila. Antes respalda la
+base copiándola a la carpeta `backups` junto a ella
+(`~/.local/share/OpenPOS/backups` o `%LOCALAPPDATA%\OpenPOS\backups`; guarda los
+10 más recientes), y solo si hay versión nueva. No toca tus datos. Si cambiaste
+archivos del código, se detiene para que no se pierdan. OpenPOS debe estar
+cerrado: la copia de la base es segura así, y Windows no deja reemplazar el
+`.exe` abierto. En Windows el ejecutable queda en `build\Release\OpenPOS.exe`
+(Visual Studio) o `build\OpenPOS.exe` (MinGW/Ninja).
+
+## Tienda de prueba
+
+`scripts/seed_demo.sh` llena la base con una tienda de ejemplo: nombre, datos
+de contacto y leyenda del ticket, 4 usuarios (Pedro desactivado) y sus productos
+con imagen, categoría y algunos campos personalizados (uno dado de baja), y 5
+clientes con descuento. Con
+python3 agrega además 14 días de historial: ventas (efectivo, tarjeta o mixto, con
+cliente, descuentos y a granel),
+devoluciones, entradas de inventario y cortes de caja; hoy queda sin corte para
+probar el corte pendiente. Hay cuatro giros:
+
+| Giro         | Tienda                  | Productos                                   |
+|--------------|-------------------------|---------------------------------------------|
+| `abarrotes`  | Abarrotes La Esquina    | 20 (5 por kg: jamón, queso, tortilla, …)    |
+| `ropa`       | Boutique Valeria        | 14, todos por pieza                         |
+| `ferreteria` | Ferretería El Tornillo  | 15 (3 a granel por kg: tornillo, clavo, cemento) |
+| `variados`   | Bazar Todo Un Poco      | 15 (3 a granel por kg: dulces, cacahuates, croquetas) |
+
+```bash
+./build/OpenPOS                          # ábrela una vez para que cree/actualice la base
+scripts/seed_demo.sh                   # abarrotes en la base de la app
+scripts/seed_demo.sh ferreteria        # otro giro
+scripts/seed_demo.sh ropa ruta/a/otra/pos.db
+```
+
+Cada giro agrega sus productos sin borrar los de otro: para cambiar de giro,
+usa una base nueva (o mueve `~/.local/share/OpenPOS/pos.db` a otro lado y abre la
+app para que cree una vacía). Para agregar productos o un giro nuevo, edita la
+tabla del giro en el script: una línea por producto, con categoría, precio y existencias
+por kg cuando la unidad es `kg`.
+
+| Usuario   | Contraseña | Rol      |
+|-----------|------------|----------|
+| `gerente` | `demo123`  | gerente  |
+| `carlos`  | `demo123`  | vendedor |
+| `ana`     | `demo123`  | vendedor |
+| `pedro`   | `demo123`  | vendedor (desactivado: no entra) |
+
+Se puede correr varias veces: no duplica usuarios, productos ni historial, y no reemplaza
+imágenes que ya elegiste en la app (pero sí sobrescribe nombre, contacto y
+leyenda del ticket de la tienda). Necesita `sqlite3`; para las imágenes, además
+`python3` con Pillow y la fuente Noto Color Emoji (sin ellas carga todo lo
+demás sin imagen).
+
+## Pruebas
+
+```bash
+cmake --build build && ctest --test-dir build
+```
+
+Hoy cubren lo que entra por red al escáner de teléfono
+(`tests/ScannerServerTest.cpp`). Solo se compilan si está instalado el módulo
+Qt6 Test (en Arch viene en `qt6-base`; en Debian/Ubuntu, `qt6-base-dev`).
+
+## Estructura del proyecto
+
+```
+src/
+  models/       Structs simples: User, Product, Sale/SaleItem, ReturnRecord,
+                CashCut, StoreConfig.
+  database/     DatabaseManager (esquema SQLite) + un Repository por entidad
+                (UserRepository, ProductRepository, SaleRepository,
+                StoreConfigRepository). Toda la SQL vive aquí.
+  services/     Lógica que no es de UI ni de BD:
+                - PasswordUtil: hash SHA-256 + salt por usuario.
+                - SessionManager: usuario con sesión activa (singleton).
+                - BarcodeGenerator: genera Code39 dibujando barras a mano
+                  (sin dependencias externas), para imprimir etiquetas
+                  cuando un producto no trae código de barras real.
+                - TicketPrinter: arma e imprime/preview el ticket (QPrinter),
+                  con logo en blanco y negro.
+                - TelegramService: manda mensajes vía Bot API de Telegram
+                  (solo se configura desde la cuenta de Administrador).
+                - ScannerServer: recibe códigos de barras desde el teléfono
+                  por la red local (ver "Escáner de teléfono").
+  ui/           Pantallas: LoginWindow, MainWindow (navegación según rol),
+                SalesWidget (POS), ReturnsWidget, CashCutWidget,
+                ProductManagementWidget, UserManagementWidget,
+                StoreConfigWidget, AdminLogsWidget.
+scripts/        seed_demo.sh: tienda de prueba. update.cmake: actualizar.
+tests/          Pruebas con QtTest (ctest).
+```
+
+## Roles y permisos implementados
+
+| Acción                                         | Vendedor | Gerente | Admin |
+|-------------------------------------------------|:--------:|:-------:|:-----:|
+| Vender productos                                |    ✅    |   ✅    |  ✅   |
+| Registrar devoluciones (alerta al admin)         |    ✅    |   ✅    |  ✅   |
+| Sumar existencias desde el teléfono (con registro) |  ❌    |   ✅    |  ✅   |
+| Cambiar foto de producto desde el teléfono       |    ❌    |   ✅    |  ✅   |
+| Eliminar usuarios sin historial                  |    ❌    |   ❌    |  ✅   |
+| Hacer corte de caja (contar y comparar)          |    ✅    |   ✅    |  ✅   |
+| Dar de alta/editar productos                     |    ❌    |   ✅    |  ✅   |
+| Elegir cliente al cobrar (aplica su descuento)   |    ✅    |   ✅    |  ✅   |
+| Dar de alta/editar/borrar clientes y su descuento |   ❌    |   ✅    |  ✅   |
+| Crear vendedores                                 |    ❌    |   ✅    |  ✅   |
+| Desactivar / cambiar contraseña de vendedores    |    ❌    |   ✅    |  ✅   |
+| Desactivar / cambiar contraseña de gerentes y admins |  ❌  |   ❌    |  ✅   |
+| Cambiar su propia contraseña                     |    ❌    |   ✅    |  ✅   |
+| Crear gerentes o administradores                 |    ❌    |   ❌    |  ✅   |
+| Configurar nombre/contacto/ticket de la tienda    |    ❌    |   ❌    |  ✅   |
+| Habilitar/configurar notificaciones Telegram      |    ❌    |   ❌    |  ✅   |
+| Ver logs globales de cortes y devoluciones        |    ❌    |   ❌    |  ✅   |
+
+Esto está reforzado en dos capas: `MainWindow::buildNavigationForRole()` solo
+agrega las secciones permitidas, y además `User` tiene helpers
+(`canManageProducts()`, `canCreateSellers()`, `canCreateAdmins()`,
+`canEditStoreConfig()`, `canManageUser()`) que puedes usar para validar en cualquier otro punto
+del código si lo extiendes.
+
+## Atajos de teclado
+
+Pensados para vender sin soltar el teclado ni el lector. Cada atajo está escrito en su botón.
+
+| Tecla | Dónde | Hace |
+|-------|-------|------|
+| F1 / F2 / F3 | Siempre | Ventas / Devoluciones / Corte de caja |
+| Enter | Ventas | Agrega el producto escaneado o buscado: siempre 1 pieza (a granel pide el peso) |
+| `3*` y escanear (o `3x`) | Ventas | Agrega 3 piezas de una vez (`*` del teclado numérico) |
+| Shift+clic | Ventas | Agrega un producto de la cuadrícula pidiendo cuántas piezas |
+| ↑ ↓ | Ventas | Elige la línea del ticket |
+| F4 | Ventas | Cambia la cantidad de la línea elegida (o la última) |
+| Supr | Ventas | Quita la línea elegida (con el buscador vacío) |
+| F6 / F7 | Ventas | Descuento de la línea / elegir cliente |
+| F12 | Ventas | Cobrar; luego E efectivo (o Enter), T tarjeta, M mixto, Esc cancela |
+| Esc | Ventas | Borra la búsqueda |
+| Enter | Devoluciones | Del código pasa a la cantidad, y de ahí al motivo |
+| Ctrl+Enter | Devoluciones | Registra la devolución |
+
+## Cómo funciona cada parte clave
+
+**Producto** (`models/Product.h`): id, código de barras (se genera uno único
+tipo `750XXXXXXXX` si lo dejas vacío), imagen opcional (se guarda una copia
+dentro de la BD, reducida a 400 px como máximo), precio de venta,
+`soldByWeight` (para venta por gramos: el precio se captura y muestra por kg,
+al venderlo se piden los kg y se ve el total) vs. unidades/piezas, `trackStock`
+opcional, título y descripción opcional.
+
+**Venta**: en `SalesWidget` escaneas o tecleas el código de barras, indicas
+cantidad (piezas o gramos), puedes aplicar descuento por línea, y al cobrar se
+guarda en `sales` + `sale_items`, se descuenta stock (si se rastrea), y se abre
+la vista previa de impresión del ticket con el logo en blanco y negro, nombre
+de vendedor, descripción de la tienda y detalle de descuentos.
+
+**Escáner de teléfono** (`services/ScannerServer`): al abrir la app se
+levanta un servidor en el puerto **8765** de la red local. La barra de estado
+solo dice que está activo y en qué IP; el **código de conexión** no se muestra
+ahí. Se ve únicamente en **Configuración de tienda → Escáner de teléfono**
+(solo administrador), oculto hasta tocar **Mostrar**, junto con la IP local y
+el puerto. El código se genera la primera vez y se guarda en
+`~/.config/OpenPOS/OpenPOS.conf` (para cambiarlo, borra la línea `key=` de la
+sección `[scanner]` y reabre la app).
+
+La app de Android **EscanerPOS** (repo `escaner`) se usa de dos maneras; la
+primera vez pregunta cuál, y se puede cambiar después sin perder datos:
+
+- **Solo en este teléfono**: una tienda completa sin PC. Al abrirla por primera
+  vez se crea la cuenta del administrador (no hay contraseña de fábrica).
+  Incluye vender y cobrar (escaneando con la cámara o buscando por nombre,
+  productos por pieza o por kilo, cambio), corte de caja (contra lo vendido
+  desde el corte anterior), productos (precio, categoría, existencias, foto,
+  activo), usuarios con los mismos roles y permisos que en la PC, e impresión
+  del ticket en impresoras térmicas Bluetooth (ESC/POS, 58 u 80 mm; se
+  emparejan en Ajustes del teléfono y se eligen en **Tienda**). Los datos se
+  guardan solo en el teléfono (`tienda.db`): **no** se comparten con la PC ni
+  con otros teléfonos, y desinstalar la app puede borrarlos (no hay respaldo propio todavía).
+- **Como extensión de una PC**, lo que sigue.
+
+Para Android está la app **EscanerPOS** (repo `escaner`). Para configurarla,
+en el POS abre **Configuración de tienda → Escáner de teléfono → Mostrar
+código QR** (solo el administrador lo ve) y en la app toca **Configuración →
+Escanear código QR del POS**: toma la IP, el puerto, el código de conexión y
+la **huella** del certificado. También se pueden escribir a mano. Luego
+**inicia sesión con tu usuario y contraseña del POS**.
+
+Teléfono y POS hablan por **HTTPS**: todo viaja cifrado, contraseñas
+incluidas. No hace falta pagar un certificado: el POS crea el suyo la primera
+vez (`scanner-cert.pem` y `scanner-key.pem`, junto a `pos.db`) y el teléfono
+solo acepta un POS con esa huella, así que otro equipo en el wifi no puede
+hacerse pasar por él. El código de conexión es de 128 bits. Si borras esos
+dos archivos o el código, se crean nuevos y hay que volver a escanear el QR
+en cada teléfono. El teléfono solo actúa si esa
+persona es la que tiene la sesión abierta en esa computadora; si no, muestra
+**"No has iniciado sesión en tu lugar de trabajo"** y no deja escanear. Así
+nadie escanea, devuelve o suma inventario a nombre de otro. Tras 5 contraseñas
+incorrectas seguidas, el POS rechaza intentos durante 30 s. Las sesiones del
+teléfono viven en memoria: al cerrar OpenPOS, los teléfonos vuelven a iniciar
+sesión. Ya no se aceptan apps de escáner genéricas ni el modo TCP, porque no
+pueden iniciar sesión.
+
+Cada código recibido en modo **Vender** se agrega al ticket abierto en Ventas;
+si no existe, se avisa en la barra de estado. La app también es una extensión
+del POS (modos arriba de ESCANEAR): **Inventario** (sumar existencias a un
+producto que ya existe), **Devolución** (igual que la pantalla Devoluciones,
+con aviso por Telegram) y **Foto** (foto del producto, reducida a 400 px).
+Todo queda a nombre de la persona con sesión: las devoluciones en su log, y
+las entradas de inventario en **Logs → Entradas de inventario**. **Inventario** y **Foto**
+solo aparecen con sesión de gerente o administrador (el vendedor ve Vender y
+Devolución), y el POS los rechaza igual si alguien los intenta. En **Vender**, un
+código que no existe se avisa en el teléfono como no encontrado. La barra de estado del POS
+muestra cada acción hecha desde el teléfono. El flash se prende y apaga con el
+botón **Encender flash** dentro de la pantalla de escaneo.
+
+Rutas (ver `services/PhoneApi`), todas con `k=<clave>` y, salvo `/login`,
+`t=<token>`: `POST /login` (cuerpo `user=&pass=`), `POST /logout`,
+`GET /session`, `GET /scan`, `GET /product`, `POST /stock`, `POST /return`,
+`POST /photo` (cuerpo = imagen, máx. 4 MB).
+
+Sin la clave correcta se ignora el código, para que nadie más en el wifi
+agregue productos. Los códigos válidos son letras, números, `.`, `_` y `-`
+(hasta 64 caracteres). El teléfono y la computadora deben estar en la misma
+red; si el puerto está ocupado, la barra de estado lo indica.
+
+**Devoluciones**: `ReturnsWidget` busca el producto por código de barras,
+regresa la cantidad a inventario, y **siempre** queda en el log de
+devoluciones (`AdminLogsWidget`, visible solo para admin). Si Telegram está
+habilitado en la configuración de tienda, además se manda la alerta al chat
+del administrador.
+
+**Corte de caja**: `CashCutWidget` calcula automáticamente el total de ventas
+del vendedor desde su último corte (o desde el inicio del día si nunca ha
+hecho uno), le pide contar el dinero físico e ingresarlo, muestra la
+diferencia en tiempo real, y guarda el corte en `cash_cuts` — visible siempre
+para el administrador en el log global, y opcionalmente notificado por
+Telegram.
+
+**Código de barras / etiquetas**: `BarcodeGenerator::generateCode39()` dibuja
+el patrón de barras con `QPainter` sin ninguna librería externa (tabla Code39
+completa), así que puedes imprimir etiquetas para productos que no traen
+código de barras de fábrica.
+
+## Cosas que quedan pendientes / que te recomiendo revisar antes de producción
+
+1. **Selector de impresora térmica real**: hoy se usa `QPrintDialog`/
+   `QPrintPreviewDialog` estándar de Qt. Si vas a usar una impresora térmica
+   ESC/POS por USB o red, probablemente quieras mandar comandos ESC/POS
+   directo en vez de depender del subsistema de impresión de Qt, para que
+   corte el papel automáticamente, etc. Puedo ayudarte con eso si me dices
+   el modelo/protocolo de tu impresora.
+2. **Validación de permisos "en profundidad"**: ahora mismo la navegación
+   oculta las secciones no permitidas, pero si quieres blindarlo más (por si
+   alguien manipula la UI), conviene revalidar el rol también dentro de cada
+   repositorio antes de escribir en la BD.
+3. **Multiusuario simultáneo**: como me comentaste que todo corre en una sola
+   máquina por ahora, SQLite es perfecto. Si algún día agregas backoffice/red,
+   probablemente quieras migrar a un backend con Postgres.
+4. **Backups**: no hay backup automático de `pos.db` todavía — es un archivo
+   único (incluye las imágenes), cópialo periódicamente, por ejemplo con
+   `sqlite3 ~/.local/share/OpenPOS/pos.db ".backup pos-$(date +%F).db"`.
+5. La contraseña de Telegram/bot token se guarda en texto plano en la BD
+   local; como es una sola máquina física es un riesgo aceptado, pero si
+   luego hay red, conviene cifrarlo.
+6. **Escáner de teléfono**: usa HTTP simple, sin cifrado, así que alguien
+   que espíe el tráfico del wifi podría ver la clave. Basta para una red de
+   tienda; en una red pública o compartida, apágalo o usa una red aparte.
+   El logo del ticket aún se guarda como ruta de archivo, no dentro de la BD.
+
+Si quieres, en el siguiente paso puedo:
+- Agregar impresión ESC/POS real para tu impresora térmica.
+- Agregar reportes (ventas por rango de fechas, producto más vendido, etc.).
+- Agregar lector de código de barras con la cámara de la propia computadora
+  o tablet (hoy se escanea con un lector USB o con el teléfono).

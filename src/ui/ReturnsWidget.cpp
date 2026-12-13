@@ -1,0 +1,144 @@
+#include "include/ReturnsWidget.h"
+#include "../database/include/ProductRepository.h"
+#include "../database/include/SaleRepository.h"
+#include "../services/include/SessionManager.h"
+#include "../services/include/TelegramService.h"
+#include <QVBoxLayout>
+#include <QFormLayout>
+#include <QLineEdit>
+#include <QTextEdit>
+#include <QDoubleSpinBox>
+#include <QPushButton>
+#include <QTableWidget>
+#include <QHeaderView>
+#include <QMessageBox>
+#include <QLabel>
+#include <QKeyEvent>
+
+ReturnsWidget::ReturnsWidget(QWidget *parent) : QWidget(parent) {
+    auto *layout = new QVBoxLayout(this);
+
+    auto *title = new QLabel("Registrar devolución");
+    QFont f = title->font(); f.setBold(true); f.setPointSize(13); title->setFont(f);
+    layout->addWidget(title);
+
+    auto *form = new QFormLayout();
+    m_barcodeEdit = new QLineEdit();
+    m_barcodeEdit->setPlaceholderText("Escanea el producto devuelto y presiona Enter");
+    m_saleIdEdit = new QLineEdit();
+    m_saleIdEdit->setPlaceholderText("Opcional: número de ticket/venta original");
+    m_quantitySpin = new QDoubleSpinBox();
+    m_quantitySpin->setRange(0.001, 100000);
+    m_quantitySpin->setDecimals(3);
+    m_quantitySpin->setValue(1.0);
+    m_reasonEdit = new QTextEdit();
+    m_reasonEdit->setPlaceholderText("Motivo de la devolución...");
+    m_reasonEdit->setMaximumHeight(80);
+
+    m_productLabel = new QLabel();
+    form->addRow("Código de barras:", m_barcodeEdit);
+    form->addRow("", m_productLabel);
+    form->addRow("No. de venta (opcional):", m_saleIdEdit);
+    form->addRow("Cantidad:", m_quantitySpin);
+    form->addRow("Motivo:", m_reasonEdit);
+    layout->addLayout(form);
+
+    auto *registerBtn = new QPushButton(QIcon(":/icons/receipt-refund-w.svg"), "Registrar devolución y notificar al administrador (Ctrl+Enter)");
+    registerBtn->setObjectName("primary");
+    registerBtn->setShortcut(QKeySequence("Ctrl+Return"));
+    layout->addWidget(new QLabel("Rápido: escanea → Enter → cantidad → Enter → motivo (opcional) → Ctrl+Enter. "
+                                 "La cantidad empieza en 1."));
+    // Enter avanza al siguiente campo en vez de obligar a usar el mouse.
+    connect(m_barcodeEdit, &QLineEdit::returnPressed, this, [this] {
+        const auto product = ProductRepository::findByBarcode(m_barcodeEdit->text().trimmed());
+        m_productLabel->setText(product ? "✔ " + product->title : "✘ No existe un producto con ese código");
+        m_productLabel->setStyleSheet(product ? "color: #2e7d32; font-weight: bold;" : "color: #c62828; font-weight: bold;");
+        if (!product) { m_barcodeEdit->selectAll(); return; }
+        m_quantitySpin->setFocus();
+        m_quantitySpin->selectAll();
+    });
+    m_saleIdEdit->installEventFilter(this);
+    m_quantitySpin->installEventFilter(this);
+    layout->addWidget(registerBtn);
+    connect(registerBtn, &QPushButton::clicked, this, &ReturnsWidget::onRegisterReturn);
+
+    layout->addWidget(new QLabel("Historial de devoluciones:"));
+    m_historyTable = new QTableWidget(0, 5);
+    m_historyTable->setHorizontalHeaderLabels({"Fecha", "Producto", "Cantidad", "Vendedor", "Notificado"});
+    m_historyTable->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+    m_historyTable->horizontalHeader()->setStretchLastSection(true);
+    m_historyTable->verticalHeader()->hide();
+    m_historyTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    layout->addWidget(m_historyTable, 1);
+
+    refreshHistory();
+}
+
+void ReturnsWidget::onRegisterReturn() {
+    QString barcode = m_barcodeEdit->text().trimmed();
+    if (barcode.isEmpty()) {
+        QMessageBox::warning(this, "Falta información", "Ingresa el código de barras del producto.");
+        return;
+    }
+
+    auto productOpt = ProductRepository::findByBarcode(barcode);
+    if (!productOpt.has_value()) {
+        QMessageBox::warning(this, "No encontrado", "No existe un producto con ese código de barras.");
+        return;
+    }
+
+    ReturnRecord ret;
+    ret.saleId = m_saleIdEdit->text().trimmed().toInt();
+    ret.productId = productOpt->id;
+    ret.productTitle = productOpt->title;
+    ret.quantity = m_quantitySpin->value();
+    ret.reason = m_reasonEdit->toPlainText().trimmed();
+    ret.userId = SessionManager::instance().currentUser().id;
+    ret.sellerName = SessionManager::instance().currentUser().fullName;
+    ret.timestamp = QDateTime::currentDateTime();
+
+    if (!SaleRepository::createReturn(ret)) {
+        QMessageBox::critical(this, "Error", "No se pudo registrar la devolución.");
+        return;
+    }
+
+    TelegramService::notifyReturn(ret);
+
+    QMessageBox::information(this, "Listo", "Devolución registrada. El administrador ha sido notificado en su log.");
+    m_barcodeEdit->clear();
+    m_saleIdEdit->clear();
+    m_reasonEdit->clear();
+    m_quantitySpin->setValue(1.0);
+    m_productLabel->clear();
+    refreshHistory();
+    m_barcodeEdit->setFocus();
+}
+
+bool ReturnsWidget::eventFilter(QObject *watched, QEvent *event) {
+    if (event->type() == QEvent::KeyPress) {
+        const int key = static_cast<QKeyEvent *>(event)->key();
+        if ((key == Qt::Key_Return || key == Qt::Key_Enter) && !(static_cast<QKeyEvent *>(event)->modifiers() & Qt::ControlModifier)) {
+            if (watched == m_saleIdEdit) { m_quantitySpin->setFocus(); m_quantitySpin->selectAll(); return true; }
+            if (watched == m_quantitySpin) { m_reasonEdit->setFocus(); return true; }
+        }
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
+void ReturnsWidget::showEvent(QShowEvent *event) {
+    QWidget::showEvent(event);
+    m_barcodeEdit->setFocus(); // F2 y a escanear
+}
+
+void ReturnsWidget::refreshHistory() {
+    auto returns = SaleRepository::allReturns();
+    m_historyTable->setRowCount(returns.size());
+    for (int i = 0; i < returns.size(); ++i) {
+        const auto &r = returns[i];
+        m_historyTable->setItem(i, 0, new QTableWidgetItem(r.timestamp.toString("dd/MM/yyyy HH:mm")));
+        m_historyTable->setItem(i, 1, new QTableWidgetItem(r.productTitle));
+        m_historyTable->setItem(i, 2, new QTableWidgetItem(QString::number(r.quantity, 'f', 3)));
+        m_historyTable->setItem(i, 3, new QTableWidgetItem(r.sellerName));
+        m_historyTable->setItem(i, 4, new QTableWidgetItem(r.adminNotified ? "Sí" : "No"));
+    }
+}

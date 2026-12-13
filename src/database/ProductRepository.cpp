@@ -1,0 +1,203 @@
+#include "include/ProductRepository.h"
+#include "include/DatabaseManager.h"
+#include <QSqlQuery>
+#include <QSqlError>
+#include <QRandomGenerator>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QImage>
+#include <QBuffer>
+
+static Product fromQuery(QSqlQuery &q) {
+    Product p;
+    p.id = q.value("id").toInt();
+    p.barcode = q.value("barcode").toString();
+    p.title = q.value("title").toString();
+    p.description = q.value("description").toString();
+    p.category = q.value("category").toString();
+    p.image = q.value("image").toByteArray();
+    p.price = q.value("price").toDouble();
+    p.soldByWeight = q.value("sold_by_weight").toBool();
+    p.stock = q.value("stock").toDouble();
+    p.trackStock = q.value("track_stock").toBool();
+    p.active = q.value("active").toBool();
+    p.custom = QJsonDocument::fromJson(q.value("custom_fields").toByteArray()).object().toVariantMap();
+    return p;
+}
+
+QVector<Product> ProductRepository::all(bool onlyActive) {
+    QVector<Product> result;
+    QString sql = "SELECT * FROM products";
+    if (onlyActive) sql += " WHERE active = TRUE";
+    sql += " ORDER BY title";
+    QSqlQuery q(sql, DatabaseManager::instance().readDb());
+    while (q.next()) result.append(fromQuery(q));
+    return result;
+}
+
+std::optional<Product> ProductRepository::findById(int id) {
+    QSqlQuery q(DatabaseManager::instance().readDb());
+    q.prepare("SELECT * FROM products WHERE id = :id");
+    q.bindValue(":id", id);
+    if (q.exec() && q.next()) return fromQuery(q);
+    return std::nullopt;
+}
+
+std::optional<Product> ProductRepository::findByBarcode(const QString &barcode) {
+    QSqlQuery q(DatabaseManager::instance().readDb());
+    q.prepare("SELECT * FROM products WHERE barcode = :b");
+    q.bindValue(":b", barcode);
+    if (q.exec() && q.next()) return fromQuery(q);
+    return std::nullopt;
+}
+
+QVector<Product> ProductRepository::search(const QString &term) {
+    QVector<Product> result;
+    QSqlQuery q(DatabaseManager::instance().readDb());
+    // Como en el teléfono: nombre, código o categoría ("vino" encuentra la categoría "Vinos y licores").
+    q.prepare("SELECT * FROM products WHERE active = TRUE AND (lower(title) LIKE :t1 OR lower(barcode) LIKE :t2 OR lower(category) LIKE :t3) ORDER BY title");
+    q.bindValue(":t1", "%" + term.toLower() + "%");
+    q.bindValue(":t2", "%" + term.toLower() + "%");
+    q.bindValue(":t3", "%" + term.toLower() + "%");
+    if (q.exec()) {
+        while (q.next()) result.append(fromQuery(q));
+    }
+    return result;
+}
+
+QString ProductRepository::generateUniqueBarcode() {
+    QString candidate;
+    do {
+        quint32 n = QRandomGenerator::global()->bounded(10000000, 99999999);
+        candidate = QString("750%1").arg(n); // prefijo simulando GS1 México (750)
+    } while (findByBarcode(candidate).has_value());
+    return candidate;
+}
+
+bool ProductRepository::create(Product &product) {
+    if (product.barcode.trimmed().isEmpty()) {
+        product.barcode = generateUniqueBarcode();
+    }
+
+    QSqlQuery q(DatabaseManager::instance().db());
+    q.prepare(R"(
+        INSERT INTO products (barcode, title, description, image, price, sold_by_weight, stock, track_stock, active, custom_fields, category)
+        VALUES (:bc, :t, :d, :img, :p, :w, :s, :ts, :a, :cf, :cat) RETURNING id
+    )");
+    q.bindValue(":bc", product.barcode);
+    q.bindValue(":t", product.title);
+    q.bindValue(":d", product.description);
+    q.bindValue(":cat", product.category.isNull() ? QString("") : product.category); // QString nula = NULL, y la columna es NOT NULL
+    q.bindValue(":img", product.image);
+    q.bindValue(":p", product.price);
+    q.bindValue(":w", product.soldByWeight);
+    q.bindValue(":s", product.stock);
+    q.bindValue(":ts", product.trackStock);
+    q.bindValue(":a", product.active);
+    q.bindValue(":cf", QString(QJsonDocument(QJsonObject::fromVariantMap(product.custom)).toJson(QJsonDocument::Compact)));
+
+    const int newId = DatabaseManager::insertReturningId(q);
+    if (newId < 0) return false;
+    product.id = newId;
+    return true;
+}
+
+bool ProductRepository::update(const Product &product) {
+    QSqlQuery q(DatabaseManager::instance().db());
+    q.prepare(R"(
+        UPDATE products SET barcode=:bc, title=:t, description=:d, image=:img,
+            price=:p, sold_by_weight=:w, stock=:s, track_stock=:ts, active=:a, custom_fields=:cf, category=:cat
+        WHERE id=:id
+    )");
+    q.bindValue(":bc", product.barcode);
+    q.bindValue(":t", product.title);
+    q.bindValue(":d", product.description);
+    q.bindValue(":cat", product.category.isNull() ? QString("") : product.category); // QString nula = NULL, y la columna es NOT NULL
+    q.bindValue(":img", product.image);
+    q.bindValue(":p", product.price);
+    q.bindValue(":w", product.soldByWeight);
+    q.bindValue(":s", product.stock);
+    q.bindValue(":ts", product.trackStock);
+    q.bindValue(":a", product.active);
+    q.bindValue(":cf", QString(QJsonDocument(QJsonObject::fromVariantMap(product.custom)).toJson(QJsonDocument::Compact)));
+    q.bindValue(":id", product.id);
+    return q.exec();
+}
+
+bool ProductRepository::setActive(int id, bool active) {
+    QSqlQuery q(DatabaseManager::instance().db());
+    q.prepare("UPDATE products SET active = :a WHERE id = :id");
+    q.bindValue(":a", active);
+    q.bindValue(":id", id);
+    return q.exec();
+}
+
+bool ProductRepository::adjustStock(int id, double deltaQuantity) {
+    QSqlQuery q(DatabaseManager::instance().db());
+    q.prepare("UPDATE products SET stock = stock + :d WHERE id = :id");
+    q.bindValue(":d", deltaQuantity);
+    q.bindValue(":id", id);
+    return q.exec();
+}
+
+QStringList ProductRepository::categories() {
+    QStringList result;
+    QSqlQuery q("SELECT category FROM products WHERE category <> '' GROUP BY category ORDER BY lower(category)",
+                DatabaseManager::instance().readDb());
+    while (q.next()) result << q.value(0).toString();
+    return result;
+}
+
+bool ProductRepository::renameCategory(const QString &from, const QString &to) {
+    QSqlQuery q(DatabaseManager::instance().db());
+    q.prepare("UPDATE products SET category = :to WHERE category = :from");
+    q.bindValue(":to", to);
+    q.bindValue(":from", from);
+    return q.exec();
+}
+
+bool ProductRepository::addStock(const Product &product, double quantity, const User &user) {
+    auto &mgr = DatabaseManager::instance();
+    mgr.begin();
+    QSqlDatabase &db = mgr.db();
+    QSqlQuery q(db);
+    q.prepare(R"(
+        INSERT INTO stock_entries (product_id, product_title, quantity, user_id, user_name, timestamp)
+        VALUES (:pid, :pt, :q, :uid, :un, :ts)
+    )");
+    q.bindValue(":pid", product.id);
+    q.bindValue(":pt", product.title);
+    q.bindValue(":q", quantity);
+    q.bindValue(":uid", user.id);
+    q.bindValue(":un", user.fullName);
+    q.bindValue(":ts", QDateTime::currentDateTime().toString(Qt::ISODate));
+    if (!q.exec() || !adjustStock(product.id, quantity)) {
+        mgr.rollback();
+        return false;
+    }
+    return mgr.commit();
+}
+
+QVector<StockEntry> ProductRepository::stockEntries() {
+    QVector<StockEntry> result;
+    QSqlQuery q("SELECT * FROM stock_entries ORDER BY timestamp DESC", DatabaseManager::instance().db());
+    while (q.next()) {
+        StockEntry e;
+        e.timestamp = QDateTime::fromString(q.value("timestamp").toString(), Qt::ISODate);
+        e.productTitle = q.value("product_title").toString();
+        e.quantity = q.value("quantity").toDouble();
+        e.userName = q.value("user_name").toString();
+        result << e;
+    }
+    return result;
+}
+
+QByteArray ProductRepository::encodeImage(QImage img) {
+    if (img.width() > 400 || img.height() > 400)
+        img = img.scaled(400, 400, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    QByteArray bytes;
+    QBuffer buf(&bytes);
+    buf.open(QIODevice::WriteOnly);
+    img.save(&buf, img.hasAlphaChannel() ? "PNG" : "JPG", 85);
+    return bytes;
+}

@@ -1,0 +1,61 @@
+#pragma once
+#include <QString>
+#include <QDateTime>
+#include <QVector>
+
+struct SaleItem {
+    int productId = -1;
+    QString title;          // snapshot del título al momento de la venta
+    double quantity = 0.0;  // piezas o gramos
+    double unitPrice = 0.0;
+    double discount = 0.0;  // descuento en monto aplicado a esta línea
+    bool byWeight = false;  // solo en memoria (no se guarda): para mostrar gramos y precio por kg
+    double subtotal() const { return (quantity * unitPrice) - discount; }
+};
+
+struct Sale {
+    int id = -1;
+    QDateTime timestamp;
+    int userId = -1;
+    QString sellerName;      // snapshot
+    QString storeDescription; // snapshot de descripción de tienda al momento del ticket
+    QVector<SaleItem> items;
+    double totalDiscount = 0.0;
+    QString uuid;            // identifica la venta: subir dos veces una hecha sin conexión no la duplica
+    QString customerName;    // snapshot; vacío = público en general
+    QString customerRfc;     // solo para el ticket impreso: no se guarda
+    QString paymentMethod = "efectivo"; // "efectivo", "tarjeta" o "mixto" (parte y parte)
+    double cardAmount = 0.0;  // lo pagado con tarjeta; el resto (total - cardAmount) fue en efectivo y va a la caja
+    double cashReceived = 0.0; // solo para el ticket: con cuánto pagó en efectivo (el cambio no se guarda)
+
+    double total() const {
+        double t = 0.0;
+        for (const auto &it : items) t += it.subtotal();
+        return t - 0; // totalDiscount ya reflejado en items si se desea global
+    }
+};
+
+struct ReturnRecord {
+    int id = -1;
+    int saleId = -1;
+    int productId = -1;
+    QString productTitle;
+    double quantity = 0.0;
+    QString reason;
+    int userId = -1;
+    QString sellerName;
+    QDateTime timestamp;
+    bool adminNotified = false;
+};
+
+struct CashCut {
+    int id = -1;
+    int userId = -1;
+    QString sellerName;
+    QDateTime timestamp;
+    double systemTotal = 0.0;   // ventas en efectivo desde el corte anterior
+    double countedTotal = 0.0;  // lo que el vendedor contó físicamente
+    double difference = 0.0;    // countedTotal - systemTotal
+    double cardTotal = 0.0;     // cobrado con tarjeta: no está en la caja; total del corte = systemTotal + cardTotal
+    QString notes;
+};

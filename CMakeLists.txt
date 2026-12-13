@@ -1,0 +1,82 @@
+cmake_minimum_required(VERSION 3.16)
+project(OpenPOS VERSION 1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
+set(CMAKE_AUTOUIC ON)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON) # build/compile_commands.json para clangd (ver .clangd)
+
+find_package(Qt6 REQUIRED COMPONENTS Widgets Sql Network PrintSupport)
+find_package(OpenSSL REQUIRED COMPONENTS Crypto) # crea el certificado propio del escáner (HTTPS)
+
+qt_standard_project_setup()
+
+file(GLOB_RECURSE SOURCES
+    src/*.cpp
+    src/*.h
+)
+
+qt_add_executable(OpenPOS
+    ${SOURCES}
+    resources/resources.qrc
+)
+
+target_include_directories(OpenPOS PRIVATE
+    src
+    src/database
+    src/models
+    src/services
+    src/ui
+)
+
+target_link_libraries(OpenPOS PRIVATE
+    Qt6::Widgets
+    Qt6::Sql
+    Qt6::Network
+    Qt6::PrintSupport
+    OpenSSL::Crypto
+)
+
+# Los datos (pos.db) viven en ~/.local/share/OpenPOS (Linux) o %LOCALAPPDATA%/OpenPOS (Windows), no junto al ejecutable
+set_target_properties(OpenPOS PROPERTIES
+    WIN32_EXECUTABLE FALSE
+)
+
+# Pruebas (opcional): cmake --build build && ctest --test-dir build
+find_package(Qt6 QUIET COMPONENTS Test)
+if(Qt6Test_FOUND)
+    enable_testing()
+    qt_add_executable(ScannerServerTest tests/ScannerServerTest.cpp
+        src/services/ScannerServer.cpp src/services/include/ScannerServer.h src/services/TlsIdentity.cpp)
+    target_link_libraries(ScannerServerTest PRIVATE Qt6::Network Qt6::Test OpenSSL::Crypto)
+    add_test(NAME ScannerServerTest COMMAND ScannerServerTest)
+    qt_add_executable(PermissionsTest tests/PermissionsTest.cpp)
+    target_link_libraries(PermissionsTest PRIVATE Qt6::Test)
+    add_test(NAME PermissionsTest COMMAND PermissionsTest)
+    qt_add_executable(ProductCsvTest tests/ProductCsvTest.cpp
+        src/services/ProductCsv.cpp src/services/include/ProductCsv.h)
+    target_link_libraries(ProductCsvTest PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME ProductCsvTest COMMAND ProductCsvTest)
+    # Con OPENPOS_TEST_PG="host:puerto:base:usuario" corre contra PostgreSQL en vez de SQLite.
+    file(GLOB DATABASE_SOURCES src/database/*.cpp)
+    qt_add_executable(DatabaseTest tests/DatabaseTest.cpp ${DATABASE_SOURCES})
+    target_include_directories(DatabaseTest PRIVATE src/database)
+    target_link_libraries(DatabaseTest PRIVATE Qt6::Sql Qt6::Gui Qt6::Network Qt6::Test)
+    add_test(NAME DatabaseTest COMMAND DatabaseTest)
+    qt_add_executable(MigrationTest tests/MigrationTest.cpp ${DATABASE_SOURCES} src/services/TlsIdentity.cpp) # se salta sin OPENPOS_TEST_PG
+    target_include_directories(MigrationTest PRIVATE src/database)
+    target_link_libraries(MigrationTest PRIVATE Qt6::Sql Qt6::Gui Qt6::Network Qt6::Test OpenSSL::Crypto)
+    add_test(NAME MigrationTest COMMAND MigrationTest)
+    qt_add_executable(PhoneApiTest tests/PhoneApiTest.cpp ${DATABASE_SOURCES}
+        src/services/PhoneApi.cpp src/services/ScannerServer.cpp src/services/SessionManager.cpp src/services/TelegramService.cpp
+        src/services/include/ScannerServer.h src/services/include/TelegramService.h src/services/TlsIdentity.cpp)
+    target_include_directories(PhoneApiTest PRIVATE src/database src/services)
+    target_link_libraries(PhoneApiTest PRIVATE Qt6::Sql Qt6::Gui Qt6::Network Qt6::Test OpenSSL::Crypto)
+    add_test(NAME PhoneApiTest COMMAND PhoneApiTest)
+    qt_add_executable(ServerEncryptionTest tests/ServerEncryptionTest.cpp # lo real solo con OPENPOS_TEST_PG_SETUP
+        src/services/ServerEncryption.cpp src/services/TlsIdentity.cpp)
+    target_link_libraries(ServerEncryptionTest PRIVATE Qt6::Sql Qt6::Network Qt6::Test OpenSSL::Crypto)
+    add_test(NAME ServerEncryptionTest COMMAND ServerEncryptionTest)
+endif()

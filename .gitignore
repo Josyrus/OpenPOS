@@ -1,0 +1,27 @@
+# Compilación
+build/
+b/
+build-*/
+cmake-build-*/
+.cache/
+compile_commands.json
+
+# Datos locales: la app usa ~/.local/share/OpenPOS/pos.db; por si queda alguna copia aquí
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Archivos de prueba locales
+*_prueba.*
+
+# Estado local de Claude Code
+.claude/*.lock
+.claude/settings.local.json
+
+# Editores / SO
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store

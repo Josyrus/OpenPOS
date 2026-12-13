@@ -1,0 +1,200 @@
+#include "include/UserManagementWidget.h"
+#include "../database/include/UserRepository.h"
+#include "../services/include/SessionManager.h"
+#include <QVBoxLayout>
+#include <QHBoxLayout>
+#include <QFormLayout>
+#include <QLineEdit>
+#include <QComboBox>
+#include <QPushButton>
+#include <QTableWidget>
+#include <QHeaderView>
+#include <QMessageBox>
+#include <QLabel>
+#include <QInputDialog>
+
+UserManagementWidget::UserManagementWidget(QWidget *parent) : QWidget(parent) {
+    auto *layout = new QVBoxLayout(this);
+
+    auto *title = new QLabel("Gestión de usuarios");
+    QFont f = title->font(); f.setBold(true); f.setPointSize(13); title->setFont(f);
+    layout->addWidget(title);
+
+    auto *form = new QFormLayout();
+    m_usernameEdit = new QLineEdit();
+    m_fullNameEdit = new QLineEdit();
+    m_passwordEdit = new QLineEdit();
+    m_passwordEdit->setEchoMode(QLineEdit::Password);
+    m_roleCombo = new QComboBox();
+
+    const User &current = SessionManager::instance().currentUser();
+    m_roleCombo->addItem("Vendedor", "vendedor"); // el gerente solo crea vendedores
+    if (current.isAdmin()) {
+        m_roleCombo->addItem("Gerente", "gerente");
+        m_roleCombo->addItem("Administrador", "admin");
+    }
+
+    form->addRow("Usuario (login):", m_usernameEdit);
+    form->addRow("Nombre completo:", m_fullNameEdit);
+    form->addRow("Contraseña:", m_passwordEdit);
+    form->addRow("Rol:", m_roleCombo);
+    layout->addLayout(form);
+
+    auto *createBtn = new QPushButton(QIcon(":/icons/user-plus-w.svg"), "Crear usuario");
+    createBtn->setObjectName("primary");
+    layout->addWidget(createBtn);
+    connect(createBtn, &QPushButton::clicked, this, &UserManagementWidget::onCreate);
+
+    layout->addWidget(new QLabel("Usuarios existentes:"));
+    m_table = new QTableWidget(0, 4);
+    m_table->setHorizontalHeaderLabels({"Usuario", "Nombre", "Rol", "Activo"});
+    m_table->horizontalHeader()->setStretchLastSection(true);
+    m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
+    layout->addWidget(m_table, 1);
+
+    auto *actionsRow = new QHBoxLayout();
+    auto *toggleBtn = new QPushButton(QIcon(":/icons/user-off.svg"), "Activar/Desactivar seleccionado");
+    auto *resetBtn = new QPushButton(QIcon(":/icons/key.svg"), "Restablecer contraseña");
+    actionsRow->addWidget(toggleBtn);
+    actionsRow->addWidget(resetBtn);
+    if (current.isAdmin()) {
+        auto *deleteBtn = new QPushButton(QIcon(":/icons/trash.svg"), "Eliminar usuario");
+        actionsRow->addWidget(deleteBtn);
+        connect(deleteBtn, &QPushButton::clicked, this, &UserManagementWidget::onDelete);
+    }
+    layout->addLayout(actionsRow);
+    connect(toggleBtn, &QPushButton::clicked, this, &UserManagementWidget::onToggleActive);
+    connect(resetBtn, &QPushButton::clicked, this, &UserManagementWidget::onResetPassword);
+
+    refreshTable();
+}
+
+void UserManagementWidget::onCreate() {
+    QString username = m_usernameEdit->text().trimmed();
+    QString fullName = m_fullNameEdit->text().trimmed();
+    QString password = m_passwordEdit->text();
+    QString roleStr = m_roleCombo->currentData().toString();
+
+    if (username.isEmpty() || fullName.isEmpty() || password.isEmpty()) {
+        QMessageBox::warning(this, "Falta información", "Completa usuario, nombre y contraseña.");
+        return;
+    }
+    if (password.length() < 4) {
+        QMessageBox::warning(this, "Contraseña débil", "Usa al menos 4 caracteres.");
+        return;
+    }
+
+    const User &current = SessionManager::instance().currentUser();
+    Role newRole = roleFromString(roleStr);
+    if (newRole != Role::Vendedor && !current.isAdmin()) {
+        QMessageBox::warning(this, "Sin permiso", "Solo un administrador puede crear gerentes u otros administradores.");
+        return;
+    }
+
+    if (UserRepository::findByUsername(username).has_value()) {
+        QMessageBox::warning(this, "Usuario existente", "Ese nombre de usuario ya está en uso.");
+        return;
+    }
+
+    User u;
+    u.username = username;
+    u.fullName = fullName;
+    u.role = newRole;
+    u.active = true;
+
+    if (!UserRepository::create(u, password)) {
+        QMessageBox::critical(this, "Error", "No se pudo crear el usuario.");
+        return;
+    }
+
+    QMessageBox::information(this, "Usuario creado", QString("Se creó el usuario '%1'.").arg(username));
+    m_usernameEdit->clear();
+    m_fullNameEdit->clear();
+    m_passwordEdit->clear();
+    refreshTable();
+}
+
+void UserManagementWidget::onToggleActive() {
+    int row = m_table->currentRow();
+    if (row < 0) return;
+    QString username = m_table->item(row, 0)->text();
+    auto userOpt = UserRepository::findByUsername(username);
+    if (!userOpt.has_value()) return;
+
+    const User &current = SessionManager::instance().currentUser();
+    if (userOpt->id == current.id) {
+        QMessageBox::warning(this, "No permitido", "No puedes desactivar tu propia cuenta.");
+        return;
+    }
+    if (!current.canManageUser(*userOpt)) {
+        QMessageBox::warning(this, "Sin permiso", "Solo un administrador puede activar o desactivar gerentes y administradores.");
+        return;
+    }
+
+    UserRepository::setActive(userOpt->id, !userOpt->active);
+    refreshTable();
+}
+
+void UserManagementWidget::onResetPassword() {
+    int row = m_table->currentRow();
+    if (row < 0) return;
+    QString username = m_table->item(row, 0)->text();
+    auto userOpt = UserRepository::findByUsername(username);
+    if (!userOpt.has_value()) return;
+
+    const User &current = SessionManager::instance().currentUser();
+    if (userOpt->id != current.id && !current.canManageUser(*userOpt)) { // la propia siempre se puede cambiar
+        QMessageBox::warning(this, "Sin permiso", "Solo un administrador puede cambiar la contraseña de gerentes y administradores.");
+        return;
+    }
+
+    bool ok;
+    QString newPass = QInputDialog::getText(this, "Restablecer contraseña",
+        QString("Nueva contraseña para %1:").arg(username), QLineEdit::Password, "", &ok);
+    if (ok && newPass.length() >= 4) {
+        UserRepository::changePassword(userOpt->id, newPass);
+        QMessageBox::information(this, "Listo", "Contraseña actualizada.");
+    } else if (ok) {
+        QMessageBox::warning(this, "Contraseña débil", "Usa al menos 4 caracteres.");
+    }
+}
+
+void UserManagementWidget::onDelete() {
+    int row = m_table->currentRow();
+    if (row < 0) return;
+    auto userOpt = UserRepository::findByUsername(m_table->item(row, 0)->text());
+    if (!userOpt.has_value()) return;
+
+    const User &current = SessionManager::instance().currentUser();
+    if (!current.isAdmin()) return; // el botón solo existe para el admin
+    if (userOpt->id == current.id) {
+        QMessageBox::warning(this, "No permitido", "No puedes eliminar tu propia cuenta.");
+        return;
+    }
+    if (QMessageBox::question(this, "Eliminar usuario",
+                              QString("¿Eliminar a %1 (%2)? No se puede deshacer.").arg(userOpt->fullName, userOpt->username))
+        != QMessageBox::Yes)
+        return;
+
+    // Quien ya vendió queda en ventas, devoluciones y cortes: borrarlo rompería ese historial.
+    if (!UserRepository::remove(userOpt->id)) {
+        QMessageBox::warning(this, "No se puede eliminar",
+                             "Este usuario tiene ventas, devoluciones, cortes o entradas de inventario registrados.\n"
+                             "Desactívalo para que ya no pueda entrar; su historial se conserva.");
+        return;
+    }
+    refreshTable();
+}
+
+void UserManagementWidget::refreshTable() {
+    auto users = UserRepository::all();
+    m_table->setRowCount(users.size());
+    for (int i = 0; i < users.size(); ++i) {
+        const auto &u = users[i];
+        m_table->setItem(i, 0, new QTableWidgetItem(u.username));
+        m_table->setItem(i, 1, new QTableWidgetItem(u.fullName));
+        m_table->setItem(i, 2, new QTableWidgetItem(roleToString(u.role)));
+        m_table->setItem(i, 3, new QTableWidgetItem(u.active ? "Sí" : "No"));
+    }
+}

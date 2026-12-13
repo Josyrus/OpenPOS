@@ -1,0 +1,21 @@
+#pragma once
+#include <QString>
+#include <QObject>
+#include <QNetworkAccessManager>
+#include "../../models/Sale.h"
+
+// Envía notificaciones al administrador vía bot de Telegram.
+// Solo se configura y habilita desde la cuenta de Administrador (StoreConfig).
+class TelegramService : public QObject {
+    Q_OBJECT
+public:
+    explicit TelegramService(QObject *parent = nullptr);
+
+    // Envía un mensaje de texto simple de forma asíncrona (no bloquea la UI)
+    void sendMessage(const QString &botToken, const QString &chatId, const QString &text);
+    // Avisa al admin de una devolución (si Telegram está habilitado) y la marca como notificada.
+    static void notifyReturn(const ReturnRecord &ret);
+
+private:
+    QNetworkAccessManager m_net;
+};

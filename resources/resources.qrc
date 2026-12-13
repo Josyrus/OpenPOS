@@ -1,0 +1,39 @@
+<RCC>
+    <qresource prefix="/">
+        <file>style.qss</file>
+        <!-- Íconos: Tabler Icons (MIT, icons/LICENSE), color fijo; -w = blanco para fondos verdes -->
+        <file>icons/cash-register.svg</file>
+        <file>icons/cash-w.svg</file>
+        <file>icons/device-floppy-w.svg</file>
+        <file>icons/discount.svg</file>
+        <file>icons/eye-off.svg</file>
+        <file>icons/eye.svg</file>
+        <file>icons/file-text.svg</file>
+        <file>icons/key.svg</file>
+        <file>icons/login-w.svg</file>
+        <file>icons/package.svg</file>
+        <file>icons/photo.svg</file>
+        <file>icons/plus.svg</file>
+        <file>icons/receipt-refund-w.svg</file>
+        <file>icons/receipt-refund.svg</file>
+        <file>icons/refresh.svg</file>
+        <file>icons/send.svg</file>
+        <file>icons/device-mobile.svg</file>
+        <file>icons/building-store.svg</file>
+        <file>icons/settings.svg</file>
+        <file>icons/shopping-cart.svg</file>
+        <file>icons/switch-horizontal-w.svg</file>
+        <file>icons/switch-horizontal.svg</file>
+        <file>icons/tag.svg</file>
+        <file>icons/menu-2-w.svg</file>
+        <file>icons/trash.svg</file>
+        <file>icons/user-off.svg</file>
+        <file>icons/user-plus-w.svg</file>
+        <file>icons/users.svg</file>
+        <file>icons/address-book.svg</file>
+        <file>icons/chevron-up.svg</file>
+        <file>icons/chevron-down.svg</file>
+        <!-- Coloca aquí un logo por defecto en blanco y negro para el ticket/POS -->
+        <!-- <file>logo_default.png</file> -->
+    </qresource>
+</RCC>

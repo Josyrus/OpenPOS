@@ -1,0 +1,84 @@
+#pragma once
+#include <QSqlDatabase>
+#include <QSqlQuery>
+#include <QString>
+#include <QElapsedTimer>
+#include <QSslCertificate>
+
+class QTimer;
+
+// Datos de la base central (PostgreSQL) que comparten varias cajas. host vacío = solo esta computadora (SQLite).
+struct DbConnection {
+    QString host;
+    int port = 5432;
+    QString name = "openpos";
+    QString user;
+    QString password;
+    QByteArray serverCert; // PEM del certificado del servidor: la conexión va cifrada y solo a ese servidor
+};
+
+// Maneja la conexión y creación/migración del esquema, en SQLite o en la base central.
+// El SQL de la app se escribe para que corra igual en los dos.
+class DatabaseManager {
+public:
+    static DatabaseManager &instance();
+
+    // shortcut: la contraseña de la base central queda en texto plano en OpenPOS.conf; usar un llavero del sistema si la computadora es compartida.
+    static DbConnection central();
+    static void saveCentral(const DbConnection &c);
+    static QString testConnection(const DbConnection &c, const QString &name = "openpos-prueba"); // vacío si conecta; si no, el error
+    // Lee el certificado que presenta el servidor PostgreSQL (sin validarlo) para que el usuario confirme su huella.
+    static QSslCertificate fetchServerCertificate(const QString &host, int port, QString *error);
+    static QString fingerprint(const QSslCertificate &cert); // SHA-256 "AB:CD:...", como la imprime openssl
+
+    static QString localPath(); // pos.db de esta computadora
+    bool open(const QString &sqlitePath); // a la base central si está configurada
+    QString lastError() const { return m_error; }
+    bool isCentral() const { return m_central; }
+    // Base central: si el servidor se cayó o reinició, reabre la conexión sola (revisa cada 2 s como mucho).
+    QSqlDatabase &db();
+    // Transacciones de la app: mientras hay una abierta no se reconecta, para no guardar media venta.
+    bool begin();
+    bool commit();
+    void rollback();
+
+    // Venta sin conexión (base central). Cada caja guarda una copia de productos, usuarios y configuración;
+    // si la central no responde, se lee de ahí y las ventas quedan pendientes en esa copia hasta reconectar.
+    // Todo lo demás (devoluciones, inventario, productos, usuarios, corte) necesita la central.
+    bool isOffline() const { return m_offline; }
+    QSqlDatabase &readDb();  // para lecturas que sirven sin conexión: la central, o la copia si se cayó
+    QSqlDatabase &cache() { return m_cache; }
+    int pendingSales();      // ventas hechas sin conexión que faltan subir
+    void sync();             // sube las pendientes y, si no queda ninguna, actualiza la copia
+
+    // Copia todo el pos.db local a una base central vacía (o solo con el admin que crea la primera caja).
+    // Todo o nada: si algo falla, la central queda como estaba. Devuelve el error, o vacío; filas copiadas en *rows.
+    static QString migrateToCentral(const QString &sqlitePath, const DbConnection &c, int *rows);
+
+    // Ejecuta un INSERT ... RETURNING id ya preparado; -1 si falla. (lastInsertId no sirve en PostgreSQL.)
+    static int insertReturningId(QSqlQuery &q);
+
+private:
+    DatabaseManager() = default;
+    static QString ddl(const QSqlDatabase &db, QString sql); // tipos de SQLite -> PostgreSQL
+    static void createSchema(QSqlDatabase db);
+    static void migrateProductImages(QSqlDatabase db);
+    // Copia las filas de table de src a dst (columnas en común), sin manejar la transacción. Error, o vacío.
+    static QString copyTable(QSqlDatabase src, QSqlDatabase dst, const QString &table, int *rows);
+    void seedDefaultAdmin();
+    void goOffline();
+    void probe();      // en otro hilo, para no congelar la caja mientras el servidor no responde
+    void reconnect();
+    void refreshCache();
+
+    QSqlDatabase m_db;
+    bool m_opened = false;
+    bool m_central = false;
+    bool m_inTransaction = false;
+    bool m_offline = false;
+    bool m_probing = false;
+    QSqlDatabase m_cache;
+    QTimer *m_probe = nullptr;
+    QElapsedTimer m_lastCheck;
+    QString m_error;
+};

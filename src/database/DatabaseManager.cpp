@@ -1,0 +1,577 @@
+#include "include/DatabaseManager.h"
+#include "../services/include/PasswordUtil.h"
+#include "include/SaleRepository.h"
+#include <QSqlQuery>
+#include <QSqlError>
+#include <QDebug>
+#include <QDateTime>
+#include <QFile>
+#include <QSettings>
+#include <QSqlRecord>
+#include <QSqlField>
+#include <QStandardPaths>
+#include <QDir>
+#include <QFileInfo>
+#include <QSaveFile>
+#include <QSslSocket>
+#include <QDataStream>
+#include <QCryptographicHash>
+#include <QTimer>
+#include <QThread>
+#include <memory>
+
+DatabaseManager &DatabaseManager::instance() {
+    static DatabaseManager mgr;
+    return mgr;
+}
+
+// libpq pide el certificado del servidor en un archivo. Un nombre por certificado: escribirlo dos veces
+// (p. ej. desde la sonda en otro hilo) deja el mismo contenido.
+static QString serverCertPath(const QByteArray &pem) {
+    const QString path = QFileInfo(DatabaseManager::localPath()).dir().filePath(
+        "central-" + QCryptographicHash::hash(pem, QCryptographicHash::Sha256).toHex().left(16) + ".crt");
+    if (!QFile::exists(path)) {
+        QSaveFile f(path);
+        if (f.open(QIODevice::WriteOnly)) {
+            f.write(pem);
+            f.commit();
+        }
+    }
+    return path;
+}
+
+static QSqlDatabase connectTo(const DbConnection &c, const QString &name) {
+    QSqlDatabase db = QSqlDatabase::addDatabase("QPSQL", name);
+    db.setHostName(c.host);
+    db.setPort(c.port);
+    db.setDatabaseName(c.name);
+    db.setUserName(c.user);
+    db.setPassword(c.password);
+    // Sin red, TCP espera minutos: estos límites hacen que una conexión muerta falle en ~5-10 s y no congele la app.
+    QString options = "connect_timeout=5;keepalives_idle=10;keepalives_interval=3;keepalives_count=2;tcp_user_timeout=5000";
+    // Cifrada y solo con el servidor de ese certificado (autofirmado: él mismo es la raíz). Sin certificado, no conecta.
+    // Entre comillas: la ruta de Windows puede llevar espacios ("C:/Users/Juan Pérez/...").
+    QString path = serverCertPath(c.serverCert);
+    path.replace('\\', "/").replace('\'', "\\'");
+    options += ";sslmode=verify-ca;sslrootcert='" + path + "'";
+    db.setConnectOptions(options);
+    return db;
+}
+
+DbConnection DatabaseManager::central() {
+    QSettings s;
+    DbConnection c;
+    c.host = s.value("db/host").toString();
+    c.port = s.value("db/port", c.port).toInt();
+    c.name = s.value("db/name", c.name).toString();
+    c.user = s.value("db/user").toString();
+    c.password = s.value("db/password").toString();
+    c.serverCert = s.value("db/servercert").toByteArray();
+    return c;
+}
+
+void DatabaseManager::saveCentral(const DbConnection &c) {
+    QSettings s;
+    if (c.host.isEmpty()) {
+        s.remove("db");
+        return;
+    }
+    s.setValue("db/host", c.host);
+    s.setValue("db/port", c.port);
+    s.setValue("db/name", c.name);
+    s.setValue("db/user", c.user);
+    s.setValue("db/password", c.password);
+    s.setValue("db/servercert", c.serverCert);
+}
+
+QSslCertificate DatabaseManager::fetchServerCertificate(const QString &host, int port, QString *error) {
+    QSslSocket sock;
+    sock.connectToHost(host, port);
+    if (!sock.waitForConnected(5000)) {
+        *error = "No se pudo conectar a " + host + ": " + sock.errorString();
+        return {};
+    }
+    // Así pide PostgreSQL pasar a cifrado (SSLRequest): largo 8 y el código 80877103, en orden de red.
+    QByteArray request;
+    QDataStream(&request, QIODevice::WriteOnly) << quint32(8) << quint32(80877103);
+    sock.write(request);
+    if (!sock.waitForReadyRead(5000) || sock.read(1) != "S") {
+        *error = "El servidor no tiene el cifrado activado (ssl = on en postgresql.conf; ver README).";
+        return {};
+    }
+    sock.setPeerVerifyMode(QSslSocket::QueryPeer); // solo leerlo: el usuario decide si confía en su huella
+    sock.startClientEncryption();
+    if (!sock.waitForEncrypted(5000) || sock.peerCertificate().isNull()) {
+        *error = "No se pudo leer el certificado del servidor: " + sock.errorString();
+        return {};
+    }
+    return sock.peerCertificate();
+}
+
+QString DatabaseManager::fingerprint(const QSslCertificate &cert) {
+    return cert.digest(QCryptographicHash::Sha256).toHex(':').toUpper();
+}
+
+QString DatabaseManager::testConnection(const DbConnection &c, const QString &name) {
+    if (c.serverCert.isEmpty()) return "Falta confirmar el certificado del servidor.";
+    QString error;
+    {
+        QSqlDatabase db = connectTo(c, name);
+        if (!db.open()) error = db.lastError().text();
+        db.close();
+    }
+    QSqlDatabase::removeDatabase(name);
+    return error;
+}
+
+QString DatabaseManager::localPath() {
+    // Fuera de la carpeta de compilación: borrar build/ o abrir la app desde otro lado no pierde datos.
+    // Linux: ~/.local/share/OpenPOS   Windows: %LOCALAPPDATA%/OpenPOS
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/OpenPOS";
+    QDir().mkpath(dir);
+    return dir + "/pos.db";
+}
+
+QString DatabaseManager::migrateToCentral(const QString &sqlitePath, const DbConnection &c, int *rows) {
+    // Padres antes que hijos, por las llaves foráneas.
+    static const QStringList tables = {"users", "products", "store_config", "sales", "sale_items",
+                                       "returns", "cash_cuts", "stock_entries", "customers"};
+    *rows = 0;
+    if (!QFile::exists(sqlitePath)) return "No hay datos locales en " + sqlitePath;
+
+    QString error;
+    {
+        QSqlDatabase src = QSqlDatabase::addDatabase("QSQLITE", "openpos-origen");
+        src.setDatabaseName(sqlitePath);
+        src.setConnectOptions("QSQLITE_OPEN_READONLY"); // el pos.db local no se toca
+        QSqlDatabase dst = connectTo(c, "openpos-destino");
+
+        auto copyAll = [&]() -> QString {
+            createSchema(dst);
+            // Vacía = no hay nada que perder: a lo más el admin y la configuración que crea la primera caja.
+            for (const QString &t : tables) {
+                QSqlQuery count(dst);
+                if (!count.exec("SELECT COUNT(*) FROM " + t) || !count.next())
+                    return "No se pudo revisar la base central: " + count.lastError().text();
+                if (count.value(0).toInt() > (t == "users" || t == "store_config" ? 1 : 0))
+                    return QString("La base central ya tiene datos (tabla %1). Solo se migra a una base vacía.").arg(t);
+            }
+
+            if (!dst.transaction()) return dst.lastError().text();
+            for (const QString &t : {QString("store_config"), QString("users")}) {
+                QSqlQuery del(dst);
+                if (!del.exec("DELETE FROM " + t)) {
+                    dst.rollback();
+                    return del.lastError().text();
+                }
+            }
+
+            const QStringList srcTables = src.tables();
+            for (const QString &t : tables) {
+                if (!srcTables.contains(t)) continue; // pos.db de una versión vieja
+                const QString e = copyTable(src, dst, t, rows);
+                if (!e.isEmpty()) {
+                    dst.rollback();
+                    return e;
+                }
+            }
+            return dst.commit() ? QString() : dst.lastError().text();
+        };
+
+        if (!src.open()) error = "No se pudo abrir el pos.db local: " + src.lastError().text();
+        else if (!dst.open()) error = "No se pudo conectar a la base central: " + dst.lastError().text();
+        else error = copyAll();
+        if (!error.isEmpty()) *rows = 0; // se deshizo todo
+        src.close();
+        dst.close();
+    }
+    QSqlDatabase::removeDatabase("openpos-origen");
+    QSqlDatabase::removeDatabase("openpos-destino");
+    return error;
+}
+
+QString DatabaseManager::copyTable(QSqlDatabase src, QSqlDatabase dst, const QString &t, int *rows) {
+    const QSqlRecord from = src.record(t), to = dst.record(t);
+    QStringList cols;
+    for (int i = 0; i < from.count(); ++i)
+        if (to.contains(from.fieldName(i))) cols << from.fieldName(i);
+
+    QSqlQuery ins(dst);
+    if (!ins.prepare(QString("INSERT INTO %1 (%2) VALUES (%3)").arg(t, cols.join(", "), QStringList(cols.size(), "?").join(", "))))
+        return ins.lastError().text();
+    QSqlQuery sel(src);
+    sel.setForwardOnly(true);
+    if (!sel.exec(QString("SELECT %1 FROM %2").arg(cols.join(", "), t))) return sel.lastError().text();
+    while (sel.next()) {
+        for (int i = 0; i < cols.size(); ++i) {
+            QVariant v = sel.value(i);
+            // SQLite guarda los booleanos como 0/1; PostgreSQL no convierte solo un entero a boolean.
+            if (!v.isNull() && to.field(cols[i]).metaType().id() == QMetaType::Bool) v = v.toBool();
+            ins.bindValue(i, v);
+        }
+        if (!ins.exec()) return ins.lastError().text();
+        ++*rows;
+    }
+
+    // Los id se copiaron tal cual: en PostgreSQL la secuencia debe seguir después del mayor o el próximo INSERT choca.
+    if (dst.driverName() != "QPSQL" || t == "store_config") return {};
+    QSqlQuery seq(dst);
+    if (!seq.exec(QString("SELECT setval(pg_get_serial_sequence('%1', 'id'), COALESCE(MAX(id), 1), MAX(id) IS NOT NULL) FROM %1").arg(t)))
+        return seq.lastError().text();
+    return {};
+}
+
+bool DatabaseManager::open(const QString &path) {
+    if (m_opened) return true;
+
+    const DbConnection c = central();
+    m_central = !c.host.isEmpty();
+    if (m_central && c.serverCert.isEmpty()) {
+        // Configurada antes del cifrado: sin certificado confirmado no hay conexión (ni modo sin conexión que la tape).
+        m_error = "Falta confirmar el certificado del servidor: toca Abrir conexión → Probar conexión.";
+        return false;
+    }
+    if (m_central) {
+        m_db = connectTo(c, QSqlDatabase::defaultConnection);
+        m_cache = QSqlDatabase::addDatabase("QSQLITE", "openpos-cache");
+        m_cache.setDatabaseName(QFileInfo(localPath()).dir().filePath("cache-central.db"));
+        if (m_cache.open()) createSchema(m_cache);
+    } else {
+        m_db = QSqlDatabase::addDatabase("QSQLITE");
+        m_db.setDatabaseName(path);
+    }
+
+    if (!m_db.open()) {
+        m_error = m_db.lastError().text();
+        qWarning() << "No se pudo abrir la base de datos:" << m_error;
+        QSqlQuery users(m_cache);
+        if (m_central && users.exec("SELECT COUNT(*) FROM users") && users.next() && users.value(0).toInt() > 0) {
+            m_opened = true; // la central no responde pero esta caja tiene su copia: arranca vendiendo sin conexión
+            goOffline();
+            return true;
+        }
+        m_db = QSqlDatabase();
+        m_cache = QSqlDatabase();
+        QSqlDatabase::removeDatabase(QSqlDatabase::defaultConnection); // para reintentar con otros datos
+        QSqlDatabase::removeDatabase("openpos-cache");
+        return false;
+    }
+
+    if (!m_central) QSqlQuery(m_db).exec("PRAGMA foreign_keys = ON;"); // PostgreSQL siempre las revisa
+
+    createSchema(m_db);
+    seedDefaultAdmin();
+
+    m_opened = true;
+    if (m_central) {
+        sync(); // sube lo vendido sin conexión la vez anterior y trae la copia al día
+        auto *refresh = new QTimer();
+        QObject::connect(refresh, &QTimer::timeout, [this] { refreshCache(); }); // cambios hechos en otras cajas
+        refresh->start(10 * 60 * 1000);
+    }
+    return true;
+}
+
+int DatabaseManager::insertReturningId(QSqlQuery &q) {
+    if (!q.exec() || !q.next()) return -1;
+    const int id = q.value(0).toInt();
+    q.finish(); // SQLite no deja cerrar la transacción con la sentencia abierta
+    return id;
+}
+
+QString DatabaseManager::ddl(const QSqlDatabase &db, QString sql) {
+    if (db.driverName() != "QPSQL") return sql;
+    return sql.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY")
+        .replace("BLOB", "BYTEA")
+        .replace("REAL", "DOUBLE PRECISION"); // REAL en PostgreSQL es de 4 bytes: pierde centavos
+}
+
+QSqlDatabase &DatabaseManager::db() {
+    if (m_opened && m_central && !m_inTransaction && (!m_lastCheck.isValid() || m_lastCheck.hasExpired(2000))) {
+        if (!QSqlQuery(m_db).exec("SELECT 1")) {
+            m_db.close();
+            if (m_db.open()) qInfo() << "Reconectado a la base central";
+            else goOffline();
+        }
+        m_lastCheck.start();
+    }
+    return m_db;
+}
+
+QSqlDatabase &DatabaseManager::readDb() {
+    QSqlDatabase &central = db();
+    return m_offline ? m_cache : central;
+}
+
+int DatabaseManager::pendingSales() {
+    if (!m_central || !m_cache.isOpen()) return 0;
+    QSqlQuery q(m_cache);
+    return q.exec("SELECT COUNT(*) FROM sales") && q.next() ? q.value(0).toInt() : 0;
+}
+
+void DatabaseManager::goOffline() {
+    qWarning() << "Sin conexión con la base central:" << m_db.lastError().text();
+    m_db.close(); // las escrituras fallan al instante en vez de esperar al servidor
+    if (!m_cache.isOpen()) return;
+    m_offline = true;
+    if (!m_probe) {
+        m_probe = new QTimer();
+        QObject::connect(m_probe, &QTimer::timeout, [this] { probe(); });
+    }
+    m_probe->start(5000);
+}
+
+void DatabaseManager::probe() {
+    if (m_probing) return;
+    m_probing = true;
+    auto error = std::make_shared<QString>();
+    const DbConnection c = central();
+    QThread *t = QThread::create([c, error] { *error = testConnection(c, "openpos-sonda"); });
+    QObject::connect(t, &QThread::finished, m_probe, [this, t, error] { // de vuelta en el hilo de la caja
+        t->deleteLater();
+        m_probing = false;
+        if (error->isEmpty()) reconnect();
+    });
+    t->start();
+}
+
+void DatabaseManager::reconnect() {
+    if (!m_db.open()) return; // se volvió a caer: la sonda sigue
+    qInfo() << "Reconectado a la base central";
+    m_offline = false;
+    m_probe->stop();
+    m_lastCheck.start();
+    sync();
+}
+
+void DatabaseManager::sync() {
+    if (!m_central || m_offline) return;
+    QString error;
+    SaleRepository::uploadPending(&error);
+    if (!error.isEmpty()) qWarning() << "No se pudieron subir las ventas pendientes:" << error;
+    refreshCache();
+}
+
+void DatabaseManager::refreshCache() {
+    if (!m_central || m_offline || !m_cache.isOpen() || pendingSales() > 0) return; // no pisar ventas sin subir
+    if (!m_cache.transaction()) return;
+    int rows = 0;
+    for (const QString &t : {QString("users"), QString("products"), QString("store_config"), QString("customers")}) {
+        QSqlQuery del(m_cache);
+        const QString error = del.exec("DELETE FROM " + t) ? copyTable(m_db, m_cache, t, &rows) : del.lastError().text();
+        if (!error.isEmpty()) {
+            qWarning() << "No se pudo actualizar la copia local:" << error;
+            m_cache.rollback();
+            return;
+        }
+    }
+    m_cache.commit();
+}
+
+bool DatabaseManager::begin() {
+    db(); // reconecta antes de empezar, si hace falta
+    m_inTransaction = m_db.transaction();
+    return m_inTransaction;
+}
+
+bool DatabaseManager::commit() {
+    m_inTransaction = false;
+    return m_db.commit();
+}
+
+void DatabaseManager::rollback() {
+    m_inTransaction = false;
+    m_db.rollback();
+}
+
+void DatabaseManager::createSchema(QSqlDatabase db) {
+    QSqlQuery q(db);
+
+    q.exec(ddl(db, R"(
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT UNIQUE NOT NULL,
+            password_hash TEXT NOT NULL,
+            salt TEXT NOT NULL,
+            full_name TEXT NOT NULL,
+            role TEXT NOT NULL CHECK(role IN ('admin','gerente','vendedor')),
+            active BOOLEAN NOT NULL DEFAULT TRUE,
+            created_at TEXT NOT NULL
+        );
+    )"));
+
+    q.exec(ddl(db, R"(
+        CREATE TABLE IF NOT EXISTS products (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            barcode TEXT UNIQUE NOT NULL,
+            title TEXT NOT NULL,
+            description TEXT,
+            image_path TEXT, -- obsoleto: solo para migrar bases viejas a "image"
+            image BLOB,
+            price REAL NOT NULL,
+            sold_by_weight BOOLEAN NOT NULL DEFAULT FALSE,
+            stock REAL NOT NULL DEFAULT 0,
+            track_stock BOOLEAN NOT NULL DEFAULT FALSE,
+            active BOOLEAN NOT NULL DEFAULT TRUE
+        );
+    )"));
+
+    q.exec(ddl(db, R"(
+        CREATE TABLE IF NOT EXISTS sales (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            timestamp TEXT NOT NULL,
+            user_id INTEGER NOT NULL,
+            seller_name TEXT NOT NULL,
+            store_description TEXT,
+            total_discount REAL NOT NULL DEFAULT 0,
+            total REAL NOT NULL,
+            FOREIGN KEY(user_id) REFERENCES users(id)
+        );
+    )"));
+
+    q.exec(ddl(db, R"(
+        CREATE TABLE IF NOT EXISTS sale_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            sale_id INTEGER NOT NULL,
+            product_id INTEGER,
+            title TEXT NOT NULL,
+            quantity REAL NOT NULL,
+            unit_price REAL NOT NULL,
+            discount REAL NOT NULL DEFAULT 0,
+            FOREIGN KEY(sale_id) REFERENCES sales(id) ON DELETE CASCADE,
+            FOREIGN KEY(product_id) REFERENCES products(id)
+        );
+    )"));
+
+    q.exec(ddl(db, R"(
+        CREATE TABLE IF NOT EXISTS returns (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            sale_id INTEGER,
+            product_id INTEGER,
+            product_title TEXT NOT NULL,
+            quantity REAL NOT NULL,
+            reason TEXT,
+            user_id INTEGER NOT NULL,
+            seller_name TEXT NOT NULL,
+            timestamp TEXT NOT NULL,
+            admin_notified BOOLEAN NOT NULL DEFAULT FALSE,
+            FOREIGN KEY(sale_id) REFERENCES sales(id),
+            FOREIGN KEY(product_id) REFERENCES products(id),
+            FOREIGN KEY(user_id) REFERENCES users(id)
+        );
+    )"));
+
+    q.exec(ddl(db, R"(
+        CREATE TABLE IF NOT EXISTS stock_entries (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            product_id INTEGER,
+            product_title TEXT NOT NULL,
+            quantity REAL NOT NULL,
+            user_id INTEGER NOT NULL,
+            user_name TEXT NOT NULL,
+            timestamp TEXT NOT NULL,
+            FOREIGN KEY(product_id) REFERENCES products(id),
+            FOREIGN KEY(user_id) REFERENCES users(id)
+        );
+    )"));
+
+    q.exec(ddl(db, R"(
+        CREATE TABLE IF NOT EXISTS cash_cuts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            seller_name TEXT NOT NULL,
+            timestamp TEXT NOT NULL,
+            system_total REAL NOT NULL,
+            counted_total REAL NOT NULL,
+            difference REAL NOT NULL,
+            notes TEXT,
+            FOREIGN KEY(user_id) REFERENCES users(id)
+        );
+    )"));
+
+    q.exec(ddl(db, R"(
+        CREATE TABLE IF NOT EXISTS store_config (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            store_name TEXT NOT NULL DEFAULT 'Mi Tienda',
+            contact_info TEXT,
+            ticket_description TEXT,
+            logo_path TEXT,
+            telegram_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+            telegram_bot_token TEXT,
+            telegram_chat_id TEXT
+        );
+    )"));
+
+    q.exec(ddl(db, R"(
+        CREATE TABLE IF NOT EXISTS customers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            phone TEXT NOT NULL,
+            email TEXT,
+            rfc TEXT,
+            discount REAL NOT NULL DEFAULT 0
+        );
+    )"));
+
+    migrateProductImages(db);
+    QSqlQuery(db).exec("ALTER TABLE products ADD COLUMN custom_fields TEXT;"); // JSON {nombre: texto}; falla sin daño si ya existe
+    QSqlQuery(db).exec("ALTER TABLE products ADD COLUMN category TEXT NOT NULL DEFAULT '';");
+    QSqlQuery(db).exec("ALTER TABLE sales ADD COLUMN uuid TEXT;"); // identifica la venta: subirla dos veces no la duplica
+    QSqlQuery(db).exec("CREATE UNIQUE INDEX IF NOT EXISTS sales_uuid ON sales (uuid);");
+    QSqlQuery(db).exec("ALTER TABLE sales ADD COLUMN customer_name TEXT;");
+    QSqlQuery(db).exec("ALTER TABLE sales ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'efectivo';");
+    if (QSqlQuery(db).exec(ddl(db, "ALTER TABLE sales ADD COLUMN card_amount REAL NOT NULL DEFAULT 0;"))) // solo al crearla
+        QSqlQuery(db).exec("UPDATE sales SET card_amount = total WHERE payment_method = 'tarjeta';");
+    QSqlQuery(db).exec(ddl(db, "ALTER TABLE cash_cuts ADD COLUMN card_total REAL NOT NULL DEFAULT 0;"));
+
+    // Fila única de configuración de tienda
+    q.exec("INSERT INTO store_config (id, store_name) VALUES (1, 'Mi Tienda') ON CONFLICT DO NOTHING;");
+
+    if (q.lastError().isValid()) {
+        qWarning() << "Error creando esquema:" << q.lastError().text();
+    }
+}
+
+// Bases viejas guardaban solo la ruta de la imagen: copia los bytes a la columna "image".
+void DatabaseManager::migrateProductImages(QSqlDatabase db) {
+    QSqlQuery(db).exec(ddl(db, "ALTER TABLE products ADD COLUMN image BLOB;")); // falla sin daño si ya existe
+
+    QSqlQuery sel(db);
+    sel.exec("SELECT id, image_path FROM products WHERE image IS NULL AND image_path <> '';");
+    while (sel.next()) {
+        QFile f(sel.value(1).toString());
+        if (!f.open(QIODevice::ReadOnly)) continue; // archivo perdido: el producto queda sin imagen
+        QSqlQuery upd(db);
+        upd.prepare("UPDATE products SET image = :img WHERE id = :id;");
+        upd.bindValue(":img", f.readAll());
+        upd.bindValue(":id", sel.value(0));
+        upd.exec();
+    }
+}
+
+void DatabaseManager::seedDefaultAdmin() {
+    QSqlQuery check(m_db);
+    check.exec("SELECT COUNT(*) FROM users WHERE role = 'admin';");
+    if (check.next() && check.value(0).toInt() > 0) return;
+
+    // Crea un administrador por defecto: admin / admin123
+    // IMPORTANTE: cambiar la contraseña en el primer inicio de sesión.
+    QString salt = PasswordUtil::generateSalt();
+    QString hash = PasswordUtil::hashPassword("admin123", salt);
+
+    QSqlQuery ins(m_db);
+    ins.prepare(R"(
+        INSERT INTO users (username, password_hash, salt, full_name, role, active, created_at)
+        VALUES (:u, :h, :s, :f, 'admin', TRUE, :c)
+    )");
+    ins.bindValue(":u", "admin");
+    ins.bindValue(":h", hash);
+    ins.bindValue(":s", salt);
+    ins.bindValue(":f", "Administrador");
+    ins.bindValue(":c", QDateTime::currentDateTime().toString(Qt::ISODate));
+    if (!ins.exec()) {
+        qWarning() << "Error creando admin por defecto:" << ins.lastError().text();
+    } else {
+        qInfo() << "Usuario admin por defecto creado (admin / admin123). Cámbialo cuanto antes.";
+    }
+}
