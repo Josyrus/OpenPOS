@@ -1,20 +1,36 @@
 #!/usr/bin/env bash
-# Llena una base pos.db con una tienda de ejemplo: config, usuarios (uno desactivado), productos con
-# categoría, imagen y campos personalizados (uno dado de baja), clientes con descuento, y con python3 un historial de 14 días
-# de ventas, devoluciones, entradas de inventario y cortes de caja.
-# Uso: scripts/seed_demo.sh [giro] [ruta/pos.db]
-#   giro: abarrotes (por defecto) | ropa | ferreteria | variados
+# BORRA los datos de una base pos.db y la llena con una tienda de ejemplo: config, usuarios (uno desactivado), productos con
+# categoría, imagen y campos personalizados (uno desactivado y uno agotado), clientes con descuento, y con python3 un historial
+# de 14 días de ventas, devoluciones, entradas de inventario y cortes de caja.
+# Uso: scripts/seed_demo.sh [-y] [giro] [ruta/pos.db]   (en cualquier orden)
+#   -y: no pregunta antes de borrar
+#   giro: abarrotes | ropa | ferreteria | variados | farmacia | panaderia | papeleria; sin giro pregunta cuál (o abarrotes si no hay terminal)
 #   base: por defecto ~/.local/share/OpenPOS/pos.db, la que usa la app
-# Es seguro correrlo varias veces: no duplica usuarios ni productos ni pisa imágenes ya elegidas.
-# Cada giro agrega sus productos sin borrar los de otro: para cambiar de giro, usa una base nueva.
+# Solo se conservan los usuarios admin (para poder entrar). Correrlo otra vez, o con otro giro, empieza de cero.
 set -euo pipefail
-GIRO="${1:-abarrotes}"
-DB="${2:-${XDG_DATA_HOME:-$HOME/.local/share}/OpenPOS/pos.db}"
+GIROS=(abarrotes ropa ferreteria variados farmacia panaderia papeleria)
+YES=0; GIRO=""; DB="${XDG_DATA_HOME:-$HOME/.local/share}/OpenPOS/pos.db"
+for arg in "$@"; do
+    case "$arg" in
+    -y) YES=1 ;;
+    */*|*.db) DB="$arg" ;;
+    *) GIRO="${arg,,}" ;;  # "Ropa" = "ropa"
+    esac
+done
+if [ -z "$GIRO" ]; then
+    if [ -t 0 ]; then
+        PS3="¿Qué giro? "
+        select GIRO in "${GIROS[@]}"; do [ -n "$GIRO" ] && break; done
+    else
+        GIRO=abarrotes
+    fi
+fi
 command -v sqlite3 >/dev/null || { echo "Falta sqlite3"; exit 1; }
 [ -f "$DB" ] || { echo "No existe $DB (abre la app una vez para crearla)"; exit 1; }
 sqlite3 "$DB" "SELECT image FROM products LIMIT 0; SELECT 1 FROM customers LIMIT 0; SELECT card_amount FROM sales LIMIT 0; SELECT card_total FROM cash_cuts LIMIT 0" 2>/dev/null || { echo "$DB es de una versión vieja: abre la app nueva una vez para actualizarla"; exit 1; }
 
 # Productos: código | nombre | descripción | categoría | precio | unidad (pz o kg) | existencias | controlar inventario | emoji | color
+# Agotados de muestra: dos con existencias 0 y uno en negativo (se vendió hoy sin existencias, como permite la app).
 # Con unidad kg el precio y las existencias van por kg, como se ven en la app (la BD guarda gramos).
 case "$GIRO" in
 abarrotes)
@@ -25,10 +41,10 @@ abarrotes)
 7501000000011 | Coca-Cola 600 ml         | Refresco de cola    | Bebidas            | 18.00 | pz | 48 | 1 | 🥤 | #ef5350
 7501000000028 | Agua natural 1 L         | Agua purificada     | Bebidas            | 12.00 | pz | 60 | 1 | 💧 | #42a5f5
 7501000000035 | Jugo de naranja 1 L      | Jugo 100% natural   | Bebidas            | 32.00 | pz | 20 | 1 | 🍊 | #ffa726
-7501000000042 | Leche entera 1 L         | Leche pasteurizada  | Lácteos y huevo    | 27.50 | pz | 30 | 1 | 🥛 | #90caf9
-7501000000059 | Huevo blanco 12 pzas     | Docena de huevo     | Lácteos y huevo    | 42.00 | pz | 25 | 1 | 🥚 | #ffcc80
+7501000000042 | Leche entera 1 L         | Leche pasteurizada  | Lácteos y huevo    | 27.50 | pz | -2 | 1 | 🥛 | #90caf9
+7501000000059 | Huevo blanco 12 pzas     | Docena de huevo     | Lácteos y huevo    | 42.00 | pz |  0 | 1 | 🥚 | #ffcc80
 7501000000066 | Pan de caja grande       | Pan blanco 680 g    | Despensa           | 49.00 | pz | 15 | 1 | 🍞 | #d7a86e
-7501000000073 | Café soluble 200 g       | Café clásico        | Despensa           | 89.00 | pz | 12 | 1 | ☕ | #8d6e63
+7501000000073 | Café soluble 200 g       | Café clásico        | Despensa           | 89.00 | pz |  0 | 1 | ☕ | #8d6e63
 7501000000080 | Galletas de chocolate    | Paquete 6 pzas      | Botanas y dulces   | 24.00 | pz | 40 | 1 | 🍪 | #a1887f
 7501000000097 | Papas fritas 45 g        | Sal de mar          | Botanas y dulces   | 19.00 | pz | 50 | 1 | 🥔 | #ffd54f
 7501000000103 | Arroz 1 kg               | Grano largo         | Despensa           | 31.00 | pz | 30 | 1 | 🍚 | #b0bec5
@@ -59,14 +75,14 @@ ropa)
 7502000000038 | Vestido casual         | Estampado floral        | Dama               | 389 | pz | 15 | 1 | 👗 | #ec407a
 7502000000045 | Chamarra de mezclilla  | Unisex                  | Unisex             | 699 | pz | 10 | 1 | 🧥 | #5c6bc0
 7502000000052 | Calcetines 3 pares     | Algodón                 | Unisex             |  99 | pz | 60 | 1 | 🧦 | #ab47bc
-7502000000069 | Gorra ajustable        | Bordada                 | Accesorios         | 179 | pz | 20 | 1 | 🧢 | #ef5350
-7502000000076 | Tenis deportivos       | Talla 23-28             | Calzado            | 899 | pz | 18 | 1 | 👟 | #26a69a
+7502000000069 | Gorra ajustable        | Bordada                 | Accesorios         | 179 | pz | -1 | 1 | 🧢 | #ef5350
+7502000000076 | Tenis deportivos       | Talla 23-28             | Calzado            | 899 | pz |  0 | 1 | 👟 | #26a69a
 7502000000083 | Short deportivo        | Secado rápido           | Unisex             | 199 | pz | 30 | 1 | 🩳 | #66bb6a
 7502000000090 | Blusa manga corta      | Talla CH-G              | Dama               | 249 | pz | 28 | 1 | 👚 | #f48fb1
 7502000000106 | Camisa de vestir       | Manga larga             | Caballero          | 329 | pz | 22 | 1 | 👔 | #90caf9
 7502000000113 | Bufanda tejida         | Invierno                | Accesorios         | 159 | pz | 14 | 1 | 🧣 | #e57373
 7502000000120 | Sandalias              | Playa                   | Calzado            | 129 | pz | 35 | 1 | 🩴 | #ffb74d
-7502000000137 | Bolsa de mano          | Vinipiel                | Dama               | 549 | pz |  8 | 1 | 👜 | #8d6e63
+7502000000137 | Bolsa de mano          | Vinipiel                | Dama               | 549 | pz |  0 | 1 | 👜 | #8d6e63
 7502000000144 | Traje de baño          | Una pieza               | Dama               | 379 | pz | 12 | 1 | 🩱 | #4dd0e1"
     CUSTOM='
 7502000000014 | {"Talla":"M","Color":"Blanco","Material":"100% algodón"}
@@ -79,18 +95,18 @@ ferreteria)
     CONTACT="Carretera Nacional km 4 · Tel. 555 345 6789"
     TICKET="Garantía de herramientas según fabricante. Material a granel no tiene devolución."
     PRODUCTS="
-7503000000017 | Martillo de uña 16 oz       | Mango de fibra    | Herramienta manual |  189 | pz |  15 | 1 | 🔨 | #ff8a65
+7503000000017 | Martillo de uña 16 oz       | Mango de fibra    | Herramienta manual |  189 | pz |  -1 | 1 | 🔨 | #ff8a65
 7503000000024 | Desarmador plano 1/4\"      | Punta imantada    | Herramienta manual |   65 | pz |  30 | 1 | 🪛 | #ffd54f
 7503000000031 | Llave ajustable 10\"        | Cromada           | Herramienta manual |  159 | pz |  12 | 1 | 🔧 | #90a4ae
 7503000000048 | Serrucho 20\"               | Corte fino        | Herramienta manual |  239 | pz |   8 | 1 | 🪚 | #a1887f
 7503000000055 | Cinta métrica 5 m           | Con freno         | Herramienta manual |   89 | pz |  25 | 1 | 📏 | #ffca28
 7503000000062 | Escalera de tijera 5 esc.   | Aluminio          | Construcción       | 1290 | pz |   4 | 1 | 🪜 | #bcaaa4
-7503000000079 | Foco LED 9 W                | Luz blanca        | Eléctrico          |   45 | pz |  80 | 1 | 💡 | #fff176
+7503000000079 | Foco LED 9 W                | Luz blanca        | Eléctrico          |   45 | pz |   0 | 1 | 💡 | #fff176
 7503000000086 | Extensión eléctrica 3 m     | 3 contactos       | Eléctrico          |  119 | pz |  20 | 1 | 🔌 | #b0bec5
 7503000000093 | Caja de herramientas 19\"   | Plástico          | Herramienta manual |  349 | pz |   6 | 1 | 🧰 | #e53935
 7503000000109 | Cubeta 19 L                 | Plástico reforzado| Construcción       |   79 | pz |  30 | 1 | 🪣 | #4fc3f7
 7503000000116 | Block de concreto 15x20x40  | Pieza             | Construcción       |   18 | pz | 500 | 1 | 🧱 | #bf8a6b
-7503000000123 | Candado 40 mm               | Latón, 3 llaves   | Seguridad          |  129 | pz |  15 | 1 | 🔒 | #ffb300
+7503000000123 | Candado 40 mm               | Latón, 3 llaves   | Seguridad          |  129 | pz |   0 | 1 | 🔒 | #ffb300
 2001000000012 | Tornillo para madera        | A granel          | Tornillería        |  120 | kg |  10 | 1 | 🔩 | #9e9e9e
 2001000000029 | Clavo 2\"                   | A granel          | Tornillería        |   60 | kg |  25 | 1 | 📌 | #78909c
 2001000000036 | Cemento gris                | A granel          | Construcción       |    6 | kg | 200 | 1 | 🪨 | #a1a1a1"
@@ -103,31 +119,111 @@ ferreteria)
 variados)
     STORE="Bazar Todo Un Poco"
     CONTACT="Mercado Central, Pasillo 2 · Tel. 555 456 7890"
-    TICKET="¡Gracias por su visita! Revise su compra antes de salir."
+    TICKET="¡Gracias por su visita! Electrónicos con garantía de 30 días con ticket y empaque."
     PRODUCTS="
-7504000000010 | Pilas AA 4 pzas         | Alcalinas        | Juegos             |  89 | pz | 40 | 1 | 🔋 | #66bb6a
-7504000000027 | Globos 12 pzas          | Colores surtidos | Regalos            |  45 | pz | 30 | 1 | 🎈 | #ef5350
-7504000000034 | Cuaderno profesional    | 100 hojas raya   | Papelería          |  59 | pz | 50 | 1 | 📓 | #42a5f5
-7504000000041 | Clips 100 pzas          | Metálicos        | Papelería          |  25 | pz | 25 | 1 | 📎 | #b0bec5
-7504000000058 | Paraguas                | Plegable         | Regalos            | 149 | pz | 12 | 1 | 🌂 | #7e57c2
-7504000000065 | Peluche osito           | 30 cm            | Regalos            | 199 | pz |  8 | 1 | 🧸 | #a1887f
-7504000000072 | Bolsa de regalo         | Mediana          | Regalos            |  35 | pz | 45 | 1 | 🎁 | #ec407a
-7504000000089 | Taza de cerámica        | 350 ml           | Regalos            |  79 | pz | 20 | 1 | ☕ | #8d6e63
-7504000000096 | Crema corporal 400 ml   | Piel seca        | Cuidado personal   |  69 | pz | 18 | 1 | 🧴 | #80cbc4
-7504000000102 | Cepillo de dientes      | Cerdas suaves    | Cuidado personal   |  29 | pz | 40 | 1 | 🪥 | #4dd0e1
-7504000000119 | Baraja de cartas        | Española         | Juegos             |  55 | pz | 15 | 1 | 🃏 | #e57373
-7504000000126 | Acuarelas 12 colores    | Con pincel       | Papelería          |  79 | pz | 10 | 1 | 🎨 | #ffb74d
-2002000000015 | Dulces surtidos         | A granel         | Dulcería           | 120 | kg |  8 | 1 | 🍬 | #f06292
-2002000000022 | Cacahuates japoneses    | A granel         | Dulcería           | 140 | kg |  6 | 1 | 🥜 | #ffb74d
-2002000000039 | Croquetas para perro    | A granel         | Mascotas           |  48 | kg | 30 | 1 | 🦴 | #a1887f"
+7504000000010 | Bocina Bluetooth          | Portátil, 10 W       | Electrónica        |  499 | pz |  8 | 1 | 🔊 | #5c6bc0
+7504000000027 | Audífonos inalámbricos    | Con micrófono        | Electrónica        |  349 | pz |  0 | 1 | 🎧 | #26a69a
+7504000000034 | Ventilador de mesa        | 3 velocidades        | Electrodomésticos  |  589 | pz |  6 | 1 | 🌀 | #4fc3f7
+7504000000041 | Radio AM/FM               | De pilas             | Electrónica        |  259 | pz | 10 | 1 | 📻 | #8d6e63
+7504000000058 | Pilas AA 4 pzas           | Alcalinas            | Electrónica        |   89 | pz | 40 | 1 | 🔋 | #66bb6a
+7504000000065 | Peluche osito             | 30 cm                | Juguetes           |  199 | pz |  0 | 1 | 🧸 | #a1887f
+7504000000072 | Carrito a control remoto  | Escala 1:24          | Juguetes           |  399 | pz |  5 | 1 | 🚗 | #ef5350
+7504000000089 | Pelota de fútbol          | Número 5             | Juguetes           |  179 | pz | -1 | 1 | ⚽ | #b0bec5
+7504000000096 | Yoyo                      | Colores surtidos     | Juguetes           |   35 | pz | 30 | 1 | 🪀 | #ffca28
+7504000000102 | Papalote                  | Con cordel           | Juguetes           |   69 | pz | 12 | 1 | 🪁 | #ec407a
+7504000000119 | Escoba de plástico        | Cerdas abiertas      | Limpieza           |   75 | pz | 20 | 1 | 🧹 | #ffb74d
+7504000000126 | Cubeta 12 L               | Con asa              | Limpieza           |   59 | pz | 15 | 1 | 🪣 | #42a5f5
+7504000000133 | Esponjas 3 pzas           | Doble uso            | Limpieza           |   29 | pz | 45 | 1 | 🧽 | #fff176
+2002000000015 | Dulces surtidos           | A granel             | Dulcería           |  120 | kg |  8 | 1 | 🍬 | #f06292
+2002000000022 | Cacahuates japoneses      | A granel             | Dulcería           |  140 | kg |  6 | 1 | 🥜 | #ffb74d"
     CUSTOM='
-7504000000010 | {"Marca":"PowerMax","Caducidad":"2030"}
-7504000000065 | {"Proveedor":"Juguetes Felices","Edad":"3+ años"}'
-    INACTIVE=7504000000119
+7504000000010 | {"Marca":"SonoMax","Garantía":"30 días","Conexión":"Bluetooth 5.0"}
+7504000000034 | {"Marca":"AireFresco","Garantía":"6 meses","Voltaje":"127 V"}
+7504000000072 | {"Edad":"6+ años","Pilas":"4 AA (no incluidas)"}'
+    INACTIVE=7504000000102
+    ;;
+farmacia)
+    STORE="Farmacia San Rafael"
+    CONTACT="Av. Hidalgo 310, Col. Del Carmen · Tel. 555 567 8901"
+    TICKET="Medicamentos sin cambio ni devolución. Consulte a su médico."
+    PRODUCTS="
+7505000000013 | Paracetamol 500 mg        | Caja 20 tabletas     | Medicamentos       |   45 | pz | 60 | 1 | 💊 | #ef5350
+7505000000020 | Ibuprofeno 400 mg         | Caja 10 tabletas     | Medicamentos       |   59 | pz | 40 | 1 | 💊 | #ffa726
+7505000000037 | Amoxicilina 500 mg        | Caja 12 cápsulas     | Antibióticos       |  135 | pz | 15 | 1 | 💊 | #7e57c2
+7505000000044 | Loratadina 10 mg          | Caja 10 tabletas     | Medicamentos       |   68 | pz |  0 | 1 | 💊 | #66bb6a
+7505000000051 | Jarabe para la tos        | 120 ml               | Medicamentos       |   98 | pz | -1 | 1 | 🧪 | #8d6e63
+7505000000068 | Suero oral                | 625 ml, sabor coco   | Medicamentos       |   32 | pz | 36 | 1 | 🥤 | #4dd0e1
+7505000000075 | Vitamina C 1 g            | 10 tabletas efervescentes | Vitaminas     |   79 | pz | 25 | 1 | 🍊 | #ffb74d
+7505000000082 | Curitas 20 pzas           | Tela flexible        | Curación           |   38 | pz | 50 | 1 | 🩹 | #f48fb1
+7505000000099 | Alcohol 250 ml            | Etílico 70%          | Curación           |   29 | pz | 30 | 1 | 🧴 | #90caf9
+7505000000105 | Termómetro digital        | Punta flexible       | Equipo médico      |  149 | pz |  8 | 1 | 🌡️ | #b0bec5
+7505000000112 | Cubrebocas 10 pzas        | Tricapa              | Curación           |   35 | pz | 80 | 1 | 😷 | #80cbc4
+7505000000129 | Jeringa 5 ml              | Desechable           | Equipo médico      |    8 | pz |  0 | 1 | 💉 | #cfd8dc
+7505000000136 | Pañales etapa 3 40 pzas   | Para bebé            | Bebés              |  289 | pz | 12 | 1 | 👶 | #fff176
+7505000000143 | Biberón 250 ml            | Libre de BPA         | Bebés              |  119 | pz | 10 | 1 | 🍼 | #ce93d8
+7505000000150 | Pasta dental 100 ml       | Con flúor            | Cuidado personal   |   42 | pz | 35 | 1 | 🪥 | #4fc3f7"
+    CUSTOM='
+7505000000013 | {"Sustancia activa":"Paracetamol","Laboratorio":"Genéricos del Centro","Receta":"No"}
+7505000000037 | {"Sustancia activa":"Amoxicilina","Laboratorio":"Farma Norte","Receta":"Sí, retener"}
+7505000000051 | {"Sustancia activa":"Dextrometorfano","Caducidad":"2027-08"}'
+    INACTIVE=7505000000068
+    ;;
+panaderia)
+    STORE="Panadería La Espiga"
+    CONTACT="Calle Allende 77, Col. San Miguel · Tel. 555 678 9012"
+    TICKET="Pan hecho cada mañana. Pasteles por encargo con 2 días de anticipación."
+    PRODUCTS="
+7506000000016 | Bolillo                   | Recién horneado      | Pan salado         |    3 | pz | 120 | 1 | 🥖 | #d7a86e
+7506000000023 | Concha de vainilla        | Pieza                | Pan dulce          |   12 | pz |  40 | 1 | 🍞 | #ffe0b2
+7506000000030 | Cuernito                  | Mantequilla          | Pan dulce          |   14 | pz |  30 | 1 | 🥐 | #ffcc80
+7506000000047 | Dona glaseada             | Chocolate o azúcar   | Pan dulce          |   15 | pz |   0 | 1 | 🍩 | #f48fb1
+7506000000054 | Panqué de nuez            | 500 g                | Repostería         |   85 | pz |  10 | 1 | 🍰 | #a1887f
+7506000000061 | Pastel tres leches        | Mediano, 10 rebanadas| Pasteles           |  380 | pz |   3 | 1 | 🎂 | #fff59d
+7506000000078 | Cupcake                   | Betún de fresa       | Repostería         |   25 | pz |  -2 | 1 | 🧁 | #f8bbd0
+7506000000085 | Pay de queso              | Individual           | Repostería         |   45 | pz |  12 | 1 | 🥧 | #ffe082
+7506000000092 | Pan de caja integral      | 680 g                | Pan salado         |   55 | pz |  15 | 1 | 🍞 | #bcaaa4
+7506000000108 | Pretzel                   | Con sal              | Pan salado         |   18 | pz |  20 | 1 | 🥨 | #8d6e63
+7506000000115 | Café americano            | Vaso 12 oz           | Bebidas            |   30 | pz |   0 | 0 | ☕ | #6d4c41
+7506000000122 | Leche con chocolate       | 250 ml               | Bebidas            |   22 | pz |  24 | 1 | 🥛 | #90caf9
+2003000000018 | Galletas de mantequilla   | A granel             | Galletas           |  160 | kg |   5 | 1 | 🍪 | #ffb74d
+2003000000025 | Polvorones                | A granel             | Galletas           |  150 | kg |   0 | 1 | 🍪 | #f06292"
+    CUSTOM='
+7506000000061 | {"Sabor":"Tres leches","Porciones":"10","Refrigerar":"Sí"}
+7506000000054 | {"Contiene":"Nuez, huevo, gluten","Caducidad":"5 días"}'
+    INACTIVE=7506000000108
+    ;;
+papeleria)
+    STORE="Papelería El Lápiz"
+    CONTACT="Av. Universidad 512, frente a la secundaria · Tel. 555 789 0123"
+    TICKET="Útiles con cambio en 7 días con ticket. Copias e impresiones sin devolución."
+    PRODUCTS="
+7507000000019 | Cuaderno profesional      | 100 hojas raya       | Cuadernos          |   59 | pz |  50 | 1 | 📓 | #42a5f5
+7507000000026 | Libreta francesa          | 100 hojas cuadro     | Cuadernos          |   42 | pz |  35 | 1 | 📒 | #ffca28
+7507000000033 | Lápiz del 2               | Con goma             | Escritura          |    7 | pz | 200 | 1 | ✏️ | #ffd54f
+7507000000040 | Pluma azul                | Punto mediano        | Escritura          |    9 | pz |  -3 | 1 | 🖊️ | #1e88e5
+7507000000057 | Crayones 12 colores       | Jumbo                | Arte               |   45 | pz |  20 | 1 | 🖍️ | #ef5350
+7507000000064 | Acuarelas 12 colores      | Con pincel           | Arte               |   79 | pz |   0 | 1 | 🎨 | #ffb74d
+7507000000071 | Regla 30 cm               | Plástico             | Geometría          |   15 | pz |  40 | 1 | 📏 | #b0bec5
+7507000000088 | Juego de geometría        | 4 piezas             | Geometría          |   49 | pz |  18 | 1 | 📐 | #80cbc4
+7507000000095 | Tijeras escolares         | Punta roma           | Escolar            |   28 | pz |  25 | 1 | ✂️ | #e57373
+7507000000101 | Clips 100 pzas            | Metálicos            | Oficina            |   25 | pz |  30 | 1 | 📎 | #90a4ae
+7507000000118 | Carpeta tamaño carta      | Con broche           | Oficina            |   22 | pz |  60 | 1 | 📁 | #fff176
+7507000000125 | Calculadora básica        | 8 dígitos            | Oficina            |  129 | pz |   0 | 1 | 🧮 | #8d6e63
+7507000000132 | Copia blanco y negro      | Tamaño carta         | Servicios          |    2 | pz |   0 | 0 | 📄 | #eceff1
+7507000000149 | Impresión a color         | Tamaño carta         | Servicios          |    8 | pz |   0 | 0 | 🖨️ | #ce93d8"
+    CUSTOM='
+7507000000019 | {"Marca":"Escribe","Hojas":"100","Tipo":"Raya"}
+7507000000125 | {"Marca":"CalcuMax","Garantía":"6 meses"}'
+    INACTIVE=7507000000088
     ;;
 *)
-    echo "Giro desconocido: $GIRO (usa abarrotes, ropa, ferreteria o variados)"; exit 1 ;;
+    echo "Giro desconocido: $GIRO (usa abarrotes, ropa, ferreteria, variados, farmacia, panaderia o papeleria)"; exit 1 ;;
 esac
+
+if [ "$YES" = 0 ]; then
+    read -r -p "Se borrarán ventas, productos, clientes, cortes y usuarios (menos admin) de $DB. ¿Continuar? [s/N] " ok
+    [[ "$ok" =~ ^[sS]$ ]] || { echo "Cancelado."; exit 1; }
+fi
 
 PRODUCTS=$(printf '%s\n' "$PRODUCTS" | sed '/^$/d')
 sqlq() { printf "'%s'" "${1//\'/\'\'}"; }  # texto -> literal SQL
@@ -151,6 +247,12 @@ VALUES=$(printf '%s\n' "$PRODUCTS" | awk -F'|' -v q="'" '
 
 sqlite3 "$DB" <<SQL
 BEGIN;
+-- Empieza de cero: hijos antes que padres. Los admin se quedan para poder entrar.
+DELETE FROM sale_items; DELETE FROM returns; DELETE FROM stock_entries; DELETE FROM cash_cuts;
+DELETE FROM sales; DELETE FROM customers; DELETE FROM products;
+DELETE FROM users WHERE role <> 'admin';
+DELETE FROM sqlite_sequence WHERE name IN ('sale_items','returns','stock_entries','cash_cuts','sales','customers','products');
+
 UPDATE store_config SET
     store_name = $(sqlq "$STORE"),
     contact_info = $(sqlq "$CONTACT"),
@@ -170,7 +272,7 @@ $(printf '%s\n' "$CUSTOM" | sed '/^$/d' | while IFS='|' read -r code json; do
 done)
 UPDATE products SET active = 0 WHERE barcode = '$INACTIVE';
 
--- Clientes (solo si no hay ninguno): con y sin correo/RFC, y distintos descuentos.
+-- Clientes: con y sin correo/RFC, y distintos descuentos.
 INSERT INTO customers (name, phone, email, rfc, discount)
 SELECT * FROM (VALUES
     ('Lucía Hernández',      '555 987 6543', 'lucia.hdz@correo.com', 'HELL850312AB1', 10),
@@ -218,8 +320,6 @@ if command -v python3 >/dev/null; then
 import random, sqlite3, sys
 from datetime import datetime, timedelta
 db = sqlite3.connect(sys.argv[1])
-if db.execute("SELECT 1 FROM sales WHERE uuid LIKE 'demo-%' LIMIT 1").fetchone():
-    print("El historial de ejemplo ya estaba."); sys.exit()
 rnd = random.Random(7)  # siempre el mismo historial
 users = {u: (i, n) for i, u, n in db.execute(
     "SELECT id, username, full_name FROM users WHERE username IN ('gerente','carlos','ana','pedro')")}
@@ -280,8 +380,21 @@ for pid, title, price, by_weight in rnd.sample(products, 8):  # solo el registro
     db.execute("INSERT INTO stock_entries (product_id,product_title,quantity,user_id,user_name,timestamp) VALUES (?,?,?,?,?,?)",
                (pid, title, rnd.randrange(2000, 10001, 500) if by_weight else rnd.randint(6, 48), uid, name,
                 ts(today - timedelta(days=rnd.randint(1, 12), hours=-8.5))))
+# Los que quedaron en negativo: una venta de hoy se llevó las piezas que ya no había.
+uid, name = users["carlos"]
+short = db.execute("SELECT id, title, price, -stock FROM products WHERE active AND track_stock AND stock < 0").fetchall()
+for k, (pid, title, price, qty) in enumerate(short):
+    when = max(today + timedelta(hours=9), datetime.now() - timedelta(minutes=40 - 10 * k))
+    n += 1
+    cur = db.execute("INSERT INTO sales (timestamp,user_id,seller_name,store_description,total_discount,total,uuid,"
+                     "customer_name,payment_method,card_amount) VALUES (?,?,?,?,0,?,?,NULL,'efectivo',0)",
+                     (ts(when), uid, name, sys.argv[2], round(qty * price, 2), f"demo-{n}"))
+    db.execute("INSERT INTO sale_items (sale_id,product_id,title,quantity,unit_price,discount) VALUES (?,?,?,?,?,0)",
+               (cur.lastrowid, pid, title, qty, price))
 db.commit()
+out = db.execute("SELECT group_concat(title, ', ') FROM products WHERE active AND track_stock AND stock <= 0").fetchone()[0]
 print(f"  historial: {n} ventas, 10 devoluciones, 8 entradas de inventario, cortes de caja de 13 días")
+print(f"  agotados: {out}")
 PY
 else
     echo "Sin historial de ventas: hace falta python3."

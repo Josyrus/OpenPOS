@@ -4,6 +4,8 @@
 #include "../database/include/ProductRepository.h"
 #include "../database/include/SaleRepository.h"
 #include "../database/include/UserRepository.h"
+#include "../database/include/RestaurantRepository.h"
+#include "../database/include/StoreConfigRepository.h"
 #include <QRandomGenerator>
 #include <QHash>
 #include <QJsonDocument>
@@ -60,6 +62,7 @@ static ScannerServer::Reply login(const QByteArray &body) {
         return text(401, "Usuario o contraseña incorrectos, o usuario deshabilitado");
     }
     failedLogins = 0;
+    if (!user->canLogIn()) return text(403, "El rol Cocinero todavía no tiene pantalla en la app");
     quint32 bytes[4];
     QRandomGenerator::system()->fillRange(bytes); // impredecible: el token es la llave de la sesión
     const QString token = QByteArray(reinterpret_cast<const char *>(bytes), sizeof bytes).toHex();
@@ -68,12 +71,117 @@ static ScannerServer::Reply login(const QByteArray &body) {
     return {200, QJsonDocument(o).toJson(QJsonDocument::Compact), "application/json"};
 }
 
+static std::function<bool(const DiningTable &, const QVector<TableItem> &)> kitchenPrinter;
+void setKitchenPrinter(std::function<bool(const DiningTable &, const QVector<TableItem> &)> print) { kitchenPrinter = std::move(print); }
+
+// Quien inició sesión en el teléfono (no quien está en la computadora).
+static std::optional<User> phoneUser(const QUrlQuery &query) {
+    const int id = sessions().value(query.queryItemValue("t"), -1);
+    for (const User &u : UserRepository::all())
+        if (u.id == id && u.active) return u;
+    return std::nullopt;
+}
+
+static bool isWaiterPath(const QString &path) {
+    return path == "/session" || path == "/search" || path == "/menu" || path.startsWith("/mesa");
+}
+
 std::optional<ScannerServer::Reply> guard(const QString &path, const QUrlQuery &query) {
     if (path == "/login" || path == "/logout") return std::nullopt;
     const int userId = sessions().value(query.queryItemValue("t"), -1);
     if (userId < 0) return text(401, "Inicia sesión en la app con tu usuario del POS");
+    if (isWaiterPath(path) && StoreConfigRepository::load().restaurant) return std::nullopt;
     if (userId != SessionManager::instance().currentUser().id) return text(409, "No has iniciado sesión en tu lugar de trabajo");
     return std::nullopt;
+}
+
+static QJsonObject tableJson(const DiningTable &t, const User &me) {
+    return {{"id", t.id}, {"name", t.name}, {"seats", t.seats}, {"status", t.status}, {"waiter", t.waiterName},
+            {"guests", t.guests}, {"total", t.total}, {"mine", t.sessionId >= 0 && t.waiterId == me.id},
+            {"joinedTo", t.joinedToId}, {"joinedToName", t.joinedToName}, {"requests", t.pendingRequests}};
+}
+
+static ScannerServer::Reply json(const QJsonDocument &doc) { return {200, doc.toJson(QJsonDocument::Compact), "application/json"}; }
+
+static ScannerServer::Reply tables(const QString &method, const QString &path, const QUrlQuery &query, const QByteArray &body, const User &me) {
+    if (!StoreConfigRepository::load().restaurant) return text(404, "La tienda no está en modo restaurante");
+    if (path == "/mesas") {
+        QJsonArray list;
+        for (const DiningTable &t : RestaurantRepository::tables()) list.append(tableJson(t, me));
+        return json(QJsonDocument(list));
+    }
+    if (path == "/menu") { // la carta del mesero: lo que se puede pedir en mesa
+        QJsonArray list;
+        for (const Product &p : ProductRepository::all())
+            if (!p.soldByWeight)
+                list.append(QJsonObject{{"code", p.barcode}, {"title", p.title}, {"price", p.price},
+                                        {"category", p.category}, {"thumb", thumbnail(p.image, 96)}});
+        return json(QJsonDocument(list));
+    }
+    // Una mesa juntada a otra se atiende con la cuenta de esa otra.
+    auto table = RestaurantRepository::billTable(query.queryItemValue("id").toInt());
+    if (!table) return text(404, "No existe esa mesa");
+    if (path == "/mesa") {
+        QJsonObject o = tableJson(*table, me);
+        QJsonArray items;
+        for (const TableItem &it : RestaurantRepository::items(table->sessionId))
+            items.append(QJsonObject{{"title", it.title}, {"qty", it.quantity}, {"price", it.unitPrice}, {"note", it.note}});
+        o["items"] = items;
+        QJsonArray requests; // lo que pidió el cliente desde el menú web
+        for (const TableRequest &r : RestaurantRepository::requests(table->sessionId)) {
+            QJsonArray lines;
+            for (const TableItem &it : r.lines)
+                lines.append(QJsonObject{{"title", it.title}, {"qty", it.quantity}, {"price", it.unitPrice}, {"note", it.note}});
+            requests.append(QJsonObject{{"id", r.id}, {"kind", r.kind}, {"note", r.note}, {"lines", lines}});
+        }
+        o["requests"] = requests;
+        return json(QJsonDocument(o));
+    }
+    if (method != "POST") return text(405, "Usa POST para cambiar datos");
+
+    if (path == "/mesa/abrir") {
+        bool ok;
+        const int guests = query.queryItemValue("guests").toInt(&ok);
+        if (!ok || guests < 1 || guests > table->seats) return text(400, QString("Comensales: de 1 a %1").arg(table->seats));
+        if (table->sessionId >= 0) return text(409, QString("%1 ya está ocupada (la atiende %2)").arg(table->name, table->waiterName));
+        if (RestaurantRepository::open(table->id, me, guests) < 0) return text(409, "No se pudo abrir la mesa; vuelve a intentar");
+        const QString name = table->name;
+        table = RestaurantRepository::table(table->id);
+        const bool printed = kitchenPrinter && table && kitchenPrinter(*table, {});
+        return text(200, QString("%1 queda a tu cargo").arg(name) + (printed ? "" : ". No se imprimió el aviso a cocina"));
+    }
+    if (table->sessionId < 0) return text(409, QString("%1 está libre: ábrela primero con sus comensales").arg(table->name));
+    if (table->waiterId != me.id && !me.canManageProducts())
+        return text(403, QString("%1 la atiende %2").arg(table->name, table->waiterName));
+
+    if (path == "/mesa/pedido") {
+        QVector<TableItem> items;
+        const QString error = RestaurantRepository::parseOrder(QJsonDocument::fromJson(body).array(), &items);
+        if (!error.isEmpty()) return text(400, error);
+        if (!RestaurantRepository::addItems(table->sessionId, items)) return text(500, "No se pudo guardar el pedido");
+        const bool printed = kitchenPrinter && kitchenPrinter(*table, items);
+        return text(200, printed ? QString("Pedido de %1 enviado a cocina").arg(table->name)
+                                 : QString("Pedido de %1 guardado, pero NO se imprimió: avisa a cocina").arg(table->name));
+    }
+    if (path == "/mesa/atender") { // ok=1: la preorden se confirmó con el cliente y va a cocina; ok=0: se descarta
+        const auto request = RestaurantRepository::request(table->sessionId, query.queryItemValue("req").toInt());
+        if (!request) return text(404, "Ya la había atendido alguien");
+        const bool confirm = request->kind == "preorden" && query.queryItemValue("ok") == "1";
+        if (confirm) {
+            if (request->lines.isEmpty()) return text(409, "Los productos de esa preorden ya no están disponibles: descártala");
+            if (!RestaurantRepository::addItems(table->sessionId, request->lines)) return text(500, "No se pudo guardar el pedido");
+        }
+        RestaurantRepository::resolveRequest(table->sessionId, request->id, me.id);
+        if (!confirm) return text(200, "Atendido");
+        const bool printed = kitchenPrinter && kitchenPrinter(*table, request->lines);
+        return text(200, printed ? QString("Preorden de %1 enviada a cocina").arg(table->name)
+                                 : QString("Preorden de %1 guardada, pero NO se imprimió: avisa a cocina").arg(table->name));
+    }
+    if (path == "/mesa/cuenta") {
+        if (!RestaurantRepository::requestBill(table->sessionId)) return text(409, "La cuenta ya se había pedido");
+        return text(200, QString("%1 pidió la cuenta").arg(table->name));
+    }
+    return text(404, "Ruta desconocida");
 }
 
 ScannerServer::Reply handle(const QString &method, const QString &path, const QUrlQuery &query, const QByteArray &body) {
@@ -83,10 +191,15 @@ ScannerServer::Reply handle(const QString &method, const QString &path, const QU
         sessions().remove(query.queryItemValue("t"));
         return text(200, "Sesión cerrada");
     }
-    // La app muestra solo los modos que esta persona puede usar.
-    if (path == "/session")
-        return {200, QJsonDocument(QJsonObject{{"user", user.fullName}, {"canManageProducts", user.canManageProducts()}})
-                         .toJson(QJsonDocument::Compact), "application/json"};
+    if (path == "/session" || path == "/menu" || path.startsWith("/mesa")) {
+        const auto me = phoneUser(query);
+        if (!me) return text(401, "Inicia sesión en la app con tu usuario del POS");
+        // La app muestra solo los modos que esta persona puede usar.
+        if (path == "/session")
+            return json(QJsonDocument(QJsonObject{{"user", me->fullName}, {"canManageProducts", me->canManageProducts()},
+                                                  {"restaurant", StoreConfigRepository::load().restaurant}}));
+        return tables(method, path, query, body, *me);
+    }
     // Sugerencias mientras se escribe en la app: nombre o código, solo productos activos.
     if (path == "/search") {
         const QString term = query.queryItemValue("q", QUrl::FullyDecoded).trimmed().left(60);
@@ -130,6 +243,7 @@ ScannerServer::Reply handle(const QString &method, const QString &path, const QU
         return text(200, QString("+%1 %2 a %3, registrado a nombre de %4").arg(qty).arg(unit, product->title, user.fullName));
     }
     if (path == "/return") {
+        if (StoreConfigRepository::load().restaurant) return text(403, "En un restaurante no hay devoluciones");
         if (!parseQuantity(query, &qty)) return text(400, "Cantidad no válida");
         ReturnRecord ret;
         ret.saleId = query.queryItemValue("sale").toInt();

@@ -4,6 +4,8 @@
 #include <functional>
 #include <optional>
 
+class QTcpSocket;
+
 // Recibe códigos de barras y acciones desde la app del teléfono en la misma red, por HTTPS con certificado propio
 // (ver TlsIdentity): todo viaja cifrado, contraseñas incluidas, y el teléfono solo habla con este POS.
 // Pide una clave (pairingKey(), guardada entre arranques) para que nadie más en el wifi agregue productos.
@@ -21,6 +23,7 @@ public:
         int status;
         QByteArray body;
         QByteArray contentType = "text/plain; charset=utf-8";
+        QByteArray headers; // más cabeceras, "Nombre: valor\r\n" cada una
     };
     // method "GET"/"POST", path sin query, query ya con la clave verificada.
     using Handler = std::function<Reply(const QString &method, const QString &path, const QUrlQuery &query, const QByteArray &body)>;
@@ -44,6 +47,10 @@ public:
     static QUrlQuery queryFromRequest(const QString &requestLine);
     // Respuesta a una petición HTTP completa (línea + cabeceras + cuerpo); la usa el servidor y las pruebas.
     Reply respond(const QString &requestLine, const QByteArray &body);
+    // Lee una petición HTTP de sock y contesta con respond(línea, cuerpo); también lo usa el menú web (MenuServer).
+    // extraHeaders: líneas "Nombre: valor\r\n" que van en toda respuesta.
+    static void serve(QTcpSocket *sock, QObject *context, std::function<Reply(const QString &, const QByteArray &)> respond,
+                      qsizetype maxBody, const QByteArray &extraHeaders = {});
 
 signals:
     void barcodeReceived(const QString &code);

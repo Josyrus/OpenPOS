@@ -1,4 +1,5 @@
 #pragma once
+#include <QSet>
 #include "../models/Product.h"
 #include "../models/User.h"
 #include <QVector>
@@ -21,8 +22,13 @@ public:
     static QVector<StockEntry> stockEntries(); // más recientes primero
     // Bytes para Product::image: reducida a 400 px para que la BD no crezca de más.
     static QByteArray encodeImage(QImage img);
+    // Modelo 3D (glTF binario, .glb) para el menú web; vacío = sin modelo. setModel con vacío lo quita.
+    static QByteArray model(int productId);
+    static bool setModel(int productId, const QByteArray &glb);
+    static QSet<int> withModel(); // ids de productos que tienen modelo
     static QStringList categories(); // las que usa algún producto
     static bool renameCategory(const QString &from, const QString &to); // to vacío = quitarla de sus productos
+    static bool removeCustomField(const QString &name); // lo borra, con su valor, de todos los productos
 
     // Genera un código de barras único tipo "PROD" + 8 dígitos si el producto no trae uno
     static QString generateUniqueBarcode();

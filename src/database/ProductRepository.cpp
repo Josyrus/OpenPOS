@@ -156,6 +156,23 @@ bool ProductRepository::renameCategory(const QString &from, const QString &to) {
     return q.exec();
 }
 
+bool ProductRepository::removeCustomField(const QString &name) {
+    auto &mgr = DatabaseManager::instance();
+    if (!mgr.begin()) return false;
+    for (Product p : all(false)) { // también los desactivados
+        if (!p.custom.remove(name)) continue;
+        QSqlQuery q(mgr.db());
+        q.prepare("UPDATE products SET custom_fields = :cf WHERE id = :id"); // solo ese campo: no pisa existencias ni imagen
+        q.bindValue(":cf", QString(QJsonDocument(QJsonObject::fromVariantMap(p.custom)).toJson(QJsonDocument::Compact)));
+        q.bindValue(":id", p.id);
+        if (!q.exec()) {
+            mgr.rollback();
+            return false;
+        }
+    }
+    return mgr.commit();
+}
+
 bool ProductRepository::addStock(const Product &product, double quantity, const User &user) {
     auto &mgr = DatabaseManager::instance();
     mgr.begin();
@@ -200,4 +217,31 @@ QByteArray ProductRepository::encodeImage(QImage img) {
     buf.open(QIODevice::WriteOnly);
     img.save(&buf, img.hasAlphaChannel() ? "PNG" : "JPG", 85);
     return bytes;
+}
+
+QByteArray ProductRepository::model(int productId) {
+    QSqlQuery q(DatabaseManager::instance().db());
+    q.prepare("SELECT glb FROM product_models WHERE product_id = :id");
+    q.bindValue(":id", productId);
+    return q.exec() && q.next() ? q.value(0).toByteArray() : QByteArray();
+}
+
+bool ProductRepository::setModel(int productId, const QByteArray &glb) {
+    QSqlQuery del(DatabaseManager::instance().db());
+    del.prepare("DELETE FROM product_models WHERE product_id = :id");
+    del.bindValue(":id", productId);
+    if (!del.exec()) return false;
+    if (glb.isEmpty()) return true;
+    QSqlQuery q(DatabaseManager::instance().db());
+    q.prepare("INSERT INTO product_models (product_id, glb) VALUES (:id, :glb)");
+    q.bindValue(":id", productId);
+    q.bindValue(":glb", glb);
+    return q.exec();
+}
+
+QSet<int> ProductRepository::withModel() {
+    QSet<int> ids;
+    QSqlQuery q("SELECT product_id FROM product_models", DatabaseManager::instance().db());
+    while (q.next()) ids.insert(q.value(0).toInt());
+    return ids;
 }

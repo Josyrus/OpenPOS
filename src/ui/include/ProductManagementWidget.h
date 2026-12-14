@@ -28,8 +28,11 @@ private slots:
     void onNewCategory();
     void onManageCategories();
     void onAddCustomField();
+    void onRemoveCustomField();
     void onImport();
     void onExport();
+    void onToggleActive();
+    void onModel3d();
 
 private:
     void loadIntoForm(const Product &p);
@@ -57,4 +60,6 @@ private:
     QLabel *m_modeLabel;
     QPushButton *m_newBtn;
     QPushButton *m_saveBtn;
+    QPushButton *m_activeBtn;
+    bool m_editingActive = true;
 };

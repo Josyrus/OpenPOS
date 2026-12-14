@@ -1,4 +1,8 @@
 #include "include/UserManagementWidget.h"
+#include "../database/include/ProductRepository.h"
+#include <QFileDialog>
+#include <QImage>
+#include "../database/include/StoreConfigRepository.h"
 #include "../database/include/UserRepository.h"
 #include "../services/include/SessionManager.h"
 #include <QVBoxLayout>
@@ -28,7 +32,14 @@ UserManagementWidget::UserManagementWidget(QWidget *parent) : QWidget(parent) {
     m_roleCombo = new QComboBox();
 
     const User &current = SessionManager::instance().currentUser();
-    m_roleCombo->addItem("Vendedor", "vendedor"); // el gerente solo crea vendedores
+    // Solo los roles del tipo de negocio; el gerente solo crea personal de piso.
+    if (StoreConfigRepository::load().restaurant) {
+        m_roleCombo->addItem("Mesero", "mesero");
+        m_roleCombo->addItem("Recepcionista (asigna mesas y cobra)", "recepcionista");
+        m_roleCombo->addItem("Cocinero (todavía sin pantalla)", "cocinero");
+    } else {
+        m_roleCombo->addItem("Vendedor", "vendedor");
+    }
     if (current.isAdmin()) {
         m_roleCombo->addItem("Gerente", "gerente");
         m_roleCombo->addItem("Administrador", "admin");
@@ -58,6 +69,11 @@ UserManagementWidget::UserManagementWidget(QWidget *parent) : QWidget(parent) {
     auto *resetBtn = new QPushButton(QIcon(":/icons/key.svg"), "Restablecer contraseña");
     actionsRow->addWidget(toggleBtn);
     actionsRow->addWidget(resetBtn);
+    if (StoreConfigRepository::load().restaurant) { // el cliente ve la foto de su mesero en el menú web
+        auto *photoBtn = new QPushButton(QIcon(":/icons/photo.svg"), "Foto…");
+        actionsRow->addWidget(photoBtn);
+        connect(photoBtn, &QPushButton::clicked, this, &UserManagementWidget::onPhoto);
+    }
     if (current.isAdmin()) {
         auto *deleteBtn = new QPushButton(QIcon(":/icons/trash.svg"), "Eliminar usuario");
         actionsRow->addWidget(deleteBtn);
@@ -87,7 +103,9 @@ void UserManagementWidget::onCreate() {
 
     const User &current = SessionManager::instance().currentUser();
     Role newRole = roleFromString(roleStr);
-    if (newRole != Role::Vendedor && !current.isAdmin()) {
+    User candidate;
+    candidate.role = newRole;
+    if (!candidate.isStaff() && !current.isAdmin()) {
         QMessageBox::warning(this, "Sin permiso", "Solo un administrador puede crear gerentes u otros administradores.");
         return;
     }
@@ -158,6 +176,23 @@ void UserManagementWidget::onResetPassword() {
     } else if (ok) {
         QMessageBox::warning(this, "Contraseña débil", "Usa al menos 4 caracteres.");
     }
+}
+
+void UserManagementWidget::onPhoto() {
+    const int row = m_table->currentRow();
+    if (row < 0) return;
+    const auto user = UserRepository::findByUsername(m_table->item(row, 0)->text());
+    if (!user) return;
+    const User &current = SessionManager::instance().currentUser();
+    if (user->id != current.id && !current.canManageUser(*user))
+        return void(QMessageBox::warning(this, "Sin permiso", "No puedes cambiar la foto de este usuario."));
+    const QString path = QFileDialog::getOpenFileName(this, "Foto de " + user->fullName, QString(), "Imágenes (*.png *.jpg *.jpeg)");
+    if (path.isEmpty()) return;
+    QImage img(path);
+    if (img.isNull()) return void(QMessageBox::warning(this, "Foto", "No es una imagen válida."));
+    if (!UserRepository::setPhoto(user->id, ProductRepository::encodeImage(img)))
+        return void(QMessageBox::critical(this, "Foto", "No se pudo guardar la foto."));
+    QMessageBox::information(this, "Foto", "Foto guardada. La verán los clientes de las mesas que atienda.");
 }
 
 void UserManagementWidget::onDelete() {

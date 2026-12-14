@@ -1,4 +1,6 @@
+#include "include/Theme.h"
 #include "include/SalesWidget.h"
+#include "../database/include/RestaurantRepository.h"
 #include "../database/include/ProductRepository.h"
 #include "../database/include/SaleRepository.h"
 #include "../database/include/CustomerRepository.h"
@@ -28,6 +30,47 @@
 #include <QJsonObject>
 #include <QJsonDocument>
 #include <QJsonArray>
+#include <QComboBox>
+#include <QButtonGroup>
+#include <QStyledItemDelegate>
+#include <QToolButton>
+#include <QPainterPath>
+
+namespace {
+constexpr int CardW = 168, ImageH = 112; // tarjeta de producto: foto arriba, nombre y precio abajo
+
+// Dibuja cada producto como tarjeta (foto a todo lo ancho, nombre en negritas y precio en verde), como en la referencia.
+class ProductCardDelegate : public QStyledItemDelegate {
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+    QSize sizeHint(const QStyleOptionViewItem &, const QModelIndex &) const override { return {CardW, ImageH + 72}; }
+    void paint(QPainter *p, const QStyleOptionViewItem &opt, const QModelIndex &index) const override {
+        p->save();
+        p->setRenderHint(QPainter::Antialiasing);
+        const QRectF card = QRectF(opt.rect).adjusted(0.5, 0.5, -0.5, -0.5);
+        QPainterPath shape;
+        shape.addRoundedRect(card, 10, 10);
+        const bool hot = opt.state & (QStyle::State_MouseOver | QStyle::State_Selected);
+        p->fillPath(shape, opt.palette.base());
+        p->setClipPath(shape);
+        const QPixmap img = qvariant_cast<QIcon>(index.data(Qt::DecorationRole)).pixmap(CardW, ImageH);
+        p->drawPixmap(QRect(opt.rect.x(), opt.rect.y(), opt.rect.width(), ImageH), img);
+        p->setClipping(false);
+        p->setPen(QPen(Theme::color(hot ? "accent" : "border"), hot ? 2 : 1));
+        p->drawPath(shape);
+        QFont f = opt.font;
+        f.setBold(true);
+        p->setFont(f);
+        p->setPen(opt.palette.text().color());
+        const QRect text = opt.rect.adjusted(10, ImageH + 6, -10, -26);
+        p->drawText(text, Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap,
+                    QFontMetrics(f).elidedText(index.data(Qt::DisplayRole).toString(), Qt::ElideRight, text.width() * 2 - 20));
+        p->setPen(Theme::color("accent-text"));
+        p->drawText(opt.rect.adjusted(10, 0, -10, -8), Qt::AlignLeft | Qt::AlignBottom, index.data(Qt::UserRole + 1).toString());
+        p->restore();
+    }
+};
+} // namespace
 
 SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     auto *mainLayout = new QHBoxLayout(this);
@@ -41,34 +84,40 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
 
     auto *inputRow = new QHBoxLayout();
     m_barcodeEdit = new QLineEdit();
-    m_barcodeEdit->setPlaceholderText("Escanea o busca y presiona Enter (1 pieza) · Varias: escribe 3* y escanea · Esc: borrar");
+    m_barcodeEdit->setPlaceholderText("Buscar producto o escanear código…   (3* antes: 3 piezas · Esc: borrar)");
+    m_barcodeEdit->addAction(QIcon(":/icons/search.svg"), QLineEdit::LeadingPosition);
     m_barcodeEdit->setClearButtonEnabled(true);
     m_barcodeEdit->installEventFilter(this); // flechas, Supr y Esc sin soltar el teclado
 
     inputRow->addWidget(m_barcodeEdit, 1);
     m_pendingLabel = new QLabel();
-    m_pendingLabel->setStyleSheet("background: #e8f5e9; color: #2e7d32; font-weight: bold; border-radius: 6px; padding: 6px 10px;");
+    m_pendingLabel->setObjectName("pendingPill");
     m_pendingLabel->hide();
     inputRow->addWidget(m_pendingLabel);
     left->addLayout(inputRow);
-    auto *keysHint = new QLabel("↑↓ elegir línea del ticket   ·   F4 cantidad   ·   Supr quitar   ·   F6 descuento   ·   "
-                                "F7 cliente   ·   F12 cobrar   ·   3* antes de escanear: 3 piezas   ·   Shift+clic en un producto: elegir cantidad");
-    keysHint->setStyleSheet("color: #5b6a62;");
-    keysHint->setWordWrap(true);
-    left->addWidget(keysHint);
+    // Categorías como en la referencia: "Todos" y una por cada categoría con productos (se rehacen al entrar).
+    m_categoryRow = new QHBoxLayout();
+    m_categoryRow->setSpacing(8);
+    m_categories = new QButtonGroup(this);
+    left->addLayout(m_categoryRow);
 
     m_productGrid = new QListWidget();
     m_productGrid->setObjectName("productGrid");
     m_productGrid->setViewMode(QListView::IconMode);
     m_productGrid->setResizeMode(QListView::Adjust);
     m_productGrid->setMovement(QListView::Static);
-    m_productGrid->setIconSize(QSize(96, 96));
-    m_productGrid->setGridSize(QSize(156, 170));
-    m_productGrid->setSpacing(6);
+    m_productGrid->setItemDelegate(new ProductCardDelegate(m_productGrid));
+    m_productGrid->setGridSize(QSize(CardW + 14, ImageH + 72 + 14));
+    m_productGrid->setMouseTracking(true); // resalta la tarjeta bajo el mouse
     m_productGrid->setWordWrap(true);
     m_productGrid->setUniformItemSizes(true);
     m_productGrid->setFocusPolicy(Qt::NoFocus); // el foco se queda en el campo del escáner
     left->addWidget(m_productGrid, 1);
+    auto *keysHint = new QLabel("↑↓ línea del ticket  ·  F4 cantidad  ·  Supr quitar  ·  F6 descuento  ·  F7 cliente  ·  F12 cobrar  ·  "
+                                "Shift+clic: elegir cantidad");
+    keysHint->setObjectName("hint");
+    keysHint->setWordWrap(true);
+    left->addWidget(keysHint);
     mainLayout->addLayout(left, 1);
 
     // ---- Derecha: ticket ----
@@ -79,18 +128,37 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     right->setContentsMargins(0, 0, 0, 0);
     right->setSpacing(0);
 
-    auto *ticketTitle = new QLabel("Ticket");
-    ticketTitle->setObjectName("panelTitle");
-    ticketTitle->setContentsMargins(16, 14, 16, 14);
-    right->addWidget(ticketTitle);
+    m_ticketTitle = new QLabel("Ticket");
+    m_ticketTitle->setObjectName("panelTitle");
+    m_ticketTitle->setContentsMargins(16, 14, 16, 10);
+    right->addWidget(m_ticketTitle);
 
-    m_cartTable = new QTableWidget(0, 5);
-    m_cartTable->setHorizontalHeaderLabels({"Producto", "Cant.", "Precio", "Desc.", "Subtotal"});
+    // Restaurante: el ticket es la cuenta de una mesa; lo que se agregue aquí se suma a esa cuenta al cobrar.
+    m_tableRow = new QWidget();
+    m_tableCombo = new QComboBox();
+    m_tableCombo->setAccessibleName("Mesa del ticket");
+    auto *tableRow = new QHBoxLayout(m_tableRow);
+    tableRow->setContentsMargins(16, 0, 16, 8);
+    tableRow->addWidget(new QLabel("Mesa:"));
+    tableRow->addWidget(m_tableCombo, 1);
+    right->addWidget(m_tableRow);
+    m_tableRow->hide();
+    connect(m_tableCombo, &QComboBox::activated, this, [this] {
+        const int id = m_tableCombo->currentData().toInt();
+        const auto table = id < 0 ? std::nullopt : RestaurantRepository::billTable(id);
+        if (!table || table->sessionId < 0) return setTableLines({}, {}); // "Elige mesa" o ya se cerró
+        setTableLines(*table, RestaurantRepository::items(table->sessionId));
+    });
+
+    // Líneas como en la referencia: − cantidad + · producto · importe (precio y descuento en la ayuda de la línea).
+    m_cartTable = new QTableWidget(0, 3);
+    m_cartTable->horizontalHeader()->hide();
     m_cartTable->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
-    m_cartTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
+    m_cartTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
     m_cartTable->verticalHeader()->hide();
+    m_cartTable->verticalHeader()->setDefaultSectionSize(48);
     m_cartTable->setShowGrid(false);
-    m_cartTable->setAlternatingRowColors(true);
+    m_cartTable->setFocusPolicy(Qt::NoFocus); // el foco se queda en el buscador; ↑↓ eligen la línea
     m_cartTable->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_cartTable->setSelectionMode(QAbstractItemView::SingleSelection);
     m_cartTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -99,34 +167,60 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     auto *btnRow = new QGridLayout(); // 2 x 2: con el atajo escrito, tres en fila no caben en 400 px
     btnRow->setContentsMargins(16, 10, 16, 6);
     // Cada atajo va escrito en su botón; funcionan solo mientras Ventas está a la vista.
-    auto *quantityBtn = new QPushButton(QIcon(":/icons/plus.svg"), "Cantidad (F4)");
-    auto *removeBtn = new QPushButton(QIcon(":/icons/trash.svg"), "Quitar (Supr)");
-    auto *discountBtn = new QPushButton(QIcon(":/icons/discount.svg"), "Descuento (F6)");
+    auto *quantityBtn = new QPushButton(QIcon(":/icons/plus.svg"), "Cantidad F4");
+    auto *removeBtn = new QPushButton(QIcon(":/icons/trash.svg"), "Quitar Supr");
+    auto *discountBtn = new QPushButton(QIcon(":/icons/discount.svg"), "Desc. F6");
+    for (QPushButton *b : {quantityBtn, removeBtn, discountBtn}) b->setObjectName("small");
     btnRow->addWidget(quantityBtn, 0, 0);
     btnRow->addWidget(removeBtn, 0, 1);
-    btnRow->addWidget(discountBtn, 1, 0, 1, 2);
+    btnRow->addWidget(discountBtn, 0, 2);
     right->addLayout(btnRow);
 
     m_customerBtn = new QPushButton(QIcon(":/icons/address-book.svg"), QString());
+    m_customerBtn->setObjectName("rowButton");
     m_customerBtn->setToolTip("Elegir cliente: su descuento se aplica a cada producto del ticket");
     auto *customerRow = new QHBoxLayout();
     customerRow->setContentsMargins(16, 0, 16, 6);
     customerRow->addWidget(m_customerBtn, 1);
     right->addLayout(customerRow);
 
+    // Subtotal, descuento (si hay) y total; abajo Cancelar y Cobrar, como en la referencia.
+    m_subtotalLabel = new QLabel();
+    m_subtotalLabel->setObjectName("hint");
+    m_subtotalLabel->setContentsMargins(16, 6, 16, 0);
+    right->addWidget(m_subtotalLabel);
     auto *totalRow = new QHBoxLayout();
-    totalRow->setContentsMargins(16, 4, 16, 12);
-    totalRow->addWidget(new QLabel("Total"));
+    totalRow->setContentsMargins(16, 0, 16, 10);
+    auto *totalCaption = new QLabel("Total");
+    totalCaption->setObjectName("totalCaption");
+    totalRow->addWidget(totalCaption);
     totalRow->addStretch();
     m_totalLabel = new QLabel("$0.00");
     m_totalLabel->setObjectName("total");
     totalRow->addWidget(m_totalLabel);
     right->addLayout(totalRow);
 
-    m_chargeBtn = new QPushButton(QIcon(":/icons/cash-w.svg"), "COBRAR");
+    auto *payRow = new QHBoxLayout();
+    payRow->setContentsMargins(16, 0, 16, 16);
+    auto *cancelBtn = new QPushButton(QIcon(":/icons/trash.svg"), "Cancelar");
+    cancelBtn->setObjectName("cancel");
+    cancelBtn->setToolTip("Vaciar el ticket");
+    m_chargeBtn = new QPushButton(QIcon(":/icons/cash-w.svg"), "Cobrar");
     m_chargeBtn->setObjectName("charge");
-    m_chargeBtn->setIconSize(QSize(24, 24));
-    right->addWidget(m_chargeBtn);
+    m_chargeBtn->setIconSize(QSize(22, 22));
+    payRow->addWidget(cancelBtn);
+    payRow->addWidget(m_chargeBtn, 1);
+    right->addLayout(payRow);
+    connect(cancelBtn, &QPushButton::clicked, this, [this] {
+        if (m_cart.isEmpty()) return;
+        const QString note = m_tableSession >= 0 ? "\n\nLa cuenta de la mesa no se borra: sigue abierta en Mesas." : QString();
+        if (QMessageBox::question(this, "Cancelar", "¿Vaciar el ticket?" + note) != QMessageBox::Yes) return m_barcodeEdit->setFocus();
+        m_cart.clear();
+        m_tableSession = -1;
+        setCustomer({}); // también repinta
+        if (m_tableRow->isVisible()) refreshTables();
+        m_barcodeEdit->setFocus();
+    });
     mainLayout->addWidget(panel);
 
     connect(m_barcodeEdit, &QLineEdit::returnPressed, this, &SalesWidget::onBarcodeEntered);
@@ -163,13 +257,16 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
 
 void SalesWidget::showEvent(QShowEvent *event) {
     QWidget::showEvent(event);
+    loadCategories();
     loadProducts(); // refleja altas/cambios hechos en "Productos"
+    refreshTables();
     m_barcodeEdit->setFocus();
 }
 
 void SalesWidget::loadProducts() {
     m_productGrid->clear();
     for (const Product &p : ProductRepository::search(splitQuantity(m_barcodeEdit->text()).second)) {
+        if (!m_category.isEmpty() && p.category != m_category) continue;
         QPixmap pix;
         if (!p.image.isEmpty()) {
             // Cada tecla recarga la cuadrícula: decodifica y escala cada imagen una sola vez.
@@ -177,8 +274,10 @@ void SalesWidget::loadProducts() {
             if (it == m_thumbs.end()) {
                 QPixmap raw;
                 raw.loadFromData(p.image);
-                if (!raw.isNull())
-                    raw = raw.scaled(96, 96, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation).copy(0, 0, 96, 96);
+                if (!raw.isNull()) { // llena la foto de la tarjeta, recortada al centro
+                    raw = raw.scaled(CardW, ImageH, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+                    raw = raw.copy((raw.width() - CardW) / 2, (raw.height() - ImageH) / 2, CardW, ImageH);
+                }
                 it = m_thumbs.insert(p.image, raw);
             }
             pix = *it;
@@ -186,13 +285,13 @@ void SalesWidget::loadProducts() {
         if (pix.isNull()) {
             // Sin imagen: mosaico de color con las iniciales del producto.
             static const QColor palette[] = {"#66bb6a", "#42a5f5", "#ffa726", "#ab47bc", "#ef5350", "#26a69a", "#8d6e63"};
-            pix = QPixmap(96, 96);
+            pix = QPixmap(CardW, ImageH);
             pix.fill(Qt::transparent);
             QPainter painter(&pix);
             painter.setRenderHint(QPainter::Antialiasing);
             painter.setPen(Qt::NoPen);
             painter.setBrush(palette[qAbs(p.id) % 7]);
-            painter.drawRoundedRect(pix.rect(), 12, 12);
+            painter.drawRect(pix.rect());
             painter.setPen(Qt::white);
             QFont f = painter.font();
             f.setPixelSize(34);
@@ -201,9 +300,9 @@ void SalesWidget::loadProducts() {
             painter.drawText(pix.rect(), Qt::AlignCenter, p.title.left(2).toUpper());
         }
         QString price = p.soldByWeight ? QString::number(p.price * 1000, 'f', 2) + " /kg" : QString::number(p.price, 'f', 2);
-        auto *item = new QListWidgetItem(QIcon(pix), QString("%1\n$%2").arg(p.title, price));
+        auto *item = new QListWidgetItem(QIcon(pix), p.title);
         item->setData(Qt::UserRole, p.id);
-        item->setTextAlignment(Qt::AlignHCenter | Qt::AlignTop);
+        item->setData(Qt::UserRole + 1, "$" + price);
         item->setToolTip(p.description.isEmpty() ? p.title : p.description);
         m_productGrid->addItem(item);
     }
@@ -250,6 +349,11 @@ std::pair<int, QString> SalesWidget::splitQuantity(const QString &text) {
 }
 
 void SalesWidget::addProductToCart(const Product &product, bool askQuantity, int pieces) {
+    if (!product.active) { // el código de barras sigue existiendo aunque esté desactivado
+        QMessageBox::warning(this, "Producto desactivado", QString("\"%1\" está desactivado y no se puede vender.").arg(product.title));
+        m_barcodeEdit->setFocus();
+        return;
+    }
     SaleItem item;
     item.productId = product.id;
     item.title = product.title;
@@ -261,10 +365,34 @@ void SalesWidget::addProductToCart(const Product &product, bool askQuantity, int
         m_barcodeEdit->setFocus();
         return; // cancelar = no agregar
     }
-    item.discount = customerDiscount(item);
-    m_cart.append(item);
+    if (product.trackStock) {
+        double inCart = item.quantity;
+        for (const SaleItem &line : std::as_const(m_cart))
+            if (line.productId == product.id) inCart += line.quantity;
+        if (inCart > product.stock) // solo avisa: la venta sigue y las existencias quedan en negativo
+            QMessageBox::warning(this, "Producto agotado",
+                QString("\"%1\" está marcado como agotado (existencias: %2).\nSe agrega a la venta de todos modos.")
+                    .arg(product.title).arg(qMax(0.0, product.stock)));
+    }
+    // Mismo producto por pieza: se suma a su línea. No se juntan los pesados (cada pesada es una línea), los de la cuenta
+    // de una mesa, ni una línea con descuento puesto a mano (F6), que se perdería al recalcularlo.
+    int row = -1;
+    for (int i = 0; i < m_cart.size() && !item.byWeight; ++i) {
+        const SaleItem &line = m_cart[i];
+        if (line.productId == item.productId && line.tableItemId < 0 && line.unitPrice == item.unitPrice
+            && qAbs(line.discount - customerDiscount(line)) < 0.005)
+            row = i;
+    }
+    if (row >= 0) {
+        m_cart[row].quantity += item.quantity;
+        m_cart[row].discount = customerDiscount(m_cart[row]);
+    } else {
+        item.discount = customerDiscount(item);
+        m_cart.append(item);
+        row = m_cart.size() - 1;
+    }
     refreshCartTable();
-    m_cartTable->selectRow(m_cart.size() - 1); // F4 y Supr actúan sobre lo último que entró
+    m_cartTable->selectRow(row); // F4 y Supr actúan sobre lo último que entró
     m_barcodeEdit->setFocus();
 }
 
@@ -333,15 +461,80 @@ void SalesWidget::refreshCartTable() {
     m_cartTable->setRowCount(m_cart.size());
     for (int i = 0; i < m_cart.size(); ++i) {
         const auto &item = m_cart[i];
-        m_cartTable->setItem(i, 0, new QTableWidgetItem(item.title));
-        m_cartTable->setItem(i, 1, new QTableWidgetItem(item.byWeight ? QString::number(item.quantity / 1000, 'f', 3) + " kg"
-                                                                      : QString::number(item.quantity, 'g', 6)));
-        m_cartTable->setItem(i, 2, new QTableWidgetItem(item.byWeight ? QString::number(item.unitPrice * 1000, 'f', 2) + "/kg"
-                                                                      : QString::number(item.unitPrice, 'f', 2)));
-        m_cartTable->setItem(i, 3, new QTableWidgetItem(QString::number(item.discount, 'f', 2)));
-        m_cartTable->setItem(i, 4, new QTableWidgetItem(QString::number(item.subtotal(), 'f', 2)));
+        const QString qty = item.byWeight ? QString::number(item.quantity / 1000, 'f', 3) + " kg" : QString::number(item.quantity, 'g', 6);
+        // − cantidad +: piezas agregadas aquí. A granel se pesa (F4) y lo de una mesa viene de su cuenta: solo se muestra.
+        auto *stepper = new QWidget();
+        auto *row = new QHBoxLayout(stepper);
+        row->setContentsMargins(8, 0, 4, 0);
+        row->setSpacing(2);
+        auto *qtyLabel = new QLabel(qty);
+        qtyLabel->setAlignment(Qt::AlignCenter);
+        qtyLabel->setMinimumWidth(item.byWeight ? 64 : 26);
+        if (item.byWeight || item.tableItemId >= 0) {
+            row->addWidget(qtyLabel);
+        } else {
+            for (int delta : {-1, 1}) {
+                auto *b = new QToolButton();
+                b->setObjectName("stepper");
+                b->setText(delta < 0 ? "−" : "+");
+                b->setAccessibleName(delta < 0 ? "Una pieza menos" : "Una pieza más");
+                b->setFocusPolicy(Qt::NoFocus);
+                b->setCursor(Qt::PointingHandCursor);
+                connect(b, &QToolButton::clicked, this, [this, i, delta] { stepQuantity(i, delta); });
+                row->addWidget(b);
+                if (delta < 0) row->addWidget(qtyLabel);
+            }
+        }
+        m_cartTable->setCellWidget(i, 0, stepper);
+        auto *name = new QTableWidgetItem(item.discount > 0 ? QString("%1   (−$%2)").arg(item.title).arg(item.discount, 0, 'f', 2) : item.title);
+        name->setToolTip(QString("%1\n%2 c/u%3").arg(item.title,
+                                                    item.byWeight ? "$" + QString::number(item.unitPrice * 1000, 'f', 2) + "/kg"
+                                                                  : "$" + QString::number(item.unitPrice, 'f', 2),
+                                                    item.discount > 0 ? QString("\nDescuento: $%1").arg(item.discount, 0, 'f', 2) : QString()));
+        m_cartTable->setItem(i, 1, name);
+        auto *amount = new QTableWidgetItem(QString("$%1").arg(item.subtotal(), 0, 'f', 2));
+        amount->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        m_cartTable->setItem(i, 2, amount);
     }
     updateTotalLabel();
+}
+
+void SalesWidget::stepQuantity(int row, int delta) {
+    if (row < 0 || row >= m_cart.size()) return;
+    if (m_cart[row].quantity + delta <= 0) {
+        m_cartTable->selectRow(row);
+        return onRemoveSelected(); // − en la última pieza: quita la línea
+    }
+    m_cart[row].quantity += delta;
+    m_cart[row].discount = customerDiscount(m_cart[row]);
+    refreshCartTable();
+    m_cartTable->selectRow(row);
+    m_barcodeEdit->setFocus();
+}
+
+void SalesWidget::loadCategories() {
+    while (QLayoutItem *item = m_categoryRow->takeAt(0)) {
+        delete item->widget();
+        delete item;
+    }
+    const QStringList categories = ProductRepository::categories();
+    if (!categories.contains(m_category)) m_category.clear(); // la renombraron o ya no tiene productos
+    for (const QString &name : QStringList{QString()} + categories) {
+        auto *chip = new QPushButton(name.isEmpty() ? "Todos" : name);
+        chip->setObjectName("chip");
+        chip->setCheckable(true);
+        chip->setChecked(name == m_category);
+        chip->setFocusPolicy(Qt::NoFocus);
+        chip->setCursor(Qt::PointingHandCursor);
+        m_categories->addButton(chip);
+        connect(chip, &QPushButton::clicked, this, [this, name] {
+            m_category = name;
+            loadProducts();
+            m_barcodeEdit->setFocus();
+        });
+        m_categoryRow->addWidget(chip);
+    }
+    m_categoryRow->addStretch();
 }
 
 QByteArray SalesWidget::ticketJson() const {
@@ -355,18 +548,63 @@ QByteArray SalesWidget::ticketJson() const {
         .toJson(QJsonDocument::Compact);
 }
 
+bool SalesWidget::loadTable(const DiningTable &table, const QVector<TableItem> &items) {
+    if (!m_cart.isEmpty() || table.sessionId < 0 || items.isEmpty()) return false;
+    setTableLines(table, items);
+    return true;
+}
+
+void SalesWidget::refreshTables() {
+    const bool restaurant = StoreConfigRepository::load().restaurant;
+    m_tableRow->setVisible(restaurant);
+    if (!restaurant) return;
+    m_tableCombo->clear();
+    m_tableCombo->addItem("Elige la mesa…", -1);
+    for (const DiningTable &t : RestaurantRepository::tables())
+        if (t.sessionId >= 0 && t.joinedToId < 0) m_tableCombo->addItem(t.name + " · " + t.waiterName, t.id);
+    int index = 0;
+    for (int i = 1; i < m_tableCombo->count(); ++i)
+        if (const auto t = RestaurantRepository::table(m_tableCombo->itemData(i).toInt()); t && t->sessionId == m_tableSession) index = i;
+    m_tableCombo->setCurrentIndex(index);
+}
+
+void SalesWidget::setTableLines(const DiningTable &table, const QVector<TableItem> &items) {
+    m_cart.erase(std::remove_if(m_cart.begin(), m_cart.end(), [](const SaleItem &s) { return s.tableItemId >= 0; }), m_cart.end());
+    for (const TableItem &it : items) {
+        SaleItem s;
+        s.tableItemId = it.id;
+        s.productId = it.productId;
+        s.title = it.title;
+        s.quantity = it.quantity;
+        s.unitPrice = it.unitPrice;
+        s.discount = customerDiscount(s);
+        m_cart.append(s);
+    }
+    m_tableSession = table.sessionId;
+    m_tableName = table.name;
+    refreshCartTable();
+    if (StoreConfigRepository::load().restaurant) refreshTables();
+}
+
 void SalesWidget::updateTotalLabel() {
     double total = 0;
     for (const auto &it : m_cart) total += it.subtotal();
+    double discount = 0;
+    for (const auto &it : m_cart) discount += it.discount;
+    m_subtotalLabel->setText(discount > 0 ? QString("Subtotal $%1   ·   Descuento −$%2").arg(total + discount, 0, 'f', 2).arg(discount, 0, 'f', 2)
+                                          : QString("Subtotal $%1").arg(total, 0, 'f', 2));
     m_totalLabel->setText(QString("$%1").arg(total, 0, 'f', 2));
-    m_chargeBtn->setText(QString("COBRAR (F12)  $%1").arg(total, 0, 'f', 2));
+    m_chargeBtn->setText(QString("Cobrar (F12)  $%1").arg(total, 0, 'f', 2));
+    m_ticketTitle->setText(m_tableSession >= 0 && !m_tableName.isEmpty() ? m_tableName : "Ticket");
 }
 
 void SalesWidget::onRemoveSelected() {
     const int row = currentLine();
     if (row < 0) return;
     m_cart.remove(row);
+    if (m_cart.isEmpty()) m_tableSession = -1; // ya no se cobra esa mesa
     refreshCartTable();
+    if (m_tableRow->isVisible() && m_tableSession < 0) refreshTables();
     if (!m_cart.isEmpty()) m_cartTable->selectRow(qMin(row, int(m_cart.size()) - 1));
     m_barcodeEdit->setFocus();
 }
@@ -391,6 +629,10 @@ void SalesWidget::onFinishSale() {
     if (m_cart.isEmpty()) {
         QMessageBox::information(this, "Carrito vacío", "Agrega al menos un producto antes de cobrar.");
         return;
+    }
+    if (StoreConfigRepository::load().restaurant && m_tableSession < 0) {
+        QMessageBox::information(this, "Mesa", "Elige la mesa de este ticket antes de cobrar.");
+        return m_tableCombo->setFocus();
     }
 
     double due = 0;
@@ -486,6 +728,21 @@ void SalesWidget::onFinishSale() {
     }
 
     setCustomer({}); // el siguiente cobro empieza sin cliente
+    if (m_tableSession >= 0) {
+        QVector<int> paid;
+        QVector<TableItem> extra; // agregado aquí, en caja: se suma a la cuenta de la mesa y se paga en esta venta
+        for (const SaleItem &it : sale.items)
+            if (it.tableItemId >= 0) paid.append(it.tableItemId);
+            else extra.append({-1, it.productId, it.title, it.quantity, it.unitPrice, QString()});
+        QSet<int> before;
+        for (const TableItem &it : RestaurantRepository::items(m_tableSession)) before.insert(it.id);
+        if (!extra.isEmpty() && RestaurantRepository::addItems(m_tableSession, extra))
+            for (const TableItem &it : RestaurantRepository::items(m_tableSession))
+                if (!before.contains(it.id)) paid.append(it.id);
+        if (!RestaurantRepository::pay(std::exchange(m_tableSession, -1), paid, sale.id))
+            QMessageBox::warning(this, "Mesa", "La venta se registró, pero no se pudo descontar de la cuenta de la mesa. Revisa en Mesas.");
+        refreshTables();
+    }
     TicketPrinter::printSaleTicket(sale, cfg, this);
     const double change = received - cashDue;
     QMessageBox::information(this, "Venta completada",

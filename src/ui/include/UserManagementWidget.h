@@ -15,6 +15,7 @@ private slots:
     void onToggleActive();
     void onResetPassword();
     void onDelete();
+    void onPhoto();
     void refreshTable();
 
 private:

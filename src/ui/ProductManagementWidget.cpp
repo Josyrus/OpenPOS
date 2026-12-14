@@ -1,4 +1,6 @@
 #include "include/ProductManagementWidget.h"
+#include <QFile>
+#include "../database/include/StoreConfigRepository.h"
 #include "../database/include/ProductRepository.h"
 #include "../services/include/BarcodeGenerator.h"
 #include "../services/include/ProductCsv.h"
@@ -85,7 +87,11 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     m_customForm = new QFormLayout();
     formLayout->addLayout(m_customForm);
     auto *addFieldBtn = new QPushButton(QIcon(":/icons/plus.svg"), "Agregar campo personalizado");
-    formLayout->addWidget(addFieldBtn);
+    auto *removeFieldBtn = new QPushButton(QIcon(":/icons/trash.svg"), "Eliminar campo…");
+    auto *fieldRow = new QHBoxLayout();
+    fieldRow->addWidget(addFieldBtn, 1);
+    fieldRow->addWidget(removeFieldBtn);
+    formLayout->addLayout(fieldRow);
 
     auto *imageRow = new QHBoxLayout();
     m_imagePreview = new QLabel("Sin imagen");
@@ -95,6 +101,11 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     auto *chooseImageBtn = new QPushButton(QIcon(":/icons/photo.svg"), "Elegir imagen (opcional)");
     imageRow->addWidget(m_imagePreview);
     imageRow->addWidget(chooseImageBtn);
+    if (StoreConfigRepository::load().restaurant) { // el cliente gira el platillo en el menú web
+        auto *modelBtn = new QPushButton("Modelo 3D…");
+        imageRow->addWidget(modelBtn);
+        connect(modelBtn, &QPushButton::clicked, this, &ProductManagementWidget::onModel3d);
+    }
     formLayout->addLayout(imageRow);
 
     auto *btnRow = new QHBoxLayout();
@@ -102,9 +113,12 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     m_saveBtn = new QPushButton(QIcon(":/icons/device-floppy-w.svg"), QString());
     auto *printLabelBtn = new QPushButton(QIcon(":/icons/tag.svg"), "Imprimir etiqueta");
     m_saveBtn->setObjectName("primary");
+    // Desactivar en vez de borrar: las ventas pasadas apuntan al producto.
+    m_activeBtn = new QPushButton(QIcon(":/icons/trash.svg"), QString());
     btnRow->addWidget(m_newBtn);
     btnRow->addWidget(m_saveBtn);
     btnRow->addWidget(printLabelBtn);
+    btnRow->addWidget(m_activeBtn);
     formLayout->addLayout(btnRow);
     formLayout->addStretch();
 
@@ -131,9 +145,11 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     connect(m_saveBtn, &QPushButton::clicked, this, &ProductManagementWidget::onSave);
     connect(chooseImageBtn, &QPushButton::clicked, this, &ProductManagementWidget::onChooseImage);
     connect(printLabelBtn, &QPushButton::clicked, this, &ProductManagementWidget::onPrintLabel);
+    connect(m_activeBtn, &QPushButton::clicked, this, &ProductManagementWidget::onToggleActive);
     connect(newCategoryBtn, &QPushButton::clicked, this, &ProductManagementWidget::onNewCategory);
     connect(manageCategoriesBtn, &QPushButton::clicked, this, &ProductManagementWidget::onManageCategories);
     connect(addFieldBtn, &QPushButton::clicked, this, &ProductManagementWidget::onAddCustomField);
+    connect(removeFieldBtn, &QPushButton::clicked, this, &ProductManagementWidget::onRemoveCustomField);
     connect(importBtn, &QPushButton::clicked, this, &ProductManagementWidget::onImport);
     connect(exportBtn, &QPushButton::clicked, this, &ProductManagementWidget::onExport);
     connect(m_table, &QTableWidget::itemSelectionChanged, this, &ProductManagementWidget::onRowSelected);
@@ -144,7 +160,11 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
 
 void ProductManagementWidget::updateMode() {
     bool editing = m_editingId > 0;
-    m_modeLabel->setText(editing ? QString("Editando: %1").arg(m_titleEdit->text()) : "Nuevo producto");
+    m_modeLabel->setText(editing ? QString("Editando: %1%2").arg(m_titleEdit->text(), m_editingActive ? "" : " (desactivado)")
+                                 : "Nuevo producto");
+    m_activeBtn->setVisible(editing);
+    m_activeBtn->setText(m_editingActive ? "Desactivar" : "Reactivar");
+    m_activeBtn->setToolTip(m_editingActive ? "Ya no aparece en ventas; se conserva en el historial" : "Vuelve a aparecer en ventas");
     m_saveBtn->setText(editing ? "Guardar cambios" : "Crear producto");
     m_newBtn->setText(editing ? "Cancelar edición" : "Limpiar");
     m_newBtn->setToolTip(editing ? "Descarta los cambios y vuelve a crear un producto nuevo" : "Vacía el formulario");
@@ -152,6 +172,7 @@ void ProductManagementWidget::updateMode() {
 
 void ProductManagementWidget::onNew() {
     m_editingId = -1;
+    m_editingActive = true;
     m_table->clearSelection();
     m_barcodeEdit->clear();
     m_titleEdit->clear();
@@ -169,6 +190,7 @@ void ProductManagementWidget::onNew() {
 
 void ProductManagementWidget::loadIntoForm(const Product &p) {
     m_editingId = p.id;
+    m_editingActive = p.active;
     m_barcodeEdit->setText(p.barcode);
     m_titleEdit->setText(p.title);
     m_descriptionEdit->setPlainText(p.description);
@@ -193,12 +215,12 @@ Product ProductManagementWidget::formToProduct() const {
     p.category = m_categoryCombo->currentData().toString();
     for (auto it = m_customEdits.cbegin(); it != m_customEdits.cend(); ++it)
         p.custom[it.key()] = it.value()->text().trimmed();
+    p.soldByWeight = m_soldByWeightCheck->isChecked(); // antes del precio: por peso se guarda por gramo
     p.price = p.soldByWeight ? m_priceSpin->value() / 1000 : m_priceSpin->value();
-    p.soldByWeight = m_soldByWeightCheck->isChecked();
     p.trackStock = m_trackStockCheck->isChecked();
     p.stock = m_stockSpin->value();
     p.image = m_image;
-    p.active = true;
+    p.active = m_editingActive;
     return p;
 }
 
@@ -300,6 +322,52 @@ void ProductManagementWidget::onPrintLabel() {
     preview.exec();
 }
 
+void ProductManagementWidget::onToggleActive() {
+    if (m_editingId <= 0) return;
+    const bool activate = !m_editingActive;
+    if (!activate && QMessageBox::question(this, "Desactivar producto",
+            QString("¿Desactivar \"%1\"? Ya no aparecerá en ventas, pero se conserva en el historial y puedes reactivarlo.")
+                .arg(m_titleEdit->text())) != QMessageBox::Yes)
+        return;
+    if (!ProductRepository::setActive(m_editingId, activate)) {
+        QMessageBox::critical(this, "Error", "No se pudo cambiar el estado del producto.");
+        return;
+    }
+    m_editingActive = activate;
+    refreshTable();
+    updateMode();
+}
+
+void ProductManagementWidget::onModel3d() {
+    if (m_editingId < 0)
+        return void(QMessageBox::information(this, "Modelo 3D", "Elige o guarda primero el producto."));
+    const bool has = !ProductRepository::model(m_editingId).isEmpty();
+    if (has) {
+        QMessageBox ask(QMessageBox::Question, "Modelo 3D", "Este platillo ya tiene modelo 3D.", QMessageBox::Cancel, this);
+        QPushButton *replace = ask.addButton("Reemplazar…", QMessageBox::AcceptRole);
+        QPushButton *remove = ask.addButton("Quitar", QMessageBox::DestructiveRole);
+        ask.exec();
+        if (ask.clickedButton() == remove) {
+            ProductRepository::setModel(m_editingId, {});
+            return;
+        }
+        if (ask.clickedButton() != replace) return;
+    }
+    const QString path = QFileDialog::getOpenFileName(this, "Modelo 3D del platillo", QString(), "glTF binario (*.glb)");
+    if (path.isEmpty()) return;
+    QFile f(path);
+    constexpr qint64 MaxSize = 20 * 1024 * 1024; // lo descarga cada teléfono por el wifi del local
+    if (f.size() > MaxSize)
+        return void(QMessageBox::warning(this, "Modelo 3D", "El modelo pesa más de 20 MB: redúcelo (menos polígonos, texturas más chicas)."));
+    if (!f.open(QIODevice::ReadOnly)) return void(QMessageBox::warning(this, "Modelo 3D", "No se pudo leer el archivo."));
+    const QByteArray glb = f.readAll();
+    if (!glb.startsWith("glTF")) // cabecera de un .glb
+        return void(QMessageBox::warning(this, "Modelo 3D", "No es un archivo .glb válido."));
+    if (!ProductRepository::setModel(m_editingId, glb))
+        return void(QMessageBox::critical(this, "Modelo 3D", "No se pudo guardar el modelo."));
+    QMessageBox::information(this, "Modelo 3D", "Modelo guardado. Se ve en el menú de clientes si está activado \"Platillos en 3D\".");
+}
+
 void ProductManagementWidget::onRowSelected() {
     int row = m_table->currentRow();
     if (row < 0 || m_table->selectedItems().isEmpty()) return; // clearSelection() deja currentRow
@@ -317,7 +385,7 @@ void ProductManagementWidget::refreshTable() {
         const auto &p = products[i];
         m_table->setItem(i, 0, new QTableWidgetItem(QString::number(p.id)));
         m_table->setItem(i, 1, new QTableWidgetItem(p.barcode));
-        m_table->setItem(i, 2, new QTableWidgetItem(p.title));
+        m_table->setItem(i, 2, new QTableWidgetItem(p.active ? p.title : p.title + " (desactivado)"));
         m_table->setItem(i, 3, new QTableWidgetItem(p.category));
         m_table->setItem(i, 4, new QTableWidgetItem(p.soldByWeight ? QString::number(p.price * 1000, 'f', 2) + " /kg"
                                                                    : QString::number(p.price, 'f', 2)));
@@ -363,6 +431,20 @@ void ProductManagementWidget::onAddCustomField() {
     }
     ensureCustomField(name);
     m_customEdits[name]->setFocus();
+}
+
+void ProductManagementWidget::onRemoveCustomField() {
+    if (m_customEdits.isEmpty()) return void(QMessageBox::information(this, "Eliminar campo", "No hay campos personalizados."));
+    bool ok = false;
+    const QString name = QInputDialog::getItem(this, "Eliminar campo", "Campo a eliminar:", m_customEdits.keys(), 0, false, &ok);
+    if (!ok) return;
+    if (QMessageBox::question(this, "Eliminar campo",
+                              QString("¿Eliminar el campo \"%1\" y su valor en TODOS los productos? No se puede deshacer.").arg(name))
+        != QMessageBox::Yes)
+        return;
+    if (!ProductRepository::removeCustomField(name))
+        return void(QMessageBox::critical(this, "Eliminar campo", "No se pudo eliminar; no se cambió ningún producto."));
+    m_customForm->removeRow(m_customEdits.take(name)); // borra la etiqueta y el campo del formulario
 }
 
 void ProductManagementWidget::onExport() {

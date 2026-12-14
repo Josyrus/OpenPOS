@@ -1,0 +1,199 @@
+/* Variables: cada diseño (body[data-design], al final) las cambia; el clásico es el verde del POS. */
+:root {
+  --accent: #43a047; --on-accent: #fff; --dark: #1f2a24; --muted: #5b6a62; --line: #e3e8e5; --bg: #f4f6f5;
+  --card: #fff; --head-bg: var(--accent); --head-text: #fff; --price: var(--dark);
+  --font: system-ui, sans-serif; --font-title: var(--font); --radius: 12px;
+}
+[hidden] { display: none !important; } /* el display de una clase no debe ganarle a hidden */
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.4 var(--font); color: var(--dark); background: var(--bg); padding-bottom: 72px; }
+header { background: var(--head-bg); color: var(--head-text); padding: 14px 16px; }
+h1 { margin: 0; font-size: 1.3rem; font-family: var(--font-title); }
+header p { margin: 2px 0 0; opacity: .9; }
+h2 { font-size: 1.15rem; margin: 18px 0 6px; font-family: var(--font-title); }
+main { padding: 0 14px; }
+.notice { margin: 10px 14px; padding: 10px 12px; background: #fff3cd; color: #4d3d00; border-radius: 8px; }
+.hint { color: var(--muted); font-size: .9rem; }
+.center { text-align: center; }
+.pending { color: var(--pending, #8a6d00); font-weight: 600; }
+.total { text-align: right; font-size: 1.15rem; }
+label { display: block; margin-top: 12px; color: var(--muted); }
+:focus-visible { outline: 3px solid #1565c0; outline-offset: 2px; }
+
+button { font: inherit; padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--dark); min-height: 44px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
+button:disabled { opacity: .5; }
+button.wide { width: 100%; margin-top: 10px; }
+input, textarea { font: inherit; padding: 10px; border: 1px solid var(--line); border-radius: 8px; width: 100%; background: var(--card); color: var(--dark); }
+.row { display: flex; gap: 8px; margin-top: 6px; }
+.row .primary { flex: 1; }
+
+/* ---- Filtro de categorías ---- */
+.chips { display: flex; gap: 8px; overflow-x: auto; padding: 12px 0; }
+.chips button { white-space: nowrap; border-radius: 18px; }
+.chips button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+
+/* ---- Menú: cada categoría se abre y se cierra; cada platillo es un renglón completo ---- */
+#products { padding-right: 34px; } /* espacio para el botón flotante del pedido: no tapa precios */
+.group { margin-bottom: 12px; }
+.group summary {
+  display: flex; justify-content: space-between; align-items: center; cursor: pointer; list-style: none;
+  font: 700 1.15rem var(--font-title); padding: 10px 2px; border-bottom: 2px solid var(--accent);
+}
+.group summary::-webkit-details-marker { display: none; }
+.group summary::after { content: "▾"; margin-left: 8px; transition: transform .2s; }
+.group:not([open]) summary::after { transform: rotate(-90deg); }
+.group summary .count { margin-left: auto; font-size: .85rem; font-weight: 400; color: var(--muted); }
+.item {
+  display: flex; flex-direction: column; gap: 4px; width: 100%; text-align: left; margin-top: 8px;
+  padding: 14px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+}
+.item:active { transform: scale(.99); }
+.item-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.item strong { font-family: var(--font-title); font-size: 1.05rem; }
+.item .price { font-weight: 700; color: var(--price); white-space: nowrap; }
+.item .desc { color: var(--muted); font-size: .9rem; }
+.item .badge { align-self: flex-start; font-size: .8rem; font-weight: 700; color: var(--accent); }
+
+/* ---- Botón flotante vertical del pedido ---- */
+.fab {
+  position: fixed; right: 0; top: 45%; z-index: 5; writing-mode: vertical-rl; padding: 18px 10px;
+  border-radius: 12px 0 0 12px; border: 0; background: var(--accent); color: var(--on-accent); font-weight: 700;
+  box-shadow: -2px 2px 10px rgba(0, 0, 0, .25);
+}
+.fab.has-items { padding: 22px 12px; }
+
+/* ---- Paneles: el platillo sube desde abajo; el pedido entra desde la derecha hasta el centro ---- */
+dialog { border: 0; padding: 18px; background: var(--card); color: var(--dark); }
+dialog::backdrop { background: rgba(0, 0, 0, .55); }
+dialog .close { position: absolute; top: 8px; right: 8px; border: 0; background: transparent; font-size: 1.2rem; }
+.sheet {
+  margin: auto 0 0; width: 100%; max-width: 100%; max-height: 92vh; border-radius: 18px 18px 0 0;
+  transform: translateY(100%); transition: transform .25s ease-out;
+}
+.sheet.in { transform: none; }
+.grip { width: 44px; height: 5px; border-radius: 3px; background: var(--line); margin: -6px auto 10px; }
+.stage { height: 42vh; border-radius: 12px; overflow: hidden; background: rgba(127, 127, 127, .12); display: flex; align-items: center; justify-content: center; }
+.stage img { width: 100%; height: 100%; object-fit: cover; }
+.stage model-viewer { width: 100%; height: 100%; }
+.sheet h2 { margin-top: 12px; }
+.sheet .desc { color: var(--muted); margin: 0 0 12px; }
+.sheet-buy { display: flex; gap: 12px; align-items: center; position: sticky; bottom: 0; background: var(--card); padding-top: 8px; }
+.sheet-buy .primary { flex: 1; min-height: 52px; font-size: 1.05rem; }
+.stepper { display: flex; align-items: center; gap: 6px; }
+.stepper span { min-width: 2ch; text-align: center; font-weight: 700; font-size: 1.1rem; }
+.drawer {
+  width: min(92vw, 480px); max-height: 88vh; border-radius: 16px;
+  transform: translateX(100vw); transition: transform .25s ease-out;
+}
+.drawer.in { transform: none; }
+.waiter { display: flex; align-items: center; gap: 12px; padding: 4px 36px 12px 0; border-bottom: 1px solid var(--line); }
+.waiter img { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; border: 2px solid var(--accent); }
+.waiter small { display: block; color: var(--muted); }
+.waiter strong { font-size: 1.1rem; }
+.lines { list-style: none; padding: 0; margin: 0; }
+.lines li { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; }
+.lines .top { display: flex; align-items: center; gap: 8px; }
+.lines .top span { flex: 1; }
+.lines .qty { min-width: 2ch; text-align: center; font-weight: 700; }
+.lines input { width: 100%; margin-top: 6px; }
+@media (prefers-reduced-motion: reduce) { .sheet, .drawer { transition: none; } }
+
+/* ---- Pestañas, avisos y calificación ---- */
+.tabs { position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: var(--card); border-top: 1px solid var(--line); }
+.tabs button { flex: 1; border: 0; border-radius: 0; font-size: .9rem; }
+.tabs button[aria-current="page"] { color: var(--accent); font-weight: 700; box-shadow: inset 0 3px 0 var(--accent); }
+.toast { position: fixed; left: 14px; right: 14px; bottom: 80px; z-index: 20; background: #1f2a24; color: #fff; padding: 12px; border-radius: 10px; }
+.toast.error { background: #d32f2f; }
+.stars { display: flex; gap: 6px; margin: 8px 0; }
+.stars button { font-size: 1.8rem; color: #c7cdc9; padding: 4px 10px; }
+.stars button.on { color: #f9a825; }
+
+/* ---- Juegos: dos rectángulos grandes; cada juego a pantalla completa ---- */
+.game-tiles { display: grid; gap: 14px; min-height: calc(100vh - 230px); grid-auto-rows: 1fr; }
+.game-tile { display: flex; flex-direction: column; justify-content: center; gap: 6px; border: 0; border-radius: 18px; color: #fff; text-align: center; }
+.game-tile strong { font: 700 1.6rem var(--font-title); }
+.game-tile.truth { background: linear-gradient(135deg, #e53935, #8e24aa); }
+.game-tile.guess { background: linear-gradient(135deg, #1e88e5, #00897b); }
+.fs { position: fixed; inset: 0; z-index: 30; background: #111; color: #fff; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 24px; padding: 24px; }
+.fs-exit { position: absolute; top: 12px; right: 12px; background: rgba(255, 255, 255, .15); color: #fff; border: 0; }
+.fs-card { font-size: 1.6rem; text-align: center; max-width: 34ch; margin: 0; }
+.fs-card[data-kind]::before { content: attr(data-kind); display: block; font-size: 1rem; letter-spacing: .15em; text-transform: uppercase; opacity: .7; margin-bottom: 8px; }
+.fs-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: min(100%, 560px); }
+.fs-choice { min-height: 110px; font-size: 1.6rem; font-weight: 700; color: #fff; border: 0; border-radius: 16px; }
+.fs-choice.truth { background: #1e88e5; }
+.fs-choice.dare { background: #e53935; }
+/* Adivina el personaje: nombre, luego imagen, y al final imagen a la izquierda y nombre a la derecha. */
+.gw { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; text-align: center; }
+.gw-msg { font-size: 1.6rem; max-width: 22ch; margin: 0; }
+.gw-count { font-size: 6rem; font-weight: 800; margin: 0; }
+.gw-pic, .gw-name { transition: opacity .5s, transform .5s; }
+.gw-pic svg, .gw-pic img { width: min(55vh, 60vw); height: min(55vh, 60vw); border-radius: 50%; object-fit: cover; background: #fff; }
+.gw-name { font-size: clamp(2.2rem, 10vw, 5rem); font-weight: 800; margin: 0; }
+.gw.show-name .gw-pic { display: none; }
+.gw.show-name .gw-name { animation: pop .5s; }
+.gw.show-pic .gw-name { display: none; }
+.gw.show-pic .gw-pic { animation: pop .5s; }
+.gw.show-both { flex-direction: row; gap: 5vw; }
+.gw.show-both .gw-pic svg, .gw.show-both .gw-pic img { width: min(70vh, 40vw); height: min(70vh, 40vw); }
+.gw.show-both .gw-name { text-align: left; animation: slide .5s; }
+.gw-again { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); background: rgba(255, 255, 255, .15); color: #fff; border: 0; }
+.gw.show-name .gw-again, .gw.show-pic .gw-again { visibility: hidden; }
+@keyframes pop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+@keyframes slide { from { opacity: 0; transform: translateX(30px); } to { opacity: 1; transform: none; } }
+
+/* ================= Diseños del menú (Configuración → Diseño del menú) =================
+   Solo cambian colores, letra y detalles; las letras son las del teléfono (no hay internet para descargarlas). */
+
+/* Elegante: azul marino y dorado, letra con remates. */
+body[data-design="elegante"] {
+  --accent: #c9a54c; --on-accent: #16203a; --dark: #f3ead7; --muted: #b9b09b; --line: #5d5233; --bg: #121a2b;
+  --card: #1a2540; --head-bg: transparent; --head-text: #e6c66e; --price: #e6c66e; --pending: #f0c96b;
+  --font: Georgia, "Noto Serif", "DejaVu Serif", serif; --font-title: var(--font); --radius: 4px;
+  background: radial-gradient(circle at 20% 0, #22345a, #121a2b 60%) fixed;
+}
+[data-design="elegante"] header { border-bottom: 3px double var(--accent); text-align: center; }
+[data-design="elegante"] h1 { font-size: 1.8rem; letter-spacing: .04em; }
+[data-design="elegante"] .group summary { text-transform: uppercase; letter-spacing: .12em; color: var(--accent); border-bottom-width: 1px; }
+[data-design="elegante"] .item { outline: 1px solid var(--line); outline-offset: 3px; }
+[data-design="elegante"] .item .desc { font-style: italic; }
+[data-design="elegante"] .chips button:not([aria-pressed="true"]) { background: transparent; border-color: var(--line); }
+
+/* Dibujado: crema y azul, como escrito a mano; renglones de nombre y precio sin caja. */
+body[data-design="dibujado"] {
+  --accent: #1747a6; --on-accent: #fdf3ea; --dark: #1747a6; --muted: #4a6cb3; --line: #1747a6; --bg: #fdf3ea;
+  --card: #fdf3ea; --head-bg: transparent; --head-text: #1747a6; --price: #1747a6;
+  --font: "Marker Felt", "Segoe Print", "Comic Neue", cursive; --font-title: var(--font); --radius: 0;
+}
+[data-design="dibujado"] h1 { font-size: 2.2rem; text-transform: uppercase; }
+[data-design="dibujado"] .group summary { font-size: 1.6rem; text-transform: uppercase; border-bottom-width: 3px; }
+[data-design="dibujado"] .item { border: 0; border-bottom: 1px dashed var(--line); padding: 10px 2px; }
+[data-design="dibujado"] .item strong, [data-design="dibujado"] .item .price { text-transform: uppercase; font-size: 1.15rem; }
+[data-design="dibujado"] button:not(.item):not(.fab) { border: 2px solid var(--accent); border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px; }
+[data-design="dibujado"] .tabs button { border: 0 !important; }
+
+/* Barra oscura: carbón, letra angosta en mayúsculas y rojo; raya bajo cada platillo. */
+body[data-design="barra"] {
+  --accent: #e8323c; --on-accent: #fff; --dark: #f3e3c3; --muted: #c9b99a; --line: #4d5b66; --bg: #262626;
+  --card: #2e2e2e; --head-bg: #262626; --head-text: #fff; --price: #f3e3c3; --pending: #f0c96b;
+  --font: "Roboto Condensed", "Arial Narrow", sans-serif-condensed, sans-serif; --font-title: var(--font); --radius: 0;
+}
+[data-design="barra"] header { border-bottom: 2px solid var(--accent); }
+[data-design="barra"] h1 { text-transform: uppercase; letter-spacing: .08em; font-size: 1.6rem; }
+[data-design="barra"] .group summary { text-transform: uppercase; letter-spacing: .1em; font-weight: 400; border-bottom-color: var(--line); }
+[data-design="barra"] .item { background: transparent; border: 0; border-bottom: 2px solid var(--line); }
+[data-design="barra"] .item strong { text-transform: uppercase; letter-spacing: .04em; }
+[data-design="barra"] .item .desc { text-transform: uppercase; font-size: .75rem; }
+[data-design="barra"] .tabs { background: var(--accent); border-top: 0; }
+[data-design="barra"] .tabs button { background: transparent; color: #fff; }
+[data-design="barra"] .tabs button[aria-current="page"] { color: #fff; box-shadow: inset 0 -3px 0 #fff; }
+
+/* Naranja y negro: encabezado naranja con letra gruesa; secciones naranjas. */
+body[data-design="naranja"] {
+  --accent: #f7a823; --on-accent: #111; --dark: #f5f5f5; --muted: #c8c8c8; --line: #3a3a3a; --bg: #0d0d0d;
+  --card: #161616; --head-bg: #f7a823; --head-text: #111; --price: #fff; --pending: #f0c96b;
+  --font: system-ui, sans-serif; --font-title: "Arial Black", system-ui, sans-serif; --radius: 12px;
+}
+[data-design="naranja"] h1 { font-size: 1.8rem; text-transform: uppercase; }
+[data-design="naranja"] .group summary { color: var(--accent); text-transform: uppercase; }
+[data-design="naranja"] .notice { background: #2b2108; color: #f7d58a; }

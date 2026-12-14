@@ -1,6 +1,7 @@
 #include "include/AdminLogsWidget.h"
 #include "../database/include/SaleRepository.h"
 #include "../database/include/ProductRepository.h"
+#include "../database/include/StoreConfigRepository.h"
 #include <QVBoxLayout>
 #include <QLabel>
 #include <QTableWidget>
@@ -17,12 +18,17 @@ AdminLogsWidget::AdminLogsWidget(QWidget *parent) : QWidget(parent) {
     m_cutsTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     layout->addWidget(m_cutsTable, 1);
 
-    layout->addWidget(new QLabel("<b>Log de devoluciones (todos los vendedores)</b>"));
+    auto *returnsTitle = new QLabel("<b>Log de devoluciones (todos los vendedores)</b>");
+    layout->addWidget(returnsTitle);
     m_returnsTable = new QTableWidget(0, 5);
     m_returnsTable->setHorizontalHeaderLabels({"Fecha", "Producto", "Cantidad", "Vendedor", "Motivo"});
     m_returnsTable->horizontalHeader()->setStretchLastSection(true);
     m_returnsTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     layout->addWidget(m_returnsTable, 1);
+    if (StoreConfigRepository::load().restaurant) { // en restaurante no hay devoluciones
+        returnsTitle->hide();
+        m_returnsTable->hide();
+    }
 
     layout->addWidget(new QLabel("<b>Log de entradas de inventario (desde el teléfono)</b>"));
     m_stockTable = new QTableWidget(0, 4);

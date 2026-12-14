@@ -1,10 +1,11 @@
 # Actualiza OpenPOS desde el repo público (el remoto "origin" de este clon) y recompila.
 # Uso, igual en Windows, Linux y macOS (desde cualquier carpeta):
 #     cmake -P scripts/update.cmake
-# Cierra OpenPOS antes: la base se respalda copiando el archivo, y Windows no deja
-# reemplazar OpenPOS.exe mientras está abierto.
-# Los datos no se tocan; el respaldo queda en <carpeta de datos>/OpenPOS/backups (los 10 más recientes).
-cmake_minimum_required(VERSION 3.19)
+# También lo corre el botón Configuración de tienda → Actualizar, con la app abierta: el respaldo
+# lo hace la app misma (OpenPOS --backup) y en Windows el .exe abierto se renombra para poder reemplazarlo.
+# Los datos no se tocan. Antes se respalda la base en uso (la central si está configurada) en
+# <carpeta de datos>/OpenPOS/backups: pos-*.db o central-*.db, los 10 más recientes de cada uno.
+cmake_minimum_required(VERSION 3.21)
 get_filename_component(ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 
 find_program(GIT git)
@@ -48,12 +49,24 @@ else()
     set(DATA "$ENV{HOME}/.local/share/OpenPOS")
 endif()
 
-if(EXISTS "${DATA}/pos.db")
+# El ejecutable actual (aún sin actualizar): MSVC lo deja en build/Release, MinGW/Ninja, Linux y macOS en build/.
+foreach(exe "${ROOT}/build/Release/OpenPOS.exe" "${ROOT}/build/OpenPOS.exe" "${ROOT}/build/OpenPOS")
+    if(EXISTS "${exe}")
+        set(EXE "${exe}")
+        break()
+    endif()
+endforeach()
+
+if(EXE)
+    # La app sabe respaldar la base central y copiar pos.db de forma segura aunque esté abierta.
+    execute_process(COMMAND "${EXE}" --backup "${DATA}/backups" COMMAND_ERROR_IS_FATAL ANY)
+elseif(EXISTS "${DATA}/pos.db") # todavía no compilada: sin la app no hay base central configurada que respaldar
     string(TIMESTAMP stamp "%Y-%m-%d-%H%M%S")
-    set(backup "${DATA}/backups/pos-${stamp}.db")
-    configure_file("${DATA}/pos.db" "${backup}" COPYONLY)
-    message("Respaldo: ${backup}")
-    file(GLOB backups "${DATA}/backups/pos-*.db")
+    configure_file("${DATA}/pos.db" "${DATA}/backups/pos-${stamp}.db" COPYONLY)
+    message("Respaldo: ${DATA}/backups/pos-${stamp}.db")
+endif()
+foreach(kind pos central)
+    file(GLOB backups "${DATA}/backups/${kind}-*.db")
     list(SORT backups) # el nombre lleva fecha y hora: el orden es cronológico
     list(LENGTH backups n)
     while(n GREATER 10)
@@ -61,10 +74,28 @@ if(EXISTS "${DATA}/pos.db")
         file(REMOVE "${oldest}")
         math(EXPR n "${n} - 1")
     endwhile()
-endif()
+endforeach()
 
 git(_ merge --ff-only "@{u}")
-execute_process(COMMAND "${CMAKE_COMMAND}" -S "${ROOT}" -B "${ROOT}/build" COMMAND_ERROR_IS_FATAL ANY)
-execute_process(COMMAND "${CMAKE_COMMAND}" --build "${ROOT}/build" --config Release --parallel COMMAND_ERROR_IS_FATAL ANY)
+# Windows no deja reemplazar un .exe abierto pero sí renombrarlo: así se compila aunque OpenPOS siga abierto.
+set(renamed "")
+if(CMAKE_HOST_WIN32 AND EXE)
+    string(REGEX REPLACE "\\.exe$" ".old.exe" old "${EXE}")
+    execute_process(COMMAND "${CMAKE_COMMAND}" -E rm -f "${old}" RESULT_VARIABLE _) # el de la vez pasada, si ya se cerró
+    file(RENAME "${EXE}" "${old}" RESULT r) # si falla, la compilación dirá que el archivo está en uso
+    if(r EQUAL 0)
+        set(renamed "${old}")
+    endif()
+endif()
+execute_process(COMMAND "${CMAKE_COMMAND}" -S "${ROOT}" -B "${ROOT}/build" RESULT_VARIABLE failed)
+if(NOT failed)
+    execute_process(COMMAND "${CMAKE_COMMAND}" --build "${ROOT}/build" --config Release --parallel 2 RESULT_VARIABLE failed) # sin número, make abre trabajos sin límite y agota la memoria
+endif()
+if(failed)
+    if(renamed AND NOT EXISTS "${EXE}")
+        file(RENAME "${renamed}" "${EXE}") # que OpenPOS siga abriendo con la versión anterior
+    endif()
+    message(FATAL_ERROR "No se pudo compilar la versión nueva. El código ya se actualizó: corrige el error y vuelve a correr este script.")
+endif()
 git(version log -1 "--format=%h %s")
 message("Actualizado a: ${version}. Vuelve a abrir OpenPOS.")

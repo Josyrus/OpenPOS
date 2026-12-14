@@ -13,4 +13,7 @@ public:
     static bool setActive(int userId, bool active);
     static bool remove(int userId); // falla si tiene ventas, devoluciones, cortes o entradas de inventario (llaves foráneas)
     static bool changePassword(int userId, const QString &newPassword);
+    // Foto (JPEG) que ve el cliente en el menú web de la mesa que atiende; vacía = sin foto.
+    static QByteArray photo(int userId);
+    static bool setPhoto(int userId, const QByteArray &jpeg);
 };

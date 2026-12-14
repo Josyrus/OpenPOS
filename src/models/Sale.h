@@ -10,6 +10,7 @@ struct SaleItem {
     double unitPrice = 0.0;
     double discount = 0.0;  // descuento en monto aplicado a esta línea
     bool byWeight = false;  // solo en memoria (no se guarda): para mostrar gramos y precio por kg
+    int tableItemId = -1;   // solo en memoria: línea de la cuenta de una mesa que se cobra con esta venta
     double subtotal() const { return (quantity * unitPrice) - discount; }
 };
 

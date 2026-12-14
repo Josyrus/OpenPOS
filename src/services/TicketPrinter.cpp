@@ -6,8 +6,30 @@
 #include <QImage>
 #include <QFont>
 #include <QPageSize>
+#include "../third_party/qrcodegen/qrcodegen.hpp"
+#include <QDateTime>
 
 namespace {
+
+QImage qrImage(const QString &text) {
+    const auto qr = qrcodegen::QrCode::encodeText(text.toUtf8().constData(), qrcodegen::QrCode::Ecc::MEDIUM);
+    const int border = 2;
+    QImage img(qr.getSize() + 2 * border, qr.getSize() + 2 * border, QImage::Format_RGB32);
+    img.fill(Qt::white);
+    for (int y = 0; y < qr.getSize(); ++y)
+        for (int x = 0; x < qr.getSize(); ++x)
+            if (qr.getModule(x, y)) img.setPixel(x + border, y + border, qRgb(0, 0, 0));
+    return img; // un píxel por módulo: se dibuja escalado sin suavizar
+}
+
+// Texto del QR de wifi; \ ; , : " van escapados.
+QString wifiQr(const QString &ssid, const QString &password) {
+    auto esc = [](QString s) {
+        for (const QString c : {"\\", ";", ",", ":", "\""}) s.replace(c, "\\" + c);
+        return s;
+    };
+    return QString("WIFI:T:WPA;S:%1;P:%2;;").arg(esc(ssid), esc(password));
+}
 
 void drawTicket(QPainter &painter, QPrinter *printer, const Sale &sale, const StoreConfig &config) {
     painter.save();
@@ -174,6 +196,96 @@ void printSaleTicket(const Sale &sale, const StoreConfig &config, QWidget *paren
         }
     });
     preview.exec();
+}
+
+QImage tableCard(const DiningTable &table, const QString &url, const StoreConfig &config) {
+    // Se dibuja en una imagen con medidas fijas (A6 = 105 x 148 mm, 1 unidad = 0.1 mm a 300 ppp): el texto mide lo mismo
+    // en la vista previa y en cualquier impresora, y nunca se encima con los códigos.
+    constexpr int W = 1240, H = 1748, Margin = 70;
+    QImage img(W, H, QImage::Format_RGB32);
+    img.fill(Qt::white);
+    img.setDotsPerMeterX(11811); // 300 ppp
+    img.setDotsPerMeterY(11811);
+    QPainter painter(&img);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(Qt::black);
+    QFont big("Sans"), bold("Sans"), normal("Sans");
+    big.setPixelSize(70);
+    big.setBold(true);
+    bold.setPixelSize(48);
+    bold.setBold(true);
+    normal.setPixelSize(40);
+    int y = Margin;
+    auto text = [&](const QFont &font, const QString &s, const QRect &box) { // devuelve la altura que ocupó
+        painter.setFont(font);
+        const QRect r = painter.boundingRect(box, Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap, s);
+        painter.drawText(box.adjusted(0, 0, 0, r.height() - box.height()), Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap, s);
+        return r.height();
+    };
+    y += text(big, config.storeName, QRect(Margin, y, W - 2 * Margin, 400)) + 10;
+    y += text(big, table.name, QRect(Margin, y, W - 2 * Margin, 400)) + 60;
+
+    // Dos columnas: título arriba, código, y su dato debajo, cada una centrada sobre su propio QR.
+    const int gap = 60, col = (W - 2 * Margin - gap) / 2, side = col - 20;
+    const QRect left(Margin, y, col, 400), right(Margin + col + gap, y, col, 400);
+    const int titles = qMax(text(bold, "1. Conéctate al wifi", left), text(bold, "2. Abre el menú", right));
+    y += titles + 30;
+    painter.drawImage(QRect(left.x() + (col - side) / 2, y, side, side), qrImage(wifiQr(config.wifiSsid, config.wifiPassword)));
+    painter.drawImage(QRect(right.x() + (col - side) / 2, y, side, side), qrImage(url));
+    y += side + 30;
+    const int below = qMax(text(normal, QString("Red: %1\nContraseña: %2").arg(config.wifiSsid, config.wifiPassword), QRect(left.x(), y, col, 400)),
+                           text(normal, "Escanéalo ya conectado", QRect(right.x(), y, col, 400)));
+    y += below + 70;
+    text(normal, "Pide desde tu teléfono; tu mesero lo confirma contigo.", QRect(Margin, y, W - 2 * Margin, 400));
+    return img;
+}
+
+void printTableCards(const QVector<DiningTable> &tables, const QStringList &urls, const StoreConfig &config, QWidget *parentWidget) {
+    QPrinter printer(QPrinter::HighResolution);
+    printer.setPageSize(QPageSize(QPageSize::A6));
+    printer.setFullPage(true); // la tarjeta ya trae sus márgenes
+    QPrintPreviewDialog preview(&printer, parentWidget);
+    QObject::connect(&preview, &QPrintPreviewDialog::paintRequested, [&](QPrinter *p) {
+        QPainter painter(p);
+        for (int i = 0; i < tables.size(); ++i) {
+            if (i > 0) p->newPage();
+            const QImage card = tableCard(tables[i], urls[i], config);
+            QRect page = p->paperRect(QPrinter::DevicePixel).toRect();
+            painter.drawImage(QRect(page.topLeft(), card.size().scaled(page.size(), Qt::KeepAspectRatio)), card);
+        }
+    });
+    preview.exec();
+}
+
+bool printKitchenOrder(const DiningTable &table, const QVector<TableItem> &items) {
+    QPrinter printer(QPrinter::HighResolution);
+    if (!printer.isValid()) return false; // no hay impresora instalada
+    printer.setPageSize(QPageSize(QPageSize::A6));
+    QPainter painter;
+    if (!painter.begin(&printer)) return false;
+    const qreal k = printer.resolution() / 96.0;
+    painter.scale(k, k);
+    const int width = int(printer.pageRect(QPrinter::DevicePixel).width() / k);
+    QFont big("Monospace"), normal("Monospace");
+    big.setPixelSize(18);
+    big.setBold(true);
+    normal.setPixelSize(13);
+    int y = 10;
+    auto line = [&](const QFont &font, const QString &text, int flags = Qt::AlignLeft) {
+        painter.setFont(font);
+        const QRect r = painter.boundingRect(QRect(0, y, width, 1000), flags | Qt::TextWordWrap, text);
+        painter.drawText(r, flags | Qt::TextWordWrap, text);
+        y += r.height() + 2;
+    };
+    line(big, QString("%1 · %2 comensales").arg(table.name).arg(table.guests), Qt::AlignCenter);
+    line(normal, QString("Mesero: %1   %2").arg(table.waiterName, QDateTime::currentDateTime().toString("HH:mm")), Qt::AlignCenter);
+    line(normal, "----------------------------------------", Qt::AlignCenter);
+    if (items.isEmpty()) line(big, "MESA ABIERTA: preparar servicio", Qt::AlignCenter);
+    for (const TableItem &it : items) {
+        line(big, QString("%1  %2").arg(it.quantity, 0, 'g', 6).arg(it.title));
+        if (!it.note.isEmpty()) line(normal, "   -> " + it.note);
+    }
+    return painter.end();
 }
 
 } // namespace TicketPrinter

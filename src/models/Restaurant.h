@@ -1,0 +1,81 @@
+#pragma once
+#include <QString>
+#include <QVector>
+
+// Una línea de la comanda: lo que se pidió en la mesa, con nota para cocina ("sin cebolla").
+struct TableItem {
+    int id = -1;
+    int productId = -1;
+    QString title;          // snapshot, como en SaleItem
+    double quantity = 0.0;  // piezas: en mesa no se vende a granel
+    double unitPrice = 0.0;
+    QString note;
+};
+
+// Mesa con su visita abierta, si tiene una.
+struct DiningTable {
+    int id = -1;
+    QString name;
+    int seats = 0;
+    int sessionId = -1;       // -1 = libre
+    QString status = "libre"; // "libre", "ocupada" o "cuenta" (pidieron la cuenta)
+    int waiterId = -1;
+    QString waiterName;
+    int guests = 0;
+    double total = 0.0;        // lo que falta cobrar
+    int joinedToId = -1;       // mesa juntada: su cuenta es la de esta otra mesa
+    QString joinedToName;
+    int pendingRequests = 0;   // lo que pidió el cliente desde su teléfono y nadie ha atendido (amarillo)
+};
+
+// Pedido del cliente desde el menú web: preorden (el mesero la confirma), complementos o retirar platos.
+struct TableRequest {
+    int id = -1;
+    QString kind;              // "preorden", "complementos" o "platos"
+    QString note;              // complementos: qué pidió
+    QVector<TableItem> lines;  // preorden, con precio y nombre actuales
+};
+
+// Estadísticas del restaurante (administrador y gerente), en un rango de fechas.
+struct TableUsage {
+    int tableId = -1;
+    QString name;
+    int visits = 0;  // veces que se ocupó, juntada o no
+    int guests = 0;
+};
+
+struct DishStat {
+    QString title;
+    double quantity = 0.0;
+    double amount = 0.0;
+};
+
+struct WaiterStat {
+    int id = -1;
+    QString name;
+    int tables = 0;        // visitas que atendió (sin contar mesas juntadas a otra)
+    int guests = 0;        // clientes de esas visitas
+    int ratings = 0;
+    double avgStars = 0.0; // promedio simple, para mostrar
+    double score = 0.0;    // 0-100, ver RestaurantRepository::scoreWaiters
+};
+
+// Personaje con foto de "Adivina el personaje" (los agrega el dueño o el gerente).
+struct GameCharacter {
+    int id = -1;
+    QString name;
+};
+
+// Frase de "Verdad o reto" (kind "verdad" o "reto"), editable por el dueño o el gerente.
+struct GamePrompt {
+    int id = -1;
+    QString kind;
+    QString text;
+};
+
+struct WaiterRating {
+    QString waiter;
+    int stars = 0;
+    QString comment;
+    QString date;
+};

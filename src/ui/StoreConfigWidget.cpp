@@ -1,4 +1,6 @@
 #include "include/StoreConfigWidget.h"
+#include "include/CharactersWidget.h"
+#include "include/PromptsWidget.h"
 #include "../database/include/StoreConfigRepository.h"
 #include "../services/include/TelegramService.h"
 #include <QVBoxLayout>
@@ -6,12 +8,19 @@
 #include <QLineEdit>
 #include <QTextEdit>
 #include <QCheckBox>
+#include <QComboBox>
 #include <QPushButton>
 #include <QLabel>
 #include <QFileDialog>
 #include <QMessageBox>
 #include <QPixmap>
 #include <QImage>
+#include <QPlainTextEdit>
+#include <QProcess>
+#include <QDir>
+#include <QFile>
+#include <QCoreApplication>
+#include <QApplication>
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QScrollArea>
@@ -25,6 +34,7 @@
 #include <QUrlQuery>
 #include <QPainter>
 #include <QImage>
+#include "include/Theme.h"
 
 // Formulario con aire entre etiquetas y campos (el espaciado por defecto queda apretado).
 static QFormLayout *spaced(QFormLayout *form) {
@@ -100,6 +110,40 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     form->addRow("Nombre de la tienda:", m_nameEdit);
     form->addRow("Información de contacto:", m_contactEdit);
     form->addRow("Descripción del ticket:", m_ticketDescEdit);
+    m_typeCombo = new QComboBox();
+    m_typeCombo->addItem(QIcon(":/icons/building-store.svg"), "Tienda", false);
+    m_typeCombo->addItem(QIcon(":/icons/tools-kitchen.svg"), "Restaurante: mesas, meseros y comandas a cocina", true);
+    m_typeCombo->setToolTip("Se aplica al volver a iniciar sesión");
+    form->addRow("Tipo de negocio:", m_typeCombo);
+
+    // Tema de toda la app: por computadora, se ve al momento sin guardar.
+    auto *themeCombo = new QComboBox();
+    for (const QString &name : Theme::names()) {
+        QPixmap swatch(16, 16);
+        swatch.fill(Theme::color("accent", name));
+        themeCombo->addItem(QIcon(swatch), name);
+    }
+    themeCombo->setCurrentText(Theme::current());
+    connect(themeCombo, &QComboBox::currentTextChanged, this, &Theme::apply);
+    form->addRow("Tema:", themeCombo);
+    m_wifiSsidEdit = new QLineEdit();
+    m_wifiSsidEdit->setPlaceholderText("Nombre del hotspot donde los clientes ven el menú");
+    m_wifiPasswordEdit = new QLineEdit();
+    m_wifiPasswordEdit->setPlaceholderText("Contraseña WPA del hotspot (se imprime en el QR de cada mesa)");
+    form->addRow("Wifi de clientes:", m_wifiSsidEdit);
+    form->addRow("Contraseña del wifi:", maskedRow(m_wifiPasswordEdit));
+    m_menu3dCheck = new QCheckBox("Platillos en 3D (los que tengan modelo, en Productos)");
+    m_gameTruthCheck = new QCheckBox("Verdad o reto");
+    m_gameGuessCheck = new QCheckBox("Adivina el personaje (cada quien en su teléfono)");
+    m_menuDesignCombo = new QComboBox();
+    m_menuDesignCombo->setAccessibleName("Diseño del menú de clientes");
+    const QStringList designNames{"Clásico (verde, como el POS)", "Elegante (azul marino y dorado)", "Dibujado (crema y azul, a mano)",
+                                  "Barra oscura (carbón y rojo)", "Naranja y negro"};
+    for (int i = 0; i < StoreConfig::MenuDesigns.size(); ++i) m_menuDesignCombo->addItem(designNames[i], StoreConfig::MenuDesigns[i]);
+    form->addRow("Diseño del menú:", m_menuDesignCombo);
+    form->addRow("Menú de clientes:", m_menu3dCheck);
+    form->addRow("Juegos:", m_gameTruthCheck);
+    form->addRow("", m_gameGuessCheck);
     layout->addWidget(storeBox);
 
     auto *logoBox = new QGroupBox("Logo del ticket");
@@ -199,6 +243,73 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     scannerLayout->addRow(hint);
     layout->addWidget(scannerBox);
     layout->addStretch();
+
+    // --- Actualizar: corre scripts/update.cmake (respalda la base, baja la versión nueva y recompila). ---
+    if (StoreConfigRepository::load().restaurant) { // se aplica al volver a iniciar sesión, como el resto del modo
+        layout = addPage("users", "Personajes del juego");
+        layout->addWidget(new CharactersWidget(), 1);
+        layout = addPage("file-text", "Verdad o reto");
+        layout->addWidget(new PromptsWidget(), 1);
+    }
+
+    layout = addPage("refresh", "Actualizar");
+    auto *updateBox = new QGroupBox("Actualizar OpenPOS");
+    auto *updateLayout = new QVBoxLayout(updateBox);
+    const QString script = QStringLiteral(OPENPOS_SOURCE_DIR "/scripts/update.cmake");
+    auto *updateHint = new QLabel(QFile::exists(script)
+        ? "Baja la última versión desde " + QDir::toNativeSeparators(QStringLiteral(OPENPOS_SOURCE_DIR))
+              + " y la compila. Antes respalda la base en uso en la carpeta backups. Puede tardar unos minutos."
+        : "No se encontró " + script + ": esta copia de OpenPOS no se compiló desde un clon del repo.");
+    updateHint->setWordWrap(true);
+    updateHint->setStyleSheet("color: #5b6a62;");
+    auto *updateBtn = new QPushButton(QIcon(":/icons/refresh.svg"), "Buscar y aplicar actualización");
+    updateBtn->setEnabled(QFile::exists(script));
+    auto *updateLog = new QPlainTextEdit();
+    updateLog->setReadOnly(true);
+    updateLog->setMinimumHeight(260);
+    updateLog->setAccessibleName("Avance de la actualización");
+    updateLog->setStyleSheet("font-family: monospace;");
+    updateLayout->addWidget(updateHint);
+    updateLayout->addWidget(updateBtn, 0, Qt::AlignLeft);
+    updateLayout->addWidget(updateLog);
+    layout->addWidget(updateBox);
+    layout->addStretch();
+    connect(updateBtn, &QPushButton::clicked, this, [this, script, updateBtn, updateLog] {
+        // Antes de correrlo: en Windows el script renombra este .exe, y el nuevo queda con el nombre original.
+        const QString exe = QCoreApplication::applicationFilePath();
+        updateBtn->setEnabled(false);
+        updateLog->clear();
+        auto *proc = new QProcess(this);
+        proc->setProcessChannelMode(QProcess::MergedChannels);
+        connect(proc, &QProcess::readyRead, updateLog, [proc, updateLog] {
+            updateLog->moveCursor(QTextCursor::End);
+            updateLog->insertPlainText(QString::fromLocal8Bit(proc->readAll()));
+            updateLog->ensureCursorVisible();
+        });
+        connect(proc, &QProcess::errorOccurred, this, [proc, updateBtn, updateLog](QProcess::ProcessError e) {
+            if (e != QProcess::FailedToStart) return;
+            updateLog->appendPlainText("No se pudo ejecutar cmake: " + proc->errorString());
+            updateBtn->setEnabled(true);
+            proc->deleteLater();
+        });
+        connect(proc, &QProcess::finished, this, [this, proc, exe, updateBtn, updateLog](int code, QProcess::ExitStatus status) {
+            proc->deleteLater();
+            updateBtn->setEnabled(true);
+            if (status != QProcess::NormalExit || code != 0) {
+                QMessageBox::warning(this, "Actualizar", "La actualización no se completó. El detalle está en el recuadro.");
+                return;
+            }
+            if (!updateLog->toPlainText().contains("Actualizado a:")) return; // ya estaba en la última versión
+            if (QMessageBox::question(this, "Actualizar",
+                    "Listo. ¿Reiniciar OpenPOS ahora para usar la versión nueva?\n"
+                    "Si hay un ticket abierto en Ventas, se descarta.") != QMessageBox::Yes)
+                return;
+            if (QProcess::startDetached(exe, {})) qApp->quit();
+            else QMessageBox::warning(this, "Actualizar", "No se pudo abrir la versión nueva: ciérrala y ábrela a mano.");
+        });
+        proc->start(QStringLiteral(OPENPOS_CMAKE), {"-P", script});
+    });
+
     sections->setCurrentRow(0);
 
     // Fuera de las secciones: guarda todas a la vez.
@@ -216,6 +327,13 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     m_contactEdit->setText(cfg.contactInfo);
     m_ticketDescEdit->setPlainText(cfg.ticketDescription);
     m_logoPath = cfg.logoPath;
+    m_typeCombo->setCurrentIndex(cfg.restaurant ? 1 : 0);
+    m_wifiSsidEdit->setText(cfg.wifiSsid);
+    m_wifiPasswordEdit->setText(cfg.wifiPassword);
+    m_menu3dCheck->setChecked(cfg.menu3d);
+    m_menuDesignCombo->setCurrentIndex(qMax(0, m_menuDesignCombo->findData(cfg.menuDesign)));
+    m_gameTruthCheck->setChecked(cfg.gameTruth);
+    m_gameGuessCheck->setChecked(cfg.gameGuess);
     if (!cfg.logoPath.isEmpty()) {
         QImage img(cfg.logoPath);
         QImage bw = img.convertToFormat(QImage::Format_Grayscale8);
@@ -241,6 +359,13 @@ void StoreConfigWidget::onSave() {
     cfg.contactInfo = m_contactEdit->text().trimmed();
     cfg.ticketDescription = m_ticketDescEdit->toPlainText().trimmed();
     cfg.logoPath = m_logoPath;
+    cfg.restaurant = m_typeCombo->currentData().toBool();
+    cfg.wifiSsid = m_wifiSsidEdit->text().trimmed();
+    cfg.wifiPassword = m_wifiPasswordEdit->text();
+    cfg.menu3d = m_menu3dCheck->isChecked();
+    cfg.menuDesign = m_menuDesignCombo->currentData().toString();
+    cfg.gameTruth = m_gameTruthCheck->isChecked();
+    cfg.gameGuess = m_gameGuessCheck->isChecked();
     cfg.telegramEnabled = m_telegramEnabledCheck->isChecked();
     cfg.telegramBotToken = m_telegramTokenEdit->text().trimmed();
     cfg.telegramChatId = m_telegramChatIdEdit->text().trimmed();

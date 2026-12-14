@@ -65,6 +65,10 @@ void LoginWindow::onLoginClicked() {
         m_errorLabel->setText("Usuario o contraseña incorrectos, o usuario deshabilitado.");
         return;
     }
+    if (!userOpt->canLogIn()) {
+        m_errorLabel->setText("El rol Cocinero todavía no tiene pantalla en el POS.");
+        return;
+    }
     SessionManager::instance().login(userOpt.value());
     accept();
 }

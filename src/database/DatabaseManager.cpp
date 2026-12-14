@@ -132,10 +132,12 @@ QString DatabaseManager::localPath() {
     return dir + "/pos.db";
 }
 
+// Padres antes que hijos, por las llaves foráneas.
+static const QStringList tables = {"users", "products", "product_models", "store_config", "sales", "sale_items",
+                                   "returns", "cash_cuts", "stock_entries", "customers",
+                                   "dining_tables", "table_sessions", "table_items", "table_requests", "waiter_ratings", "game_characters", "game_prompts"};
+
 QString DatabaseManager::migrateToCentral(const QString &sqlitePath, const DbConnection &c, int *rows) {
-    // Padres antes que hijos, por las llaves foráneas.
-    static const QStringList tables = {"users", "products", "store_config", "sales", "sale_items",
-                                       "returns", "cash_cuts", "stock_entries", "customers"};
     *rows = 0;
     if (!QFile::exists(sqlitePath)) return "No hay datos locales en " + sqlitePath;
 
@@ -187,6 +189,55 @@ QString DatabaseManager::migrateToCentral(const QString &sqlitePath, const DbCon
     }
     QSqlDatabase::removeDatabase("openpos-origen");
     QSqlDatabase::removeDatabase("openpos-destino");
+    return error;
+}
+
+QString DatabaseManager::backup(const QString &sqlitePath, const QString &dest) {
+    if (QFile::exists(dest)) return "Ya existe " + dest; // nunca encima de otro archivo
+    const DbConnection c = central();
+    QString error;
+    {
+        QSqlDatabase out = QSqlDatabase::addDatabase("QSQLITE", "openpos-respaldo");
+        if (c.host.isEmpty()) {
+            // VACUUM INTO da una copia completa y consistente aunque la app tenga la base abierta.
+            out.setDatabaseName(sqlitePath);
+            out.setConnectOptions("QSQLITE_OPEN_READONLY");
+            QSqlQuery q(out);
+            if (!out.open()) error = out.lastError().text();
+            else if (!q.prepare("VACUUM INTO ?")) error = q.lastError().text();
+            else {
+                q.addBindValue(dest);
+                if (!q.exec()) error = q.lastError().text();
+            }
+        } else {
+            // Central: sus tablas se copian a un archivo con el formato de pos.db (se restaura con migrateToCentral).
+            out.setDatabaseName(dest);
+            QSqlDatabase src = connectTo(c, "openpos-respaldo-central");
+            auto copyAll = [&]() -> QString {
+                QSqlQuery snap(src); // una sola foto: ventas y sus renglones cuadran aunque otra caja venda mientras tanto
+                if (!snap.exec("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY")) return snap.lastError().text();
+                createSchema(out);
+                if (!out.transaction()) return out.lastError().text();
+                for (const QString &t : {QString("store_config"), QString("users")}) // createSchema ya puso la fila por omisión
+                    QSqlQuery(out).exec("DELETE FROM " + t);
+                int rows = 0;
+                for (const QString &t : tables) {
+                    const QString e = copyTable(src, out, t, &rows);
+                    if (!e.isEmpty()) return e;
+                }
+                QSqlQuery(src).exec("COMMIT");
+                return out.commit() ? QString() : out.lastError().text();
+            };
+            if (!src.open()) error = "No se pudo conectar a la base central: " + src.lastError().text();
+            else if (!out.open()) error = out.lastError().text();
+            else error = copyAll();
+            src.close();
+        }
+        out.close();
+    }
+    QSqlDatabase::removeDatabase("openpos-respaldo");
+    QSqlDatabase::removeDatabase("openpos-respaldo-central");
+    if (!error.isEmpty()) QFile::remove(dest); // no dejar un respaldo a medias que parezca bueno
     return error;
 }
 
@@ -394,7 +445,7 @@ void DatabaseManager::createSchema(QSqlDatabase db) {
             password_hash TEXT NOT NULL,
             salt TEXT NOT NULL,
             full_name TEXT NOT NULL,
-            role TEXT NOT NULL CHECK(role IN ('admin','gerente','vendedor')),
+            role TEXT NOT NULL CHECK(role IN ('admin','gerente','vendedor','mesero','recepcionista','cocinero')),
             active BOOLEAN NOT NULL DEFAULT TRUE,
             created_at TEXT NOT NULL
         );
@@ -523,6 +574,112 @@ void DatabaseManager::createSchema(QSqlDatabase db) {
     if (QSqlQuery(db).exec(ddl(db, "ALTER TABLE sales ADD COLUMN card_amount REAL NOT NULL DEFAULT 0;"))) // solo al crearla
         QSqlQuery(db).exec("UPDATE sales SET card_amount = total WHERE payment_method = 'tarjeta';");
     QSqlQuery(db).exec(ddl(db, "ALTER TABLE cash_cuts ADD COLUMN card_total REAL NOT NULL DEFAULT 0;"));
+    QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN business_type TEXT NOT NULL DEFAULT 'comercio';"); // o 'restaurante'
+
+    // Restaurante: una sesión es una visita a la mesa, de que se ocupa hasta que se cobra (sale_id).
+    q.exec(ddl(db, R"(
+        CREATE TABLE IF NOT EXISTS dining_tables (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            seats INTEGER NOT NULL,
+            active BOOLEAN NOT NULL DEFAULT TRUE
+        );
+    )"));
+    q.exec(ddl(db, R"(
+        CREATE TABLE IF NOT EXISTS table_sessions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            table_id INTEGER NOT NULL,
+            waiter_id INTEGER NOT NULL,
+            waiter_name TEXT NOT NULL,
+            guests INTEGER NOT NULL,
+            status TEXT NOT NULL CHECK(status IN ('ocupada','cuenta','cerrada')),
+            opened_at TEXT NOT NULL,
+            closed_at TEXT,
+            sale_id INTEGER,
+            FOREIGN KEY(table_id) REFERENCES dining_tables(id),
+            FOREIGN KEY(waiter_id) REFERENCES users(id),
+            FOREIGN KEY(sale_id) REFERENCES sales(id)
+        );
+    )"));
+    q.exec(ddl(db, R"(
+        CREATE TABLE IF NOT EXISTS table_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id INTEGER NOT NULL,
+            product_id INTEGER,
+            title TEXT NOT NULL,
+            quantity REAL NOT NULL,
+            unit_price REAL NOT NULL,
+            note TEXT,
+            created_at TEXT NOT NULL,
+            FOREIGN KEY(session_id) REFERENCES table_sessions(id) ON DELETE CASCADE,
+            FOREIGN KEY(product_id) REFERENCES products(id)
+        );
+    )"));
+    migrateUserRoles(db);
+    QSqlQuery(db).exec("ALTER TABLE table_sessions ADD COLUMN merged_into INTEGER;"); // mesa juntada a la visita de otra
+    QSqlQuery(db).exec("ALTER TABLE table_items ADD COLUMN paid_sale_id INTEGER;");   // cuentas separadas: ya cobrado en esa venta
+    // Menú web de clientes (fase 2).
+    QSqlQuery(db).exec("ALTER TABLE dining_tables ADD COLUMN qr_key TEXT;");   // va en el QR de la mesa
+    QSqlQuery(db).exec(ddl(db, "ALTER TABLE users ADD COLUMN photo BLOB;"));  // la ve el cliente de la mesa que atiende
+    QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN wifi_ssid TEXT;");
+    QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN wifi_password TEXT;"); // se imprime en la mesa: no es secreto
+    // Lo que pide el cliente desde su teléfono; el mesero lo atiende (resolved_at). payload: preorden en JSON, o nota.
+    q.exec(ddl(db, R"(
+        CREATE TABLE IF NOT EXISTS table_requests (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id INTEGER NOT NULL,
+            kind TEXT NOT NULL CHECK(kind IN ('preorden','complementos','platos')),
+            payload TEXT,
+            created_at TEXT NOT NULL,
+            resolved_at TEXT,
+            resolved_by INTEGER,
+            FOREIGN KEY(session_id) REFERENCES table_sessions(id) ON DELETE CASCADE
+        );
+    )"));
+    q.exec(ddl(db, R"(
+        CREATE TABLE IF NOT EXISTS waiter_ratings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id INTEGER NOT NULL UNIQUE,
+            waiter_id INTEGER NOT NULL,
+            stars INTEGER NOT NULL CHECK(stars BETWEEN 1 AND 5),
+            comment TEXT,
+            created_at TEXT NOT NULL,
+            FOREIGN KEY(session_id) REFERENCES table_sessions(id),
+            FOREIGN KEY(waiter_id) REFERENCES users(id)
+        );
+    )"));
+
+    // Fase 4: platillos en 3D y juegos del menú web. El modelo va aparte: products se lee entero muy seguido.
+    q.exec(ddl(db, R"(
+        CREATE TABLE IF NOT EXISTS product_models (
+            product_id INTEGER PRIMARY KEY,
+            glb BLOB NOT NULL,
+            FOREIGN KEY(product_id) REFERENCES products(id) ON DELETE CASCADE
+        );
+    )"));
+    // Frases de "Verdad o reto"; sin ninguna de un tipo, el juego usa las que trae de fábrica.
+    q.exec(ddl(db, R"(
+        CREATE TABLE IF NOT EXISTS game_prompts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            kind TEXT NOT NULL CHECK(kind IN ('verdad', 'reto')),
+            text TEXT NOT NULL
+        );
+    )"));
+    // Personajes con foto de "Adivina el personaje"; sin ninguno, el juego usa los dibujados.
+    q.exec(ddl(db, R"(
+        CREATE TABLE IF NOT EXISTS game_characters (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            photo BLOB NOT NULL
+        );
+    )"));
+    QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN menu_3d BOOLEAN NOT NULL DEFAULT FALSE;");
+    QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN menu_design TEXT NOT NULL DEFAULT 'clasico';");
+    QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN game_truth BOOLEAN NOT NULL DEFAULT FALSE;"); // verdad o reto
+    QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN game_guess BOOLEAN NOT NULL DEFAULT FALSE;"); // adivina el personaje
+
+    // Una sola visita abierta por mesa (SQLite y PostgreSQL aceptan índices parciales).
+    QSqlQuery(db).exec("CREATE UNIQUE INDEX IF NOT EXISTS table_open ON table_sessions (table_id) WHERE status <> 'cerrada';");
 
     // Fila única de configuración de tienda
     q.exec("INSERT INTO store_config (id, store_name) VALUES (1, 'Mi Tienda') ON CONFLICT DO NOTHING;");
@@ -530,6 +687,46 @@ void DatabaseManager::createSchema(QSqlDatabase db) {
     if (q.lastError().isValid()) {
         qWarning() << "Error creando esquema:" << q.lastError().text();
     }
+}
+
+// Bases viejas solo aceptaban admin, gerente y vendedor en users.role: se amplía la lista de roles.
+void DatabaseManager::migrateUserRoles(QSqlDatabase db) {
+    static const char *Roles = "('admin','gerente','vendedor','mesero','recepcionista','cocinero')";
+    if (db.driverName() == "QPSQL") { // el CHECK de una columna se llama tabla_columna_check
+        QSqlQuery(db).exec(QString("ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check; "
+                                   "ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN %1);").arg(Roles));
+        return;
+    }
+    QSqlQuery sql(db);
+    if (!sql.exec("SELECT sql FROM sqlite_master WHERE name = 'users'") || !sql.next() || sql.value(0).toString().contains("'cocinero'"))
+        return;
+    sql.finish();
+    // Corre antes de agregar columnas nuevas a users (photo): la tabla rehecha solo lleva las originales.
+    // SQLite no cambia un CHECK: se rehace la tabla. Sin llaves foráneas mientras, para que DROP no toque ventas ni cortes.
+    QSqlQuery fk(db);
+    const bool fkOn = fk.exec("PRAGMA foreign_keys;") && fk.next() && fk.value(0).toBool(); // la copia local no las usa
+    fk.finish();
+    QSqlQuery(db).exec("PRAGMA foreign_keys = OFF;");
+    QSqlQuery q(db);
+    const bool ok = db.transaction() &&
+        q.exec(QString(R"(CREATE TABLE users_new (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT UNIQUE NOT NULL,
+            password_hash TEXT NOT NULL,
+            salt TEXT NOT NULL,
+            full_name TEXT NOT NULL,
+            role TEXT NOT NULL CHECK(role IN %1),
+            active BOOLEAN NOT NULL DEFAULT TRUE,
+            created_at TEXT NOT NULL))").arg(Roles)) &&
+        q.exec("INSERT INTO users_new (id, username, password_hash, salt, full_name, role, active, created_at) "
+               "SELECT id, username, password_hash, salt, full_name, role, active, created_at FROM users") &&
+        q.exec("DROP TABLE users") && q.exec("ALTER TABLE users_new RENAME TO users");
+    if (ok) db.commit();
+    else {
+        qWarning() << "No se pudieron ampliar los roles de usuario:" << q.lastError().text();
+        db.rollback();
+    }
+    if (fkOn) QSqlQuery(db).exec("PRAGMA foreign_keys = ON;");
 }
 
 // Bases viejas guardaban solo la ruta de la imagen: copia los bytes a la columna "image".

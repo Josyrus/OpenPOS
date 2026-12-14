@@ -107,3 +107,18 @@ bool UserRepository::changePassword(int userId, const QString &newPassword) {
     q.bindValue(":id", userId);
     return q.exec();
 }
+
+QByteArray UserRepository::photo(int userId) {
+    QSqlQuery q(DatabaseManager::instance().readDb());
+    q.prepare("SELECT photo FROM users WHERE id = :id");
+    q.bindValue(":id", userId);
+    return q.exec() && q.next() ? q.value(0).toByteArray() : QByteArray();
+}
+
+bool UserRepository::setPhoto(int userId, const QByteArray &jpeg) {
+    QSqlQuery q(DatabaseManager::instance().db());
+    q.prepare("UPDATE users SET photo = :p WHERE id = :id");
+    q.bindValue(":p", jpeg.isEmpty() ? QVariant(QMetaType(QMetaType::QByteArray)) : QVariant(jpeg));
+    q.bindValue(":id", userId);
+    return q.exec();
+}

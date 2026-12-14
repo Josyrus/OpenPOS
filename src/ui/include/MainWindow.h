@@ -3,6 +3,7 @@
 
 class QListWidget;
 class QStackedWidget;
+class QFrame;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -11,6 +12,7 @@ public:
 
 private:
     void buildNavigationForRole();
+    void addTables();
     void switchUser();
     void addSection(const QString &icon, const QString &label, QWidget *widget);
 

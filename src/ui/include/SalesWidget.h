@@ -5,6 +5,7 @@
 #include <utility>
 #include "../models/Sale.h"
 #include "../models/Customer.h"
+#include "../models/Restaurant.h"
 
 class QLineEdit;
 class QTableWidget;
@@ -12,6 +13,9 @@ class QLabel;
 class QDoubleSpinBox;
 class QListWidget;
 class QPushButton;
+class QComboBox;
+class QButtonGroup;
+class QHBoxLayout;
 
 class SalesWidget : public QWidget {
     Q_OBJECT
@@ -19,6 +23,9 @@ public:
     explicit SalesWidget(QWidget *parent = nullptr);
     bool hasPendingSale() const { return !m_cart.isEmpty(); }
     QByteArray ticketJson() const; // el ticket abierto, para mostrarlo en el teléfono
+    // Pasa esas líneas de la cuenta de la mesa al ticket para cobrarlas aquí (todas, o las de una cuenta separada).
+    // Cuando ya no queda nada por cobrar, la mesa queda libre. false si hay otra venta en curso.
+    bool loadTable(const DiningTable &table, const QVector<TableItem> &items);
 
 public slots:
     bool addByBarcode(const QString &code); // false si no existe; no muestra diálogos (lo llama el teléfono)
@@ -46,6 +53,10 @@ private:
     void updateTotalLabel();
     void setCustomer(const Customer &customer); // recalcula los descuentos del ticket
     double customerDiscount(const SaleItem &item) const;
+    void stepQuantity(int row, int delta); // botones − / + de la línea; − en la última pieza la quita
+    void loadCategories();                  // botones de categoría ("Todos" + las que tienen productos)
+    void refreshTables(); // restaurante: mesas con cuenta abierta en el selector del ticket
+    void setTableLines(const DiningTable &table, const QVector<TableItem> &items); // cambia las líneas de mesa; deja las agregadas aquí
 
     QLineEdit *m_barcodeEdit;
     QTableWidget *m_cartTable;
@@ -54,8 +65,17 @@ private:
     QPushButton *m_chargeBtn;
     QPushButton *m_customerBtn;
     QLabel *m_pendingLabel;
+    QWidget *m_tableRow;     // solo en modo restaurante: cada ticket va a una mesa
+    QComboBox *m_tableCombo;
+    QLabel *m_ticketTitle;   // "Ticket", o el nombre de la mesa que se cobra
+    QLabel *m_subtotalLabel;
+    QHBoxLayout *m_categoryRow;
+    QButtonGroup *m_categories;
+    QString m_category;      // vacía = todas
+    QString m_tableName;
 
     QVector<SaleItem> m_cart;
     Customer m_customer; // id -1 = público en general
+    int m_tableSession = -1; // visita de mesa que se está cobrando
     QHash<QByteArray, QPixmap> m_thumbs; // bytes de la imagen -> miniatura 96x96 (al editarla cambia la clave)
 };

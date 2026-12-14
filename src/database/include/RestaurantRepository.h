@@ -1,0 +1,67 @@
+#pragma once
+#include "../models/Restaurant.h"
+#include "../models/User.h"
+#include <optional>
+#include <QJsonArray>
+
+// Mesas del modo restaurante. Necesita la base (o la central): sin conexión no hay mesas.
+class RestaurantRepository {
+public:
+    static QVector<DiningTable> tables(); // activas, por nombre
+    static std::optional<DiningTable> table(int id);
+    // La mesa que lleva la cuenta: ella misma, o aquella a la que se juntó.
+    static std::optional<DiningTable> billTable(int id);
+    static bool addTable(const QString &name, int seats);
+    static bool removeTable(int id); // solo si está libre; se oculta, no se borra (historial)
+
+    // Asigna la mesa libre a un mesero con sus comensales; id de la visita, o -1 si ya estaba ocupada.
+    static int open(int tableId, const User &waiter, int guests);
+    static bool addItems(int sessionId, const QVector<TableItem> &items);
+    static QVector<TableItem> items(int sessionId); // lo que falta cobrar
+    static bool requestBill(int sessionId);
+    // Junta otherId a la cuenta de tableId (que debe estar ocupada): sus pedidos y comensales pasan a esa cuenta.
+    static bool join(int tableId, int otherId);
+    // Separa una mesa juntada: queda libre y sus comensales dejan de contarse. Lo ya pedido sigue en la cuenta de la otra.
+    static bool unjoin(int tableId);
+    // Cuentas separadas: marca esas líneas como cobradas en saleId; si ya no queda nada por cobrar, libera las mesas.
+    static bool pay(int sessionId, const QVector<int> &itemIds, int saleId);
+    static bool close(int sessionId, int saleId); // libera la mesa y las juntadas; saleId -1 = se fueron sin consumir
+
+    // Pedido llegado por red [{"code","qty","note"}] -> líneas con precio de la base. Vacío si está bien; si no, el error.
+    static QString parseOrder(const QJsonArray &lines, QVector<TableItem> *items);
+
+    // Menú web: la clave del QR de la mesa (se crea la primera vez). Cambiarla invalida el QR impreso.
+    static QString qrKey(int tableId);
+    static bool checkKey(int tableId, const QString &key);
+    static QVector<TableRequest> requests(int sessionId); // sin atender, más viejas primero
+    // false si es otro tipo, o si ya hay demasiadas sin atender (no se puede llenar la pantalla del mesero).
+    static bool addRequest(int sessionId, const QString &kind, const QString &payload);
+    static std::optional<TableRequest> request(int sessionId, int requestId); // sin atender
+    static bool resolveRequest(int sessionId, int requestId, int userId);
+    // Una calificación por visita, para el mesero de la mesa; comentario de menos de 255 letras. false si ya calificaron.
+    static bool rate(int sessionId, int waiterId, int stars, const QString &comment);
+    static bool rated(int sessionId);
+
+    // Estadísticas de las visitas abiertas entre from y to (incluidos), para administrador y gerente.
+    static QVector<TableUsage> tableUsage(const QDate &from, const QDate &to);   // mesas activas, por nombre
+    static QVector<DishStat> topDishes(const QDate &from, const QDate &to, int limit = 20);
+    static QVector<WaiterStat> waiterStats(const QDate &from, const QDate &to);  // ya con puntaje, mejor primero
+    static QVector<WaiterRating> ratings(const QDate &from, const QDate &to);    // más recientes primero
+    // Puntaje 0-100: 50 % estrellas + 25 % mesas + 25 % clientes (mesas y clientes contra el mejor del periodo).
+    // Las estrellas van ajustadas: con pocas calificaciones cuentan como 3 (neutral), para que una sola de 5
+    // no le gane a cincuenta de 4.8. Ordena de mejor a peor.
+    static void scoreWaiters(QVector<WaiterStat> &waiters);
+
+    // Personajes de "Adivina el personaje". Nombre de 1 a 30 letras; hasta MaxCharacters (lo que cabe en el tablero).
+    static constexpr int MaxCharacters = 48;
+    static QVector<GameCharacter> characters(); // por nombre
+    static QByteArray characterPhoto(int id);
+    static QString saveCharacter(int id, const QString &name, const QByteArray &photo); // id -1 = nuevo; photo vacía = la misma. Error, o vacío
+    static bool removeCharacter(int id);
+
+    // Frases de "Verdad o reto": de 1 a 200 letras, hasta MaxPrompts de cada tipo.
+    static constexpr int MaxPrompts = 100;
+    static QVector<GamePrompt> prompts(); // por tipo y en el orden en que se agregaron
+    static QString savePrompt(int id, const QString &kind, const QString &text); // id -1 = nueva. Error, o vacío
+    static bool removePrompt(int id);
+};

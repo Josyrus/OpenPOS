@@ -5,6 +5,7 @@ class QLineEdit;
 class QTextEdit;
 class QLabel;
 class QCheckBox;
+class QComboBox;
 
 class StoreConfigWidget : public QWidget {
     Q_OBJECT
@@ -21,6 +22,13 @@ private:
     QLineEdit *m_contactEdit;
     QTextEdit *m_ticketDescEdit;
     QLabel *m_logoPreview;
+    QComboBox *m_typeCombo;
+    QLineEdit *m_wifiSsidEdit;
+    QLineEdit *m_wifiPasswordEdit;
+    QCheckBox *m_menu3dCheck;
+    QComboBox *m_menuDesignCombo;
+    QCheckBox *m_gameTruthCheck;
+    QCheckBox *m_gameGuessCheck;
     QString m_logoPath;
 
     QCheckBox *m_telegramEnabledCheck;

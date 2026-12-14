@@ -39,6 +39,9 @@ target_link_libraries(OpenPOS PRIVATE
     OpenSSL::Crypto
 )
 
+# El botón Actualizar corre scripts/update.cmake de este clon con este cmake.
+target_compile_definitions(OpenPOS PRIVATE OPENPOS_SOURCE_DIR="${CMAKE_SOURCE_DIR}" OPENPOS_CMAKE="${CMAKE_COMMAND}")
+
 # Los datos (pos.db) viven en ~/.local/share/OpenPOS (Linux) o %LOCALAPPDATA%/OpenPOS (Windows), no junto al ejecutable
 set_target_properties(OpenPOS PROPERTIES
     WIN32_EXECUTABLE FALSE
@@ -70,7 +73,7 @@ if(Qt6Test_FOUND)
     target_link_libraries(MigrationTest PRIVATE Qt6::Sql Qt6::Gui Qt6::Network Qt6::Test OpenSSL::Crypto)
     add_test(NAME MigrationTest COMMAND MigrationTest)
     qt_add_executable(PhoneApiTest tests/PhoneApiTest.cpp ${DATABASE_SOURCES}
-        src/services/PhoneApi.cpp src/services/ScannerServer.cpp src/services/SessionManager.cpp src/services/TelegramService.cpp
+        src/services/PhoneApi.cpp src/services/CustomerApi.cpp src/services/ScannerServer.cpp src/services/SessionManager.cpp src/services/TelegramService.cpp
         src/services/include/ScannerServer.h src/services/include/TelegramService.h src/services/TlsIdentity.cpp)
     target_include_directories(PhoneApiTest PRIVATE src/database src/services)
     target_link_libraries(PhoneApiTest PRIVATE Qt6::Sql Qt6::Gui Qt6::Network Qt6::Test OpenSSL::Crypto)

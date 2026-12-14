@@ -96,35 +96,39 @@ ScannerServer::Reply ScannerServer::respond(const QString &requestLine, const QB
 }
 
 void ScannerServer::onNewConnection() {
-    while (QTcpSocket *sock = nextPendingConnection()) {
-        connect(sock, &QTcpSocket::disconnected, sock, &QObject::deleteLater);
-        auto buf = std::make_shared<QByteArray>();
-        connect(sock, &QTcpSocket::readyRead, this, [this, sock, buf] {
-            *buf += sock->readAll();
+    while (QTcpSocket *sock = nextPendingConnection())
+        serve(sock, this, [this](const QString &line, const QByteArray &body) { return respond(line, body); }, MaxBody);
+}
 
-            // HTTP: espera cabeceras completas y el cuerpo que anuncia Content-Length.
-            const qsizetype headerEnd = buf->indexOf("\r\n\r\n");
-            if (headerEnd < 0) {
-                if (buf->size() > MaxHeader) sock->abort();
-                return;
-            }
-            const QString head = QString::fromUtf8(buf->left(headerEnd));
-            static const QRegularExpression lengthRe("^content-length:\\s*(\\d+)\\s*$",
-                                                     QRegularExpression::CaseInsensitiveOption | QRegularExpression::MultilineOption);
-            const qsizetype length = lengthRe.match(head).captured(1).toLongLong();
-            Reply reply{413, "La foto es demasiado grande\n"};
-            if (length <= MaxBody) {
-                if (buf->size() < headerEnd + 4 + length) return; // falta cuerpo
-                reply = respond(head.section("\r\n", 0, 0), buf->mid(headerEnd + 4, length));
-            }
-            static const QHash<int, QByteArray> reasons{{200, "OK"}, {400, "Bad Request"}, {401, "Unauthorized"}, {403, "Forbidden"},
-                                                        {404, "Not Found"}, {405, "Method Not Allowed"},
-                                                        {409, "Conflict"}, {413, "Payload Too Large"}, {429, "Too Many Requests"}, {500, "Internal Server Error"}};
-            sock->write("HTTP/1.1 " + QByteArray::number(reply.status) + " " + reasons.value(reply.status, "Error")
-                        + "\r\nContent-Type: " + reply.contentType + "\r\nContent-Length: " + QByteArray::number(reply.body.size())
-                        + "\r\nConnection: close\r\n\r\n" + reply.body);
-            sock->disconnectFromHost();
-            buf->clear();
-        });
-    }
+void ScannerServer::serve(QTcpSocket *sock, QObject *context, std::function<Reply(const QString &, const QByteArray &)> respond,
+                          qsizetype maxBody, const QByteArray &extraHeaders) {
+    connect(sock, &QTcpSocket::disconnected, sock, &QObject::deleteLater);
+    auto buf = std::make_shared<QByteArray>();
+    connect(sock, &QTcpSocket::readyRead, context, [sock, buf, respond, maxBody, extraHeaders] {
+        *buf += sock->readAll();
+
+        // HTTP: espera cabeceras completas y el cuerpo que anuncia Content-Length.
+        const qsizetype headerEnd = buf->indexOf("\r\n\r\n");
+        if (headerEnd < 0) {
+            if (buf->size() > MaxHeader) sock->abort();
+            return;
+        }
+        const QString head = QString::fromUtf8(buf->left(headerEnd));
+        static const QRegularExpression lengthRe("^content-length:\\s*(\\d+)\\s*$",
+                                                 QRegularExpression::CaseInsensitiveOption | QRegularExpression::MultilineOption);
+        const qsizetype length = lengthRe.match(head).captured(1).toLongLong();
+        Reply reply{413, "Lo enviado es demasiado grande\n"};
+        if (length <= maxBody) {
+            if (buf->size() < headerEnd + 4 + length) return; // falta cuerpo
+            reply = respond(head.section("\r\n", 0, 0), buf->mid(headerEnd + 4, length));
+        }
+        static const QHash<int, QByteArray> reasons{{200, "OK"}, {400, "Bad Request"}, {401, "Unauthorized"}, {403, "Forbidden"},
+                                                    {404, "Not Found"}, {405, "Method Not Allowed"},
+                                                    {409, "Conflict"}, {413, "Payload Too Large"}, {429, "Too Many Requests"}, {500, "Internal Server Error"}};
+        sock->write("HTTP/1.1 " + QByteArray::number(reply.status) + " " + reasons.value(reply.status, "Error")
+                    + "\r\nContent-Type: " + reply.contentType + "\r\nContent-Length: " + QByteArray::number(reply.body.size())
+                    + "\r\n" + extraHeaders + reply.headers + "Connection: close\r\n\r\n" + reply.body);
+        sock->disconnectFromHost();
+        buf->clear();
+    });
 }

@@ -1,99 +1,125 @@
-/* Tema global OpenPOS: claro, acento verde. Cargado en main.cpp. */
-QMainWindow, QDialog { background: #f4f6f5; }
+/* Tema global OpenPOS. Las fichas entre arrobas (accent, surface…) las cambia Theme.cpp según el tema de Configuración. */
+QMainWindow, QDialog { background: @window@; }
 QLabel { background: transparent; }
 
 /* ---- Barra superior y navegación ---- */
-QFrame#topBar { background: #43a047; }
+QFrame#topBar { background: @accent@; }
 QFrame#topBar QLabel { color: white; }
-QLabel#appTitle { font-size: 14pt; font-weight: bold; }
+QLabel#appTitle { font-size: 15pt; font-weight: bold; }
 
-QListWidget#nav, QListWidget#subNav {
-    background: #ffffff; border: none; border-right: 1px solid #e3e8e5;
+/* Secciones dentro de la barra superior: ícono sobre el nombre; la elegida, subrayada en blanco. */
+QListWidget#nav { background: transparent; border: none; outline: 0; }
+QListWidget#nav::item { color: rgba(255,255,255,0.82); border: none; border-bottom: 3px solid transparent; padding: 6px 2px 4px 2px; margin: 0; }
+QListWidget#nav::item:hover { background: rgba(255,255,255,0.12); color: white; }
+QListWidget#nav::item:selected { background: rgba(255,255,255,0.18); color: white; border-bottom: 3px solid white; font-weight: bold; }
+
+QListWidget#subNav {
+    background: @surface@; border: none; border-right: 1px solid @border@;
     outline: 0; padding-top: 8px;
 }
-QListWidget#nav::item, QListWidget#subNav::item { padding: 12px 16px; border-left: 4px solid transparent; color: #3c4a42; }
-QListWidget#nav::item:hover, QListWidget#subNav::item:hover { background: #f0f7f1; }
-QListWidget#nav::item:selected, QListWidget#subNav::item:selected { background: #e8f5e9; color: #2e7d32; border-left: 4px solid #43a047; font-weight: bold; }
+QListWidget#subNav::item { padding: 12px 16px; border-left: 4px solid transparent; color: @text@; }
+QListWidget#subNav::item:hover { background: @accent-softer@; }
+QListWidget#subNav::item:selected { background: @accent-soft@; color: @accent-text@; border-left: 4px solid @accent@; font-weight: bold; }
 
 /* ---- Botones ---- */
 QPushButton {
-    background: #ffffff; border: 1px solid #d3dbd6; border-radius: 6px;
+    background: @surface@; border: 1px solid @field-border@; border-radius: 6px;
     padding: 8px 14px; min-height: 18px;
 }
-QPushButton:hover { background: #f0f7f1; border-color: #43a047; }
-QPushButton:pressed { background: #dcefdd; }
-QPushButton:disabled { color: #9aa59f; background: #f2f4f3; }
+QPushButton:hover { background: @accent-softer@; border-color: @accent@; }
+QPushButton:pressed { background: @accent-pressed-bg@; }
+QPushButton:disabled { color: @disabled@; background: @header@; }
 QPushButton#primary {
-    background: #43a047; color: white; border: none; font-weight: bold; padding: 10px 18px;
+    background: @accent@; color: white; border: none; font-weight: bold; padding: 10px 18px;
 }
-QPushButton#primary:hover { background: #388e3c; }
-QPushButton#primary:pressed { background: #2e7d32; }
-QPushButton#charge { background: #43a047; color: white; border: none; border-radius: 0; font-size: 14pt; font-weight: bold; padding: 18px; }
-QPushButton#charge:hover { background: #388e3c; }
+QPushButton#primary:hover { background: @accent-hover@; }
+QPushButton#primary:pressed { background: @accent-pressed@; }
+QPushButton#charge { background: @accent@; color: white; border: none; border-radius: 8px; font-size: 13pt; font-weight: bold; padding: 14px; }
+QPushButton#charge:hover { background: @accent-hover@; }
+QPushButton#charge:pressed { background: @accent-pressed@; }
+QPushButton#cancel { border-radius: 8px; padding: 14px 16px; }
+QPushButton#small { padding: 6px 8px; }
+/* Fila de cliente: como un renglón del ticket, no como botón. */
+QPushButton#rowButton { text-align: left; border: none; border-top: 1px solid @divider@; border-bottom: 1px solid @divider@; border-radius: 0; padding: 10px 4px; }
+QPushButton#rowButton:hover { background: @accent-softer@; }
+/* Categorías de Ventas: píldoras; la elegida, en verde. */
+QPushButton#chip { border-radius: 16px; padding: 6px 16px; background: @surface@; }
+QPushButton#chip:checked { background: @accent@; color: white; border-color: @accent@; font-weight: bold; }
+/* − / + de cada línea del ticket */
+QToolButton#stepper { background: @surface@; border: 1px solid @field-border@; border-radius: 13px; min-width: 24px; min-height: 24px; max-width: 24px; max-height: 24px; font-weight: bold; color: @accent-text@; }
+QToolButton#stepper:hover { background: @accent-soft@; border-color: @accent@; }
+QToolButton#stepper:pressed { background: @accent-pressed-bg@; }
 
 /* ---- Campos ---- */
 QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QTextEdit, QPlainTextEdit {
-    background: #ffffff; border: 1px solid #d3dbd6; border-radius: 6px; padding: 6px 8px;
-    selection-background-color: #a5d6a7; selection-color: #1b5e20;
+    background: @surface@; border: 1px solid @field-border@; border-radius: 6px; padding: 6px 8px;
+    selection-background-color: @selection@; selection-color: @selection-text@;
 }
 QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus, QTextEdit:focus, QPlainTextEdit:focus {
-    border: 1px solid #43a047;
+    border: 1px solid @accent@;
 }
 /* Incrementadores: flechas visibles arriba/abajo, para que se entienda que suben o bajan el número. */
 /* Qt dibuja el borde del campo solo alrededor del texto: las flechas llevan su propio borde, como un botón pegado. */
 QSpinBox::up-button, QDoubleSpinBox::up-button, QSpinBox::down-button, QDoubleSpinBox::down-button {
-    subcontrol-origin: margin; width: 28px; background: #f7f9f8; border: 1px solid #d3dbd6;
+    subcontrol-origin: margin; width: 28px; background: @header@; border: 1px solid @field-border@;
 }
 QSpinBox::up-button, QDoubleSpinBox::up-button { subcontrol-position: top right; border-top-right-radius: 6px; }
 QSpinBox::down-button, QDoubleSpinBox::down-button {
     subcontrol-position: bottom right; border-top: none; border-bottom-right-radius: 6px;
 }
-QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover, QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover { background: #e8f5e9; }
-QSpinBox::up-button:pressed, QDoubleSpinBox::up-button:pressed, QSpinBox::down-button:pressed, QDoubleSpinBox::down-button:pressed { background: #c8e6c9; }
+QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover, QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover { background: @accent-soft@; }
+QSpinBox::up-button:pressed, QDoubleSpinBox::up-button:pressed, QSpinBox::down-button:pressed, QDoubleSpinBox::down-button:pressed { background: @accent-pressed-bg@; }
 QSpinBox::up-arrow, QDoubleSpinBox::up-arrow { image: url(:/icons/chevron-up.svg); width: 14px; height: 14px; }
 QSpinBox::down-arrow, QDoubleSpinBox::down-arrow { image: url(:/icons/chevron-down.svg); width: 14px; height: 14px; }
 
-QCheckBox::indicator:checked { background: #43a047; border: 1px solid #388e3c; border-radius: 3px; }
+QCheckBox::indicator:checked { background: @accent@; border: 1px solid @accent-hover@; border-radius: 3px; }
 
 /* ---- Tablas ---- */
 QTableView {
-    background: #ffffff; border: 1px solid #e3e8e5; border-radius: 8px;
-    gridline-color: #eef1ef; alternate-background-color: #fafcfb;
-    selection-background-color: #c8e6c9; selection-color: #1b5e20;
+    background: @surface@; border: 1px solid @border@; border-radius: 8px;
+    gridline-color: @divider@; alternate-background-color: @alt@;
+    selection-background-color: @accent-pressed-bg@; selection-color: @selection-text@;
 }
 QHeaderView::section {
-    background: #f7f9f8; border: none; border-bottom: 1px solid #e3e8e5;
-    padding: 8px; font-weight: bold; color: #5b6a62;
+    background: @header@; border: none; border-bottom: 1px solid @border@;
+    padding: 8px; font-weight: bold; color: @muted@;
 }
-QTableCornerButton::section { background: #f7f9f8; border: none; }
+QTableCornerButton::section { background: @header@; border: none; }
 
 QGroupBox {
-    background: #ffffff; border: 1px solid #e3e8e5; border-radius: 8px;
+    background: @surface@; border: 1px solid @border@; border-radius: 8px;
     margin-top: 16px; padding: 12px 8px 8px 8px;
 }
-QGroupBox::title { subcontrol-origin: margin; left: 12px; padding: 0 4px; color: #2e7d32; font-weight: bold; }
+QGroupBox::title { subcontrol-origin: margin; left: 12px; padding: 0 4px; color: @accent-text@; font-weight: bold; }
 
 /* ---- Pantalla de ventas ---- */
+/* Las tarjetas de producto las dibuja ProductCardDelegate (SalesWidget.cpp). */
 QListWidget#productGrid { background: transparent; border: none; outline: 0; }
-QListWidget#productGrid::item {
-    background: #ffffff; border: 1px solid #e3e8e5; border-radius: 8px; color: #1f2a24; padding: 6px;
-}
-QListWidget#productGrid::item:hover { border: 1px solid #43a047; }
-QListWidget#productGrid::item:selected { background: #e8f5e9; border: 1px solid #43a047; color: #1f2a24; }
+QLabel#hint { color: @muted@; }
+/* Tarjetas (Estadísticas): fondo blanco, borde suave y título en negritas. */
+QFrame#card { background: @surface@; border: 1px solid @border@; border-radius: 12px; }
+QFrame#card QLabel { border: none; }
+QLabel#cardTitle { font-size: 12pt; font-weight: bold; color: @text@; }
+QLabel#pageTitle { font-size: 15pt; font-weight: bold; }
+QLabel#kpi { font-size: 20pt; font-weight: bold; color: @accent-text@; }
+QFrame#card QLabel#commentRow { border: none; border-bottom: 1px solid @divider@; padding: 6px 0; }
 
-QFrame#ticketPanel { background: #ffffff; border-left: 1px solid #e3e8e5; }
+QFrame#ticketPanel { background: @surface@; border-left: 1px solid @border@; }
 QFrame#ticketPanel QTableView { border: none; border-radius: 0; }
-QLabel#panelTitle { font-size: 13pt; font-weight: bold; }
-QLabel#total { font-size: 20pt; font-weight: bold; color: #2e7d32; }
+QLabel#panelTitle { font-size: 15pt; font-weight: bold; }
+QLabel#totalCaption { font-size: 14pt; font-weight: bold; }
+QLabel#total { font-size: 20pt; font-weight: bold; color: @accent-text@; }
+QFrame#ticketPanel QTableView { selection-background-color: @accent-soft@; selection-color: @text@; }
+QFrame#ticketPanel QTableView::item { border-bottom: 1px solid @divider@; }
 
-QStatusBar { background: #ffffff; border-top: 1px solid #e3e8e5; color: #5b6a62; }
+QStatusBar { background: @surface@; border-top: 1px solid @border@; color: @muted@; }
 
 QScrollBar:vertical { background: transparent; width: 10px; margin: 0; }
-QScrollBar::handle:vertical { background: #c9d2cc; border-radius: 5px; min-height: 30px; }
-QScrollBar::handle:vertical:hover { background: #a9b5ad; }
+QScrollBar::handle:vertical { background: @scroll@; border-radius: 5px; min-height: 30px; }
+QScrollBar::handle:vertical:hover { background: @scroll-hover@; }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
 QScrollBar:horizontal { background: transparent; height: 10px; }
-QScrollBar::handle:horizontal { background: #c9d2cc; border-radius: 5px; min-width: 30px; }
+QScrollBar::handle:horizontal { background: @scroll@; border-radius: 5px; min-width: 30px; }
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; }
 
 QPushButton#userButton {
@@ -107,3 +133,6 @@ QPushButton#userButton:pressed { background: rgba(0,0,0,0.12); }
 QPushButton#navToggle { background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 4px; }
 QPushButton#navToggle:hover { background: rgba(255,255,255,0.18); }
 QPushButton#navToggle:focus { border-color: white; }
+
+/* Aviso de cantidad pendiente en Ventas (3* antes de escanear) */
+QLabel#pendingPill { background: @accent-soft@; color: @accent-text@; font-weight: bold; border-radius: 6px; padding: 6px 10px; }

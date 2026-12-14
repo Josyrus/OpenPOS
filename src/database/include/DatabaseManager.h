@@ -54,6 +54,9 @@ public:
     // Copia todo el pos.db local a una base central vacía (o solo con el admin que crea la primera caja).
     // Todo o nada: si algo falla, la central queda como estaba. Devuelve el error, o vacío; filas copiadas en *rows.
     static QString migrateToCentral(const QString &sqlitePath, const DbConnection &c, int *rows);
+    // Respalda la base en uso (la central si está configurada, si no sqlitePath) a dest, un SQLite con el formato de pos.db.
+    // Devuelve el error, o vacío. Lo usa scripts/update.cmake (OpenPOS --backup) antes de actualizar.
+    static QString backup(const QString &sqlitePath, const QString &dest);
 
     // Ejecuta un INSERT ... RETURNING id ya preparado; -1 si falla. (lastInsertId no sirve en PostgreSQL.)
     static int insertReturningId(QSqlQuery &q);
@@ -63,6 +66,7 @@ private:
     static QString ddl(const QSqlDatabase &db, QString sql); // tipos de SQLite -> PostgreSQL
     static void createSchema(QSqlDatabase db);
     static void migrateProductImages(QSqlDatabase db);
+    static void migrateUserRoles(QSqlDatabase db);
     // Copia las filas de table de src a dst (columnas en común), sin manejar la transacción. Error, o vacío.
     static QString copyTable(QSqlDatabase src, QSqlDatabase dst, const QString &table, int *rows);
     void seedDefaultAdmin();

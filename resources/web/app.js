@@ -1,0 +1,313 @@
+// Menú web de la mesa. Todo el texto que viene del servidor se pone con textContent (nunca como HTML).
+'use strict';
+
+const params = new URLSearchParams(location.search);
+const auth = 'mesa=' + encodeURIComponent(params.get('mesa') || '') + '&k=' + encodeURIComponent(params.get('k') || '');
+const cartKey = 'carrito-' + params.get('mesa');
+const $ = (id) => document.getElementById(id);
+const money = (v) => '$' + Number(v).toFixed(2);
+
+let menu = [];
+let category = '';
+let table = null;
+let cart = JSON.parse(sessionStorage.getItem(cartKey) || '[]'); // [{code, title, qty, note}]
+let stars = 0;
+
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text !== undefined) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+
+let toastTimer;
+function toast(message, error) {
+  const t = $('toast');
+  t.textContent = message;
+  t.className = 'toast' + (error ? ' error' : '');
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, error ? 4000 : 2500);
+}
+
+async function api(path, options) {
+  try {
+    const r = await fetch(path + (path.includes('?') ? '&' : '?') + auth, options);
+    const body = await r.text();
+    return { ok: r.ok, status: r.status, body };
+  } catch (e) {
+    return { ok: false, status: 0, body: 'Sin conexión: revisa que sigas en el wifi del restaurante.' };
+  }
+}
+
+async function post(path, data) {
+  const r = await api(path, { method: 'POST', body: data === undefined ? '' : JSON.stringify(data) });
+  toast(r.body, !r.ok);
+  refreshTable();
+  return r.ok;
+}
+
+function saveCart() {
+  sessionStorage.setItem(cartKey, JSON.stringify(cart));
+  const n = cart.reduce((s, l) => s + l.qty, 0);
+  $('cart-count').textContent = n ? '· ' + n : '';
+  $('cart-fab').classList.toggle('has-items', n > 0);
+  renderCart();
+}
+
+function addToCart(item, qty) {
+  const line = cart.find((l) => l.code === item.code && !l.note);
+  if (line) line.qty = Math.min(99, line.qty + qty);
+  else cart.push({ code: item.code, title: item.title, qty: Math.min(99, qty), note: '' });
+  saveCart();
+  renderProducts();
+  toast(qty + ' × ' + item.title + ' en tu pedido');
+}
+
+// Paneles (platillo y pedido): <dialog> modal que entra deslizándose; Esc o tocar fuera lo cierran.
+function openPanel(d) {
+  d.showModal();
+  requestAnimationFrame(() => requestAnimationFrame(() => d.classList.add('in')));
+}
+function closePanel(d) {
+  if (!d.open) return;
+  d.classList.remove('in');
+  setTimeout(() => d.close(), 260); // lo que dura la animación de salida
+}
+
+function renderCategories() {
+  const nav = $('categories');
+  nav.replaceChildren();
+  const cats = [...new Set(menu.map((p) => p.category).filter(Boolean))];
+  if (!cats.length) return;
+  for (const c of [''].concat(cats)) {
+    const b = el('button', c || 'Todo');
+    b.setAttribute('aria-pressed', String(c === category));
+    b.addEventListener('click', () => { category = c; renderCategories(); renderProducts(); });
+    nav.append(b);
+  }
+}
+
+// Cada categoría es una lista que se abre y se cierra; cada platillo, un renglón completo con nombre, precio y
+// descripción. Al tocarlo sube el panel del platillo.
+const collapsed = new Set(); // categorías que el cliente cerró
+function renderProducts() {
+  const list = $('products');
+  list.replaceChildren();
+  const order = [...new Set(menu.map((p) => p.category || ''))];
+  for (const cat of order) {
+    if (category && cat !== category) continue;
+    const items = menu.filter((p) => (p.category || '') === cat);
+    const group = el('details', undefined, 'group');
+    group.open = !collapsed.has(cat) || !!category;
+    const summary = el('summary');
+    summary.append(el('span', cat || 'Menú'), el('span', String(items.length), 'count'));
+    group.append(summary);
+    group.addEventListener('toggle', () => { if (group.open) collapsed.delete(cat); else collapsed.add(cat); });
+    for (const p of items) {
+      const row = el('button', undefined, 'item');
+      const n = cart.filter((l) => l.code === p.code).reduce((s, l) => s + l.qty, 0);
+      const top = el('span', undefined, 'item-top');
+      top.append(el('strong', p.title), el('span', money(p.price), 'price'));
+      row.append(top);
+      if (p.description) row.append(el('span', p.description, 'desc'));
+      if (n) row.append(el('span', 'En tu pedido: ' + n, 'badge'));
+      row.setAttribute('aria-label', p.title + ', ' + money(p.price) + (p.description ? ', ' + p.description : '') +
+        (n ? ', llevas ' + n : '') + '. Ver detalle');
+      row.addEventListener('click', () => openProduct(p));
+      group.append(row);
+    }
+    list.append(group);
+  }
+}
+
+// El visor (1 MB) se descarga la primera vez que alguien abre un platillo con modelo 3D, no al abrir el menú.
+let viewerLoaded = null;
+let sheetProduct = null, sheetQty = 1;
+function setSheetQty(q) {
+  sheetQty = Math.max(1, Math.min(99, q));
+  $('sheet-qty').textContent = String(sheetQty);
+  $('sheet-add').textContent = 'Agregar ' + sheetQty + ' · ' + money(sheetQty * sheetProduct.price);
+}
+async function openProduct(p) {
+  sheetProduct = p;
+  $('sheet-title').textContent = p.title;
+  $('sheet-desc').textContent = p.description || '';
+  setSheetQty(1);
+  $('sheet-add').disabled = !(table && table.open);
+  const stage = $('sheet-stage');
+  stage.replaceChildren();
+  $('sheet-hint').hidden = !p.model;
+  if (p.img && !p.model) {
+    const img = el('img');
+    img.src = '/img?code=' + encodeURIComponent(p.code);
+    img.alt = p.title;
+    stage.append(img);
+  }
+  stage.hidden = !p.img && !p.model;
+  openPanel($('sheet'));
+  if (!p.model) return;
+  stage.append(el('p', 'Cargando el modelo 3D…', 'hint center'));
+  viewerLoaded = viewerLoaded || import('/vendor/model-viewer.min.js');
+  try { await viewerLoaded; } catch (e) { viewerLoaded = null; stage.replaceChildren(el('p', 'No se pudo abrir el visor 3D.', 'hint center')); return; }
+  if (sheetProduct !== p) return; // ya abrió otro
+  const mv = document.createElement('model-viewer');
+  mv.setAttribute('src', '/modelo?code=' + encodeURIComponent(p.code));
+  mv.setAttribute('alt', 'Modelo 3D de ' + p.title);
+  mv.setAttribute('camera-controls', '');
+  mv.setAttribute('auto-rotate', '');
+  mv.setAttribute('touch-action', 'pan-y');
+  mv.addEventListener('error', () => stage.replaceChildren(el('p', 'No se pudo cargar el modelo 3D.', 'hint center')));
+  stage.replaceChildren(mv);
+}
+
+function renderCart() {
+  const ul = $('cart');
+  ul.replaceChildren();
+  cart.forEach((line, i) => {
+    const li = el('li');
+    const top = el('div', undefined, 'top');
+    top.append(el('span', line.title));
+    const minus = el('button', '−');
+    minus.setAttribute('aria-label', 'Quitar uno de ' + line.title);
+    minus.addEventListener('click', () => {
+      if (line.qty > 1) line.qty--; else cart.splice(i, 1);
+      saveCart(); renderProducts();
+    });
+    const plus = el('button', '+');
+    plus.setAttribute('aria-label', 'Agregar otro ' + line.title);
+    plus.addEventListener('click', () => { line.qty = Math.min(99, line.qty + 1); saveCart(); renderProducts(); });
+    top.append(minus, el('span', String(line.qty), 'qty'), plus);
+    const note = el('input');
+    note.maxLength = 100;
+    note.placeholder = 'Nota para cocina (sin cebolla…)';
+    note.setAttribute('aria-label', 'Nota para ' + line.title);
+    note.value = line.note;
+    note.addEventListener('change', () => { line.note = note.value.trim(); sessionStorage.setItem(cartKey, JSON.stringify(cart)); });
+    li.append(top, note);
+    ul.append(li);
+  });
+  $('cart-empty').hidden = cart.length > 0;
+  $('send-order').hidden = cart.length === 0;
+}
+
+function renderTable() {
+  if (!table) return;
+  document.title = table.store + ' · ' + table.table;
+  $('store').textContent = table.store;
+  // Diseño elegido en Configuración; uno desconocido se queda en el clásico.
+  document.body.dataset.design = ['elegante', 'dibujado', 'barra', 'naranja'].includes(table.design) ? table.design : 'clasico';
+  $('table').textContent = table.table;
+  $('waiter').hidden = !table.waiter;
+  $('waiter-name').textContent = table.waiter;
+  const photo = $('waiter-photo');
+  if (table.waiterPhoto) {
+    const src = '/api/mesero-foto?' + auth + '&w=' + encodeURIComponent(table.waiter); // cambia de mesero: otra foto
+    if (photo.getAttribute('src') !== src) photo.src = src;
+    photo.alt = 'Foto de ' + table.waiter;
+  }
+  photo.hidden = !table.waiterPhoto;
+
+  const notice = $('notice');
+  notice.hidden = table.open;
+  notice.textContent = 'Puedes ver el menú. Para pedir, espera a que te asignen mesero.';
+  $('send-order').disabled = !table.open;
+  if (sheetProduct) $('sheet-add').disabled = !table.open;
+
+  const consumed = $('consumed');
+  consumed.replaceChildren();
+  for (const it of table.items) {
+    const li = el('li', it.qty + ' × ' + it.title + '   ' + money(it.qty * it.price));
+    if (it.note) li.append(el('div', it.note, 'hint'));
+    consumed.append(li);
+  }
+  if (!table.items.length) consumed.append(el('li', 'Todavía nada en cocina.', 'hint'));
+  $('total').textContent = money(table.total);
+
+  const waiting = table.pending.filter((k) => k === 'preorden').length;
+  $('waiting').hidden = !waiting;
+  $('waiting').textContent = waiting === 1 ? 'Tu mesero va a confirmar tu pedido.' : 'Tu mesero va a confirmar tus ' + waiting + ' pedidos.';
+  const names = { complementos: 'complementos', platos: 'retirar platos' };
+  const service = table.pending.filter((k) => names[k]).map((k) => names[k]);
+  $('service-status').textContent = (service.length ? 'Avisamos a tu mesero: ' + service.join(', ') + '. ' : '') +
+    (table.status === 'cuenta' ? 'Ya pediste la cuenta.' : '');
+
+  $('rate-tab').hidden = !table.waiter;
+  $('games-tab').hidden = !(table.games.truth || table.games.guess);
+  Games.render($('tab-games'), table.games, characters, prompts);
+  $('rate-name').textContent = table.waiter || 'tu mesero';
+  $('rate-form').hidden = table.rated;
+  $('rated').hidden = !table.rated;
+}
+
+let characters = []; // personajes con foto del juego; se leen al abrir el menú
+let prompts = { verdad: [], reto: [] }; // frases de Verdad o reto del restaurante; vacías = las de fábrica
+async function loadGames() {
+  const r = await api('/api/personajes');
+  if (r.ok) characters = JSON.parse(r.body).map((c) => ({ name: c.name, photo: '/personaje-foto?id=' + c.id }));
+  const t = await api('/api/retos');
+  if (t.ok) prompts = JSON.parse(t.body);
+}
+
+async function refreshTable() {
+  const r = await api('/api/mesa');
+  if (r.ok) { table = JSON.parse(r.body); renderTable(); }
+  else if (r.status === 403) { $('notice').hidden = false; $('notice').textContent = r.body; }
+}
+
+function showTab(name) {
+  for (const b of document.querySelectorAll('.tabs button')) {
+    if (b.dataset.tab === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  }
+  for (const t of ['menu', 'service', 'games', 'rate']) $('tab-' + t).hidden = t !== name;
+  $('cart-fab').hidden = name !== 'menu'; // el pedido se arma desde el menú
+  window.scrollTo(0, 0);
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  for (const b of document.querySelectorAll('.tabs button')) b.addEventListener('click', () => showTab(b.dataset.tab));
+
+  $('send-order').addEventListener('click', async () => {
+    const lines = cart.map((l) => ({ code: l.code, qty: l.qty, note: l.note }));
+    if (await post('/api/preorden', lines)) { cart = []; saveCart(); renderProducts(); closePanel($('order')); }
+  });
+  for (const b of document.querySelectorAll('[data-service]')) {
+    b.addEventListener('click', async () => {
+      const kind = b.dataset.service;
+      if (kind === 'cuenta' && !confirm('¿Pedir la cuenta?')) return;
+      const note = kind === 'complementos' ? '&nota=' + encodeURIComponent($('extras-note').value.trim()) : '';
+      if (await post('/api/servicio?tipo=' + kind + note) && kind === 'complementos') $('extras-note').value = '';
+    });
+  }
+  for (const b of document.querySelectorAll('[data-stars]')) {
+    b.addEventListener('click', () => {
+      stars = Number(b.dataset.stars);
+      for (const s of document.querySelectorAll('[data-stars]')) {
+        s.classList.toggle('on', Number(s.dataset.stars) <= stars);
+        s.setAttribute('aria-checked', String(Number(s.dataset.stars) === stars));
+      }
+      $('send-rate').disabled = false;
+    });
+  }
+  for (const d of [$('sheet'), $('order')]) {
+    d.addEventListener('cancel', (e) => { e.preventDefault(); closePanel(d); }); // Esc: con animación
+    d.addEventListener('click', (e) => { if (e.target === d) closePanel(d); }); // tocar fuera del panel
+  }
+  $('sheet-close').addEventListener('click', () => closePanel($('sheet')));
+  $('order-close').addEventListener('click', () => closePanel($('order')));
+  $('sheet').addEventListener('close', () => { $('sheet-stage').replaceChildren(); sheetProduct = null; }); // libera el modelo
+  $('sheet-minus').addEventListener('click', () => setSheetQty(sheetQty - 1));
+  $('sheet-plus').addEventListener('click', () => setSheetQty(sheetQty + 1));
+  $('sheet-add').addEventListener('click', () => { addToCart(sheetProduct, sheetQty); closePanel($('sheet')); });
+  $('cart-fab').addEventListener('click', () => openPanel($('order')));
+  $('comment').addEventListener('input', () => { $('comment-count').textContent = $('comment').value.length; });
+  $('send-rate').addEventListener('click', () => post('/api/calificar', { stars, comment: $('comment').value.trim() }));
+
+  const r = await api('/api/menu');
+  if (r.ok) { menu = JSON.parse(r.body); renderCategories(); renderProducts(); }
+  else toast(r.body, true);
+  saveCart();
+  await loadGames();
+  refreshTable();
+  setInterval(refreshTable, 8000);
+});

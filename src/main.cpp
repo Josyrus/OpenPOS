@@ -1,3 +1,4 @@
+#include "ui/include/Theme.h"
 #include <QApplication>
 #include <QFile>
 #include <QStyleFactory>
@@ -9,33 +10,47 @@
 #include "services/include/SessionManager.h"
 #include "ui/include/DatabaseDialog.h"
 #include <QMessageBox>
+#include <QDir>
+#include <QDateTime>
+#include <cstdio>
+
+// OpenPOS --backup <carpeta>: respalda la base en uso sin abrir ventanas y escribe la ruta del respaldo.
+// Lo usa scripts/update.cmake antes de actualizar.
+static int backup(int argc, char *argv[]) {
+    QCoreApplication app(argc, argv);
+    app.setApplicationName("OpenPOS");
+    app.setOrganizationName("OpenPOS");
+    if (argc < 3) {
+        fprintf(stderr, "Uso: OpenPOS --backup <carpeta>\n");
+        return 2;
+    }
+    const bool central = !DatabaseManager::central().host.isEmpty();
+    const QString local = DatabaseManager::localPath();
+    if (!central && !QFile::exists(local)) return 0; // aún no hay datos
+    const QString dir = QString::fromLocal8Bit(argv[2]);
+    QDir().mkpath(dir);
+    const QString dest = dir + (central ? "/central-" : "/pos-") + QDateTime::currentDateTime().toString("yyyy-MM-dd-HHmmss") + ".db";
+    const QString error = DatabaseManager::backup(local, dest);
+    if (!error.isEmpty()) {
+        fprintf(stderr, "No se pudo respaldar la base: %s\n", qPrintable(error));
+        return 1;
+    }
+    printf("Respaldo: %s\n", qPrintable(dest));
+    return 0;
+}
 
 int main(int argc, char *argv[]) {
+    if (argc > 1 && QByteArray(argv[1]) == "--backup") return backup(argc, argv);
     QApplication app(argc, argv);
     app.setApplicationName("OpenPOS");
     app.setOrganizationName("OpenPOS");
 
-    // Fusion + paleta clara fija: el tema oscuro/claro del sistema no altera la UI.
+    // Fusion + paleta propia: el tema oscuro/claro del sistema no altera la UI; el tema lo elige el admin.
     app.setStyle(QStyleFactory::create("Fusion"));
-    QPalette pal;
-    pal.setColor(QPalette::Window, QColor("#f4f6f5"));
-    pal.setColor(QPalette::WindowText, QColor("#1f2a24"));
-    pal.setColor(QPalette::Base, Qt::white);
-    pal.setColor(QPalette::AlternateBase, QColor("#fafcfb"));
-    pal.setColor(QPalette::Text, QColor("#1f2a24"));
-    pal.setColor(QPalette::Button, Qt::white);
-    pal.setColor(QPalette::ButtonText, QColor("#1f2a24"));
-    pal.setColor(QPalette::Highlight, QColor("#43a047"));
-    pal.setColor(QPalette::HighlightedText, Qt::white);
-    pal.setColor(QPalette::ToolTipBase, Qt::white);
-    pal.setColor(QPalette::ToolTipText, QColor("#1f2a24"));
-    pal.setColor(QPalette::PlaceholderText, QColor("#8a968f"));
-    app.setPalette(pal);
     QFont font = app.font();
     font.setPointSizeF(10.5);
     app.setFont(font);
-    QFile qss(":/style.qss");
-    if (qss.open(QFile::ReadOnly)) app.setStyleSheet(QString::fromUtf8(qss.readAll()));
+    Theme::apply(Theme::current());
 
     QString dataRoot = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
     QString dbPath = DatabaseManager::localPath();

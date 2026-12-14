@@ -69,6 +69,12 @@ private slots:
         QCOMPARE(found.size(), 1);
         QVERIFY(found[0].soldByWeight);
         QCOMPARE(found[0].custom.value("Marca").toString(), QString("Lala"));
+        Product lala = found[0];
+        lala.custom["Proveedor"] = "Lácteos SA";
+        QVERIFY(ProductRepository::update(lala));
+        QVERIFY(ProductRepository::removeCustomField("Marca")); // se va de todos; los demás campos se quedan
+        QCOMPARE(ProductRepository::findById(p.id)->custom, QVariantMap({{"Proveedor", "Lácteos SA"}}));
+        QVERIFY(ProductRepository::removeCustomField("No existe"));
         QCOMPARE(ProductRepository::categories(), QStringList({"lácteos", "Pan"}));
         QVERIFY(ProductRepository::renameCategory("Pan", "Panadería"));
         QCOMPARE(ProductRepository::findById(b.id)->category, QString("Panadería"));
@@ -211,6 +217,30 @@ private slots:
         QSqlQuery(db).exec("RELEASE SAVEPOINT fila");
         QVERIFY(mgr.commit());
         QVERIFY(ProductRepository::findByBarcode("750333").has_value());
+    }
+
+    // Lo que usa scripts/update.cmake (OpenPOS --backup): un SQLite con los datos de la base en uso, sea local o central.
+    void backupCopiesData() {
+        const QString dest = m_dir.filePath("respaldo.db");
+        QCOMPARE(DatabaseManager::backup(m_dir.filePath("pos.db"), dest), QString());
+        QVERIFY(!DatabaseManager::backup(m_dir.filePath("pos.db"), dest).isEmpty()); // nunca encima de otro archivo
+        QVERIFY(QFile::exists(dest)); // y el que ya estaba sigue ahí
+        int products = 0;
+        {
+            QSqlDatabase db = QSqlDatabase::addDatabase("QSQLITE", "revisa-respaldo");
+            db.setDatabaseName(dest);
+            QVERIFY(db.open());
+            QSqlQuery q(db);
+            QVERIFY(q.exec("SELECT COUNT(*) FROM products") && q.next());
+            products = q.value(0).toInt();
+            QVERIFY(q.exec("SELECT store_name FROM store_config") && q.next());
+            db.close();
+        }
+        QSqlDatabase::removeDatabase("revisa-respaldo");
+        QSqlQuery live(DatabaseManager::instance().db());
+        QVERIFY(live.exec("SELECT COUNT(*) FROM products") && live.next());
+        QVERIFY(products > 0);
+        QCOMPARE(products, live.value(0).toInt());
     }
 
     void reconnectsAfterServerDrop() {

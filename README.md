@@ -132,50 +132,60 @@ Notas:
 
 ## Actualizar
 
-Si instalaste clonando el repo público, cierra OpenPOS y corre (igual en
-Windows, Linux y macOS; solo necesita `git` y `cmake`):
+Si instalaste clonando el repo público: como admin, en **Configuración de
+tienda → Actualizar**, toca *Buscar y aplicar actualización*. Muestra el avance
+y al terminar ofrece reiniciar OpenPOS. O desde una terminal (igual en Windows,
+Linux y macOS; solo necesita `git` y `cmake`):
 
 ```bash
 cmake -P scripts/update.cmake
 ```
 
-Baja la última versión (del remoto `origin`) y recompila. Antes respalda la
-base copiándola a la carpeta `backups` junto a ella
-(`~/.local/share/OpenPOS/backups` o `%LOCALAPPDATA%\OpenPOS\backups`; guarda los
-10 más recientes), y solo si hay versión nueva. No toca tus datos. Si cambiaste
-archivos del código, se detiene para que no se pierdan. OpenPOS debe estar
-cerrado: la copia de la base es segura así, y Windows no deja reemplazar el
-`.exe` abierto. En Windows el ejecutable queda en `build\Release\OpenPOS.exe`
-(Visual Studio) o `build\OpenPOS.exe` (MinGW/Ninja).
+Baja la última versión (del remoto `origin`) y recompila. Si hay versión nueva,
+antes respalda la base en uso en la carpeta `backups` junto a los datos
+(`~/.local/share/OpenPOS/backups` o `%LOCALAPPDATA%\OpenPOS\backups`):
+`pos-*.db` si es la base local, `central-*.db` si es la base central (PostgreSQL),
+copiada a un archivo SQLite. Guarda los 10 más recientes de cada tipo. El
+respaldo lo hace la app (`OpenPOS --backup <carpeta>`), así que funciona aunque
+esté abierta. Si la base central no responde, no actualiza. No toca tus datos.
+Si cambiaste archivos del código, se detiene para que no se pierdan. En Windows
+el `.exe` abierto se renombra a `OpenPOS.old.exe` para poder compilar el nuevo,
+y si la compilación falla vuelve a su nombre. El ejecutable queda en
+`build\Release\OpenPOS.exe` (Visual Studio) o `build\OpenPOS.exe` (MinGW/Ninja).
 
 ## Tienda de prueba
 
-`scripts/seed_demo.sh` llena la base con una tienda de ejemplo: nombre, datos
+`scripts/seed_demo.sh` **borra los datos de la base** (ventas, productos, clientes,
+cortes y usuarios; solo conserva los admin) y la llena con una tienda de ejemplo: nombre, datos
 de contacto y leyenda del ticket, 4 usuarios (Pedro desactivado) y sus productos
-con imagen, categoría y algunos campos personalizados (uno dado de baja), y 5
-clientes con descuento. Con
+con imagen, categoría y algunos campos personalizados (uno desactivado y tres
+agotados: dos en 0 y uno en negativo que se vendió hoy sin existencias, para ver el
+aviso al venderlos), y 5 clientes con descuento. Pregunta antes
+de borrar; con `-y` no pregunta. Con
 python3 agrega además 14 días de historial: ventas (efectivo, tarjeta o mixto, con
 cliente, descuentos y a granel),
 devoluciones, entradas de inventario y cortes de caja; hoy queda sin corte para
-probar el corte pendiente. Hay cuatro giros:
+probar el corte pendiente. Hay siete giros:
 
 | Giro         | Tienda                  | Productos                                   |
 |--------------|-------------------------|---------------------------------------------|
 | `abarrotes`  | Abarrotes La Esquina    | 20 (5 por kg: jamón, queso, tortilla, …)    |
 | `ropa`       | Boutique Valeria        | 14, todos por pieza                         |
 | `ferreteria` | Ferretería El Tornillo  | 15 (3 a granel por kg: tornillo, clavo, cemento) |
-| `variados`   | Bazar Todo Un Poco      | 15 (3 a granel por kg: dulces, cacahuates, croquetas) |
+| `variados`   | Bazar Todo Un Poco      | 15: juguetes, limpieza (escobas), electrónica (bocinas) y 2 a granel por kg |
+| `farmacia`   | Farmacia San Rafael     | 15, todos por pieza: medicamentos, curación, bebés |
+| `panaderia`  | Panadería La Espiga     | 14 (2 galletas a granel por kg)             |
+| `papeleria`  | Papelería El Lápiz      | 14, por pieza; copias e impresiones sin inventario |
 
 ```bash
 ./build/OpenPOS                          # ábrela una vez para que cree/actualice la base
-scripts/seed_demo.sh                   # abarrotes en la base de la app
-scripts/seed_demo.sh ferreteria        # otro giro
-scripts/seed_demo.sh ropa ruta/a/otra/pos.db
+scripts/seed_demo.sh                   # pregunta el giro; usa la base de la app
+scripts/seed_demo.sh ferreteria        # ese giro, directo
+scripts/seed_demo.sh -y ropa ruta/a/otra/pos.db
 ```
 
-Cada giro agrega sus productos sin borrar los de otro: para cambiar de giro,
-usa una base nueva (o mueve `~/.local/share/OpenPOS/pos.db` a otro lado y abre la
-app para que cree una vacía). Para agregar productos o un giro nuevo, edita la
+Cada corrida empieza de cero, así que para cambiar de giro basta con correrlo con
+otro. Para agregar productos o un giro nuevo, edita la
 tabla del giro en el script: una línea por producto, con categoría, precio y existencias
 por kg cuando la unidad es `kg`.
 

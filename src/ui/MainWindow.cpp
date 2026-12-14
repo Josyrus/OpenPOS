@@ -8,9 +8,16 @@
 #include "include/UserManagementWidget.h"
 #include "include/StoreConfigWidget.h"
 #include "include/AdminLogsWidget.h"
+#include "include/TablesWidget.h"
+#include "include/StatsWidget.h"
+#include "include/CharactersWidget.h"
+#include "include/PromptsWidget.h"
+#include <QTabWidget>
+#include "../services/include/TicketPrinter.h"
 #include "../services/include/SessionManager.h"
 #include "../services/include/ScannerServer.h"
 #include "../services/include/PhoneApi.h"
+#include "../services/include/MenuServer.h"
 #include "../database/include/DatabaseManager.h"
 #include <QTimer>
 #include <QFileInfo>
@@ -26,10 +33,17 @@
 #include <QPushButton>
 #include <QMessageBox>
 #include <QPropertyAnimation>
-#include <QSettings>
+#include <QPainter>
 #include "include/LoginWindow.h"
 
-static constexpr int NavWidth = 250;
+// Los íconos de Tabler vienen en gris oscuro: sobre la barra de color van en blanco.
+static QIcon whiteIcon(const QString &name) {
+    QPixmap pm = QIcon(":/icons/" + name + ".svg").pixmap(48, 48);
+    QPainter painter(&pm);
+    painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+    painter.fillRect(pm.rect(), Qt::white);
+    return QIcon(pm);
+}
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     StoreConfig cfg = StoreConfigRepository::load();
@@ -42,67 +56,56 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(0);
 
+    // Barra superior, como la de la referencia: logo y nombre, secciones (ícono sobre el nombre) y usuario.
     auto *topBar = new QFrame();
     topBar->setObjectName("topBar");
     auto *topLayout = new QHBoxLayout(topBar);
-    topLayout->setContentsMargins(16, 10, 16, 10);
-    auto *navToggle = new QPushButton(QIcon(":/icons/menu-2-w.svg"), "");
-    navToggle->setObjectName("navToggle");
-    navToggle->setCheckable(true);
-    navToggle->setIconSize(QSize(24, 24));
-    navToggle->setCursor(Qt::PointingHandCursor);
-    navToggle->setToolTip("Mostrar u ocultar la barra lateral (Ctrl+B)");
-    navToggle->setShortcut(QKeySequence("Ctrl+B"));
-    navToggle->setAccessibleName("Menú");
-    topLayout->addWidget(navToggle);
-    topLayout->addSpacing(8);
-    auto *appTitle = new QLabel(cfg.storeName);
+    topLayout->setContentsMargins(16, 0, 12, 0);
+    topLayout->setSpacing(6);
+    auto *logo = new QLabel();
+    logo->setPixmap(whiteIcon(cfg.restaurant ? "tools-kitchen" : "building-store").pixmap(28, 28));
+    topLayout->addWidget(logo);
+    auto *appTitle = new QLabel();
     appTitle->setObjectName("appTitle");
+    appTitle->setText(appTitle->fontMetrics().elidedText(cfg.storeName, Qt::ElideRight, 200));
+    appTitle->setToolTip(cfg.storeName);
     topLayout->addWidget(appTitle);
-    topLayout->addStretch();
-    auto *userBtn = new QPushButton(QIcon(":/icons/switch-horizontal-w.svg"), QString("%1 · %2").arg(user.fullName, roleToString(user.role)));
+    topLayout->addSpacing(16);
+
+    m_nav = new QListWidget();
+    m_nav->setObjectName("nav");
+    m_nav->setViewMode(QListView::IconMode);
+    m_nav->setFlow(QListView::LeftToRight);
+    m_nav->setWrapping(false);
+    m_nav->setMovement(QListView::Static);
+    m_nav->setIconSize(QSize(22, 22));
+    QFont navFont = m_nav->font();
+    navFont.setPointSizeF(9.5); // caben las 10 secciones del admin en 1366 px
+    m_nav->setFont(navFont);
+    m_nav->setFixedHeight(68);
+    m_nav->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_nav->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded); // muchas secciones en pantallas angostas
+    m_nav->setFrameShape(QFrame::NoFrame);
+    m_nav->setAccessibleName("Secciones");
+    topLayout->addWidget(m_nav, 1);
+
+    auto *userBtn = new QPushButton(whiteIcon("switch-horizontal"), user.fullName);
     userBtn->setLayoutDirection(Qt::RightToLeft); // ícono a la derecha del nombre
     userBtn->setObjectName("userButton");
     userBtn->setCursor(Qt::PointingHandCursor);
-    userBtn->setToolTip("Cambiar de usuario");
+    userBtn->setToolTip(QString("%1 · %2\nCambiar de usuario").arg(user.fullName, roleToString(user.role)));
     connect(userBtn, &QPushButton::clicked, this, &MainWindow::switchUser);
     topLayout->addWidget(userBtn);
     root->addWidget(topBar);
 
-    auto *body = new QHBoxLayout();
-    body->setContentsMargins(0, 0, 0, 0);
-    body->setSpacing(0);
-
-    m_nav = new QListWidget();
-    m_nav->setObjectName("nav");
-    m_nav->setMaximumWidth(NavWidth);
-    m_nav->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    m_nav->setIconSize(QSize(20, 20));
     m_stack = new QStackedWidget();
-
-    body->addWidget(m_nav);
-    body->addWidget(m_stack, 1);
-    root->addLayout(body, 1);
+    root->addWidget(m_stack, 1);
     setCentralWidget(central);
 
     buildNavigationForRole();
 
     connect(m_nav, &QListWidget::currentRowChanged, m_stack, &QStackedWidget::setCurrentIndex);
     m_nav->setCurrentRow(0);
-
-    // Barra lateral plegable: el botón ☰ de arriba a la izquierda la abre/cierra con animación; se recuerda el estado.
-    const bool open = QSettings().value("ui/navOpen", true).toBool();
-    m_nav->setMaximumWidth(open ? NavWidth : 0);
-    navToggle->setChecked(open);
-    auto *anim = new QPropertyAnimation(m_nav, "maximumWidth", this);
-    anim->setDuration(180);
-    connect(navToggle, &QPushButton::toggled, this, [anim](bool on) {
-        anim->stop();
-        anim->setStartValue(anim->targetObject()->property("maximumWidth"));
-        anim->setEndValue(on ? NavWidth : 0);
-        anim->start();
-        QSettings().setValue("ui/navOpen", on);
-    });
 
     QString status = QString("Sesión: %1 (%2)").arg(user.fullName, roleToString(user.role));
     auto *sales = qobject_cast<SalesWidget *>(m_stack->widget(0));
@@ -119,8 +122,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     });
     QString tlsError;
     const bool tls = scanner->setupTls(QFileInfo(DatabaseManager::localPath()).path(), &tlsError);
-    if (sales && tls && scanner->listen(QHostAddress::Any, ScannerServer::DefaultPort)) {
-        connect(scanner, &ScannerServer::barcodeReceived, this, [this, sales](const QString &code) {
+    // Escucha aunque no haya Ventas (mesero en la PC): los teléfonos de los demás meseros dependen de este servidor.
+    if (tls && scanner->listen(QHostAddress::Any, ScannerServer::DefaultPort)) {
+        if (sales) connect(scanner, &ScannerServer::barcodeReceived, this, [this, sales](const QString &code) {
             m_nav->setCurrentRow(0); // muestra Ventas para ver el producto agregado
             if (!sales->addByBarcode(code))
                 statusBar()->showMessage(QString("Código %1 no encontrado").arg(code), 5000);
@@ -130,6 +134,12 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     } else {
         status += tls ? "   ·   Escáner de teléfono no disponible (puerto ocupado)"
                       : "   ·   Escáner de teléfono no disponible: " + tlsError;
+    }
+    if (StoreConfigRepository::load().restaurant) {
+        auto *menu = new MenuServer(this);
+        status += menu->listen(QHostAddress::Any, MenuServer::DefaultPort)
+                      ? QString("   ·   Menú de clientes en http://%1:%2").arg(ScannerServer::localIp()).arg(MenuServer::DefaultPort)
+                      : QString("   ·   Menú de clientes no disponible (puerto %1 ocupado)").arg(MenuServer::DefaultPort);
     }
     statusBar()->addWidget(new QLabel(status)); // widget, no mensaje: reaparece tras los avisos temporales
 
@@ -152,25 +162,49 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
 }
 
 void MainWindow::addSection(const QString &icon, const QString &label, QWidget *widget) {
-    m_nav->addItem(new QListWidgetItem(QIcon(":/icons/" + icon + ".svg"), label));
+    auto *item = new QListWidgetItem(whiteIcon(icon), label);
+    item->setTextAlignment(Qt::AlignHCenter | Qt::AlignBottom);
+    QFont bold = m_nav->font(); // la elegida va en negritas: se mide así para que no se recorte
+    bold.setBold(true);
+    item->setSizeHint(QSize(qMax(64, QFontMetrics(bold).horizontalAdvance(label) + 14), 64)); // cada pestaña a lo ancho de su nombre
+    m_nav->addItem(item);
     if (widget->layout() && !qobject_cast<SalesWidget *>(widget))
         widget->layout()->setContentsMargins(24, 20, 24, 20);
     m_stack->addWidget(widget);
 }
 
+void MainWindow::addTables() {
+    auto *tables = new TablesWidget();
+    connect(tables, &TablesWidget::chargeRequested, this, [this](const DiningTable &table, const QVector<TableItem> &items) {
+        auto *sales = qobject_cast<SalesWidget *>(m_stack->widget(0));
+        if (!sales) return void(QMessageBox::information(this, table.name, "Cobra en la caja, con la sesión del recepcionista."));
+        if (!sales->loadTable(table, items))
+            return void(QMessageBox::warning(this, table.name, "Hay otra venta en el ticket de Ventas: cóbrala o vacíala primero."));
+        m_nav->setCurrentRow(0);
+    });
+    addSection("building-store", "Mesas", tables);
+}
+
 void MainWindow::buildNavigationForRole() {
     const User &user = SessionManager::instance().currentUser();
+    const bool restaurant = StoreConfigRepository::load().restaurant;
+    PhoneApi::setKitchenPrinter(restaurant ? &TicketPrinter::printKitchenOrder : nullptr);
+    if (restaurant && user.isMesero()) return addTables(); // el mesero trabaja desde el teléfono: aquí solo ve las mesas
 
-    // Todos los roles operativos (vendedor, gerente, admin) pueden vender.
-    addSection("shopping-cart", "Ventas (POS)", new SalesWidget());
-    addSection("receipt-refund", "Devoluciones", new ReturnsWidget());
+    // Todos los roles operativos pueden vender (en restaurante, el recepcionista cobra).
+    addSection("shopping-cart", "Ventas", new SalesWidget());
+    if (!restaurant) addSection("receipt-refund", "Devoluciones", new ReturnsWidget()); // un platillo servido no se devuelve
     addSection("cash-register", "Corte de caja", new CashCutWidget());
-    // Las tres de todos los días, a una tecla: el atajo va escrito junto al nombre.
-    for (int i = 0; i < 3; ++i) {
+    // Las de todos los días, a una tecla: el atajo va escrito junto al nombre.
+    for (int i = 0; i < m_nav->count(); ++i) {
         const QKeySequence key(Qt::Key_F1 + i);
-        m_nav->item(i)->setText(m_nav->item(i)->text() + "   (" + key.toString() + ")");
+        m_nav->item(i)->setToolTip(m_nav->item(i)->text() + " (" + key.toString() + ")");
         connect(new QShortcut(key, this), &QShortcut::activated, this, [this, i] { m_nav->setCurrentRow(i); });
     }
+
+    if (restaurant) addTables();
+
+    if (restaurant && user.canManageProducts()) addSection("file-text", "Estadísticas", new StatsWidget()); // dueño y gerente
 
     if (user.canManageProducts()) {
         addSection("package", "Productos", new ProductManagementWidget());
@@ -181,9 +215,16 @@ void MainWindow::buildNavigationForRole() {
         addSection("users", "Usuarios", new UserManagementWidget());
     }
 
+    // El gerente no ve la configuración del dueño, pero sí administra los juegos: personajes y verdad o reto.
+    if (restaurant && !user.isAdmin() && user.canManageProducts()) {
+        auto *games = new QTabWidget();
+        games->addTab(new CharactersWidget(), "Personajes del juego");
+        games->addTab(new PromptsWidget(), "Verdad o reto");
+        addSection("settings", "Configuración", games);
+    }
     if (user.isAdmin()) {
-        addSection("settings", "Configuración de tienda", new StoreConfigWidget());
-        addSection("file-text", "Logs (cortes y devoluciones)", new AdminLogsWidget());
+        addSection("settings", "Configuración", new StoreConfigWidget()); // en restaurante trae los personajes del juego
+        addSection("file-text", "Registros", new AdminLogsWidget());
     }
 }
 
@@ -198,8 +239,9 @@ void MainWindow::switchUser() {
     LoginWindow login(this);
     if (login.exec() != QDialog::Accepted) return; // cancelado: sigue la sesión actual
 
-    // Libera el puerto del escáner antes de que la nueva ventana lo abra.
+    // Libera los puertos antes de que la nueva ventana los abra.
     if (auto *scanner = findChild<ScannerServer *>()) scanner->close();
+    if (auto *menu = findChild<MenuServer *>()) menu->close();
 
     auto *next = new MainWindow();
     next->setAttribute(Qt::WA_DeleteOnClose);
