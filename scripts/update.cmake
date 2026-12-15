@@ -4,7 +4,8 @@
 # También lo corre el botón Configuración de tienda → Actualizar, con la app abierta: el respaldo
 # lo hace la app misma (OpenPOS --backup) y en Windows el .exe abierto se renombra para poder reemplazarlo.
 # Los datos no se tocan. Antes se respalda la base en uso (la central si está configurada) en
-# <carpeta de datos>/OpenPOS/backups: pos-*.db o central-*.db, los 10 más recientes de cada uno.
+# <carpeta de datos>/OpenPOS/backups: pos-*.db o central-*.db, los 10 más recientes de cada uno
+# (más los que tengan un archivo <respaldo>.hold al lado, que nunca se borran).
 cmake_minimum_required(VERSION 3.21)
 get_filename_component(ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 
@@ -68,6 +69,12 @@ endif()
 foreach(kind pos central)
     file(GLOB backups "${DATA}/backups/${kind}-*.db")
     list(SORT backups) # el nombre lleva fecha y hora: el orden es cronológico
+    # Retención legal: un respaldo con <archivo>.hold al lado nunca se borra ni cuenta entre los 10.
+    foreach(b IN LISTS backups)
+        if(EXISTS "${b}.hold")
+            list(REMOVE_ITEM backups "${b}")
+        endif()
+    endforeach()
     list(LENGTH backups n)
     while(n GREATER 10)
         list(POP_FRONT backups oldest)

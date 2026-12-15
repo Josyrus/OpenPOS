@@ -257,8 +257,16 @@ void printTableCards(const QVector<DiningTable> &tables, const QStringList &urls
     preview.exec();
 }
 
+// Buscar la impresora tarda ~1 s (lo pregunta al sistema): se busca una vez y se reusa, así el teléfono no espera en cada comanda.
+// shortcut: si cambian la impresora predeterminada con el POS abierto, se nota al volver a iniciar sesión.
+static QPrinter &kitchenPrinter() {
+    static QPrinter printer(QPrinter::HighResolution);
+    return printer;
+}
+void prepareKitchenPrinter() { kitchenPrinter(); }
+
 bool printKitchenOrder(const DiningTable &table, const QVector<TableItem> &items) {
-    QPrinter printer(QPrinter::HighResolution);
+    QPrinter &printer = kitchenPrinter();
     if (!printer.isValid()) return false; // no hay impresora instalada
     printer.setPageSize(QPageSize(QPageSize::A6));
     QPainter painter;

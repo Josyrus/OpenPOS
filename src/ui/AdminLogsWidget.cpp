@@ -1,10 +1,13 @@
+#include "include/Theme.h"
 #include "include/AdminLogsWidget.h"
 #include "../database/include/SaleRepository.h"
 #include "../database/include/ProductRepository.h"
 #include "../database/include/StoreConfigRepository.h"
+#include "../database/include/DatabaseManager.h"
 #include <QVBoxLayout>
 #include <QLabel>
 #include <QTableWidget>
+#include <QHash>
 #include <QHeaderView>
 #include <QPushButton>
 
@@ -37,7 +40,14 @@ AdminLogsWidget::AdminLogsWidget(QWidget *parent) : QWidget(parent) {
     m_stockTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     layout->addWidget(m_stockTable, 1);
 
-    auto *refreshBtn = new QPushButton(QIcon(":/icons/refresh.svg"), "Actualizar");
+    layout->addWidget(new QLabel("<b>Log de borrados (usuarios, clientes, frases y personajes)</b>"));
+    m_deletionsTable = new QTableWidget(0, 4);
+    m_deletionsTable->setHorizontalHeaderLabels({"Fecha", "Qué", "Detalle", "Borró"});
+    m_deletionsTable->horizontalHeader()->setStretchLastSection(true);
+    m_deletionsTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    layout->addWidget(m_deletionsTable, 1);
+
+    auto *refreshBtn = new QPushButton(Theme::icon("refresh"), "Actualizar");
     layout->addWidget(refreshBtn);
     connect(refreshBtn, &QPushButton::clicked, this, &AdminLogsWidget::refresh);
 
@@ -78,5 +88,17 @@ void AdminLogsWidget::refresh() {
         m_stockTable->setItem(i, 1, new QTableWidgetItem(e.productTitle));
         m_stockTable->setItem(i, 2, new QTableWidgetItem(QString::number(e.quantity, 'f', 3)));
         m_stockTable->setItem(i, 3, new QTableWidgetItem(e.userName));
+    }
+
+    static const QHash<QString, QString> kinds = {{"users", "Usuario"}, {"customers", "Cliente"},
+                                                  {"game_prompts", "Frase del juego"}, {"game_characters", "Personaje del juego"}};
+    const auto deletions = DatabaseManager::deletions();
+    m_deletionsTable->setRowCount(deletions.size());
+    for (int i = 0; i < deletions.size(); ++i) {
+        const auto &d = deletions[i];
+        m_deletionsTable->setItem(i, 0, new QTableWidgetItem(d.timestamp.toString("dd/MM/yyyy HH:mm")));
+        m_deletionsTable->setItem(i, 1, new QTableWidgetItem(kinds.value(d.table, d.table)));
+        m_deletionsTable->setItem(i, 2, new QTableWidgetItem(d.label.isEmpty() ? QString("#%1").arg(d.rowId) : d.label));
+        m_deletionsTable->setItem(i, 3, new QTableWidgetItem(d.userName));
     }
 }

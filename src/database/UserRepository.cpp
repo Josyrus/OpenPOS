@@ -90,11 +90,8 @@ bool UserRepository::setActive(int userId, bool active) {
     return q.exec();
 }
 
-bool UserRepository::remove(int userId) {
-    QSqlQuery q(DatabaseManager::instance().db());
-    q.prepare("DELETE FROM users WHERE id = :id");
-    q.bindValue(":id", userId);
-    return q.exec() && q.numRowsAffected() == 1;
+bool UserRepository::remove(int userId, const User &by) {
+    return DatabaseManager::instance().removeLogged("users", "username", userId, by);
 }
 
 bool UserRepository::changePassword(int userId, const QString &newPassword) {

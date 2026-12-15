@@ -1,3 +1,5 @@
+#include "include/Theme.h"
+#include <QJsonDocument>
 #include "include/TablesWidget.h"
 #include "../database/include/RestaurantRepository.h"
 #include "../database/include/UserRepository.h"
@@ -29,7 +31,7 @@ TablesWidget::TablesWidget(QWidget *parent) : QWidget(parent) {
     top->addStretch();
     top->addWidget(new QLabel("Gris: libre   ·   Rojo: ocupada   ·   Amarillo: pide servicio   ·   Verde: pide la cuenta"));
     if (SessionManager::instance().currentUser().canManageProducts()) {
-        auto *add = new QPushButton(QIcon(":/icons/plus.svg"), "Agregar mesa");
+        auto *add = new QPushButton(Theme::icon("plus"), "Agregar mesa");
         connect(add, &QPushButton::clicked, this, [this] {
             bool ok;
             const QString name = QInputDialog::getText(this, "Agregar mesa", "Nombre de la mesa:", QLineEdit::Normal,
@@ -40,7 +42,7 @@ TablesWidget::TablesWidget(QWidget *parent) : QWidget(parent) {
             refresh();
         });
         top->addWidget(add);
-        auto *qr = new QPushButton(QIcon(":/icons/device-mobile.svg"), "Imprimir QR de mesas");
+        auto *qr = new QPushButton(Theme::icon("device-mobile"), "Imprimir QR de mesas");
         connect(qr, &QPushButton::clicked, this, [this] {
             const StoreConfig cfg = StoreConfigRepository::load();
             if (cfg.wifiSsid.isEmpty())
@@ -62,7 +64,7 @@ TablesWidget::TablesWidget(QWidget *parent) : QWidget(parent) {
     // Los meseros cambian mesas desde su teléfono: se ve sin tocar nada.
     auto *timer = new QTimer(this);
     connect(timer, &QTimer::timeout, this, [this] { if (isVisible()) refresh(); });
-    timer->start(4000);
+    timer->start(2000); // igual que la app del mesero
 }
 
 void TablesWidget::showEvent(QShowEvent *event) {
@@ -71,44 +73,69 @@ void TablesWidget::showEvent(QShowEvent *event) {
 }
 
 void TablesWidget::refresh() {
-    while (QLayoutItem *item = m_grid->takeAt(0)) {
-        delete item->widget();
-        delete item;
-    }
     const QVector<DiningTable> tables = RestaurantRepository::tables();
+    QVector<int> ids;
+    for (const DiningTable &t : tables) ids << t.id;
+    // Se agregó o quitó una mesa: se arma la cuadrícula de nuevo. Si no, solo cambian las mesas distintas.
+    if (ids != m_ids || tables.isEmpty()) {
+        while (QLayoutItem *item = m_grid->takeAt(0)) {
+            delete item->widget();
+            delete item;
+        }
+        m_cells.clear();
+        m_ids = ids;
+        if (tables.isEmpty()) m_grid->addWidget(new QLabel("No hay mesas. Un gerente o administrador puede agregarlas."), 0, 0);
+        for (int i = 0; i < tables.size(); ++i) {
+            auto *btn = new QPushButton();
+            btn->setFixedSize(CellWidth, 120); // todas iguales, con o sin mesero o cadena
+            btn->setCursor(Qt::PointingHandCursor);
+            connect(btn, &QPushButton::clicked, this, [this, id = tables[i].id] {
+                DiningTable clicked;
+                clicked.id = id; // se vuelve a leer al tocarla: pudo cambiar desde un teléfono
+                onTableClicked(clicked);
+            });
+            auto *cell = new QWidget();
+            auto *cellLayout = new QVBoxLayout(cell);
+            cellLayout->setContentsMargins(0, 0, 0, 0);
+            cellLayout->addWidget(btn);
+            auto *chainLabel = new QLabel();
+            chainLabel->setWordWrap(true);
+            chainLabel->setFixedSize(CellWidth, chainLabel->fontMetrics().lineSpacing() * 2); // dos renglones aunque esté vacía
+            cellLayout->addWidget(chainLabel);
+            m_grid->addWidget(cell, i / Columns, i % Columns);
+            m_cells[tables[i].id] = {btn, chainLabel};
+        }
+    }
+
     // Mesas juntadas: la cadena se escribe debajo de cada una del grupo ("⛓ Mesa 1 + Mesa 2").
     QHash<int, QStringList> chains; // mesa con la cuenta -> nombres del grupo
     for (const DiningTable &t : tables)
         if (t.joinedToId >= 0) chains[t.joinedToId] << t.name;
     for (const DiningTable &t : tables)
         if (chains.contains(t.id)) chains[t.id].prepend(t.name);
-    if (tables.isEmpty()) m_grid->addWidget(new QLabel("No hay mesas. Un gerente o administrador puede agregarlas."), 0, 0);
-    for (int i = 0; i < tables.size(); ++i) {
-        const DiningTable &t = tables[i];
+    for (const DiningTable &t : tables) {
+        const auto [btn, chainLabel] = m_cells.value(t.id);
         const bool service = t.pendingRequests > 0;
         // El estado va escrito además del color: se entiende sin distinguir colores.
-        const QString text = t.sessionId < 0 ? QString("%1\nLibre · %2 sillas").arg(t.name).arg(t.seats)
+        // Lo preordenado ya suma a la vista (para no ver $0 con pedido), pero aparte: se cobra hasta confirmarlo.
+        const QString unconfirmed = t.pendingTotal > 0 ? QString("\n($%1 por confirmar)").arg(t.pendingTotal, 0, 'f', 2) : QString();
+        const QString text = t.waiting ? QString("%1\nEspera mesero\n$%2").arg(t.name).arg(t.pendingTotal, 0, 'f', 2) + unconfirmed
+                             : t.sessionId < 0 ? QString("%1\nLibre · %2 sillas").arg(t.name).arg(t.seats)
                              : t.joinedToId >= 0 ? QString("%1\nUnida a %2").arg(t.name, t.joinedToName)
                              : QString("%1\n%2\n%3 · %4/%5\n$%6").arg(t.name, service ? "Pide servicio" : t.status == "cuenta" ? "Pide la cuenta" : "Ocupada",
-                                                                   t.waiterName).arg(t.guests).arg(t.seats).arg(t.total, 0, 'f', 2);
-        const QString color = service ? "#f9a825" : t.status == "cuenta" ? "#43a047" : t.sessionId >= 0 ? "#e53935" : "#9e9e9e";
-        auto *btn = new QPushButton(text);
-        btn->setFixedSize(CellWidth, 120); // todas iguales, con o sin mesero o cadena
-        btn->setCursor(Qt::PointingHandCursor);
-        btn->setStyleSheet(QString("QPushButton { background: %1; color: %2; font-weight: bold; border-radius: 10px; }")
-                               .arg(color, service ? "#1f2a24" : "white")); // texto oscuro sobre amarillo: se lee
-        connect(btn, &QPushButton::clicked, this, [this, t] { onTableClicked(t); });
-        auto *cell = new QWidget();
-        auto *cellLayout = new QVBoxLayout(cell);
-        cellLayout->setContentsMargins(0, 0, 0, 0);
-        cellLayout->addWidget(btn);
+                                                                   t.waiterName).arg(t.guests).arg(t.seats).arg(t.total + t.pendingTotal, 0, 'f', 2) + unconfirmed;
+        const QString color = t.waiting ? "#1e88e5" : service ? "#f9a825" : t.status == "cuenta" ? "#43a047" : t.sessionId >= 0 ? "#e53935" : "#9e9e9e";
+        const QString style = QString("QPushButton { background: %1; color: %2; font-weight: bold; border-radius: 10px; }")
+                                  .arg(color, service && !t.waiting ? "#1f2a24" : "white"); // texto oscuro sobre amarillo: se lee
         const QStringList chain = chains.value(t.joinedToId >= 0 ? t.joinedToId : t.id);
-        auto *chainLabel = new QLabel(chain.isEmpty() ? QString() : "⛓ " + chain.join(" + "));
-        chainLabel->setWordWrap(true);
-        chainLabel->setFixedSize(CellWidth, chainLabel->fontMetrics().lineSpacing() * 2); // dos renglones aunque esté vacía
-        chainLabel->setToolTip(chainLabel->text()); // si la cadena es larga, completa aquí
-        cellLayout->addWidget(chainLabel);
-        m_grid->addWidget(cell, i / Columns, i % Columns);
+        const QString chainText = chain.isEmpty() ? QString() : "⛓ " + chain.join(" + ");
+        // Solo se toca lo que cambió: sin parpadeo y sin perder el foco del teclado.
+        if (btn->text() != text) btn->setText(text);
+        if (btn->styleSheet() != style) btn->setStyleSheet(style);
+        if (chainLabel->text() != chainText) {
+            chainLabel->setText(chainText);
+            chainLabel->setToolTip(chainText); // si la cadena es larga, completa aquí
+        }
     }
 }
 
@@ -136,8 +163,23 @@ void TablesWidget::assign(const DiningTable &table) {
     guests->setValue(qMin(2, table.seats));
     form->addRow("Mesero:", waiter);
     form->addRow(QString("Comensales (máx. %1):").arg(table.seats), guests);
+    // Mesa azul: el cliente ya pidió desde su teléfono; al asignarla le llega al mesero como preorden.
+    QVector<TableItem> waiting;
+    RestaurantRepository::parseOrder(QJsonDocument::fromJson(RestaurantRepository::waitingOrder(table.id).toUtf8()).array(), &waiting);
+    QStringList waitingLines;
+    for (const TableItem &it : waiting)
+        waitingLines << QString("%1 × %2%3").arg(it.quantity).arg(it.title, it.note.isEmpty() ? "" : " (" + it.note + ")");
+    if (!waitingLines.isEmpty()) {
+        auto *order = new QLabel(waitingLines.join("\n"));
+        order->setWordWrap(true);
+        order->setTextFormat(Qt::PlainText); // lo escribió el cliente
+        form->addRow("Pedido en espera:", order);
+    }
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Cancel);
     buttons->addButton("Asignar y avisar a cocina", QDialogButtonBox::AcceptRole);
+    if (table.waiting) // también si ya no se puede leer (productos dados de baja): igual se puede descartar
+        connect(buttons->addButton("Descartar pedido en espera", QDialogButtonBox::ResetRole), &QPushButton::clicked, &dlg,
+                [&dlg] { dlg.done(3); });
     QPushButton *remove = SessionManager::instance().currentUser().canManageProducts()
                               ? buttons->addButton("Quitar mesa", QDialogButtonBox::DestructiveRole) : nullptr;
     connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
@@ -146,6 +188,13 @@ void TablesWidget::assign(const DiningTable &table) {
     form->addRow(buttons);
 
     const int result = dlg.exec();
+    if (result == 3) {
+        if (QMessageBox::question(this, table.name, QString("¿Descartar el pedido que hizo el cliente de %1 desde su teléfono?").arg(table.name))
+                == QMessageBox::Yes &&
+            !RestaurantRepository::setWaitingOrder(table.id, {}))
+            QMessageBox::warning(this, table.name, "No se pudo descartar; vuelve a intentar.");
+        return;
+    }
     if (result == 2) {
         if (QMessageBox::question(this, "Quitar mesa", QString("¿Quitar %1 del plano?").arg(table.name)) == QMessageBox::Yes &&
             !RestaurantRepository::removeTable(table.id))
@@ -193,7 +242,7 @@ void TablesWidget::showBill(const DiningTable &table) {
     if (!pending.isEmpty()) {
         auto *box = new QLabel("Pide el cliente:\n• " + pending.join("\n• "));
         box->setWordWrap(true);
-        box->setStyleSheet("background: #fff3cd; padding: 8px; border-radius: 6px;");
+        box->setStyleSheet("background: #fff3cd; color: #1f2a24; padding: 8px; border-radius: 6px;"); // amarillo en ambos temas
         layout->addWidget(box);
         if (!onlyPreorders) {
             attend = new QPushButton("Marcar servicio atendido");
@@ -211,7 +260,8 @@ void TablesWidget::showBill(const DiningTable &table) {
         list->addItem(row);
     }
     layout->addWidget(list, 1);
-    auto *total = new QLabel(QString("Por cobrar: $%1").arg(table.total, 0, 'f', 2));
+    auto *total = new QLabel(QString("Por cobrar: $%1").arg(table.total, 0, 'f', 2) +
+                             (table.pendingTotal > 0 ? QString("   (+ $%1 por confirmar)").arg(table.pendingTotal, 0, 'f', 2) : QString()));
     QFont f = total->font(); f.setBold(true); f.setPointSize(14); total->setFont(f);
     layout->addWidget(total);
 

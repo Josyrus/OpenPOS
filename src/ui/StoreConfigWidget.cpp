@@ -46,12 +46,12 @@ static QFormLayout *spaced(QFormLayout *form) {
 // Campo secreto: oculto con puntos hasta tocar "Mostrar".
 static QHBoxLayout *maskedRow(QLineEdit *edit) {
     edit->setEchoMode(QLineEdit::Password);
-    auto *btn = new QPushButton(QIcon(":/icons/eye.svg"), "Mostrar");
+    auto *btn = new QPushButton(Theme::icon("eye"), "Mostrar");
     btn->setCheckable(true);
     QObject::connect(btn, &QPushButton::toggled, edit, [edit, btn](bool shown) {
         edit->setEchoMode(shown ? QLineEdit::Normal : QLineEdit::Password);
         btn->setText(shown ? "Ocultar" : "Mostrar");
-        btn->setIcon(QIcon(shown ? ":/icons/eye-off.svg" : ":/icons/eye.svg"));
+        btn->setIcon(Theme::icon(shown ? "eye-off" : "eye"));
     });
     auto *row = new QHBoxLayout();
     row->addWidget(edit, 1);
@@ -80,7 +80,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
 
     // Cada sección desplazable: si la ventana es baja, las filas conservan su alto y aparece la barra.
     auto addPage = [&](const QString &icon, const QString &name) {
-        auto *item = new QListWidgetItem(QIcon(":/icons/" + icon + ".svg"), name);
+        auto *item = new QListWidgetItem(Theme::icon(icon), name);
         // Alto fijo: si la lista se mide antes de aplicar el estilo, las filas salen encimadas.
         item->setSizeHint(QSize(0, 46));
         sections->addItem(item);
@@ -111,8 +111,8 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     form->addRow("Información de contacto:", m_contactEdit);
     form->addRow("Descripción del ticket:", m_ticketDescEdit);
     m_typeCombo = new QComboBox();
-    m_typeCombo->addItem(QIcon(":/icons/building-store.svg"), "Tienda", false);
-    m_typeCombo->addItem(QIcon(":/icons/tools-kitchen.svg"), "Restaurante: mesas, meseros y comandas a cocina", true);
+    m_typeCombo->addItem(Theme::icon("building-store"), "Tienda", false);
+    m_typeCombo->addItem(Theme::icon("tools-kitchen"), "Restaurante: mesas, meseros y comandas a cocina", true);
     m_typeCombo->setToolTip("Se aplica al volver a iniciar sesión");
     form->addRow("Tipo de negocio:", m_typeCombo);
 
@@ -150,9 +150,9 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     auto *logoRow = new QVBoxLayout(logoBox);
     m_logoPreview = new QLabel("Sin logo");
     m_logoPreview->setFixedSize(150, 150);
-    m_logoPreview->setStyleSheet("border: 1px dashed #c5cec8; border-radius: 8px; background: #fafbfa;");
+    m_logoPreview->setObjectName("imagePreview");
     m_logoPreview->setAlignment(Qt::AlignCenter);
-    auto *chooseLogoBtn = new QPushButton(QIcon(":/icons/photo.svg"), "Elegir logo (se mostrará en blanco y negro)");
+    auto *chooseLogoBtn = new QPushButton(Theme::icon("photo"), "Elegir logo (se mostrará en blanco y negro)");
     logoRow->addWidget(m_logoPreview);
     logoRow->addWidget(chooseLogoBtn);
     layout->addWidget(logoBox);
@@ -169,7 +169,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     m_telegramTokenEdit->setPlaceholderText("Token del bot (BotFather)");
     m_telegramChatIdEdit = new QLineEdit();
     m_telegramChatIdEdit->setPlaceholderText("Chat ID del administrador");
-    auto *testBtn = new QPushButton(QIcon(":/icons/send.svg"), "Enviar mensaje de prueba");
+    auto *testBtn = new QPushButton(Theme::icon("send"), "Enviar mensaje de prueba");
 
     telegramLayout->addRow(m_telegramEnabledCheck);
     telegramLayout->addRow("Bot Token:", maskedRow(m_telegramTokenEdit));
@@ -239,7 +239,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     auto *hint = new QLabel("En la app del teléfono: Configuración → Escanear código QR del POS. O escribe estos datos a mano. "
                             "Teléfono y computadora deben estar en la misma red wifi.");
     hint->setWordWrap(true);
-    hint->setStyleSheet("color: #5b6a62;");
+    hint->setObjectName("hint");
     scannerLayout->addRow(hint);
     layout->addWidget(scannerBox);
     layout->addStretch();
@@ -261,8 +261,8 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
               + " y la compila. Antes respalda la base en uso en la carpeta backups. Puede tardar unos minutos."
         : "No se encontró " + script + ": esta copia de OpenPOS no se compiló desde un clon del repo.");
     updateHint->setWordWrap(true);
-    updateHint->setStyleSheet("color: #5b6a62;");
-    auto *updateBtn = new QPushButton(QIcon(":/icons/refresh.svg"), "Buscar y aplicar actualización");
+    updateHint->setObjectName("hint");
+    auto *updateBtn = new QPushButton(Theme::icon("refresh"), "Buscar y aplicar actualización");
     updateBtn->setEnabled(QFile::exists(script));
     auto *updateLog = new QPlainTextEdit();
     updateLog->setReadOnly(true);
@@ -307,13 +307,21 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
             if (QProcess::startDetached(exe, {})) qApp->quit();
             else QMessageBox::warning(this, "Actualizar", "No se pudo abrir la versión nueva: ciérrala y ábrela a mano.");
         });
+#ifdef Q_OS_WIN
+        // Instalado con el instalador (MSYS2): compilador, ninja y git no están en el PATH de una app abierta
+        // desde un acceso directo. Viven junto a cmake (ucrt64/bin) y en usr/bin; en otras instalaciones no existen y no estorban.
+        const QString bin = QFileInfo(QStringLiteral(OPENPOS_CMAKE)).absolutePath();
+        QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+        env.insert("PATH", QDir::toNativeSeparators(bin + ";" + bin + "/../../usr/bin;") + env.value("PATH"));
+        proc->setProcessEnvironment(env);
+#endif
         proc->start(QStringLiteral(OPENPOS_CMAKE), {"-P", script});
     });
 
     sections->setCurrentRow(0);
 
     // Fuera de las secciones: guarda todas a la vez.
-    auto *saveBtn = new QPushButton(QIcon(":/icons/device-floppy-w.svg"), "Guardar configuración");
+    auto *saveBtn = new QPushButton(Theme::icon("device-floppy-w"), "Guardar configuración");
     saveBtn->setObjectName("primary");
     auto *saveRow = new QHBoxLayout();
     saveRow->addStretch();

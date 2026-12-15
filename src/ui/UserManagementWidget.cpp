@@ -1,3 +1,4 @@
+#include "include/Theme.h"
 #include "include/UserManagementWidget.h"
 #include "../database/include/ProductRepository.h"
 #include <QFileDialog>
@@ -51,7 +52,7 @@ UserManagementWidget::UserManagementWidget(QWidget *parent) : QWidget(parent) {
     form->addRow("Rol:", m_roleCombo);
     layout->addLayout(form);
 
-    auto *createBtn = new QPushButton(QIcon(":/icons/user-plus-w.svg"), "Crear usuario");
+    auto *createBtn = new QPushButton(Theme::icon("user-plus-w"), "Crear usuario");
     createBtn->setObjectName("primary");
     layout->addWidget(createBtn);
     connect(createBtn, &QPushButton::clicked, this, &UserManagementWidget::onCreate);
@@ -65,17 +66,17 @@ UserManagementWidget::UserManagementWidget(QWidget *parent) : QWidget(parent) {
     layout->addWidget(m_table, 1);
 
     auto *actionsRow = new QHBoxLayout();
-    auto *toggleBtn = new QPushButton(QIcon(":/icons/user-off.svg"), "Activar/Desactivar seleccionado");
-    auto *resetBtn = new QPushButton(QIcon(":/icons/key.svg"), "Restablecer contraseña");
+    auto *toggleBtn = new QPushButton(Theme::icon("user-off"), "Activar/Desactivar seleccionado");
+    auto *resetBtn = new QPushButton(Theme::icon("key"), "Restablecer contraseña");
     actionsRow->addWidget(toggleBtn);
     actionsRow->addWidget(resetBtn);
     if (StoreConfigRepository::load().restaurant) { // el cliente ve la foto de su mesero en el menú web
-        auto *photoBtn = new QPushButton(QIcon(":/icons/photo.svg"), "Foto…");
+        auto *photoBtn = new QPushButton(Theme::icon("photo"), "Foto…");
         actionsRow->addWidget(photoBtn);
         connect(photoBtn, &QPushButton::clicked, this, &UserManagementWidget::onPhoto);
     }
     if (current.isAdmin()) {
-        auto *deleteBtn = new QPushButton(QIcon(":/icons/trash.svg"), "Eliminar usuario");
+        auto *deleteBtn = new QPushButton(Theme::icon("trash"), "Eliminar usuario");
         actionsRow->addWidget(deleteBtn);
         connect(deleteBtn, &QPushButton::clicked, this, &UserManagementWidget::onDelete);
     }
@@ -213,7 +214,7 @@ void UserManagementWidget::onDelete() {
         return;
 
     // Quien ya vendió queda en ventas, devoluciones y cortes: borrarlo rompería ese historial.
-    if (!UserRepository::remove(userOpt->id)) {
+    if (!UserRepository::remove(userOpt->id, current)) {
         QMessageBox::warning(this, "No se puede eliminar",
                              "Este usuario tiene ventas, devoluciones, cortes o entradas de inventario registrados.\n"
                              "Desactívalo para que ya no pueda entrar; su historial se conserva.");

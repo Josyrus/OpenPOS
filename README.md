@@ -130,6 +130,26 @@ Notas:
   ./build/DatabaseTest` (y `./build/MigrationTest`), cada una sobre una base
   vacía. Sin la variable, MigrationTest se salta.
 
+## Instalador de Windows
+
+`OpenPOS-setup.exe` compila OpenPOS en la PC destino (necesita internet; no pide
+admin). Instala MSYS2 en `C:\msys64` si no está, y con él el compilador, CMake, Qt6,
+OpenSSL, `libpq` y git. Después clona el repo público en
+`%LOCALAPPDATA%\Programs\OpenPOS\OpenPOS` y lo compila ahí. Así el botón
+*Actualizar* funciona igual que en Linux. Los pasos largos se ven en una ventana de
+consola, y si algo falla esa ventana queda abierta con el error. Si corres el
+instalador sobre una instalación existente, la actualiza (con respaldo de la base).
+
+Para armar el `setup.exe`:
+
+- **Sin Windows:** en GitHub, pestaña *Actions* → *Instalador Windows* →
+  *Run workflow* (o sube un tag `v*`). Además de armarlo, lo instala y lo prueba.
+  El instalador queda en los *Artifacts*.
+- **En Windows:** con Inno Setup 6, `iscc packaging\windows\OpenPOS.iss`. Sale en `build-win\`.
+
+Desinstalar borra el clon y lo compilado. No toca MSYS2 ni los datos
+(`%LOCALAPPDATA%\OpenPOS\`).
+
 ## Actualizar
 
 Si instalaste clonando el repo público: como admin, en **Configuración de
@@ -145,13 +165,35 @@ Baja la última versión (del remoto `origin`) y recompila. Si hay versión nuev
 antes respalda la base en uso en la carpeta `backups` junto a los datos
 (`~/.local/share/OpenPOS/backups` o `%LOCALAPPDATA%\OpenPOS\backups`):
 `pos-*.db` si es la base local, `central-*.db` si es la base central (PostgreSQL),
-copiada a un archivo SQLite. Guarda los 10 más recientes de cada tipo. El
+copiada a un archivo SQLite. Guarda los 10 más recientes de cada tipo. Para
+conservar uno para siempre (p. ej. por una retención legal), crea junto a él un
+archivo con el mismo nombre más `.hold` (`pos-2026-12-01-093000.db.hold`): ese
+respaldo nunca se borra y no cuenta entre los 10. El
 respaldo lo hace la app (`OpenPOS --backup <carpeta>`), así que funciona aunque
 esté abierta. Si la base central no responde, no actualiza. No toca tus datos.
 Si cambiaste archivos del código, se detiene para que no se pierdan. En Windows
 el `.exe` abierto se renombra a `OpenPOS.old.exe` para poder compilar el nuevo,
 y si la compilación falla vuelve a su nombre. El ejecutable queda en
 `build\Release\OpenPOS.exe` (Visual Studio) o `build\OpenPOS.exe` (MinGW/Ninja).
+
+## Retención de datos
+
+Cuánto tiempo se guarda cada cosa. Confirma los plazos con el contador de la tienda.
+
+| Datos | Se guardan | Cómo se borran |
+|-------|------------|----------------|
+| Ventas, devoluciones, cortes de caja y entradas de inventario | **5 años como mínimo** (contabilidad) | La app nunca los borra. No borres ni edites a mano registros de menos de 5 años, ni corras `scripts/seed_demo.sh` o `seed_restaurant.sh` sobre una base real: borran todo eso. |
+| Clientes (nombre, teléfono, correo, RFC) | Hasta que se borran a mano | En **Clientes → Eliminar**, cuando el cliente lo pide o ya no compra. Su nombre sigue en sus ventas viejas (es parte del registro contable). |
+| Usuarios | Mientras tengan historial | Solo se pueden eliminar sin ventas, devoluciones, cortes ni entradas; si no, se desactivan. |
+| Bitácora de borrados | Para siempre | No se borra. |
+| Respaldos (`backups/`) | Los 10 más recientes de cada tipo | Al actualizar se borran los más viejos, salvo los que tengan un archivo `.hold` (ver "Actualizar"). |
+
+**Bitácora de borrados.** Cada vez que alguien elimina un usuario, un cliente,
+una frase o un personaje del juego, queda anotado qué fue, quién lo borró y
+cuándo, en la misma transacción que el borrado: o pasan las dos cosas o
+ninguna. Se ve en **Logs → Log de borrados**. De los clientes solo se anota su
+número, no su nombre ni sus datos, porque si pidió que se borraran no deben
+quedarse ahí.
 
 ## Tienda de prueba
 

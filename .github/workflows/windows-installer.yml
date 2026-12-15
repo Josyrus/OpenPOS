@@ -1,0 +1,34 @@
+# Arma el instalador de Windows y lo prueba de verdad: lo corre en silencio (el runner ya trae MSYS2 en
+# C:\msys64), así que clona, compila y verifica que OpenPOS.exe abre sin MSYS2 en el PATH.
+# Pestaña Actions → "Instalador Windows" → Run workflow, o al subir un tag v*. El .exe queda en Artifacts.
+# Ojo: compila el repo público (main), no este checkout.
+name: Instalador Windows
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - run: choco install innosetup -y --no-progress
+      - run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging\windows\OpenPOS.iss
+      - name: Probar el instalador
+        run: |
+          $p = Start-Process build-win\OpenPOS-setup.exe '/VERYSILENT /SUPPRESSMSGBOXES /LOG=setup.log' -Wait -PassThru
+          Get-Content setup.log -Tail 40
+          if ($p.ExitCode -ne 0) { throw "El instalador terminó con código $($p.ExitCode)" }
+          $exe = "$env:LOCALAPPDATA\Programs\OpenPOS\OpenPOS\build\OpenPOS.exe"
+          # --backup sale sin abrir ventanas; 0xC0000135 (-1073741515) = falta una DLL.
+          $r = Start-Process $exe "--backup $env:RUNNER_TEMP\b" -Wait -PassThru -NoNewWindow
+          if ($r.ExitCode -eq -1073741515) { throw "A OpenPOS.exe le falta una DLL" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenPOS-setup
+          path: build-win/OpenPOS-setup.exe

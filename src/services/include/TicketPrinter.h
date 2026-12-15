@@ -13,6 +13,8 @@ namespace TicketPrinter {
     // Comanda para cocina, directo a la impresora predeterminada (sin diálogo: llega desde el teléfono del mesero).
     // Sin productos es el aviso de mesa abierta con sus comensales. false si no hay impresora o falló.
     bool printKitchenOrder(const DiningTable &table, const QVector<TableItem> &items);
+    // Busca la impresora de comandas por adelantado (tarda ~1 s), para que la primera comanda no haga esperar.
+    void prepareKitchenPrinter();
     // Tarjeta para cada mesa: QR del wifi de clientes y QR de su menú (urls en el mismo orden que tables).
     void printTableCards(const QVector<DiningTable> &tables, const QStringList &urls, const StoreConfig &config, QWidget *parentWidget);
     // Una de esas tarjetas, del tamaño de una hoja A6 a 300 ppp.

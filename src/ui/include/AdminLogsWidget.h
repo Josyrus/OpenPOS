@@ -15,4 +15,5 @@ private:
     QTableWidget *m_cutsTable;
     QTableWidget *m_returnsTable;
     QTableWidget *m_stockTable;
+    QTableWidget *m_deletionsTable;
 };

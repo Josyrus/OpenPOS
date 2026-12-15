@@ -4,6 +4,7 @@
 #include <QDateTime>
 #include <algorithm>
 #include "include/ProductRepository.h"
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRandomGenerator>
@@ -15,12 +16,28 @@ static const char *TablesSql = R"(
            (SELECT COALESCE(SUM(i.quantity * i.unit_price), 0) FROM table_items i
             WHERE i.session_id = s.id AND i.paid_sale_id IS NULL),
            rt.id, rt.name,
-           (SELECT COUNT(*) FROM table_requests q WHERE q.session_id = s.id AND q.resolved_at IS NULL)
+           (SELECT COUNT(*) FROM table_requests q WHERE q.session_id = s.id AND q.resolved_at IS NULL),
+           t.waiting_since,
+           (SELECT COALESCE(SUM(LENGTH(q.payload)), 0) FROM table_requests q WHERE q.session_id = s.id AND q.resolved_at IS NULL)
     FROM dining_tables t
     LEFT JOIN table_sessions s ON s.table_id = t.id AND s.status <> 'cerrada'
     LEFT JOIN table_sessions r ON r.id = s.merged_into
     LEFT JOIN dining_tables rt ON rt.id = r.table_id
     WHERE t.active = TRUE )";
+
+// Pedido en espera de hace más de 2 h: ese cliente ya se fue; no se pinta azul ni pasa al siguiente que ocupe la mesa.
+static bool waitingFresh(const QVariant &since) {
+    return !since.isNull() && QDateTime::fromString(since.toString(), Qt::ISODate).secsTo(QDateTime::currentDateTime()) < 2 * 3600;
+}
+
+// Lo que suman unas líneas [{code, qty}] a precio de hoy; un producto que ya no se vende no suma.
+static double amount(const QString &payload) {
+    double sum = 0;
+    for (const QJsonValue &v : QJsonDocument::fromJson(payload.toUtf8()).array())
+        if (const auto p = ProductRepository::findByBarcode(v.toObject().value("code").toString()); p && p->active)
+            sum += v.toObject().value("qty").toInt() * p->price;
+    return sum;
+}
 
 static DiningTable fromRow(const QSqlQuery &q) {
     DiningTable t;
@@ -39,6 +56,17 @@ static DiningTable fromRow(const QSqlQuery &q) {
             t.joinedToName = q.value(10).toString();
         }
         t.pendingRequests = q.value(11).toInt();
+        t.requestsVersion = t.pendingRequests * 100000 + q.value(13).toInt();
+        if (t.pendingRequests > 0) {
+            QSqlQuery p(DatabaseManager::instance().db());
+            p.prepare("SELECT payload FROM table_requests WHERE session_id = ? AND kind = 'preorden' AND resolved_at IS NULL");
+            p.addBindValue(t.sessionId);
+            p.exec();
+            while (p.next()) t.pendingTotal += amount(p.value(0).toString());
+        }
+    } else {
+        t.waiting = waitingFresh(q.value(12));
+        if (t.waiting) t.pendingTotal = amount(RestaurantRepository::waitingOrder(t.id));
     }
     return t;
 }
@@ -85,6 +113,7 @@ bool RestaurantRepository::removeTable(int id) {
 int RestaurantRepository::open(int tableId, const User &waiter, int guests) {
     const auto t = table(tableId);
     if (!t || t->sessionId >= 0 || guests < 1) return -1;
+    const QString waiting = t->waiting ? waitingOrder(tableId) : QString();
     // Dos personas abriendo la misma mesa a la vez: el índice único table_open (ver DatabaseManager) rechaza la segunda.
     QSqlQuery q(DatabaseManager::instance().db());
     q.prepare("INSERT INTO table_sessions (table_id, waiter_id, waiter_name, guests, status, opened_at) "
@@ -94,7 +123,39 @@ int RestaurantRepository::open(int tableId, const User &waiter, int guests) {
     q.bindValue(":wn", waiter.fullName);
     q.bindValue(":g", guests);
     q.bindValue(":at", QDateTime::currentDateTime().toString(Qt::ISODate));
-    return DatabaseManager::insertReturningId(q);
+    const int id = DatabaseManager::insertReturningId(q);
+    if (id < 0) return id;
+    // Lo que el cliente pidió antes de tener mesero llega como preorden: el mesero la confirma con él.
+    if (!waiting.isEmpty()) addRequest(id, "preorden", waiting);
+    QSqlQuery clear(DatabaseManager::instance().db());
+    clear.prepare("UPDATE dining_tables SET waiting_since = NULL, waiting_order = NULL WHERE id = ?");
+    clear.addBindValue(tableId);
+    clear.exec();
+    return id;
+}
+
+QString RestaurantRepository::waitingOrder(int tableId) {
+    QSqlQuery q(DatabaseManager::instance().db());
+    q.prepare("SELECT waiting_order, waiting_since FROM dining_tables WHERE id = ?");
+    q.addBindValue(tableId);
+    return q.exec() && q.next() && waitingFresh(q.value(1)) ? q.value(0).toString() : QString();
+}
+
+bool RestaurantRepository::addWaitingOrder(int tableId, const QJsonArray &lines) {
+    QJsonArray all = QJsonDocument::fromJson(waitingOrder(tableId).toUtf8()).array(); // vencido: empieza de cero
+    for (const QJsonValue &v : lines) all.append(v);
+    if (all.size() > 50) return false; // no llenan la pantalla del mesero
+    return setWaitingOrder(tableId, all);
+}
+
+bool RestaurantRepository::setWaitingOrder(int tableId, const QJsonArray &lines) {
+    QSqlQuery q(DatabaseManager::instance().db());
+    q.prepare("UPDATE dining_tables SET waiting_order = :o, waiting_since = :at WHERE id = :id");
+    const QVariant null(QMetaType::fromType<QString>()); // vacío: ya no hay pedido en espera, deja de estar azul
+    q.bindValue(":o", lines.isEmpty() ? null : QString::fromUtf8(QJsonDocument(lines).toJson(QJsonDocument::Compact)));
+    q.bindValue(":at", lines.isEmpty() ? null : QDateTime::currentDateTime().toString(Qt::ISODate));
+    q.bindValue(":id", tableId);
+    return q.exec();
 }
 
 bool RestaurantRepository::addItems(int sessionId, const QVector<TableItem> &items) {
@@ -259,7 +320,10 @@ static TableRequest requestFromRow(const QSqlQuery &q) {
     r.id = q.value(0).toInt();
     r.kind = q.value(1).toString();
     const QString payload = q.value(2).toString();
-    if (r.kind == "preorden") RestaurantRepository::parseOrder(QJsonDocument::fromJson(payload.toUtf8()).array(), &r.lines);
+    if (r.kind == "preorden") {
+        r.raw = QJsonDocument::fromJson(payload.toUtf8()).array();
+        RestaurantRepository::parseOrder(r.raw, &r.lines);
+    }
     else r.note = payload;
     return r;
 }
@@ -292,6 +356,16 @@ bool RestaurantRepository::addRequest(int sessionId, const QString &kind, const 
     if (pending.size() >= 10 || same >= (kind == "preorden" ? 3 : 1)) return false;
     return run("INSERT INTO table_requests (session_id, kind, payload, created_at) VALUES (?, ?, ?, ?)",
                {sessionId, kind, payload, QDateTime::currentDateTime().toString(Qt::ISODate)});
+}
+
+bool RestaurantRepository::setPreorder(int sessionId, int requestId, const QJsonArray &lines) {
+    if (lines.isEmpty()) return resolveRequest(sessionId, requestId, -1); // -1: la canceló el cliente
+    QSqlQuery q(DatabaseManager::instance().db());
+    q.prepare("UPDATE table_requests SET payload = ? WHERE id = ? AND session_id = ? AND kind = 'preorden' AND resolved_at IS NULL");
+    q.addBindValue(QString::fromUtf8(QJsonDocument(lines).toJson(QJsonDocument::Compact)));
+    q.addBindValue(requestId);
+    q.addBindValue(sessionId);
+    return q.exec() && q.numRowsAffected() == 1;
 }
 
 bool RestaurantRepository::resolveRequest(int sessionId, int requestId, int userId) {
@@ -426,7 +500,9 @@ QString RestaurantRepository::saveCharacter(int id, const QString &name, const Q
     return ok ? QString() : "No se pudo guardar.";
 }
 
-bool RestaurantRepository::removeCharacter(int id) { return run("DELETE FROM game_characters WHERE id = ?", {id}); }
+bool RestaurantRepository::removeCharacter(int id, const User &by) {
+    return DatabaseManager::instance().removeLogged("game_characters", "name", id, by);
+}
 
 QVector<GamePrompt> RestaurantRepository::prompts() {
     QVector<GamePrompt> result;
@@ -446,4 +522,6 @@ QString RestaurantRepository::savePrompt(int id, const QString &kind, const QStr
     return run("INSERT INTO game_prompts (kind, text) VALUES (?, ?)", {kind, clean}) ? QString() : "No se pudo guardar.";
 }
 
-bool RestaurantRepository::removePrompt(int id) { return run("DELETE FROM game_prompts WHERE id = ?", {id}); }
+bool RestaurantRepository::removePrompt(int id, const User &by) {
+    return DatabaseManager::instance().removeLogged("game_prompts", "text", id, by);
+}

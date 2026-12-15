@@ -134,7 +134,6 @@ async function openProduct(p) {
   $('sheet-title').textContent = p.title;
   $('sheet-desc').textContent = p.description || '';
   setSheetQty(1);
-  $('sheet-add').disabled = !(table && table.open);
   const stage = $('sheet-stage');
   stage.replaceChildren();
   $('sheet-hint').hidden = !p.model;
@@ -210,9 +209,11 @@ function renderTable() {
 
   const notice = $('notice');
   notice.hidden = table.open;
-  notice.textContent = 'Puedes ver el menú. Para pedir, espera a que te asignen mesero.';
-  $('send-order').disabled = !table.open;
-  if (sheetProduct) $('sheet-add').disabled = !table.open;
+  // Sin mesero se puede pedir igual: el POS guarda el pedido en la mesa y se lo pasa al mesero que la tome.
+  const w = table.waitingItems || 0;
+  notice.textContent = w ? 'Tu pedido (' + w + (w === 1 ? ' platillo' : ' platillos') + ') llegará a tu mesero en cuanto te lo asignen.'
+                         : 'Ya puedes armar tu pedido: llegará a tu mesero en cuanto te lo asignen.';
+  $('send-order').textContent = table.open ? 'Enviar a mi mesero' : 'Enviar (llega al asignarte mesero)';
 
   const consumed = $('consumed');
   consumed.replaceChildren();
@@ -222,11 +223,11 @@ function renderTable() {
     consumed.append(li);
   }
   if (!table.items.length) consumed.append(el('li', 'Todavía nada en cocina.', 'hint'));
-  $('total').textContent = money(table.total);
+  // Lo preordenado suma (no ver $0 con pedido), pero aparte: se cobra cuando el mesero lo confirma.
+  const unconfirmed = table.pendingTotal || 0;
+  $('total').textContent = money(table.total + unconfirmed) + (unconfirmed ? ' (' + money(unconfirmed) + ' por confirmar)' : '');
 
-  const waiting = table.pending.filter((k) => k === 'preorden').length;
-  $('waiting').hidden = !waiting;
-  $('waiting').textContent = waiting === 1 ? 'Tu mesero va a confirmar tu pedido.' : 'Tu mesero va a confirmar tus ' + waiting + ' pedidos.';
+  renderPreorders();
   const names = { complementos: 'complementos', platos: 'retirar platos' };
   const service = table.pending.filter((k) => names[k]).map((k) => names[k]);
   $('service-status').textContent = (service.length ? 'Avisamos a tu mesero: ' + service.join(', ') + '. ' : '') +
@@ -255,6 +256,43 @@ async function refreshTable() {
   else if (r.status === 403) { $('notice').hidden = false; $('notice').textContent = r.body; }
 }
 
+// Pedidos enviados que el mesero no ha confirmado (o en espera de mesero): se pueden quitar platillos o cancelar.
+function renderPreorders() {
+  const list = table.preorders || [];
+  $('waiting').hidden = !list.length;
+  const box = $('preorders');
+  box.replaceChildren();
+  for (const p of list) {
+    const ul = el('ul', undefined, 'lines');
+    p.lines.forEach((l, i) => {
+      const li = el('li');
+      const top = el('div', undefined, 'top');
+      top.append(el('span', l.qty + ' × ' + l.title));
+      const remove = el('button', 'Quitar');
+      remove.setAttribute('aria-label', 'Quitar ' + l.title + ' del pedido');
+      remove.addEventListener('click', () => cancelPreorder(p, i));
+      top.append(remove);
+      li.append(top);
+      if (l.note) li.append(el('div', l.note, 'hint'));
+      ul.append(li);
+    });
+    const all = el('button', 'Cancelar este pedido', 'wide');
+    all.addEventListener('click', () => cancelPreorder(p, -1));
+    box.append(ul, all);
+  }
+}
+
+async function cancelPreorder(p, line) {
+  if (!confirm(line < 0 ? '¿Cancelar este pedido completo?' : '¿Quitar ' + p.lines[line].title + ' del pedido?')) return;
+  // "de": cuántos renglones veía; si otro teléfono de la mesa ya lo cambió, el POS no quita el equivocado.
+  await post('/api/cancelar?id=' + p.id + (line >= 0 ? '&linea=' + line + '&de=' + p.lines.length : ''));
+}
+
+async function sendOrder() {
+  const lines = cart.map((l) => ({ code: l.code, qty: l.qty, note: l.note }));
+  if (await post('/api/preorden', lines)) { cart = []; saveCart(); renderProducts(); closePanel($('order')); }
+}
+
 function showTab(name) {
   for (const b of document.querySelectorAll('.tabs button')) {
     if (b.dataset.tab === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
@@ -267,10 +305,7 @@ function showTab(name) {
 document.addEventListener('DOMContentLoaded', async () => {
   for (const b of document.querySelectorAll('.tabs button')) b.addEventListener('click', () => showTab(b.dataset.tab));
 
-  $('send-order').addEventListener('click', async () => {
-    const lines = cart.map((l) => ({ code: l.code, qty: l.qty, note: l.note }));
-    if (await post('/api/preorden', lines)) { cart = []; saveCart(); renderProducts(); closePanel($('order')); }
-  });
+  $('send-order').addEventListener('click', sendOrder);
   for (const b of document.querySelectorAll('[data-service]')) {
     b.addEventListener('click', async () => {
       const kind = b.dataset.service;

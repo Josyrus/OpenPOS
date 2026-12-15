@@ -3,6 +3,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonArray>
+#include <QImage>
 #include "../src/services/include/PhoneApi.h"
 #include "../src/services/include/CustomerApi.h"
 #include "../src/services/include/SessionManager.h"
@@ -138,6 +139,19 @@ private slots:
 
         QCOMPARE(call("GET", "/session", "t=" + ana).status, 200);
         QVERIFY(QJsonDocument::fromJson(call("GET", "/session", "t=" + ana).body).object().value("restaurant").toBool());
+        { // Foto con transparencia (PNG): en la miniatura de la app lo transparente sale blanco, no negro.
+            QImage clear(40, 40, QImage::Format_ARGB32);
+            clear.fill(Qt::transparent);
+            Product taco = *ProductRepository::findByBarcode("750222");
+            taco.image = ProductRepository::encodeImage(clear);
+            QVERIFY(ProductRepository::update(taco));
+            QImage thumb;
+            for (const QJsonValue &v : QJsonDocument::fromJson(call("GET", "/menu", "t=" + ana).body).array())
+                if (v.toObject().value("code").toString() == "750222")
+                    thumb.loadFromData(QByteArray::fromBase64(v.toObject().value("thumb").toString().toLatin1()));
+            QVERIFY(!thumb.isNull());
+            QVERIFY(QColor(thumb.pixel(0, 0)).lightness() > 240);
+        }
         QCOMPARE(call("POST", "/stock", "t=" + ana + "&code=750111&qty=1").status, 409); // lo demás sigue atado a la PC
         QCOMPARE(call("POST", "/mesa/pedido", "t=" + ana + mesa, two).status, 409); // libre: primero se abre
         QCOMPARE(call("POST", "/mesa/abrir", "t=" + ana + mesa + "&guests=5").status, 400); // más que sillas
@@ -226,15 +240,30 @@ private slots:
 
         QCOMPARE(CustomerApi::handle("GET", "/api/mesa", QUrlQuery(QString("mesa=%1&k=%2").arg(id).arg(QString(key).replace(0, 1, key[0] == 'a' ? "b" : "a"))), {}).status, 403);
         QVERIFY(client("GET", "/api/menu").body.contains("Taco"));
-        QCOMPARE(client("POST", "/api/preorden", {}, two).status, 409); // sin mesero todavía
+        // Sin mesero: el pedido se guarda en la mesa (azul) aunque el cliente cierre la pestaña.
+        QCOMPARE(client("POST", "/api/preorden", {}, two).status, 200);
+        QVERIFY(RestaurantRepository::table(id)->waiting);
+        QCOMPARE(QJsonDocument::fromJson(client("GET", "/api/mesa").body).object().value("waitingItems").toInt(), 2);
+        QCOMPARE(RestaurantRepository::table(id)->pendingTotal, 50.0); // 2 tacos de $25: se ve, aún no se cobra
+        QCOMPARE(client("POST", "/api/servicio", "&tipo=cuenta").status, 409);
+        // El cliente quita un platillo del pedido en espera, por posición.
+        QCOMPARE(client("POST", "/api/preorden", {}, R"([{"code":"750222","qty":1}])").status, 200);
+        QCOMPARE(client("POST", "/api/cancelar", "&id=0&linea=7").status, 400);
+        QCOMPARE(client("POST", "/api/cancelar", "&id=0&linea=1").status, 200);
+        QCOMPARE(QJsonDocument::fromJson(client("GET", "/api/mesa").body).object().value("waitingItems").toInt(), 2);
 
         const QString ana = login("ana", "clave+ 1");
         const QString mesa = QString("&id=%1").arg(id);
         QCOMPARE(call("POST", "/mesa/abrir", "t=" + ana + mesa + "&guests=2").status, 200);
+        QVERIFY(!RestaurantRepository::table(id)->waiting); // ya tiene mesero
+        QCOMPARE(RestaurantRepository::table(id)->pendingRequests, 1); // el pedido en espera llegó como preorden
+        QCOMPARE(RestaurantRepository::table(id)->pendingTotal, 50.0); // la preorden suma aparte...
+        QCOMPARE(RestaurantRepository::table(id)->total, 0.0);         // ...y a la cuenta hasta confirmarla
+        QVERIFY(RestaurantRepository::waitingOrder(id).isEmpty());
         QCOMPARE(QJsonDocument::fromJson(client("GET", "/api/mesa").body).object().value("waiter").toString(), QString("Ana"));
 
         QCOMPARE(client("POST", "/api/preorden", {}, R"([{"code":"750222","qty":0}])").status, 400);
-        for (int i = 0; i < 3; ++i) QCOMPARE(client("POST", "/api/preorden", {}, two).status, 200);
+        for (int i = 0; i < 2; ++i) QCOMPARE(client("POST", "/api/preorden", {}, two).status, 200);
         QCOMPARE(client("POST", "/api/preorden", {}, two).status, 429); // no llenan la pantalla del mesero
         QCOMPARE(client("POST", "/api/servicio", "&tipo=complementos&nota=salsa").status, 200);
         QCOMPARE(client("POST", "/api/servicio", "&tipo=complementos&nota=salsa").status, 200); // repetido: un solo aviso
@@ -244,14 +273,42 @@ private slots:
         const QJsonArray requests = QJsonDocument::fromJson(call("GET", "/mesa", "t=" + ana + mesa).body).object().value("requests").toArray();
         QCOMPARE(requests.size(), 4);
         const QString first = QString("&req=%1").arg(requests[0].toObject().value("id").toInt());
+        // El mesero quita un platillo de una preorden de 1 renglón: queda descartada; luego se repone para seguir.
+        const QString second = QString("&req=%1").arg(requests[1].toObject().value("id").toInt());
+        QCOMPARE(call("POST", "/mesa/quitar", "t=" + ana + mesa + second + "&linea=0&de=2").status, 409); // veía otra cosa
+        QCOMPARE(call("POST", "/mesa/nota", "t=" + ana + mesa + second + "&linea=0&de=1&nota=" + QString(101, 'a')).status, 400);
+        QCOMPARE(call("POST", "/mesa/nota", "t=" + ana + mesa + second + "&linea=0&de=1&nota=bien%20dorado").status, 200);
+        QCOMPARE(RestaurantRepository::request(RestaurantRepository::table(id)->sessionId, requests[1].toObject().value("id").toInt())->lines[0].note,
+                 QString("bien dorado"));
+        QCOMPARE(call("POST", "/mesa/quitar", "t=" + ana + mesa + second + "&linea=0&de=1").status, 200);
+        QCOMPARE(call("POST", "/mesa/quitar", "t=" + ana + mesa + second + "&linea=0&de=1").status, 404);
+        QCOMPARE(RestaurantRepository::table(id)->pendingRequests, 3);
+        QCOMPARE(client("POST", "/api/preorden", {}, two).status, 200);
+        const QJsonArray again = QJsonDocument::fromJson(call("GET", "/mesa", "t=" + ana + mesa).body).object().value("requests").toArray();
+        QCOMPARE(again.size(), 4);
         QCOMPARE(call("POST", "/mesa/atender", "t=" + ana + mesa + first + "&ok=1").status, 200);
         QCOMPARE(call("POST", "/mesa/atender", "t=" + ana + mesa + first + "&ok=1").status, 404); // no se manda dos veces
         QCOMPARE(RestaurantRepository::table(id)->total, 50.0);
         QCOMPARE(RestaurantRepository::items(RestaurantRepository::table(id)->sessionId).first().note, QString("sin cebolla"));
         for (int i = 1; i < 4; ++i)
-            QCOMPARE(call("POST", "/mesa/atender", QString("t=%1%2&req=%3&ok=0").arg(ana, mesa).arg(requests[i].toObject().value("id").toInt())).status, 200);
+            QCOMPARE(call("POST", "/mesa/atender", QString("t=%1%2&req=%3&ok=0").arg(ana, mesa).arg(again[i].toObject().value("id").toInt())).status, 200);
         QCOMPARE(RestaurantRepository::table(id)->pendingRequests, 0);
         QCOMPARE(RestaurantRepository::table(id)->total, 50.0);
+
+        // Preorden con mesero: el cliente quita un renglón y luego la cancela completa.
+        QCOMPARE(client("POST", "/api/preorden", {}, R"([{"code":"750222","qty":1},{"code":"750222","qty":3,"note":"para llevar"}])").status, 200);
+        auto preorders = [&] { return QJsonDocument::fromJson(client("GET", "/api/mesa").body).object().value("preorders").toArray(); };
+        const QString req = QString("&id=%1").arg(preorders()[0].toObject().value("id").toInt());
+        QCOMPARE(client("POST", "/api/cancelar", req + "&linea=0&de=3").status, 409); // lo vio con otros renglones
+        const int before = RestaurantRepository::table(id)->requestsVersion;
+        QCOMPARE(client("POST", "/api/cancelar", req + "&linea=0&de=2").status, 200);
+        QVERIFY(RestaurantRepository::table(id)->requestsVersion != before); // la app del mesero se entera
+        QCOMPARE(preorders()[0].toObject().value("lines").toArray().size(), 1);
+        QCOMPARE(preorders()[0].toObject().value("lines").toArray()[0].toObject().value("note").toString(), QString("para llevar"));
+        QCOMPARE(client("POST", "/api/cancelar", req).status, 200);
+        QCOMPARE(RestaurantRepository::table(id)->pendingRequests, 0);
+        QCOMPARE(client("POST", "/api/cancelar", req).status, 409); // ya no está
+        QCOMPARE(RestaurantRepository::table(id)->total, 50.0);   // nada llegó a cocina
 
         QCOMPARE(client("POST", "/api/servicio", "&tipo=cuenta").status, 200);
         QCOMPARE(RestaurantRepository::table(id)->status, QString("cuenta"));
@@ -303,7 +360,7 @@ private slots:
         cfg.gameTruth = false;
         QVERIFY(StoreConfigRepository::save(cfg));
         QCOMPARE(retos().value("verdad").toArray().size(), 0); // juego apagado: no se entregan
-        for (const GamePrompt &p : RestaurantRepository::prompts()) QVERIFY(RestaurantRepository::removePrompt(p.id));
+        for (const GamePrompt &p : RestaurantRepository::prompts()) QVERIFY(RestaurantRepository::removePrompt(p.id, SessionManager::instance().currentUser()));
 
         // Diseño del menú: llega a la página; uno desconocido se guarda como el predeterminado.
         QCOMPARE(QJsonDocument::fromJson(client("GET", "/api/mesa").body).object().value("design").toString(), QString("clasico"));
@@ -330,13 +387,13 @@ private slots:
         for (int i = 1; i < RestaurantRepository::MaxCharacters; ++i)
             QVERIFY(RestaurantRepository::saveCharacter(-1, QString("P%1").arg(i), "f").isEmpty());
         QVERIFY(!RestaurantRepository::saveCharacter(-1, "Uno de más", "f").isEmpty());
-        for (const GameCharacter &g : RestaurantRepository::characters()) QVERIFY(RestaurantRepository::removeCharacter(g.id));
+        for (const GameCharacter &g : RestaurantRepository::characters()) QVERIFY(RestaurantRepository::removeCharacter(g.id, SessionManager::instance().currentUser()));
         QVERIFY(RestaurantRepository::characters().isEmpty()); // sin ninguno: vuelven los dibujados
         cfg.gameGuess = false;
         QVERIFY(StoreConfigRepository::save(cfg));
         QVERIFY(RestaurantRepository::saveCharacter(-1, "Oculto", "f").isEmpty());
         QCOMPARE(QJsonDocument::fromJson(client("GET", "/api/personajes").body).array().size(), 0); // juego apagado
-        QVERIFY(RestaurantRepository::removeCharacter(RestaurantRepository::characters().first().id));
+        QVERIFY(RestaurantRepository::removeCharacter(RestaurantRepository::characters().first().id, SessionManager::instance().currentUser()));
 
         QVERIFY(RestaurantRepository::close(RestaurantRepository::table(id)->sessionId, -1));
         cfg.restaurant = false;

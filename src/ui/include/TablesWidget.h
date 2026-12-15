@@ -1,8 +1,11 @@
 #pragma once
 #include <QWidget>
+#include <QHash>
 #include "../models/Restaurant.h"
 
 class QGridLayout;
+class QPushButton;
+class QLabel;
 
 // Modo restaurante: plano de mesas por estado. Gris libre, rojo ocupada, verde pide la cuenta.
 // Desde aquí el recepcionista asigna mesero y comensales, junta mesas y manda a Ventas la cuenta (o una parte).
@@ -25,4 +28,6 @@ private:
     void showBill(const DiningTable &table);
 
     QGridLayout *m_grid;
+    QVector<int> m_ids;                                  // mesas dibujadas, en orden
+    QHash<int, std::pair<QPushButton *, QLabel *>> m_cells; // mesa -> botón y cadena de juntadas
 };

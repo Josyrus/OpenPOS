@@ -56,9 +56,7 @@ bool CustomerRepository::save(Customer &c) {
     return true;
 }
 
-bool CustomerRepository::remove(int id) {
-    QSqlQuery q(DatabaseManager::instance().db());
-    q.prepare("DELETE FROM customers WHERE id = :id");
-    q.bindValue(":id", id);
-    return q.exec() && q.numRowsAffected() == 1;
+bool CustomerRepository::remove(int id, const User &by) {
+    // Sin nombre en la bitácora: si el cliente pidió que se borraran sus datos, no deben quedarse ahí.
+    return DatabaseManager::instance().removeLogged("customers", "NULL", id, by);
 }

@@ -1,4 +1,6 @@
+#include "include/Theme.h"
 #include "include/CharactersWidget.h"
+#include "../services/include/SessionManager.h"
 #include "../database/include/ProductRepository.h"
 #include "../database/include/RestaurantRepository.h"
 #include <QDialog>
@@ -36,9 +38,9 @@ CharactersWidget::CharactersWidget(QWidget *parent) : QWidget(parent) {
     layout->addWidget(m_list, 1);
 
     auto *row = new QHBoxLayout();
-    auto *add = new QPushButton(QIcon(":/icons/plus.svg"), "Agregar personaje");
+    auto *add = new QPushButton(Theme::icon("plus"), "Agregar personaje");
     auto *editBtn = new QPushButton("Editar");
-    auto *remove = new QPushButton(QIcon(":/icons/trash.svg"), "Eliminar");
+    auto *remove = new QPushButton(Theme::icon("trash"), "Eliminar");
     row->addWidget(add);
     row->addWidget(editBtn);
     row->addWidget(remove);
@@ -54,7 +56,7 @@ CharactersWidget::CharactersWidget(QWidget *parent) : QWidget(parent) {
     connect(remove, &QPushButton::clicked, this, [this] {
         QListWidgetItem *item = m_list->currentItem();
         if (!item || QMessageBox::question(this, "Eliminar", QString("¿Eliminar a %1 del juego?").arg(item->text())) != QMessageBox::Yes) return;
-        if (!RestaurantRepository::removeCharacter(item->data(Qt::UserRole).toInt()))
+        if (!RestaurantRepository::removeCharacter(item->data(Qt::UserRole).toInt(), SessionManager::instance().currentUser()))
             QMessageBox::critical(this, "Eliminar", "No se pudo eliminar.");
         refresh();
     });
@@ -81,13 +83,13 @@ void CharactersWidget::edit(int id, const QString &name) {
     auto *preview = new QLabel(id < 0 ? "Sin foto" : QString());
     preview->setFixedSize(140, 140);
     preview->setAlignment(Qt::AlignCenter);
-    preview->setStyleSheet("border: 1px dashed #c5cec8; border-radius: 8px;");
+    preview->setObjectName("imagePreview");
     if (id >= 0) {
         QPixmap current;
         current.loadFromData(RestaurantRepository::characterPhoto(id));
         preview->setPixmap(current.scaled(140, 140, Qt::KeepAspectRatio, Qt::SmoothTransformation));
     }
-    auto *choose = new QPushButton(QIcon(":/icons/photo.svg"), "Elegir foto…");
+    auto *choose = new QPushButton(Theme::icon("photo"), "Elegir foto…");
     QByteArray photo; // vacía al editar = se queda la que tenía
     connect(choose, &QPushButton::clicked, &dlg, [&] {
         const QString path = QFileDialog::getOpenFileName(&dlg, "Foto del personaje", QString(), "Imágenes (*.png *.jpg *.jpeg *.webp *.bmp)");

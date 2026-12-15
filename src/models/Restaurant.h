@@ -1,4 +1,5 @@
 #pragma once
+#include <QJsonArray>
 #include <QString>
 #include <QVector>
 
@@ -23,9 +24,12 @@ struct DiningTable {
     QString waiterName;
     int guests = 0;
     double total = 0.0;        // lo que falta cobrar
+    double pendingTotal = 0.0; // preórdenes sin confirmar (o pedido en espera): se muestra junto al total, aún no se cobra
     int joinedToId = -1;       // mesa juntada: su cuenta es la de esta otra mesa
     QString joinedToName;
     int pendingRequests = 0;   // lo que pidió el cliente desde su teléfono y nadie ha atendido (amarillo)
+    int requestsVersion = 0;   // cambia si el cliente quita algo de una preorden: la app del mesero vuelve a leer la mesa
+    bool waiting = false;      // libre, pero un cliente ya armó su pedido y espera mesero (azul)
 };
 
 // Pedido del cliente desde el menú web: preorden (el mesero la confirma), complementos o retirar platos.
@@ -34,6 +38,7 @@ struct TableRequest {
     QString kind;              // "preorden", "complementos" o "platos"
     QString note;              // complementos: qué pidió
     QVector<TableItem> lines;  // preorden, con precio y nombre actuales
+    QJsonArray raw;            // preorden tal como se guardó ({code, qty, note}): el cliente quita renglones por posición
 };
 
 // Estadísticas del restaurante (administrador y gerente), en un rango de fechas.

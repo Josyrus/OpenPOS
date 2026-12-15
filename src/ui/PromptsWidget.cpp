@@ -1,4 +1,6 @@
+#include "include/Theme.h"
 #include "include/PromptsWidget.h"
+#include "../services/include/SessionManager.h"
 #include "../database/include/RestaurantRepository.h"
 #include <QHBoxLayout>
 #include <QInputDialog>
@@ -23,9 +25,9 @@ PromptsWidget::PromptsWidget(QWidget *parent) : QWidget(parent) {
         list->setAccessibleName(title);
         (QString(kind) == "verdad" ? m_truths : m_dares) = list;
         auto *row = new QHBoxLayout();
-        auto *add = new QPushButton(QIcon(":/icons/plus.svg"), "Agregar");
+        auto *add = new QPushButton(Theme::icon("plus"), "Agregar");
         auto *editBtn = new QPushButton("Editar");
-        auto *remove = new QPushButton(QIcon(":/icons/trash.svg"), "Eliminar");
+        auto *remove = new QPushButton(Theme::icon("trash"), "Eliminar");
         row->addWidget(add);
         row->addWidget(editBtn);
         row->addWidget(remove);
@@ -41,7 +43,7 @@ PromptsWidget::PromptsWidget(QWidget *parent) : QWidget(parent) {
         connect(remove, &QPushButton::clicked, this, [this, list] {
             QListWidgetItem *item = list->currentItem();
             if (!item || QMessageBox::question(this, "Eliminar", QString("¿Eliminar \"%1\"?").arg(item->text())) != QMessageBox::Yes) return;
-            if (!RestaurantRepository::removePrompt(item->data(Qt::UserRole).toInt())) QMessageBox::critical(this, "Eliminar", "No se pudo eliminar.");
+            if (!RestaurantRepository::removePrompt(item->data(Qt::UserRole).toInt(), SessionManager::instance().currentUser())) QMessageBox::critical(this, "Eliminar", "No se pudo eliminar.");
             refresh();
         });
     }

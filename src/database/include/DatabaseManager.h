@@ -4,8 +4,19 @@
 #include <QString>
 #include <QElapsedTimer>
 #include <QSslCertificate>
+#include <QVector>
+#include "../models/User.h"
 
 class QTimer;
+
+// Una fila de la bitácora de borrados (deletion_log).
+struct Deletion {
+    QDateTime timestamp;
+    QString table;    // users, customers, game_prompts o game_characters
+    int rowId = 0;
+    QString label;    // qué era (usuario, frase...); vacío en clientes
+    QString userName; // quién lo borró
+};
 
 // Datos de la base central (PostgreSQL) que comparten varias cajas. host vacío = solo esta computadora (SQLite).
 struct DbConnection {
@@ -57,6 +68,11 @@ public:
     // Respalda la base en uso (la central si está configurada, si no sqlitePath) a dest, un SQLite con el formato de pos.db.
     // Devuelve el error, o vacío. Lo usa scripts/update.cmake (OpenPOS --backup) antes de actualizar.
     static QString backup(const QString &sqlitePath, const QString &dest);
+
+    // Borra la fila id de table y deja constancia en deletion_log, en una sola transacción: o las dos cosas o ninguna.
+    // labelSql es la columna (o NULL) que se anota como "qué era". false si no existía o no se pudo (p. ej. llave foránea).
+    bool removeLogged(const QString &table, const QString &labelSql, int id, const User &by);
+    static QVector<Deletion> deletions(); // la más reciente primero
 
     // Ejecuta un INSERT ... RETURNING id ya preparado; -1 si falla. (lastInsertId no sirve en PostgreSQL.)
     static int insertReturningId(QSqlQuery &q);

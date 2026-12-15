@@ -163,14 +163,24 @@ private slots:
 
     void users() {
         const User admin = *UserRepository::findByUsername("admin");
-        QVERIFY(!UserRepository::remove(admin.id)); // tiene ventas: el historial se protege
+        QVERIFY(!UserRepository::remove(admin.id, admin)); // tiene ventas: el historial se protege
+        QVERIFY(DatabaseManager::deletions().isEmpty());   // y el intento fallido no deja rastro a medias
         User u;
         u.username = "ana";
         u.fullName = "Ana";
         QVERIFY(UserRepository::create(u, "1234"));
         QVERIFY(UserRepository::setActive(u.id, false));
         QVERIFY(!UserRepository::authenticate("ana", "1234").has_value());
-        QVERIFY(UserRepository::remove(u.id));
+        QVERIFY(UserRepository::remove(u.id, admin));
+        QVERIFY(!UserRepository::findByUsername("ana"));
+        const Deletion d = DatabaseManager::deletions().first(); // el borrado queda anotado: qué, quién y cuándo
+        QCOMPARE(d.table, QString("users"));
+        QCOMPARE(d.rowId, u.id);
+        QCOMPARE(d.label, QString("ana"));
+        QCOMPARE(d.userName, QString("admin"));
+        QVERIFY(d.timestamp.isValid());
+        QVERIFY(!UserRepository::remove(u.id, admin)); // ya no existe: no se anota otra vez
+        QCOMPARE(DatabaseManager::deletions().size(), 1);
     }
 
     void customers() {
@@ -196,7 +206,9 @@ private slots:
         QVERIFY(CustomerRepository::save(c)); // edita, no duplica
         QCOMPARE(CustomerRepository::all().size(), 1);
         QCOMPARE(CustomerRepository::all().at(0).discount, 5.0);
-        QVERIFY(CustomerRepository::remove(c.id));
+        QVERIFY(CustomerRepository::remove(c.id, *UserRepository::findByUsername("admin")));
+        QCOMPARE(DatabaseManager::deletions().first().table, QString("customers"));
+        QVERIFY(DatabaseManager::deletions().first().label.isEmpty()); // sin datos personales del cliente
         QVERIFY(CustomerRepository::all().isEmpty());
     }
 

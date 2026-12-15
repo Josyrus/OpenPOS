@@ -1,3 +1,4 @@
+#include "include/Theme.h"
 #include "include/CashCutWidget.h"
 #include "../database/include/DatabaseManager.h"
 #include "../database/include/SaleRepository.h"
@@ -64,11 +65,11 @@ CashCutWidget::CashCutWidget(QWidget *parent) : QWidget(parent) {
     connect(m_countedSpin, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, [this](double v) {
         double diff = v - m_systemTotal;
         m_differenceLabel->setText(QString("$%1").arg(diff, 0, 'f', 2));
-        m_differenceLabel->setStyleSheet(diff == 0 ? "color: green;" : "color: red; font-weight: bold;");
+        m_differenceLabel->setStyleSheet(QString("color: %1;%2").arg(Theme::color(diff == 0 ? "accent-text" : "danger").name(), diff == 0 ? "" : " font-weight: bold;"));
     });
     loadTotals();
 
-    auto *cutBtn = new QPushButton(QIcon(":/icons/cash-w.svg"), "Realizar corte y enviar al administrador");
+    auto *cutBtn = new QPushButton(Theme::icon("cash-w"), "Realizar corte y enviar al administrador");
     cutBtn->setObjectName("primary");
     layout->addWidget(cutBtn);
     connect(cutBtn, &QPushButton::clicked, this, &CashCutWidget::onDoCut);

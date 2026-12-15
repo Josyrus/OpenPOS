@@ -198,7 +198,7 @@ void StatsWidget::refresh() {
     for (int i = 0; i < dishes.size(); ++i) {
         const DishStat &d = dishes[i];
         auto *name = new QLabel(QString("%1. %2").arg(i + 1).arg(d.title));
-        auto *count = new QLabel(QString("<b>%1</b>  <span style='color:#5b6a62'>$%2</span>").arg(d.quantity, 0, 'g', 6).arg(d.amount, 0, 'f', 0));
+        auto *count = new QLabel(QString("<b>%1</b>  <span style='color:%3'>$%2</span>").arg(d.quantity, 0, 'g', 6).arg(d.amount, 0, 'f', 0).arg(Theme::color("muted").name()));
         count->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
         m_dishes->addWidget(name, i, 0);
         m_dishes->addWidget(bar(qRound(d.quantity), qRound(top), Theme::color("accent").name()), i, 1);
@@ -232,10 +232,10 @@ void StatsWidget::refresh() {
         if (shown++ == MaxComments) break;
         const QDateTime when = QDateTime::fromString(r.date, Qt::ISODate);
         auto *line = new QLabel(QString("<span style='color:%1; font-size:13pt'>%2</span>&nbsp;&nbsp;%3<br>"
-                                        "<span style='color:#5b6a62'>%4 · %5</span>")
+                                        "<span style='color:%6'>%4 · %5</span>")
                                     .arg(r.stars >= 4 ? "#f9a825" : r.stars == 3 ? "#8a968f" : "#e53935", stars(r.stars),
                                          r.comment.toHtmlEscaped(), r.waiter.toHtmlEscaped(),
-                                         when.isValid() ? when.toString("dd/MM/yyyy HH:mm") : r.date.toHtmlEscaped()));
+                                         when.isValid() ? when.toString("dd/MM/yyyy HH:mm") : r.date.toHtmlEscaped(), Theme::color("muted").name()));
         line->setTextFormat(Qt::RichText);
         line->setWordWrap(true);
         line->setObjectName("commentRow");

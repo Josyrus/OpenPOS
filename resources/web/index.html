@@ -95,7 +95,11 @@
   <ul id="cart" class="lines"></ul>
   <p id="cart-empty" class="hint">Toca un platillo del menú para agregarlo.</p>
   <button id="send-order" class="primary wide" hidden>Enviar a mi mesero</button>
-  <p id="waiting" class="pending" hidden></p>
+  <div id="waiting" hidden>
+    <h2>Por confirmar</h2>
+    <p class="hint">Tu mesero lo confirma contigo. Mientras tanto puedes quitar platillos.</p>
+    <div id="preorders"></div>
+  </div>
   <h2>Lo que llevan</h2>
   <ul id="consumed" class="lines"></ul>
   <p class="total">Total: <strong id="total">$0.00</strong></p>

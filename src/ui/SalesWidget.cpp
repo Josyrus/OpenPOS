@@ -85,7 +85,7 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     auto *inputRow = new QHBoxLayout();
     m_barcodeEdit = new QLineEdit();
     m_barcodeEdit->setPlaceholderText("Buscar producto o escanear código…   (3* antes: 3 piezas · Esc: borrar)");
-    m_barcodeEdit->addAction(QIcon(":/icons/search.svg"), QLineEdit::LeadingPosition);
+    m_barcodeEdit->addAction(Theme::icon("search"), QLineEdit::LeadingPosition);
     m_barcodeEdit->setClearButtonEnabled(true);
     m_barcodeEdit->installEventFilter(this); // flechas, Supr y Esc sin soltar el teclado
 
@@ -167,16 +167,16 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     auto *btnRow = new QGridLayout(); // 2 x 2: con el atajo escrito, tres en fila no caben en 400 px
     btnRow->setContentsMargins(16, 10, 16, 6);
     // Cada atajo va escrito en su botón; funcionan solo mientras Ventas está a la vista.
-    auto *quantityBtn = new QPushButton(QIcon(":/icons/plus.svg"), "Cantidad F4");
-    auto *removeBtn = new QPushButton(QIcon(":/icons/trash.svg"), "Quitar Supr");
-    auto *discountBtn = new QPushButton(QIcon(":/icons/discount.svg"), "Desc. F6");
+    auto *quantityBtn = new QPushButton(Theme::icon("plus"), "Cantidad F4");
+    auto *removeBtn = new QPushButton(Theme::icon("trash"), "Quitar Supr");
+    auto *discountBtn = new QPushButton(Theme::icon("discount"), "Desc. F6");
     for (QPushButton *b : {quantityBtn, removeBtn, discountBtn}) b->setObjectName("small");
     btnRow->addWidget(quantityBtn, 0, 0);
     btnRow->addWidget(removeBtn, 0, 1);
     btnRow->addWidget(discountBtn, 0, 2);
     right->addLayout(btnRow);
 
-    m_customerBtn = new QPushButton(QIcon(":/icons/address-book.svg"), QString());
+    m_customerBtn = new QPushButton(Theme::icon("address-book"), QString());
     m_customerBtn->setObjectName("rowButton");
     m_customerBtn->setToolTip("Elegir cliente: su descuento se aplica a cada producto del ticket");
     auto *customerRow = new QHBoxLayout();
@@ -202,10 +202,10 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
 
     auto *payRow = new QHBoxLayout();
     payRow->setContentsMargins(16, 0, 16, 16);
-    auto *cancelBtn = new QPushButton(QIcon(":/icons/trash.svg"), "Cancelar");
+    auto *cancelBtn = new QPushButton(Theme::icon("trash"), "Cancelar");
     cancelBtn->setObjectName("cancel");
     cancelBtn->setToolTip("Vaciar el ticket");
-    m_chargeBtn = new QPushButton(QIcon(":/icons/cash-w.svg"), "Cobrar");
+    m_chargeBtn = new QPushButton(Theme::icon("cash-w"), "Cobrar");
     m_chargeBtn->setObjectName("charge");
     m_chargeBtn->setIconSize(QSize(22, 22));
     payRow->addWidget(cancelBtn);
@@ -646,7 +646,7 @@ void SalesWidget::onFinishSale() {
     cardBtn->setShortcut(Qt::Key_T);
     mixedBtn->setShortcut(Qt::Key_M);
     ask.button(QMessageBox::Cancel)->setText("Cancelar (Esc)");
-    cashBtn->setIcon(QIcon(":/icons/cash-register.svg"));
+    cashBtn->setIcon(Theme::icon("cash-register"));
     ask.setDefaultButton(cashBtn);
     ask.exec();
     double cardPart = 0;

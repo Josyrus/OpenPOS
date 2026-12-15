@@ -16,6 +16,11 @@ public:
 
     // Asigna la mesa libre a un mesero con sus comensales; id de la visita, o -1 si ya estaba ocupada.
     static int open(int tableId, const User &waiter, int guests);
+    // Pedido del menú web antes de tener mesero (JSON como el de preorden). open() lo vuelve preorden y lo quita.
+    static bool addWaitingOrder(int tableId, const QJsonArray &lines);
+    static QString waitingOrder(int tableId); // "" si no hay o ya venció
+    static bool setWaitingOrder(int tableId, const QJsonArray &lines); // vacío = descartarlo
+    static bool setPreorder(int sessionId, int requestId, const QJsonArray &lines); // vacío = cancelada (sin atender)
     static bool addItems(int sessionId, const QVector<TableItem> &items);
     static QVector<TableItem> items(int sessionId); // lo que falta cobrar
     static bool requestBill(int sessionId);
@@ -57,11 +62,11 @@ public:
     static QVector<GameCharacter> characters(); // por nombre
     static QByteArray characterPhoto(int id);
     static QString saveCharacter(int id, const QString &name, const QByteArray &photo); // id -1 = nuevo; photo vacía = la misma. Error, o vacío
-    static bool removeCharacter(int id);
+    static bool removeCharacter(int id, const User &by); // queda en la bitácora de borrados
 
     // Frases de "Verdad o reto": de 1 a 200 letras, hasta MaxPrompts de cada tipo.
     static constexpr int MaxPrompts = 100;
     static QVector<GamePrompt> prompts(); // por tipo y en el orden en que se agregaron
     static QString savePrompt(int id, const QString &kind, const QString &text); // id -1 = nueva. Error, o vacío
-    static bool removePrompt(int id);
+    static bool removePrompt(int id, const User &by); // queda en la bitácora de borrados
 };

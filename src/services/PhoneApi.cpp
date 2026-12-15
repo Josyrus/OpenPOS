@@ -13,6 +13,7 @@
 #include <QJsonArray>
 #include <QImage>
 #include <QBuffer>
+#include <QPainter>
 #include <QDateTime>
 
 namespace PhoneApi {
@@ -23,7 +24,12 @@ static ScannerServer::Reply text(int status, const QString &msg) { return {statu
 static QString thumbnail(const QByteArray &image, int size) {
     QImage img;
     if (image.isEmpty() || !img.loadFromData(image)) return QString();
-    img = img.scaled(size, size, Qt::KeepAspectRatio, Qt::SmoothTransformation).convertToFormat(QImage::Format_RGB32);
+    img = img.scaled(size, size, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    // JPG no tiene transparencia: lo transparente (esquinas redondeadas de un PNG) saldría negro. Va sobre blanco.
+    QImage flat(img.size(), QImage::Format_RGB32);
+    flat.fill(Qt::white);
+    QPainter(&flat).drawImage(0, 0, img);
+    img = flat;
     QByteArray jpg;
     QBuffer buf(&jpg);
     buf.open(QIODevice::WriteOnly);
@@ -97,8 +103,9 @@ std::optional<ScannerServer::Reply> guard(const QString &path, const QUrlQuery &
 
 static QJsonObject tableJson(const DiningTable &t, const User &me) {
     return {{"id", t.id}, {"name", t.name}, {"seats", t.seats}, {"status", t.status}, {"waiter", t.waiterName},
-            {"guests", t.guests}, {"total", t.total}, {"mine", t.sessionId >= 0 && t.waiterId == me.id},
-            {"joinedTo", t.joinedToId}, {"joinedToName", t.joinedToName}, {"requests", t.pendingRequests}};
+            {"guests", t.guests}, {"total", t.total}, {"pendingTotal", t.pendingTotal}, {"mine", t.sessionId >= 0 && t.waiterId == me.id},
+            {"joinedTo", t.joinedToId}, {"joinedToName", t.joinedToName}, {"requests", t.pendingRequests},
+            {"waiting", t.waiting}, {"requestsVersion", t.requestsVersion}};
 }
 
 static ScannerServer::Reply json(const QJsonDocument &doc) { return {200, doc.toJson(QJsonDocument::Compact), "application/json"}; }
@@ -131,7 +138,8 @@ static ScannerServer::Reply tables(const QString &method, const QString &path, c
         for (const TableRequest &r : RestaurantRepository::requests(table->sessionId)) {
             QJsonArray lines;
             for (const TableItem &it : r.lines)
-                lines.append(QJsonObject{{"title", it.title}, {"qty", it.quantity}, {"price", it.unitPrice}, {"note", it.note}});
+                lines.append(QJsonObject{{"title", it.title}, {"qty", it.quantity}, {"price", it.unitPrice}, {"note", it.note},
+                                         {"code", [&] { const auto p = ProductRepository::findById(it.productId); return p ? p->barcode : QString(); }()}}); // foto en la app
             requests.append(QJsonObject{{"id", r.id}, {"kind", r.kind}, {"note", r.note}, {"lines", lines}});
         }
         o["requests"] = requests;
@@ -176,6 +184,28 @@ static ScannerServer::Reply tables(const QString &method, const QString &path, c
         const bool printed = kitchenPrinter && kitchenPrinter(*table, request->lines);
         return text(200, printed ? QString("Preorden de %1 enviada a cocina").arg(table->name)
                                  : QString("Preorden de %1 guardada, pero NO se imprimió: avisa a cocina").arg(table->name));
+    }
+    if (path == "/mesa/quitar" || path == "/mesa/nota") { // un platillo de una preorden: quitarlo o cambiar su nota; "de" = renglones que veía
+        const auto request = RestaurantRepository::request(table->sessionId, query.queryItemValue("req").toInt());
+        if (!request || request->kind != "preorden") return text(404, "Esa preorden ya se atendió");
+        const int line = query.queryItemValue("linea").toInt();
+        QJsonArray lines = request->raw;
+        if (query.queryItemValue("de").toInt() != lines.size() || line < 0 || line >= lines.size())
+            return text(409, "La preorden cambió: revísala y vuelve a intentar"); // no tocar el equivocado
+        if (path == "/mesa/nota") {
+            const QString note = query.queryItemValue("nota", QUrl::FullyDecoded).simplified();
+            if (note.size() > 100) return text(400, "La nota es muy larga (máximo 100 letras)");
+            QJsonObject o = lines[line].toObject();
+            o["note"] = note;
+            lines[line] = o;
+            if (!RestaurantRepository::setPreorder(table->sessionId, request->id, lines)) return text(404, "Esa preorden ya se atendió");
+            return text(200, note.isEmpty() ? "Nota quitada" : "Nota guardada");
+        }
+        lines.removeAt(line);
+        const bool ok = lines.isEmpty() ? RestaurantRepository::resolveRequest(table->sessionId, request->id, me.id)
+                                        : RestaurantRepository::setPreorder(table->sessionId, request->id, lines);
+        if (!ok) return text(404, "Esa preorden ya se atendió");
+        return text(200, lines.isEmpty() ? "Era el último platillo: preorden descartada" : "Platillo quitado de la preorden");
     }
     if (path == "/mesa/cuenta") {
         if (!RestaurantRepository::requestBill(table->sessionId)) return text(409, "La cuenta ya se había pedido");

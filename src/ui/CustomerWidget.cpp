@@ -1,4 +1,6 @@
+#include "include/Theme.h"
 #include "include/CustomerWidget.h"
+#include "../services/include/SessionManager.h"
 #include "../database/include/CustomerRepository.h"
 #include <QDoubleSpinBox>
 #include <QFormLayout>
@@ -45,10 +47,10 @@ CustomerWidget::CustomerWidget(QWidget *parent) : QWidget(parent) {
     layout->addLayout(form);
 
     auto *btnRow = new QHBoxLayout();
-    auto *newBtn = new QPushButton(QIcon(":/icons/plus.svg"), "Nuevo");
-    auto *saveBtn = new QPushButton(QIcon(":/icons/device-floppy-w.svg"), "Guardar cliente");
+    auto *newBtn = new QPushButton(Theme::icon("plus"), "Nuevo");
+    auto *saveBtn = new QPushButton(Theme::icon("device-floppy-w"), "Guardar cliente");
     saveBtn->setObjectName("primary");
-    auto *deleteBtn = new QPushButton(QIcon(":/icons/trash.svg"), "Eliminar");
+    auto *deleteBtn = new QPushButton(Theme::icon("trash"), "Eliminar");
     btnRow->addWidget(newBtn);
     btnRow->addStretch();
     btnRow->addWidget(deleteBtn);
@@ -122,7 +124,7 @@ void CustomerWidget::onDelete() {
     if (QMessageBox::question(this, "Eliminar cliente", QString("¿Eliminar a %1? No se puede deshacer.").arg(c.name))
         != QMessageBox::Yes)
         return;
-    if (!CustomerRepository::remove(c.id)) QMessageBox::critical(this, "Error", "No se pudo eliminar el cliente.");
+    if (!CustomerRepository::remove(c.id, SessionManager::instance().currentUser())) QMessageBox::critical(this, "Error", "No se pudo eliminar el cliente.");
     refreshTable();
     clearForm();
 }

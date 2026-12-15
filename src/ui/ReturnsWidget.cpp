@@ -1,3 +1,4 @@
+#include "include/Theme.h"
 #include "include/ReturnsWidget.h"
 #include "../database/include/ProductRepository.h"
 #include "../database/include/SaleRepository.h"
@@ -43,7 +44,7 @@ ReturnsWidget::ReturnsWidget(QWidget *parent) : QWidget(parent) {
     form->addRow("Motivo:", m_reasonEdit);
     layout->addLayout(form);
 
-    auto *registerBtn = new QPushButton(QIcon(":/icons/receipt-refund-w.svg"), "Registrar devolución y notificar al administrador (Ctrl+Enter)");
+    auto *registerBtn = new QPushButton(Theme::icon("receipt-refund-w"), "Registrar devolución y notificar al administrador (Ctrl+Enter)");
     registerBtn->setObjectName("primary");
     registerBtn->setShortcut(QKeySequence("Ctrl+Return"));
     layout->addWidget(new QLabel("Rápido: escanea → Enter → cantidad → Enter → motivo (opcional) → Ctrl+Enter. "
@@ -52,7 +53,7 @@ ReturnsWidget::ReturnsWidget(QWidget *parent) : QWidget(parent) {
     connect(m_barcodeEdit, &QLineEdit::returnPressed, this, [this] {
         const auto product = ProductRepository::findByBarcode(m_barcodeEdit->text().trimmed());
         m_productLabel->setText(product ? "✔ " + product->title : "✘ No existe un producto con ese código");
-        m_productLabel->setStyleSheet(product ? "color: #2e7d32; font-weight: bold;" : "color: #c62828; font-weight: bold;");
+        m_productLabel->setStyleSheet(QString("color: %1; font-weight: bold;").arg(Theme::color(product ? "accent-text" : "danger").name()));
         if (!product) { m_barcodeEdit->selectAll(); return; }
         m_quantitySpin->setFocus();
         m_quantitySpin->selectAll();

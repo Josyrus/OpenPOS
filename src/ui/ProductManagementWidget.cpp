@@ -1,3 +1,4 @@
+#include "include/Theme.h"
 #include "include/ProductManagementWidget.h"
 #include <QFile>
 #include "../database/include/StoreConfigRepository.h"
@@ -52,13 +53,13 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     // Categoría como enum: solo de la lista o creando una nueva con "+", nunca texto libre.
     m_categoryCombo = new QComboBox();
     m_categoryCombo->addItem("(Sin categoría)", QString());
-    auto *newCategoryBtn = new QPushButton(QIcon(":/icons/plus.svg"), QString());
+    auto *newCategoryBtn = new QPushButton(Theme::icon("plus"), QString());
     newCategoryBtn->setToolTip("Nueva categoría");
     newCategoryBtn->setAccessibleName("Nueva categoría");
     auto *categoryRow = new QHBoxLayout();
     categoryRow->addWidget(m_categoryCombo, 1);
     categoryRow->addWidget(newCategoryBtn);
-    auto *manageCategoriesBtn = new QPushButton(QIcon(":/icons/settings.svg"), QString());
+    auto *manageCategoriesBtn = new QPushButton(Theme::icon("settings"), QString());
     manageCategoriesBtn->setToolTip("Renombrar o borrar categorías");
     manageCategoriesBtn->setAccessibleName("Administrar categorías");
     categoryRow->addWidget(manageCategoriesBtn);
@@ -86,8 +87,8 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     formLayout->addLayout(form);
     m_customForm = new QFormLayout();
     formLayout->addLayout(m_customForm);
-    auto *addFieldBtn = new QPushButton(QIcon(":/icons/plus.svg"), "Agregar campo personalizado");
-    auto *removeFieldBtn = new QPushButton(QIcon(":/icons/trash.svg"), "Eliminar campo…");
+    auto *addFieldBtn = new QPushButton(Theme::icon("plus"), "Agregar campo personalizado");
+    auto *removeFieldBtn = new QPushButton(Theme::icon("trash"), "Eliminar campo…");
     auto *fieldRow = new QHBoxLayout();
     fieldRow->addWidget(addFieldBtn, 1);
     fieldRow->addWidget(removeFieldBtn);
@@ -97,8 +98,8 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     m_imagePreview = new QLabel("Sin imagen");
     m_imagePreview->setFixedSize(100, 100);
     m_imagePreview->setAlignment(Qt::AlignCenter);
-    m_imagePreview->setStyleSheet("border: 1px dashed #c5cec8; border-radius: 8px; background: #fafbfa;");
-    auto *chooseImageBtn = new QPushButton(QIcon(":/icons/photo.svg"), "Elegir imagen (opcional)");
+    m_imagePreview->setObjectName("imagePreview");
+    auto *chooseImageBtn = new QPushButton(Theme::icon("photo"), "Elegir imagen (opcional)");
     imageRow->addWidget(m_imagePreview);
     imageRow->addWidget(chooseImageBtn);
     if (StoreConfigRepository::load().restaurant) { // el cliente gira el platillo en el menú web
@@ -109,12 +110,12 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     formLayout->addLayout(imageRow);
 
     auto *btnRow = new QHBoxLayout();
-    m_newBtn = new QPushButton(QIcon(":/icons/plus.svg"), QString());
-    m_saveBtn = new QPushButton(QIcon(":/icons/device-floppy-w.svg"), QString());
-    auto *printLabelBtn = new QPushButton(QIcon(":/icons/tag.svg"), "Imprimir etiqueta");
+    m_newBtn = new QPushButton(Theme::icon("plus"), QString());
+    m_saveBtn = new QPushButton(Theme::icon("device-floppy-w"), QString());
+    auto *printLabelBtn = new QPushButton(Theme::icon("tag"), "Imprimir etiqueta");
     m_saveBtn->setObjectName("primary");
     // Desactivar en vez de borrar: las ventas pasadas apuntan al producto.
-    m_activeBtn = new QPushButton(QIcon(":/icons/trash.svg"), QString());
+    m_activeBtn = new QPushButton(Theme::icon("trash"), QString());
     btnRow->addWidget(m_newBtn);
     btnRow->addWidget(m_saveBtn);
     btnRow->addWidget(printLabelBtn);
@@ -571,7 +572,7 @@ void ProductManagementWidget::onManageCategories() {
     lay->addWidget(list);
     auto *row = new QHBoxLayout();
     auto *renameBtn = new QPushButton("Renombrar");
-    auto *deleteBtn = new QPushButton(QIcon(":/icons/trash.svg"), "Borrar");
+    auto *deleteBtn = new QPushButton(Theme::icon("trash"), "Borrar");
     auto *closeBtn = new QPushButton("Cerrar");
     row->addWidget(renameBtn);
     row->addWidget(deleteBtn);

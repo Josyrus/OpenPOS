@@ -153,9 +153,9 @@ import sys
 from PIL import Image, ImageDraw, ImageFont
 out, font_path, menu, characters = sys.argv[1:5]
 font = ImageFont.truetype(font_path, 109)  # Noto Color Emoji solo trae tamaño 109
-def tile(emoji, color, path, rounded=True):
-    img = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
-    ImageDraw.Draw(img).rounded_rectangle((0, 0, 255, 255), 32 if rounded else 0, fill=color)
+def tile(emoji, color, path):
+    # Cuadrada: JPEG no tiene transparencia (esquinas redondeadas saldrían negras); las apps ya redondean al dibujar.
+    img = Image.new("RGBA", (256, 256), color)
     glyph = Image.new("RGBA", (160, 160), (0, 0, 0, 0))
     ImageDraw.Draw(glyph).text((80, 80), emoji, font=font, embedded_color=True, anchor="mm")
     img.alpha_composite(glyph.resize((176, 176), Image.LANCZOS), (40, 40))
@@ -165,9 +165,9 @@ for line in menu.splitlines():
     tile(c[5], c[6], f"{out}/p-{c[0]}.jpg")
 for i, line in enumerate(characters.splitlines()):
     c = [x.strip() for x in line.split("|")]
-    tile(c[1], c[2], f"{out}/c-{i}.jpg", rounded=False)
+    tile(c[1], c[2], f"{out}/c-{i}.jpg")
 for user, emoji, color in [("lupita", "👩", "#ffccbc"), ("raul", "👨", "#c5e1a5"), ("sofia", "👧", "#b3e5fc")]:
-    tile(emoji, color, f"{out}/u-{user}.jpg", rounded=False)
+    tile(emoji, color, f"{out}/u-{user}.jpg")
 PY
     # readfile() es de la consola sqlite3.
     sqlite3 "$DB" "UPDATE products SET image = readfile('$IMG_DIR/p-' || barcode || '.jpg');

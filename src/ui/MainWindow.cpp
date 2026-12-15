@@ -1,3 +1,4 @@
+#include "include/Theme.h"
 #include "include/MainWindow.h"
 #include "include/SalesWidget.h"
 #include "include/CustomerWidget.h"
@@ -38,7 +39,7 @@
 
 // Los íconos de Tabler vienen en gris oscuro: sobre la barra de color van en blanco.
 static QIcon whiteIcon(const QString &name) {
-    QPixmap pm = QIcon(":/icons/" + name + ".svg").pixmap(48, 48);
+    QPixmap pm = Theme::icon(name).pixmap(48, 48);
     QPainter painter(&pm);
     painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
     painter.fillRect(pm.rect(), Qt::white);
@@ -113,8 +114,12 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     scanner->setGuard(&PhoneApi::guard);
     scanner->setHandler([this, sales](const QString &method, const QString &path, const QUrlQuery &query, const QByteArray &body) {
         // El guard ya revisó que sea la misma persona que está en la computadora.
-        if (path == "/ticket" && sales) return ScannerServer::Reply{200, sales->ticketJson(), "application/json"};
+        // Toda respuesta lleva el tema del admin ("#43a047 0", 1 = oscuro): la app lo toma en su siguiente consulta.
+        const QByteArray theme = "X-Pos-Theme: " + Theme::color("accent").name().toUtf8() +
+                                 (Theme::color("window").lightness() < 128 ? " 1" : " 0") + "\r\n";
+        if (path == "/ticket" && sales) return ScannerServer::Reply{200, sales->ticketJson(), "application/json", theme};
         ScannerServer::Reply reply = PhoneApi::handle(method, path, query, body);
+        reply.headers += theme;
         // Quien está en la computadora ve lo que se hizo a su nombre desde el teléfono.
         if (method == "POST" && reply.status == 200)
             statusBar()->showMessage("Teléfono: " + QString::fromUtf8(reply.body).trimmed(), 10000);
@@ -145,7 +150,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
 
     if (DatabaseManager::instance().isCentral()) {
         auto *dbStatus = new QLabel();
-        dbStatus->setStyleSheet("color: #d32f2f; font-weight: bold;");
+        dbStatus->setObjectName("error");
         statusBar()->addPermanentWidget(dbStatus);
         auto *dbTimer = new QTimer(this);
         connect(dbTimer, &QTimer::timeout, this, [dbStatus] {
@@ -189,6 +194,7 @@ void MainWindow::buildNavigationForRole() {
     const User &user = SessionManager::instance().currentUser();
     const bool restaurant = StoreConfigRepository::load().restaurant;
     PhoneApi::setKitchenPrinter(restaurant ? &TicketPrinter::printKitchenOrder : nullptr);
+    if (restaurant) QTimer::singleShot(0, this, &TicketPrinter::prepareKitchenPrinter); // tras mostrar la ventana
     if (restaurant && user.isMesero()) return addTables(); // el mesero trabaja desde el teléfono: aquí solo ve las mesas
 
     // Todos los roles operativos pueden vender (en restaurante, el recepcionista cobra).

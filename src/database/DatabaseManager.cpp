@@ -135,7 +135,7 @@ QString DatabaseManager::localPath() {
 // Padres antes que hijos, por las llaves foráneas.
 static const QStringList tables = {"users", "products", "product_models", "store_config", "sales", "sale_items",
                                    "returns", "cash_cuts", "stock_entries", "customers",
-                                   "dining_tables", "table_sessions", "table_items", "table_requests", "waiter_ratings", "game_characters", "game_prompts"};
+                                   "dining_tables", "table_sessions", "table_items", "table_requests", "waiter_ratings", "game_characters", "game_prompts", "deletion_log"};
 
 QString DatabaseManager::migrateToCentral(const QString &sqlitePath, const DbConnection &c, int *rows) {
     *rows = 0;
@@ -321,6 +321,40 @@ bool DatabaseManager::open(const QString &path) {
         refresh->start(10 * 60 * 1000);
     }
     return true;
+}
+
+bool DatabaseManager::removeLogged(const QString &table, const QString &labelSql, int id, const User &by) {
+    if (!begin()) return false;
+    QSqlQuery q(m_db);
+    q.prepare(QString("SELECT %1 FROM %2 WHERE id = ?").arg(labelSql, table)); // table y labelSql vienen del código, nunca del usuario
+    q.addBindValue(id);
+    bool ok = q.exec() && q.next();
+    const QVariant label = ok ? q.value(0) : QVariant();
+    q.finish();
+    if (ok) {
+        q.prepare("INSERT INTO deletion_log (table_name, row_id, label, user_id, user_name, timestamp) VALUES (?, ?, ?, ?, ?, ?)");
+        for (const QVariant &v : {QVariant(table), QVariant(id), label, QVariant(by.id), QVariant(by.username),
+                                  QVariant(QDateTime::currentDateTime().toString(Qt::ISODate))})
+            q.addBindValue(v);
+        ok = q.exec();
+    }
+    if (ok) {
+        q.prepare(QString("DELETE FROM %1 WHERE id = ?").arg(table));
+        q.addBindValue(id);
+        ok = q.exec() && q.numRowsAffected() == 1;
+    }
+    if (ok) return commit();
+    rollback();
+    return false;
+}
+
+QVector<Deletion> DatabaseManager::deletions() {
+    QVector<Deletion> result;
+    QSqlQuery q("SELECT timestamp, table_name, row_id, label, user_name FROM deletion_log ORDER BY id DESC", instance().db());
+    while (q.next())
+        result.append({QDateTime::fromString(q.value(0).toString(), Qt::ISODate), q.value(1).toString(), q.value(2).toInt(),
+                       q.value(3).toString(), q.value(4).toString()});
+    return result;
 }
 
 int DatabaseManager::insertReturningId(QSqlQuery &q) {
@@ -620,6 +654,8 @@ void DatabaseManager::createSchema(QSqlDatabase db) {
     QSqlQuery(db).exec("ALTER TABLE table_items ADD COLUMN paid_sale_id INTEGER;");   // cuentas separadas: ya cobrado en esa venta
     // Menú web de clientes (fase 2).
     QSqlQuery(db).exec("ALTER TABLE dining_tables ADD COLUMN qr_key TEXT;");   // va en el QR de la mesa
+    QSqlQuery(db).exec("ALTER TABLE dining_tables ADD COLUMN waiting_since TEXT;"); // cliente con pedido listo, sin mesero (azul)
+    QSqlQuery(db).exec("ALTER TABLE dining_tables ADD COLUMN waiting_order TEXT;"); // ese pedido (JSON); al abrir la mesa pasa a preorden
     QSqlQuery(db).exec(ddl(db, "ALTER TABLE users ADD COLUMN photo BLOB;"));  // la ve el cliente de la mesa que atiende
     QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN wifi_ssid TEXT;");
     QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN wifi_password TEXT;"); // se imprime en la mesa: no es secreto
@@ -677,6 +713,19 @@ void DatabaseManager::createSchema(QSqlDatabase db) {
     QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN menu_design TEXT NOT NULL DEFAULT 'clasico';");
     QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN game_truth BOOLEAN NOT NULL DEFAULT FALSE;"); // verdad o reto
     QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN game_guess BOOLEAN NOT NULL DEFAULT FALSE;"); // adivina el personaje
+
+    // Bitácora de borrados: qué se borró, quién y cuándo. Sin llave foránea a users: debe sobrevivir a lo que anota.
+    q.exec(ddl(db, R"(
+        CREATE TABLE IF NOT EXISTS deletion_log (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            table_name TEXT NOT NULL,
+            row_id INTEGER NOT NULL,
+            label TEXT,
+            user_id INTEGER NOT NULL,
+            user_name TEXT NOT NULL,
+            timestamp TEXT NOT NULL
+        );
+    )"));
 
     // Una sola visita abierta por mesa (SQLite y PostgreSQL aceptan índices parciales).
     QSqlQuery(db).exec("CREATE UNIQUE INDEX IF NOT EXISTS table_open ON table_sessions (table_id) WHERE status <> 'cerrada';");

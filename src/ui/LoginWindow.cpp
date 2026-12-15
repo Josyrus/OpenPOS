@@ -1,3 +1,4 @@
+#include "include/Theme.h"
 #include "include/LoginWindow.h"
 #include "include/DatabaseDialog.h"
 #include "../database/include/DatabaseManager.h"
@@ -37,10 +38,10 @@ LoginWindow::LoginWindow(QWidget *parent) : QDialog(parent) {
     layout->addLayout(form);
 
     m_errorLabel = new QLabel();
-    m_errorLabel->setStyleSheet("color: #d32f2f;");
+    m_errorLabel->setObjectName("error");
     layout->addWidget(m_errorLabel);
 
-    auto *loginBtn = new QPushButton(QIcon(":/icons/login-w.svg"), "Entrar");
+    auto *loginBtn = new QPushButton(Theme::icon("login-w"), "Entrar");
     loginBtn->setObjectName("primary");
     layout->addWidget(loginBtn);
     connect(loginBtn, &QPushButton::clicked, this, &LoginWindow::onLoginClicked);
