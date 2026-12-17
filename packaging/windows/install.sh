@@ -29,7 +29,8 @@ WINDEPLOYQT=$(command -v windeployqt6 windeployqt-qt6 windeployqt /ucrt64/share/
 # Solo SQLite y PostgreSQL: los otros drivers arrastrarían DLLs (MySQL, ODBC...) que la app no usa.
 find "$B/sqldrivers" -name '*.dll' ! -name qsqlite.dll ! -name qsqlpsql.dll -delete
 # Qt carga libssl en tiempo de ejecución (HTTPS del escáner): ldd no la ve.
-cp /ucrt64/bin/libssl-3-x64.dll "$B/"
+# Glob: el número cambia con la versión mayor de OpenSSL (3 → 4 en MSYS2).
+cp /ucrt64/bin/libssl-*-x64.dll "$B/"
 
 # windeployqt no copia el runtime de MinGW, OpenSSL ni libpq: copiar cada DLL de /ucrt64 que pida
 # el .exe o un plugin, hasta que no falte ninguna. maxdepth 2: el .exe y los plugins, no CMakeFiles.
@@ -41,7 +42,8 @@ while :; do
     cp $missing "$B/"
 done
 
-for f in OpenPOS.exe sqldrivers/qsqlite.dll sqldrivers/qsqlpsql.dll libpq.dll libcrypto-3-x64.dll imageformats/qsvg.dll; do
+for f in OpenPOS.exe sqldrivers/qsqlite.dll sqldrivers/qsqlpsql.dll libpq.dll imageformats/qsvg.dll; do
     [[ -e "$B/$f" ]] || { echo "Falta $f en $B: la instalación quedó incompleta." >&2; exit 1; }
 done
+compgen -G "$B/libcrypto-*-x64.dll" >/dev/null || { echo "Falta libcrypto en $B." >&2; exit 1; }
 echo "OpenPOS compilado en $B"
