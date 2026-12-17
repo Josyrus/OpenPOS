@@ -12,6 +12,7 @@
 #include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QGridLayout>
+#include <QHBoxLayout>
 #include <QHash>
 #include <QInputDialog>
 #include <QLabel>
@@ -252,14 +253,31 @@ void TablesWidget::showBill(const DiningTable &table) {
     layout->addWidget(new QLabel("Cuenta separada: marca lo que paga esta persona."));
     const QVector<TableItem> items = RestaurantRepository::items(table.sessionId);
     auto *list = new QListWidget();
+    QStringList diners; // quién pidió desde su teléfono, en el orden en que aparecen
     for (const TableItem &it : items) {
-        auto *row = new QListWidgetItem(QString("%1 x %2   $%3%4").arg(it.quantity, 0, 'g', 6).arg(it.title)
+        if (!it.diner.isEmpty() && !diners.contains(it.diner)) diners << it.diner;
+        auto *row = new QListWidgetItem(QString("%1%2 x %3   $%4%5").arg(it.diner.isEmpty() ? QString() : "[" + it.diner + "]  ")
+                                            .arg(it.quantity, 0, 'g', 6).arg(it.title)
                                             .arg(it.quantity * it.unitPrice, 0, 'f', 2).arg(it.note.isEmpty() ? "" : "\n     " + it.note));
         row->setFlags(row->flags() | Qt::ItemIsUserCheckable);
         row->setCheckState(Qt::Unchecked);
         list->addItem(row);
     }
     layout->addWidget(list, 1);
+    if (!diners.isEmpty()) { // un botón por teléfono: marca solo lo suyo y se cobra con "Cobrar marcados"
+        auto *byPhone = new QHBoxLayout();
+        byPhone->addWidget(new QLabel("Por teléfono:"));
+        for (const QString &d : diners) {
+            auto *b = new QPushButton(d);
+            b->setToolTip("Marca solo lo que pidió " + d + " desde su teléfono");
+            connect(b, &QPushButton::clicked, list, [list, items, d] {
+                for (int i = 0; i < list->count(); ++i) list->item(i)->setCheckState(items[i].diner == d ? Qt::Checked : Qt::Unchecked);
+            });
+            byPhone->addWidget(b);
+        }
+        byPhone->addStretch();
+        layout->addLayout(byPhone);
+    }
     auto *total = new QLabel(QString("Por cobrar: $%1").arg(table.total, 0, 'f', 2) +
                              (table.pendingTotal > 0 ? QString("   (+ $%1 por confirmar)").arg(table.pendingTotal, 0, 'f', 2) : QString()));
     QFont f = total->font(); f.setBold(true); f.setPointSize(14); total->setFont(f);

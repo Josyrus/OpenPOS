@@ -122,7 +122,8 @@ static ScannerServer::Reply tables(const QString &method, const QString &path, c
         for (const Product &p : ProductRepository::all())
             if (!p.soldByWeight)
                 list.append(QJsonObject{{"code", p.barcode}, {"title", p.title}, {"price", p.price},
-                                        {"category", p.category}, {"thumb", thumbnail(p.image, 96)}});
+                                        {"category", p.category}, {"description", p.description},
+                                        {"thumb", thumbnail(p.image, 200)}}); // nítida en los cuadros del mesero
         return json(QJsonDocument(list));
     }
     // Una mesa juntada a otra se atiende con la cuenta de esa otra.

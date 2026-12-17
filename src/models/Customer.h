@@ -3,6 +3,7 @@
 
 struct Customer {
     int id = -1;
+    QString number;         // número de cliente (no es el id): opcional, único; con él se identifica en el menú web
     QString name;
     QString phone;
     QString email;          // opcional

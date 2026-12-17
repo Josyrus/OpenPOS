@@ -1,4 +1,5 @@
 #include "include/CustomerApi.h"
+#include "../database/include/CustomerRepository.h"
 #include "../database/include/ProductRepository.h"
 #include "../database/include/RestaurantRepository.h"
 #include "../database/include/StoreConfigRepository.h"
@@ -20,9 +21,22 @@ static QJsonArray titled(const QJsonArray &raw) {
     for (const QJsonValue &v : raw) {
         const QJsonObject o = v.toObject();
         const auto p = ProductRepository::findByBarcode(o.value("code").toString());
-        out.append(QJsonObject{{"title", p ? p->title : QString("(ya no disponible)")}, {"qty", o.value("qty")}, {"note", o.value("note")}});
+        out.append(QJsonObject{{"title", p ? p->title : QString("(ya no disponible)")}, {"qty", o.value("qty")}, {"note", o.value("note")},
+                               {"diner", o.value("diner")}});
     }
     return out;
+}
+// Solo el primer nombre: la página la ve cualquiera en la mesa, no hace falta más para saber que quedó identificado.
+static QString firstName(int customerId) {
+    const auto c = customerId < 0 ? std::nullopt : CustomerRepository::find(customerId);
+    return c ? c->name.section(' ', 0, 0) : QString();
+}
+// Visita ya cobrada que este navegador puede calificar: tiene que traer el código ("v") que recibió con la mesa abierta.
+static std::optional<RateableVisit> graceVisit(int tableId, const QUrlQuery &query) {
+    const auto visit = RestaurantRepository::lastVisitToRate(tableId);
+    const QString key = query.queryItemValue("v");
+    if (!visit || visit->rateKey.size() < 16 || key != visit->rateKey) return std::nullopt;
+    return visit;
 }
 static Reply json(const QJsonDocument &doc) { return {200, doc.toJson(QJsonDocument::Compact), "application/json"}; }
 static Reply image(const QByteArray &bytes) {
@@ -71,9 +85,10 @@ Reply handle(const QString &method, const QString &path, const QUrlQuery &query,
     if (path == "/api/mesa") {
         QJsonArray items, pending;
         for (const TableItem &it : RestaurantRepository::items(table->sessionId))
-            items.append(QJsonObject{{"title", it.title}, {"qty", it.quantity}, {"price", it.unitPrice}, {"note", it.note}});
+            items.append(QJsonObject{{"title", it.title}, {"qty", it.quantity}, {"price", it.unitPrice}, {"note", it.note}, {"diner", it.diner}});
         for (const TableRequest &r : RestaurantRepository::requests(table->sessionId)) pending.append(r.kind);
         const bool open = table->sessionId >= 0;
+        const auto grace = open ? std::nullopt : graceVisit(seat->id, query); // ya cobrada: aún puede calificar
         int waitingItems = 0; // platillos pedidos antes de tener mesero, guardados en la mesa
         QJsonArray preorders;  // por confirmar: el cliente puede quitar renglones; id 0 = el pedido en espera
         if (!open) {
@@ -89,7 +104,10 @@ Reply handle(const QString &method, const QString &path, const QUrlQuery &query,
             {"waiterPhoto", open && !UserRepository::photo(table->waiterId).isEmpty()},
             {"items", items}, {"total", table->total}, {"pendingTotal", table->pendingTotal}, {"pending", pending},
             {"waitingItems", waitingItems}, {"preorders", preorders},
-            {"rated", open && RestaurantRepository::rated(table->sessionId)},
+            {"customer", firstName(table->customerId)},
+            {"rateWaiter", open ? table->waiterName : grace ? grace->waiterName : QString()},
+            {"visitKey", open ? RestaurantRepository::rateKey(table->sessionId) : QString()},
+            {"rated", open ? RestaurantRepository::rated(table->sessionId) : grace && RestaurantRepository::rated(grace->sessionId)},
             {"games", QJsonObject{{"truth", cfg.gameTruth}, {"guess", cfg.gameGuess}}},
             {"design", cfg.menuDesign}}));
     }
@@ -137,6 +155,13 @@ Reply handle(const QString &method, const QString &path, const QUrlQuery &query,
         if (!ok) return text(409, "Tu mesero ya atendió ese pedido");
         return text(200, lines.isEmpty() ? "Pedido cancelado." : "Quitamos ese platillo.");
     }
+    if (path == "/api/nombre") { // el teléfono cambió su nombre para la cuenta: lo anterior pasa al nuevo
+        const QString from = query.queryItemValue("de", QUrl::FullyDecoded).simplified();
+        const QString to = query.queryItemValue("a", QUrl::FullyDecoded).simplified();
+        if (from.isEmpty() || to.isEmpty() || from.size() > 20 || to.size() > 20) return text(400, "El nombre debe tener de 1 a 20 letras");
+        if (!RestaurantRepository::renameDiner(table->id, table->sessionId, from, to)) return text(500, "No se pudo cambiar el nombre: intenta de nuevo.");
+        return text(200, "Listo: lo que pediste ahora está a nombre de " + to + ".");
+    }
     if (path == "/api/preorden") {
         QVector<TableItem> items;
         const QString error = RestaurantRepository::parseOrder(QJsonDocument::fromJson(body).array(), &items);
@@ -144,7 +169,7 @@ Reply handle(const QString &method, const QString &path, const QUrlQuery &query,
         QJsonArray clean; // se guarda lo validado, no lo que mandó el teléfono
         for (const TableItem &it : items) {
             const auto p = ProductRepository::findById(it.productId);
-            clean.append(QJsonObject{{"code", p ? p->barcode : QString()}, {"qty", it.quantity}, {"note", it.note}});
+            clean.append(QJsonObject{{"code", p ? p->barcode : QString()}, {"qty", it.quantity}, {"note", it.note}, {"diner", it.diner}});
         }
         if (table->sessionId < 0) { // sin mesero: se guarda en la mesa (azul) y llega como preorden al abrirla
             if (!RestaurantRepository::addWaitingOrder(table->id, clean))
@@ -154,6 +179,19 @@ Reply handle(const QString &method, const QString &path, const QUrlQuery &query,
         if (!RestaurantRepository::addRequest(table->sessionId, "preorden", QJsonDocument(clean).toJson(QJsonDocument::Compact)))
             return text(429, "Ya enviaste varios pedidos: espera a que tu mesero los confirme.");
         return text(200, "Listo: tu mesero va a confirmar tu pedido contigo.");
+    }
+    if (path == "/api/calificar") { // con la mesa abierta, o hasta RateGraceMinutes después de pedir la cuenta
+        const auto grace = table->sessionId >= 0 ? std::nullopt : graceVisit(seat->id, query);
+        if (table->sessionId < 0 && !grace) return text(409, "Ya pasó el tiempo para calificar esta visita.");
+        const QJsonObject o = QJsonDocument::fromJson(body).object();
+        const int stars = o.value("stars").toInt();
+        const QString comment = o.value("comment").toString().trimmed();
+        if (stars < 1 || stars > 5) return text(400, "Elige de 1 a 5 estrellas");
+        if (comment.size() >= 255) return text(400, "El comentario debe tener menos de 255 letras");
+        const bool ok = grace ? RestaurantRepository::rate(grace->sessionId, grace->waiterId, stars, comment)
+                              : RestaurantRepository::rate(table->sessionId, table->waiterId, stars, comment);
+        if (!ok) return text(409, "Ya calificaste esta visita. ¡Gracias!");
+        return text(200, "¡Gracias por tu calificación!");
     }
     if (table->sessionId < 0) return text(409, "Espera a que te asignen mesero.");
     if (path == "/api/servicio") {
@@ -168,14 +206,14 @@ Reply handle(const QString &method, const QString &path, const QUrlQuery &query,
         RestaurantRepository::addRequest(table->sessionId, kind, note); // repetido: el aviso ya está
         return text(200, "Avisamos a tu mesero.");
     }
-    if (path == "/api/calificar") {
-        const QJsonObject o = QJsonDocument::fromJson(body).object();
-        const int stars = o.value("stars").toInt();
-        const QString comment = o.value("comment").toString().trimmed();
-        if (stars < 1 || stars > 5) return text(400, "Elige de 1 a 5 estrellas");
-        if (comment.size() >= 255) return text(400, "El comentario debe tener menos de 255 letras");
-        if (!RestaurantRepository::rate(table->sessionId, table->waiterId, stars, comment)) return text(409, "Ya calificaste esta visita. ¡Gracias!");
-        return text(200, "¡Gracias por tu calificación!");
+    if (path == "/api/cliente") { // número de cliente (no el id): al cobrar la mesa, su nombre y descuento van al ticket
+        const auto c = CustomerRepository::findByNumber(query.queryItemValue("numero", QUrl::FullyDecoded).left(20));
+        // Mismo mensaje si falla el número o el teléfono: no dice cuál números existen.
+        if (!c || !CustomerRepository::phoneEndsWith(*c, query.queryItemValue("tel")))
+            return text(404, "El número de cliente o los dígitos del teléfono no coinciden. Revísalos o pregunta a tu mesero.");
+        const QString diner = query.queryItemValue("diner", QUrl::FullyDecoded).simplified().left(20); // como en parseOrder
+        if (!RestaurantRepository::setCustomer(table->sessionId, c->id, diner)) return text(409, "No se pudo registrar: intenta de nuevo.");
+        return text(200, "¡Hola, " + firstName(c->id) + "! Quedaste registrado en esta cuenta.");
     }
     return text(404, "Ruta desconocida");
 }

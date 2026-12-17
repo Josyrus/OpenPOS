@@ -11,6 +11,7 @@ struct TableItem {
     double quantity = 0.0;  // piezas: en mesa no se vende a granel
     double unitPrice = 0.0;
     QString note;
+    QString diner;          // quién lo pidió desde su teléfono (nombre que escribió, o "Teléfono 123"); vacío = el mesero o la caja
 };
 
 // Mesa con su visita abierta, si tiene una.
@@ -30,6 +31,8 @@ struct DiningTable {
     int pendingRequests = 0;   // lo que pidió el cliente desde su teléfono y nadie ha atendido (amarillo)
     int requestsVersion = 0;   // cambia si el cliente quita algo de una preorden: la app del mesero vuelve a leer la mesa
     bool waiting = false;      // libre, pero un cliente ya armó su pedido y espera mesero (azul)
+    int customerId = -1;       // cliente que se identificó con su número desde el menú web; al cobrar queda en el ticket
+    QString customerDiner;     // nombre del teléfono desde el que se identificó (ver TableItem::diner)
 };
 
 // Pedido del cliente desde el menú web: preorden (el mesero la confirma), complementos o retirar platos.
@@ -76,6 +79,14 @@ struct GamePrompt {
     int id = -1;
     QString kind;
     QString text;
+};
+
+// Visita ya cobrada que aún se puede calificar desde el menú web (tiempo de gracia).
+struct RateableVisit {
+    int sessionId = -1;
+    int waiterId = -1;
+    QString waiterName;
+    QString rateKey; // solo el navegador que lo recibió con la mesa abierta califica ya cobrada
 };
 
 struct WaiterRating {

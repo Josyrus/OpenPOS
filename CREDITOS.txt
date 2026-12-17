@@ -1,0 +1,64 @@
+CRÉDITOS Y TECNOLOGÍAS DE TERCEROS
+OpenPOS (escritorio) y OpenPOS-App (Android)
+Se va llenando conforme se agrega algo nuevo. Para la documentación de créditos: copiar al final.
+
+== OpenPOS (escritorio) ==
+
+Qt 6 (Widgets, Sql, Network, PrintSupport, Svg; Test en las pruebas)
+  The Qt Company y colaboradores, LGPL v3 · https://www.qt.io
+
+OpenSSL (certificado propio y cifrado del servidor del escáner)
+  OpenSSL Project, Apache 2.0 · https://www.openssl.org
+
+PostgreSQL (base de datos central, controlador QPSQL de Qt)
+  PostgreSQL Global Development Group, licencia PostgreSQL · https://www.postgresql.org
+
+QR Code generator library (src/third_party/qrcodegen)
+  Project Nayuki, MIT · https://www.nayuki.io/page/qr-code-generator-library
+
+Tabler Icons (resources/icons)
+  Paweł Kuna, MIT · https://tabler.io/icons
+
+<model-viewer> (resources/web/vendor; platillos en 3D en el menú web)
+  Google, Apache 2.0 · https://modelviewer.dev
+  (usa three.js, MIT · https://threejs.org)
+
+== Instalador de Windows ==
+
+MSYS2 / MinGW-w64 (UCRT64), CMake, Ninja, windeployqt
+  https://www.msys2.org · https://cmake.org · https://ninja-build.org
+Inno Setup (OpenPOS.iss)
+  Jordan Russell y Martijn Laan, licencia Inno Setup · https://jrsoftware.org/isinfo.php
+
+== OpenPOS-App (Android) ==
+
+Kotlin
+  JetBrains, Apache 2.0 · https://kotlinlang.org
+
+AndroidX y Jetpack Compose (core-ktx, activity-compose, lifecycle, Compose UI, Material 3)
+  Android Open Source Project, Apache 2.0 · https://developer.android.com/jetpack
+
+ZXing Android Embedded 4.3.0 (escáner de códigos; trae ZXing, que también dibuja
+el código de barras de las etiquetas)
+  JourneyApps, Apache 2.0 · https://github.com/journeyapps/zxing-android-embedded
+  ZXing ("Zebra Crossing"), Apache 2.0 · https://github.com/zxing/zxing
+
+Tabler Icons v3.59.0: "bulb" y "bulb-off" (botón del flash), "receipt" y "tag" (pestañas de impresoras)
+  Paweł Kuna, MIT · https://tabler.io/icons
+
+== Referencias (no se incluye su código) ==
+
+phomemo-tools: protocolo de la impresora Phomemo M110
+  Laurent Vivier, GPL v3 · https://github.com/vivier/phomemo-tools
+  Solo se tomaron los bytes de los comandos documentados; el código de OpenPOS-App es propio.
+
+Floyd–Steinberg: algoritmo de tramado del logo (dominio público)
+
+== Herramientas de desarrollo (no van dentro del programa) ==
+
+Pillow y la fuente Noto Color Emoji: generan las imágenes de ejemplo (scripts/seed_restaurant.sh)
+  Pillow: HPND · https://python-pillow.org
+  Noto Color Emoji: Google, SIL Open Font License 1.1 · https://github.com/googlefonts/noto-emoji
+  Las imágenes de ejemplo llevan emojis de Noto: si se distribuyen, mencionar la fuente.
+JUnit 4 (pruebas de la app)
+  EPL 1.0 · https://junit.org

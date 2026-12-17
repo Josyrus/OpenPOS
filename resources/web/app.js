@@ -4,6 +4,7 @@
 const params = new URLSearchParams(location.search);
 const auth = 'mesa=' + encodeURIComponent(params.get('mesa') || '') + '&k=' + encodeURIComponent(params.get('k') || '');
 const cartKey = 'carrito-' + params.get('mesa');
+const visitKey = 'visita-' + params.get('mesa'); // código de la visita: con él se califica un rato después de cobrar
 const $ = (id) => document.getElementById(id);
 const money = (v) => '$' + Number(v).toFixed(2);
 
@@ -12,6 +13,9 @@ let category = '';
 let table = null;
 let cart = JSON.parse(sessionStorage.getItem(cartKey) || '[]'); // [{code, title, qty, note}]
 let stars = 0;
+// Nombre de este teléfono en la cuenta: va en cada platillo que pide; sin escribir uno, "Teléfono 123".
+let diner = localStorage.getItem('comensal') || 'Teléfono ' + (100 + Math.floor(Math.random() * 900));
+localStorage.setItem('comensal', diner);
 
 function el(tag, text, cls) {
   const e = document.createElement(tag);
@@ -32,7 +36,8 @@ function toast(message, error) {
 
 async function api(path, options) {
   try {
-    const r = await fetch(path + (path.includes('?') ? '&' : '?') + auth, options);
+    const v = localStorage.getItem(visitKey);
+    const r = await fetch(path + (path.includes('?') ? '&' : '?') + auth + (v ? '&v=' + encodeURIComponent(v) : ''), options);
     const body = await r.text();
     return { ok: r.ok, status: r.status, body };
   } catch (e) {
@@ -218,11 +223,14 @@ function renderTable() {
   const consumed = $('consumed');
   consumed.replaceChildren();
   for (const it of table.items) {
-    const li = el('li', it.qty + ' × ' + it.title + '   ' + money(it.qty * it.price));
+    const li = el('li', it.qty + ' × ' + it.title + '   ' + money(it.qty * it.price) + (it.diner ? ' · ' + it.diner : ''));
     if (it.note) li.append(el('div', it.note, 'hint'));
     consumed.append(li);
   }
   if (!table.items.length) consumed.append(el('li', 'Todavía nada en cocina.', 'hint'));
+  const mine = table.items.filter((it) => it.diner === diner).reduce((s, it) => s + it.qty * it.price, 0);
+  $('my-total').hidden = !mine;
+  $('my-total').textContent = 'Lo tuyo (' + diner + '): ' + money(mine);
   // Lo preordenado suma (no ver $0 con pedido), pero aparte: se cobra cuando el mesero lo confirma.
   const unconfirmed = table.pendingTotal || 0;
   $('total').textContent = money(table.total + unconfirmed) + (unconfirmed ? ' (' + money(unconfirmed) + ' por confirmar)' : '');
@@ -233,10 +241,14 @@ function renderTable() {
   $('service-status').textContent = (service.length ? 'Avisamos a tu mesero: ' + service.join(', ') + '. ' : '') +
     (table.status === 'cuenta' ? 'Ya pediste la cuenta.' : '');
 
-  $('rate-tab').hidden = !table.waiter;
+  $('customer-form').hidden = !!table.customer || !table.open; // sin mesero aún no hay cuenta donde registrarlo
+  $('customer-done').hidden = !table.customer;
+  $('customer-done').textContent = 'Registrado como ' + (table.customer || '') + ': aparecerás en tu ticket.';
+
+  $('rate-tab').hidden = !table.rateWaiter; // también un rato después de cobrar (tiempo de gracia)
   $('games-tab').hidden = !(table.games.truth || table.games.guess);
   Games.render($('tab-games'), table.games, characters, prompts);
-  $('rate-name').textContent = table.waiter || 'tu mesero';
+  $('rate-name').textContent = table.rateWaiter || 'tu mesero';
   $('rate-form').hidden = table.rated;
   $('rated').hidden = !table.rated;
 }
@@ -252,7 +264,11 @@ async function loadGames() {
 
 async function refreshTable() {
   const r = await api('/api/mesa');
-  if (r.ok) { table = JSON.parse(r.body); renderTable(); }
+  if (r.ok) {
+    table = JSON.parse(r.body);
+    if (table.visitKey) localStorage.setItem(visitKey, table.visitKey); // sobrevive a cerrar la pestaña
+    renderTable();
+  }
   else if (r.status === 403) { $('notice').hidden = false; $('notice').textContent = r.body; }
 }
 
@@ -267,7 +283,7 @@ function renderPreorders() {
     p.lines.forEach((l, i) => {
       const li = el('li');
       const top = el('div', undefined, 'top');
-      top.append(el('span', l.qty + ' × ' + l.title));
+      top.append(el('span', l.qty + ' × ' + l.title + (l.diner ? ' · ' + l.diner : '')));
       const remove = el('button', 'Quitar');
       remove.setAttribute('aria-label', 'Quitar ' + l.title + ' del pedido');
       remove.addEventListener('click', () => cancelPreorder(p, i));
@@ -289,7 +305,7 @@ async function cancelPreorder(p, line) {
 }
 
 async function sendOrder() {
-  const lines = cart.map((l) => ({ code: l.code, qty: l.qty, note: l.note }));
+  const lines = cart.map((l) => ({ code: l.code, qty: l.qty, note: l.note, diner }));
   if (await post('/api/preorden', lines)) { cart = []; saveCart(); renderProducts(); closePanel($('order')); }
 }
 
@@ -306,6 +322,25 @@ document.addEventListener('DOMContentLoaded', async () => {
   for (const b of document.querySelectorAll('.tabs button')) b.addEventListener('click', () => showTab(b.dataset.tab));
 
   $('send-order').addEventListener('click', sendOrder);
+  $('diner').value = diner;
+  $('diner').addEventListener('change', async () => {
+    const before = diner;
+    diner = $('diner').value.trim().replace(/\s+/g, ' ') || diner;
+    $('diner').value = diner;
+    localStorage.setItem('comensal', diner);
+    // Lo que ya pidió con el nombre anterior (y falta cobrar) también pasa al nuevo.
+    if (diner !== before) await post('/api/nombre?de=' + encodeURIComponent(before) + '&a=' + encodeURIComponent(diner));
+    else if (table) renderTable();
+  });
+  $('send-customer').addEventListener('click', async () => {
+    const n = $('customer-number').value.trim(), tel = $('customer-phone').value.trim();
+    if (!n) return toast('Escribe tu número de cliente', true);
+    if (!/^\d{4}$/.test(tel)) return toast('Escribe los últimos 4 dígitos de tu teléfono', true);
+    // diner: si cobran por separado, su descuento es solo para lo que pidió este teléfono.
+    if (await post('/api/cliente?numero=' + encodeURIComponent(n) + '&tel=' + encodeURIComponent(tel) + '&diner=' + encodeURIComponent(diner))) {
+      $('customer-number').value = ''; $('customer-phone').value = '';
+    }
+  });
   for (const b of document.querySelectorAll('[data-service]')) {
     b.addEventListener('click', async () => {
       const kind = b.dataset.service;

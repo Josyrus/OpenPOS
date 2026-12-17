@@ -14,9 +14,14 @@
 //   GET  /api/mesero-foto                 foto del mesero de la mesa
 //   GET  /api/retos                       {"verdad":[...],"reto":[...]} frases de Verdad o reto; vacía = las de fábrica
 //   GET  /api/personajes                  [{"id","name"}] personajes con foto; vacío = los dibujados
-//   POST /api/preorden                    cuerpo [{"code","qty","note"}]; el mesero la confirma
+//   POST /api/preorden                    cuerpo [{"code","qty","note","diner"}]; el mesero la confirma.
+//                                         diner: quién la pidió (nombre del teléfono); en caja se cobra por separado
 //   POST /api/servicio?tipo=&nota=        tipo: complementos, platos (retirar) o cuenta
-//   POST /api/calificar                   cuerpo {"stars":1..5,"comment":"..."} (menos de 255 letras), una vez por visita
+//   POST /api/nombre?de=&a=               el teléfono cambió su nombre para la cuenta: lo que falta cobrar pasa al nuevo
+//   POST /api/cliente?numero=&tel=&diner= se identifica con su número de cliente (no el id) y los últimos 4 dígitos de su teléfono: queda en la visita y en el ticket
+//   POST /api/calificar                   cuerpo {"stars":1..5,"comment":"..."} (menos de 255 letras), una vez por visita;
+//                                         ya cobrada, hasta 15 min después de pedir la cuenta y con v=<visitKey>,
+//                                         el código que /api/mesa le dio a ese navegador con la mesa abierta
 namespace CustomerApi {
 ScannerServer::Reply handle(const QString &method, const QString &path, const QUrlQuery &query, const QByteArray &body);
 }

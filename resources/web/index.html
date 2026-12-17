@@ -32,6 +32,19 @@
     <button data-service="platos" class="wide">Retirar platos vacíos</button>
     <button data-service="cuenta" class="wide primary">Pedir la cuenta</button>
     <p id="service-status" class="pending"></p>
+    <h2>¿Eres cliente frecuente?</h2>
+    <p id="customer-done" hidden></p>
+    <div id="customer-form">
+      <label for="customer-number">Tu número de cliente (queda en tu ticket)</label>
+      <div class="row">
+        <input id="customer-number" maxlength="20" inputmode="numeric" autocomplete="off" placeholder="Ej. 1765900000">
+      </div>
+      <label for="customer-phone">Últimos 4 dígitos de tu teléfono</label>
+      <div class="row">
+        <input id="customer-phone" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="Ej. 4567">
+        <button id="send-customer">Registrar</button>
+      </div>
+    </div>
   </section>
 
   <section id="tab-games" hidden></section>
@@ -91,6 +104,8 @@
     <div><small>Te atiende</small><strong id="waiter-name"></strong></div>
   </div>
   <h2 id="order-title">Tu pedido</h2>
+  <label for="diner">Tu nombre para la cuenta (así la caja cobra por separado lo de cada teléfono)</label>
+  <input id="diner" maxlength="20" autocomplete="given-name">
   <p class="hint">Tu mesero lo confirma contigo antes de mandarlo a cocina.</p>
   <ul id="cart" class="lines"></ul>
   <p id="cart-empty" class="hint">Toca un platillo del menú para agregarlo.</p>
@@ -103,6 +118,7 @@
   <h2>Lo que llevan</h2>
   <ul id="consumed" class="lines"></ul>
   <p class="total">Total: <strong id="total">$0.00</strong></p>
+  <p class="hint" id="my-total" hidden></p>
 </dialog>
 
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>

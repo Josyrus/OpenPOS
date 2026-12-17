@@ -577,11 +577,22 @@ void SalesWidget::setTableLines(const DiningTable &table, const QVector<TableIte
         s.title = it.title;
         s.quantity = it.quantity;
         s.unitPrice = it.unitPrice;
+        s.diner = it.diner;
         s.discount = customerDiscount(s);
         m_cart.append(s);
     }
     m_tableSession = table.sessionId;
     m_tableName = table.name;
+    // Se identificó con su número en el menú web: queda en el ticket sin que el cajero lo elija (uno elegido aquí manda).
+    // Toda la cuenta de una vez: su descuento va a todo. Cuentas separadas: solo a lo que pidió desde su teléfono,
+    // y si en este cobro no hay nada suyo, no sale en el ticket.
+    if (m_customer.id < 0 && table.customerId >= 0) {
+        const bool together = !RestaurantRepository::anyPaid(table.sessionId)
+                              && items.size() == RestaurantRepository::items(table.sessionId).size();
+        const QString only = together ? QString() : table.customerDiner;
+        const bool hasMine = only.isEmpty() || std::any_of(items.begin(), items.end(), [&](const TableItem &it) { return it.diner == only; });
+        if (const auto c = CustomerRepository::find(table.customerId); c && hasMine) setCustomer(*c, only);
+    }
     refreshCartTable();
     if (StoreConfigRepository::load().restaurant) refreshTables();
 }
@@ -715,6 +726,7 @@ void SalesWidget::onFinishSale() {
     if (m_customer.id >= 0) {
         sale.customerName = m_customer.name;
         sale.customerRfc = m_customer.rfc;
+        sale.customerNumber = m_customer.number;
     }
     // Vacía el carrito antes de los diálogos: lo que llegue del teléfono mientras tanto es del siguiente cliente.
     sale.items = std::exchange(m_cart, {});
@@ -751,13 +763,16 @@ void SalesWidget::onFinishSale() {
 }
 
 double SalesWidget::customerDiscount(const SaleItem &item) const {
+    if (!m_customerDiner.isEmpty() && item.diner != m_customerDiner) return 0; // cuenta separada: no es lo suyo
     return qRound(item.quantity * item.unitPrice * m_customer.discount) / 100.0; // % del importe, a centavos
 }
 
-void SalesWidget::setCustomer(const Customer &customer) {
+void SalesWidget::setCustomer(const Customer &customer, const QString &onlyDiner) {
     m_customer = customer;
+    m_customerDiner = customer.id < 0 ? QString() : onlyDiner;
     m_customerBtn->setText(customer.id < 0 ? "Cliente (F7): público en general"
-                                           : QString("Cliente (F7): %1 (%2 % desc.)").arg(customer.name).arg(customer.discount, 0, 'g', 4));
+                                           : QString("Cliente (F7): %1 (%2 % desc.%3)").arg(customer.name).arg(customer.discount, 0, 'g', 4)
+                                                 .arg(m_customerDiner.isEmpty() ? QString() : " solo en lo de " + m_customerDiner));
     for (auto &item : m_cart) item.discount = customerDiscount(item);
     refreshCartTable();
 }
@@ -766,7 +781,7 @@ void SalesWidget::onChooseCustomer() {
     const QVector<Customer> customers = CustomerRepository::all();
     QStringList names{"Público en general (sin descuento)"};
     for (const Customer &c : customers)
-        names << QString("%1 · %2 · %3 %").arg(c.name, c.phone).arg(c.discount, 0, 'g', 4);
+        names << QString("%1%2 · %3 · %4 %").arg(c.number.isEmpty() ? QString() : c.number + " · ", c.name, c.phone).arg(c.discount, 0, 'g', 4);
     bool ok = false;
     const QString chosen = QInputDialog::getItem(this, "Cliente", "Elige al cliente (al cambiarlo se recalculan los descuentos del ticket):",
                                                  names, 0, false, &ok);

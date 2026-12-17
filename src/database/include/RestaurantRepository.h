@@ -24,6 +24,12 @@ public:
     static bool addItems(int sessionId, const QVector<TableItem> &items);
     static QVector<TableItem> items(int sessionId); // lo que falta cobrar
     static bool requestBill(int sessionId);
+    // El cliente se identificó con su número en el menú web, desde el teléfono diner (vacío = toda la mesa).
+    static bool setCustomer(int sessionId, int customerId, const QString &diner = {});
+    static bool anyPaid(int sessionId); // ya se cobró parte de la cuenta (cuentas separadas)
+    // El teléfono cambió su nombre para la cuenta: lo que pidió con el anterior y falta cobrar pasa al nuevo
+    // (platillos, preórdenes, pedido en espera y su registro de cliente). sessionId -1 = mesa sin mesero.
+    static bool renameDiner(int tableId, int sessionId, const QString &from, const QString &to);
     // Junta otherId a la cuenta de tableId (que debe estar ocupada): sus pedidos y comensales pasan a esa cuenta.
     static bool join(int tableId, int otherId);
     // Separa una mesa juntada: queda libre y sus comensales dejan de contarse. Lo ya pedido sigue en la cuenta de la otra.
@@ -32,7 +38,7 @@ public:
     static bool pay(int sessionId, const QVector<int> &itemIds, int saleId);
     static bool close(int sessionId, int saleId); // libera la mesa y las juntadas; saleId -1 = se fueron sin consumir
 
-    // Pedido llegado por red [{"code","qty","note"}] -> líneas con precio de la base. Vacío si está bien; si no, el error.
+    // Pedido llegado por red [{"code","qty","note","diner"}] -> líneas con precio de la base. Vacío si está bien; si no, el error.
     static QString parseOrder(const QJsonArray &lines, QVector<TableItem> *items);
 
     // Menú web: la clave del QR de la mesa (se crea la primera vez). Cambiarla invalida el QR impreso.
@@ -46,6 +52,11 @@ public:
     // Una calificación por visita, para el mesero de la mesa; comentario de menos de 255 letras. false si ya calificaron.
     static bool rate(int sessionId, int waiterId, int stars, const QString &comment);
     static bool rated(int sessionId);
+    // Minutos para calificar después de pedir la cuenta (o de cobrar, si nunca la pidieron), aunque la mesa ya se cerró.
+    static constexpr int RateGraceMinutes = 15;
+    static std::optional<RateableVisit> lastVisitToRate(int tableId);
+    // Código de la visita (se crea la primera vez): el menú web lo entrega con la mesa abierta y el navegador lo guarda.
+    static QString rateKey(int sessionId); // la última visita cerrada de la mesa, si sigue en gracia
 
     // Estadísticas de las visitas abiertas entre from y to (incluidos), para administrador y gerente.
     static QVector<TableUsage> tableUsage(const QDate &from, const QDate &to);   // mesas activas, por nombre

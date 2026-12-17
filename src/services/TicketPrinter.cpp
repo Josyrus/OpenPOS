@@ -11,6 +11,10 @@
 
 namespace {
 
+QString customerLine(const Sale &sale) {
+    return sale.customerNumber.isEmpty() ? sale.customerName : QString("%1 (No. %2)").arg(sale.customerName, sale.customerNumber);
+}
+
 QImage qrImage(const QString &text) {
     const auto qr = qrcodegen::QrCode::encodeText(text.toUtf8().constData(), qrcodegen::QrCode::Ecc::MEDIUM);
     const int border = 2;
@@ -31,6 +35,13 @@ QString wifiQr(const QString &ssid, const QString &password) {
     return QString("WIFI:T:WPA;S:%1;P:%2;;").arg(esc(ssid), esc(password));
 }
 
+// Logo tramado (Floyd–Steinberg) al tamaño en que se dibuja, [size] en px de 96 dpi: los grises salen como puntos.
+// Se trama a 203 dpi, la resolución de las térmicas: más fino, el controlador lo reescala y el patrón se pierde.
+static QImage dithered(const QImage &gray, QSize size) {
+    return gray.scaled(size * 203 / 96, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+        .convertToFormat(QImage::Format_Mono, Qt::DiffuseDither);
+}
+
 void drawTicket(QPainter &painter, QPrinter *printer, const Sale &sale, const StoreConfig &config) {
     painter.save();
     // Las medidas de abajo están en px de pantalla (96 por pulgada); la impresora usa ~1200 dpi.
@@ -39,16 +50,12 @@ void drawTicket(QPainter &painter, QPrinter *printer, const Sale &sale, const St
     int y = 10;
     int width = int(printer->pageRect(QPrinter::DevicePixel).width() / k);
 
-    // Logo en blanco y negro (si existe)
-    if (!config.logoPath.isEmpty()) {
-        QImage logo(config.logoPath);
-        if (!logo.isNull()) {
-            QImage bw = logo.convertToFormat(QImage::Format_Grayscale8);
-            int logoW = qMin(width - 20, 200);
-            int logoH = bw.height() * logoW / qMax(1, bw.width());
-            painter.drawImage(QRect((width - logoW) / 2, y, logoW, logoH), bw);
-            y += logoH + 10;
-        }
+    // Logo en blanco y negro (si hay): arriba, en una caja de 160×70 (a 200 px de ancho uno cuadrado llenaba medio ticket).
+    const QImage bw = TicketPrinter::logo(config.logoPath);
+    if (!bw.isNull() && !config.logoCorner) {
+        const QSize s = bw.size().scaled(qMin(width - 20, 160), 70, Qt::KeepAspectRatio);
+        painter.drawImage(QRect((width - s.width()) / 2, y, s.width(), s.height()), dithered(bw, s));
+        y += s.height() + 10;
     }
 
     // En píxeles, no puntos: un tamaño en puntos ya crece con los dpi y se escalaría dos veces.
@@ -59,8 +66,16 @@ void drawTicket(QPainter &painter, QPrinter *printer, const Sale &sale, const St
     smallFont.setPixelSize(11);
 
     painter.setFont(titleFont);
-    painter.drawText(QRect(0, y, width, 20), Qt::AlignCenter, config.storeName);
-    y += 22;
+    if (!bw.isNull() && config.logoCorner) { // en la esquina: chico, con el nombre a su lado
+        const QSize s = bw.size().scaled(40, 40, Qt::KeepAspectRatio);
+        painter.drawImage(QRect(4, y, s.width(), s.height()), dithered(bw, s));
+        painter.drawText(QRect(s.width() + 10, y, width - s.width() - 14, qMax(s.height(), 20)),
+                         Qt::AlignLeft | Qt::AlignVCenter | Qt::TextWordWrap, config.storeName);
+        y += qMax(s.height(), 20) + 4;
+    } else {
+        painter.drawText(QRect(0, y, width, 20), Qt::AlignCenter, config.storeName);
+        y += 22;
+    }
 
     painter.setFont(smallFont);
     if (!config.contactInfo.isEmpty()) {
@@ -74,7 +89,7 @@ void drawTicket(QPainter &painter, QPrinter *printer, const Sale &sale, const St
                       QString("Vendedor: %1").arg(sale.sellerName));
     y += 16;
     if (!sale.customerName.isEmpty()) {
-        painter.drawText(QRect(0, y, width, 16), Qt::AlignCenter, QString("Cliente: %1").arg(sale.customerName));
+        painter.drawText(QRect(0, y, width, 16), Qt::AlignCenter, QString("Cliente: %1").arg(customerLine(sale)));
         y += 16;
         if (!sale.customerRfc.isEmpty()) {
             painter.drawText(QRect(0, y, width, 16), Qt::AlignCenter, QString("RFC: %1").arg(sale.customerRfc));
@@ -164,7 +179,7 @@ void drawCardReceipt(QPainter &painter, QPrinter *printer, const Sale &sale, con
     line(small, "(copia del vendedor)");
     line(small, sale.timestamp.toString("dd/MM/yyyy HH:mm") + (sale.id > 0 ? QString("  Venta #%1").arg(sale.id) : QString()));
     line(small, "Vendedor: " + sale.sellerName);
-    if (!sale.customerName.isEmpty()) line(small, "Cliente: " + sale.customerName);
+    if (!sale.customerName.isEmpty()) line(small, "Cliente: " + customerLine(sale));
     y += 4;
     line(bold, QString("PAGADO CON TARJETA: $%1").arg(sale.cardAmount, 0, 'f', 2), 22);
     if (sale.paymentMethod == "mixto")
@@ -264,6 +279,16 @@ static QPrinter &kitchenPrinter() {
     return printer;
 }
 void prepareKitchenPrinter() { kitchenPrinter(); }
+
+QImage logo(const QString &path) {
+    const QImage img(path);
+    if (img.isNull()) return {};
+    // A grises directo se pierde el alfa y lo transparente (casi siempre negro con alfa 0) sale negro: primero sobre blanco.
+    QImage paper(img.size(), QImage::Format_RGB32);
+    paper.fill(Qt::white);
+    QPainter(&paper).drawImage(0, 0, img);
+    return paper.convertToFormat(QImage::Format_Grayscale8);
+}
 
 bool printKitchenOrder(const DiningTable &table, const QVector<TableItem> &items) {
     QPrinter &printer = kitchenPrinter();

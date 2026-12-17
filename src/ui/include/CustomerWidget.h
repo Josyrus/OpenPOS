@@ -21,6 +21,7 @@ private:
     void onDelete();
 
     QLabel *m_modeLabel;
+    QLineEdit *m_numberEdit;
     QLineEdit *m_nameEdit;
     QLineEdit *m_phoneEdit;
     QLineEdit *m_emailEdit;

@@ -26,6 +26,10 @@ CustomerWidget::CustomerWidget(QWidget *parent) : QWidget(parent) {
     auto *form = new QFormLayout();
     form->setHorizontalSpacing(14);
     form->setVerticalSpacing(10);
+    m_numberEdit = new QLineEdit();
+    m_numberEdit->setPlaceholderText("Se asigna al guardar");
+    m_numberEdit->setReadOnly(true);
+    m_numberEdit->setToolTip("Segundos UNIX del alta. Con él y los últimos 4 dígitos de su teléfono se identifica en el menú web");
     m_nameEdit = new QLineEdit();
     m_phoneEdit = new QLineEdit();
     m_phoneEdit->setPlaceholderText("Ej. 555 123 4567");
@@ -39,6 +43,7 @@ CustomerWidget::CustomerWidget(QWidget *parent) : QWidget(parent) {
     m_discountSpin->setDecimals(1);
     m_discountSpin->setSuffix(" %");
     m_discountSpin->setToolTip("Se descuenta de cada producto del ticket al elegir a este cliente en Ventas");
+    form->addRow("No. de cliente:", m_numberEdit);
     form->addRow("Nombre:", m_nameEdit);
     form->addRow("Teléfono:", m_phoneEdit);
     form->addRow("Correo:", m_emailEdit);
@@ -57,10 +62,10 @@ CustomerWidget::CustomerWidget(QWidget *parent) : QWidget(parent) {
     btnRow->addWidget(saveBtn);
     layout->addLayout(btnRow);
 
-    m_table = new QTableWidget(0, 5);
-    m_table->setHorizontalHeaderLabels({"Nombre", "Teléfono", "Correo", "RFC", "Descuento"});
+    m_table = new QTableWidget(0, 6);
+    m_table->setHorizontalHeaderLabels({"No.", "Nombre", "Teléfono", "Correo", "RFC", "Descuento"});
     m_table->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
-    m_table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
+    m_table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
     m_table->verticalHeader()->hide();
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -75,6 +80,7 @@ CustomerWidget::CustomerWidget(QWidget *parent) : QWidget(parent) {
         if (row < 0 || row >= m_customers.size() || m_table->selectedItems().isEmpty()) return;
         const Customer &c = m_customers[row];
         m_editingId = c.id;
+        m_numberEdit->setText(c.number);
         m_nameEdit->setText(c.name);
         m_phoneEdit->setText(c.phone);
         m_emailEdit->setText(c.email);
@@ -89,7 +95,7 @@ CustomerWidget::CustomerWidget(QWidget *parent) : QWidget(parent) {
 
 void CustomerWidget::clearForm() {
     m_editingId = -1;
-    for (QLineEdit *e : {m_nameEdit, m_phoneEdit, m_emailEdit, m_rfcEdit}) e->clear();
+    for (QLineEdit *e : {m_numberEdit, m_nameEdit, m_phoneEdit, m_emailEdit, m_rfcEdit}) e->clear();
     m_discountSpin->setValue(0);
     m_modeLabel->setText("Nuevo cliente");
     m_table->clearSelection();
@@ -99,6 +105,7 @@ void CustomerWidget::clearForm() {
 void CustomerWidget::onSave() {
     Customer c;
     c.id = m_editingId;
+    c.number = m_numberEdit->text();
     c.name = m_nameEdit->text();
     c.phone = m_phoneEdit->text();
     c.email = m_emailEdit->text();
@@ -134,10 +141,11 @@ void CustomerWidget::refreshTable() {
     m_table->setRowCount(m_customers.size());
     for (int i = 0; i < m_customers.size(); ++i) {
         const Customer &c = m_customers[i];
-        m_table->setItem(i, 0, new QTableWidgetItem(c.name));
-        m_table->setItem(i, 1, new QTableWidgetItem(c.phone));
-        m_table->setItem(i, 2, new QTableWidgetItem(c.email));
-        m_table->setItem(i, 3, new QTableWidgetItem(c.rfc));
-        m_table->setItem(i, 4, new QTableWidgetItem(QString::number(c.discount, 'g', 4) + " %"));
+        m_table->setItem(i, 0, new QTableWidgetItem(c.number));
+        m_table->setItem(i, 1, new QTableWidgetItem(c.name));
+        m_table->setItem(i, 2, new QTableWidgetItem(c.phone));
+        m_table->setItem(i, 3, new QTableWidgetItem(c.email));
+        m_table->setItem(i, 4, new QTableWidgetItem(c.rfc));
+        m_table->setItem(i, 5, new QTableWidgetItem(QString::number(c.discount, 'g', 4) + " %"));
     }
 }

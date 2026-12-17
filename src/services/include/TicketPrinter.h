@@ -8,6 +8,8 @@
 // impresora del sistema/PDF). El logo se dibuja en blanco y negro, igual que
 // en el resto del POS.
 namespace TicketPrinter {
+    // El logo como sale en el ticket: en grises y lo transparente en blanco (como el papel). Nulo si no se puede leer.
+    QImage logo(const QString &path);
     // Muestra un diálogo de vista previa de impresión y permite imprimir el ticket.
     void printSaleTicket(const Sale &sale, const StoreConfig &config, QWidget *parentWidget = nullptr);
     // Comanda para cocina, directo a la impresora predeterminada (sin diálogo: llega desde el teléfono del mesero).

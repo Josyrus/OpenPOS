@@ -4,6 +4,7 @@
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QImage>
+#include <QSqlQuery>
 #include "../src/services/include/PhoneApi.h"
 #include "../src/services/include/CustomerApi.h"
 #include "../src/services/include/SessionManager.h"
@@ -290,6 +291,28 @@ private slots:
         QCOMPARE(call("POST", "/mesa/atender", "t=" + ana + mesa + first + "&ok=1").status, 404); // no se manda dos veces
         QCOMPARE(RestaurantRepository::table(id)->total, 50.0);
         QCOMPARE(RestaurantRepository::items(RestaurantRepository::table(id)->sessionId).first().note, QString("sin cebolla"));
+        { // cuentas separadas por teléfono: el nombre viaja con cada platillo hasta la cuenta
+            QVector<TableItem> mine;
+            QVERIFY(!RestaurantRepository::parseOrder(QJsonDocument::fromJson(R"([{"code":"750222","qty":1,"diner":")" + QByteArray(21, 'a') + R"("}])").array(), &mine).isEmpty());
+            QVERIFY(RestaurantRepository::parseOrder(QJsonDocument::fromJson(R"([{"code":"750222","qty":1,"diner":"  Luis  "}])").array(), &mine).isEmpty());
+            const int session = RestaurantRepository::table(id)->sessionId;
+            QVERIFY(RestaurantRepository::addItems(session, mine));
+            QVector<TableItem> all = RestaurantRepository::items(session);
+            QCOMPARE(all.last().diner, QString("Luis"));
+            QVERIFY(all.first().diner.isEmpty()); // sin nombre: lo pidió el mesero o un teléfono viejo
+            QVERIFY(!RestaurantRepository::anyPaid(session)); // aún se puede pagar todo junto
+            QVERIFY(RestaurantRepository::setCustomer(session, 7, "Luis"));
+            QCOMPARE(RestaurantRepository::table(id)->customerDiner, QString("Luis"));
+            QCOMPARE(client("POST", "/api/nombre", "&de=Luis&a=" + QString(21, 'b')).status, 400);
+            QCOMPARE(client("POST", "/api/nombre", "&de=Luis&a=Luis%20M").status, 200); // cambió su nombre: lo anterior lo sigue
+            QCOMPARE(RestaurantRepository::items(session).last().diner, QString("Luis M"));
+            QVERIFY(RestaurantRepository::items(session).first().diner.isEmpty()); // lo de otros no se toca
+            QCOMPARE(RestaurantRepository::table(id)->customerDiner, QString("Luis M"));
+            all = RestaurantRepository::items(session);
+            QVERIFY(RestaurantRepository::setCustomer(session, -1)); // deja la mesa como estaba para lo que sigue
+            QVERIFY(RestaurantRepository::pay(session, {all.last().id}, -1)); // se cobra aparte
+            QVERIFY(RestaurantRepository::anyPaid(session)); // ya es cuenta separada
+        }
         for (int i = 1; i < 4; ++i)
             QCOMPARE(call("POST", "/mesa/atender", QString("t=%1%2&req=%3&ok=0").arg(ana, mesa).arg(again[i].toObject().value("id").toInt())).status, 200);
         QCOMPARE(RestaurantRepository::table(id)->pendingRequests, 0);
@@ -314,9 +337,24 @@ private slots:
         QCOMPARE(RestaurantRepository::table(id)->status, QString("cuenta"));
         QCOMPARE(client("POST", "/api/calificar", {}, R"({"stars":6})").status, 400);
         QCOMPARE(client("POST", "/api/calificar", {}, QJsonDocument(QJsonObject{{"stars", 5}, {"comment", QString(255, 'a')}}).toJson()).status, 400);
-        QCOMPARE(client("POST", "/api/calificar", {}, R"({"stars":5,"comment":"Muy amable"})").status, 200);
-        QCOMPARE(client("POST", "/api/calificar", {}, R"({"stars":1})").status, 409);
-        QVERIFY(QJsonDocument::fromJson(client("GET", "/api/mesa").body).object().value("rated").toBool());
+        // Ya cobrada: solo el navegador que guardó el código de la visita puede calificar, durante el tiempo de gracia.
+        const int session = RestaurantRepository::table(id)->sessionId;
+        const QString visit = QJsonDocument::fromJson(client("GET", "/api/mesa").body).object().value("visitKey").toString();
+        QCOMPARE(visit.size(), 24);
+        QVERIFY(RestaurantRepository::close(session, -1));
+        const QString v = "&v=" + visit;
+        auto mesaJson = [&](const QString &extra) { return QJsonDocument::fromJson(client("GET", "/api/mesa", extra).body).object(); };
+        QVERIFY(mesaJson({}).value("visitKey").toString().isEmpty()); // cerrada: no se reparte a quien llega
+        QVERIFY(mesaJson({}).value("rateWaiter").toString().isEmpty()); // sin código: el siguiente en la mesa no la ve
+        QCOMPARE(client("POST", "/api/calificar", "&v=" + QString(24, '0'), R"({"stars":1})").status, 409);
+        QCOMPARE(mesaJson(v).value("rateWaiter").toString(), QString("Ana"));
+        QCOMPARE(client("POST", "/api/calificar", v, R"({"stars":5,"comment":"Muy amable"})").status, 200);
+        QCOMPARE(client("POST", "/api/calificar", v, R"({"stars":1})").status, 409);
+        QVERIFY(mesaJson(v).value("rated").toBool());
+        QSqlQuery old(DatabaseManager::instance().db()); // la cuenta se pidió hace más de 15 min: ya no
+        QVERIFY(old.exec(QString("UPDATE table_sessions SET bill_at = '2000-01-01T00:00:00' WHERE id = %1").arg(session)));
+        QVERIFY(mesaJson(v).value("rateWaiter").toString().isEmpty());
+        QCOMPARE(client("POST", "/api/calificar", v, R"({"stars":4})").status, 409);
 
         // 3D y juegos: solo si el admin los activa.
         const int taco = ProductRepository::findByBarcode("750222")->id;
@@ -395,7 +433,6 @@ private slots:
         QCOMPARE(QJsonDocument::fromJson(client("GET", "/api/personajes").body).array().size(), 0); // juego apagado
         QVERIFY(RestaurantRepository::removeCharacter(RestaurantRepository::characters().first().id, SessionManager::instance().currentUser()));
 
-        QVERIFY(RestaurantRepository::close(RestaurantRepository::table(id)->sessionId, -1));
         cfg.restaurant = false;
         QVERIFY(StoreConfigRepository::save(cfg));
         QCOMPARE(client("GET", "/api/menu").status, 404); // comercio: no hay menú web

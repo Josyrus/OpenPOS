@@ -30,6 +30,7 @@ private:
     QCheckBox *m_gameTruthCheck;
     QCheckBox *m_gameGuessCheck;
     QString m_logoPath;
+    QComboBox *m_logoPlaceCombo;
 
     QCheckBox *m_telegramEnabledCheck;
     QLineEdit *m_telegramTokenEdit;

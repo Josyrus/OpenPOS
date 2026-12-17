@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  
+  <g stroke="#ea580c" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 54 78 L 36 62" />
+    <path d="M 52 120 L 30 116" />
+    <path d="M 56 162 L 36 174" />
+    <path d="M 202 78 L 220 62" />
+    <path d="M 204 120 L 226 116" />
+    <path d="M 200 162 L 220 174" />
+    <circle cx="44" cy="46" r="3" fill="#ea580c" stroke="none" />
+    <circle cx="212" cy="46" r="3" fill="#ea580c" stroke="none" />
+    <circle cx="26" cy="144" r="2.5" fill="#ea580c" stroke="none" />
+    <circle cx="230" cy="144" r="2.5" fill="#ea580c" stroke="none" />
+  </g>
+
+  
+  <g stroke="#1e293b" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    
+    <rect x="8" y="106" width="34" height="20" rx="10" transform="rotate(-15 25 116)" />
+    <path d="M 38 102 C 43 90, 56 88, 62 94" stroke="#ea580c" />
+    <path d="M 36 128 C 42 136, 54 138, 60 130" stroke="#ea580c" />
+
+    
+    <rect x="214" y="106" width="34" height="20" rx="10" transform="rotate(15 231 116)" />
+    <path d="M 218 102 C 213 90, 200 88, 194 94" stroke="#ea580c" />
+    <path d="M 220 128 C 214 136, 202 138, 196 130" stroke="#ea580c" />
+  </g>
+
+  
+  <g>
+    
+    <path d="M 104 172 L 152 172 L 166 212 L 90 212 Z" fill="#1e293b" />
+    <rect x="76" y="210" width="104" height="12" rx="6" fill="#1e293b" />
+
+    
+    <rect x="64" y="56" width="128" height="116" rx="14" fill="#1e293b" />
+
+    
+    <rect x="74" y="66" width="108" height="84" rx="6" fill="#0284c7" />
+
+    
+    <rect x="86" y="78" width="84" height="24" rx="4" fill="#1e293b" />
+    <text x="128" y="96" fill="#0284c7" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="900" text-anchor="middle" letter-spacing="1">POS</text>
+
+    
+    <rect x="86" y="112" width="48" height="14" rx="3" fill="#1e293b" />
+    <rect x="140" y="112" width="30" height="14" rx="3" fill="#1e293b" />
+    <rect x="86" y="132" width="84" height="6" rx="2" fill="#1e293b" />
+
+    
+    <rect x="186" y="82" width="10" height="64" rx="3" fill="#1e293b" />
+    <line x1="191" y1="90" x2="191" y2="138" stroke="#0284c7" stroke-width="2.5" stroke-linecap="round" />
+
+    
+    <rect x="98" y="152" width="60" height="4" rx="2" fill="#0284c7" />
+  </g>
+</svg>

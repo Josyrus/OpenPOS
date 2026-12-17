@@ -48,9 +48,12 @@ private slots:
         QVERIFY(UserRepository::authenticate("admin", "admin123").has_value());
         StoreConfig cfg = StoreConfigRepository::load();
         QCOMPARE(cfg.storeName, QString("Mi Tienda"));
+        QVERIFY(!cfg.logoCorner); // por omisión, arriba
         cfg.telegramEnabled = true;
+        cfg.logoCorner = true;
         QVERIFY(StoreConfigRepository::save(cfg));
         QVERIFY(StoreConfigRepository::load().telegramEnabled);
+        QVERIFY(StoreConfigRepository::load().logoCorner);
     }
 
     void products() {
@@ -206,6 +209,18 @@ private slots:
         QVERIFY(CustomerRepository::save(c)); // edita, no duplica
         QCOMPARE(CustomerRepository::all().size(), 1);
         QCOMPARE(CustomerRepository::all().at(0).discount, 5.0);
+        QCOMPARE(c.number.size(), 10); // asignado al guardar: segundos UNIX
+        QCOMPARE(CustomerRepository::findByNumber(c.number)->id, c.id);
+        QVERIFY(!CustomerRepository::findByNumber(""));
+        QVERIFY(CustomerRepository::phoneEndsWith(c, "4567")); // (555) 123-4567
+        QVERIFY(!CustomerRepository::phoneEndsWith(c, "1234"));
+        QVERIFY(!CustomerRepository::phoneEndsWith(c, ""));
+        Customer other{-1, c.number, "Ana", "5551234567"};
+        QVERIFY(!CustomerRepository::validate(other).isEmpty()); // número repetido
+        other.number = "";
+        QVERIFY(CustomerRepository::save(other)); // mismo segundo: toma el siguiente libre
+        QVERIFY(other.number != c.number);
+        QVERIFY(CustomerRepository::remove(other.id, *UserRepository::findByUsername("admin")));
         QVERIFY(CustomerRepository::remove(c.id, *UserRepository::findByUsername("admin")));
         QCOMPARE(DatabaseManager::deletions().first().table, QString("customers"));
         QVERIFY(DatabaseManager::deletions().first().label.isEmpty()); // sin datos personales del cliente

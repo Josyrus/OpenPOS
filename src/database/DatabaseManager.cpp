@@ -604,6 +604,19 @@ void DatabaseManager::createSchema(QSqlDatabase db) {
     QSqlQuery(db).exec("ALTER TABLE sales ADD COLUMN uuid TEXT;"); // identifica la venta: subirla dos veces no la duplica
     QSqlQuery(db).exec("CREATE UNIQUE INDEX IF NOT EXISTS sales_uuid ON sales (uuid);");
     QSqlQuery(db).exec("ALTER TABLE sales ADD COLUMN customer_name TEXT;");
+    QSqlQuery(db).exec("ALTER TABLE customers ADD COLUMN number TEXT;"); // número de cliente (no el id): se identifica con él en el menú web
+    QSqlQuery(db).exec("CREATE UNIQUE INDEX IF NOT EXISTS customers_number ON customers (number);"); // NULL (sin número) se repite sin problema
+    { // clientes de antes del número: uno por segundos UNIX (no se sabe su fecha de alta, se usa la de hoy)
+        QSqlQuery pending(db);
+        pending.exec("SELECT id FROM customers WHERE number IS NULL ORDER BY id");
+        for (qint64 n = QDateTime::currentSecsSinceEpoch(); pending.next(); ++n) {
+            QSqlQuery set(db);
+            set.prepare("UPDATE customers SET number = ? WHERE id = ?");
+            set.addBindValue(QString::number(n));
+            set.addBindValue(pending.value(0));
+            set.exec();
+        }
+    }
     QSqlQuery(db).exec("ALTER TABLE sales ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'efectivo';");
     if (QSqlQuery(db).exec(ddl(db, "ALTER TABLE sales ADD COLUMN card_amount REAL NOT NULL DEFAULT 0;"))) // solo al crearla
         QSqlQuery(db).exec("UPDATE sales SET card_amount = total WHERE payment_method = 'tarjeta';");
@@ -652,6 +665,11 @@ void DatabaseManager::createSchema(QSqlDatabase db) {
     migrateUserRoles(db);
     QSqlQuery(db).exec("ALTER TABLE table_sessions ADD COLUMN merged_into INTEGER;"); // mesa juntada a la visita de otra
     QSqlQuery(db).exec("ALTER TABLE table_items ADD COLUMN paid_sale_id INTEGER;");   // cuentas separadas: ya cobrado en esa venta
+    QSqlQuery(db).exec("ALTER TABLE table_items ADD COLUMN diner TEXT;");            // quién lo pidió desde su teléfono: separa la cuenta
+    QSqlQuery(db).exec("ALTER TABLE table_sessions ADD COLUMN customer_id INTEGER;"); // cliente que se identificó desde el menú web
+    QSqlQuery(db).exec("ALTER TABLE table_sessions ADD COLUMN customer_diner TEXT;"); // desde qué teléfono: cobrando aparte, su descuento es solo para lo suyo
+    QSqlQuery(db).exec("ALTER TABLE table_sessions ADD COLUMN bill_at TEXT;");       // cuándo pidieron la cuenta: desde ahí corren los 15 min para calificar
+    QSqlQuery(db).exec("ALTER TABLE table_sessions ADD COLUMN rate_key TEXT;");      // código que guarda el navegador de quien estuvo en la visita
     // Menú web de clientes (fase 2).
     QSqlQuery(db).exec("ALTER TABLE dining_tables ADD COLUMN qr_key TEXT;");   // va en el QR de la mesa
     QSqlQuery(db).exec("ALTER TABLE dining_tables ADD COLUMN waiting_since TEXT;"); // cliente con pedido listo, sin mesero (azul)
@@ -710,6 +728,7 @@ void DatabaseManager::createSchema(QSqlDatabase db) {
         );
     )"));
     QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN menu_3d BOOLEAN NOT NULL DEFAULT FALSE;");
+    QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN logo_corner BOOLEAN NOT NULL DEFAULT FALSE;");
     QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN menu_design TEXT NOT NULL DEFAULT 'clasico';");
     QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN game_truth BOOLEAN NOT NULL DEFAULT FALSE;"); // verdad o reto
     QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN game_guess BOOLEAN NOT NULL DEFAULT FALSE;"); // adivina el personaje

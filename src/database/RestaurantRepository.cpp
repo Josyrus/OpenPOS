@@ -18,7 +18,8 @@ static const char *TablesSql = R"(
            rt.id, rt.name,
            (SELECT COUNT(*) FROM table_requests q WHERE q.session_id = s.id AND q.resolved_at IS NULL),
            t.waiting_since,
-           (SELECT COALESCE(SUM(LENGTH(q.payload)), 0) FROM table_requests q WHERE q.session_id = s.id AND q.resolved_at IS NULL)
+           (SELECT COALESCE(SUM(LENGTH(q.payload)), 0) FROM table_requests q WHERE q.session_id = s.id AND q.resolved_at IS NULL),
+           s.customer_id, s.customer_diner
     FROM dining_tables t
     LEFT JOIN table_sessions s ON s.table_id = t.id AND s.status <> 'cerrada'
     LEFT JOIN table_sessions r ON r.id = s.merged_into
@@ -57,6 +58,8 @@ static DiningTable fromRow(const QSqlQuery &q) {
         }
         t.pendingRequests = q.value(11).toInt();
         t.requestsVersion = t.pendingRequests * 100000 + q.value(13).toInt();
+        if (!q.isNull(14)) t.customerId = q.value(14).toInt();
+        t.customerDiner = q.value(15).toString();
         if (t.pendingRequests > 0) {
             QSqlQuery p(DatabaseManager::instance().db());
             p.prepare("SELECT payload FROM table_requests WHERE session_id = ? AND kind = 'preorden' AND resolved_at IS NULL");
@@ -164,8 +167,8 @@ bool RestaurantRepository::addItems(int sessionId, const QVector<TableItem> &ite
     const QString now = QDateTime::currentDateTime().toString(Qt::ISODate);
     for (const TableItem &it : items) {
         QSqlQuery q(mgr.db());
-        q.prepare("INSERT INTO table_items (session_id, product_id, title, quantity, unit_price, note, created_at) "
-                  "SELECT :s, :p, :t, :q, :u, :n, :at WHERE EXISTS "
+        q.prepare("INSERT INTO table_items (session_id, product_id, title, quantity, unit_price, note, diner, created_at) "
+                  "SELECT :s, :p, :t, :q, :u, :n, :d, :at WHERE EXISTS "
                   "(SELECT 1 FROM table_sessions WHERE id = :s2 AND status <> 'cerrada')");
         q.bindValue(":s", sessionId);
         q.bindValue(":p", it.productId);
@@ -173,6 +176,7 @@ bool RestaurantRepository::addItems(int sessionId, const QVector<TableItem> &ite
         q.bindValue(":q", it.quantity);
         q.bindValue(":u", it.unitPrice);
         q.bindValue(":n", it.note);
+        q.bindValue(":d", it.diner.isEmpty() ? QVariant(QMetaType::fromType<QString>()) : QVariant(it.diner));
         q.bindValue(":at", now);
         q.bindValue(":s2", sessionId);
         if (!q.exec() || q.numRowsAffected() != 1) {
@@ -186,7 +190,7 @@ bool RestaurantRepository::addItems(int sessionId, const QVector<TableItem> &ite
 QVector<TableItem> RestaurantRepository::items(int sessionId) {
     QVector<TableItem> result;
     QSqlQuery q(DatabaseManager::instance().db());
-    q.prepare("SELECT product_id, title, quantity, unit_price, note, id FROM table_items "
+    q.prepare("SELECT product_id, title, quantity, unit_price, note, id, diner FROM table_items "
               "WHERE session_id = :s AND paid_sale_id IS NULL ORDER BY id");
     q.bindValue(":s", sessionId);
     q.exec();
@@ -198,14 +202,32 @@ QVector<TableItem> RestaurantRepository::items(int sessionId) {
         it.unitPrice = q.value(3).toDouble();
         it.note = q.value(4).toString();
         it.id = q.value(5).toInt();
+        it.diner = q.value(6).toString();
         result.append(it);
     }
     return result;
 }
 
+bool RestaurantRepository::anyPaid(int sessionId) {
+    QSqlQuery q(DatabaseManager::instance().db());
+    q.prepare("SELECT 1 FROM table_items WHERE session_id = ? AND paid_sale_id IS NOT NULL");
+    q.addBindValue(sessionId);
+    return q.exec() && q.next();
+}
+
+bool RestaurantRepository::setCustomer(int sessionId, int customerId, const QString &diner) {
+    QSqlQuery q(DatabaseManager::instance().db());
+    q.prepare("UPDATE table_sessions SET customer_id = :c, customer_diner = :d WHERE id = :s AND status <> 'cerrada'");
+    q.bindValue(":c", customerId);
+    q.bindValue(":d", diner.isEmpty() ? QVariant(QMetaType::fromType<QString>()) : QVariant(diner));
+    q.bindValue(":s", sessionId);
+    return q.exec() && q.numRowsAffected() == 1;
+}
+
 bool RestaurantRepository::requestBill(int sessionId) {
     QSqlQuery q(DatabaseManager::instance().db());
-    q.prepare("UPDATE table_sessions SET status = 'cuenta' WHERE id = :s AND status = 'ocupada'");
+    q.prepare("UPDATE table_sessions SET status = 'cuenta', bill_at = :at WHERE id = :s AND status = 'ocupada'");
+    q.bindValue(":at", QDateTime::currentDateTime().toString(Qt::ISODate));
     q.bindValue(":s", sessionId);
     return q.exec() && q.numRowsAffected() == 1;
 }
@@ -216,6 +238,41 @@ static bool run(const QString &sql, const QVariantList &values) {
     q.prepare(sql);
     for (const QVariant &v : values) q.addBindValue(v);
     return q.exec();
+}
+
+// Renglones [{code, qty, note, diner}] con el nombre cambiado; changed dice si había alguno.
+static QJsonArray renamed(QJsonArray lines, const QString &from, const QString &to, bool *changed) {
+    for (int i = 0; i < lines.size(); ++i) {
+        QJsonObject o = lines[i].toObject();
+        if (o.value("diner").toString() != from) continue;
+        o["diner"] = to;
+        lines[i] = o;
+        *changed = true;
+    }
+    return lines;
+}
+
+bool RestaurantRepository::renameDiner(int tableId, int sessionId, const QString &from, const QString &to) {
+    auto &mgr = DatabaseManager::instance();
+    if (from.isEmpty() || to.isEmpty() || !mgr.begin()) return false;
+    bool ok = true, changed = false;
+    if (sessionId < 0) {
+        const QJsonArray lines = renamed(QJsonDocument::fromJson(waitingOrder(tableId).toUtf8()).array(), from, to, &changed);
+        if (changed) ok = setWaitingOrder(tableId, lines);
+    } else {
+        ok = run("UPDATE table_items SET diner = ? WHERE session_id = ? AND diner = ? AND paid_sale_id IS NULL", {to, sessionId, from})
+             && run("UPDATE table_sessions SET customer_diner = ? WHERE id = ? AND customer_diner = ?", {to, sessionId, from});
+        for (const TableRequest &r : requests(sessionId)) {
+            bool mine = false;
+            const QJsonArray lines = r.kind == "preorden" ? renamed(r.raw, from, to, &mine) : QJsonArray();
+            if (mine) ok = ok && setPreorder(sessionId, r.id, lines);
+        }
+    }
+    if (!ok) {
+        mgr.rollback();
+        return false;
+    }
+    return mgr.commit();
 }
 
 bool RestaurantRepository::join(int tableId, int otherId) {
@@ -285,15 +342,36 @@ QString RestaurantRepository::parseOrder(const QJsonArray &lines, QVector<TableI
         const QString code = o.value("code").toString();
         const int qty = o.value("qty").toInt();
         const QString note = o.value("note").toString().simplified();
+        const QString diner = o.value("diner").toString().simplified();
+        if (diner.size() > 20) return "El nombre para la cuenta es muy largo (máximo 20 letras)";
         if (!codeRe.match(code).hasMatch()) return "Código no válido: " + code.left(40);
         const auto product = ProductRepository::findByBarcode(code);
         if (!product || !product->active) return "Ya no está disponible el producto " + code;
         if (product->soldByWeight) return product->title + " se vende a granel: no se puede pedir en mesa";
         if (qty < 1 || qty > 99) return "Cantidad no válida para " + product->title;
         if (note.size() > 100) return "La nota es muy larga (máximo 100 letras)";
-        items->append({-1, product->id, product->title, double(qty), product->price, note});
+        items->append({-1, product->id, product->title, double(qty), product->price, note, diner});
     }
     return {};
+}
+
+static QString randomKey() {
+    quint32 bytes[3];
+    QRandomGenerator::system()->fillRange(bytes); // 96 bits: no se adivina
+    return QByteArray(reinterpret_cast<const char *>(bytes), sizeof bytes).toHex();
+}
+
+QString RestaurantRepository::rateKey(int sessionId) {
+    QSqlQuery q(DatabaseManager::instance().db());
+    q.prepare("SELECT rate_key FROM table_sessions WHERE id = ?");
+    q.addBindValue(sessionId);
+    if (!q.exec() || !q.next()) return {};
+    if (q.value(0).toString().size() >= 16) return q.value(0).toString();
+    const QString key = randomKey();
+    // Dos teléfonos a la vez: solo se guarda el primero, y los dos leen ese.
+    run("UPDATE table_sessions SET rate_key = ? WHERE id = ? AND rate_key IS NULL", {key, sessionId});
+    q.exec();
+    return q.next() ? q.value(0).toString() : QString();
 }
 
 QString RestaurantRepository::qrKey(int tableId) {
@@ -301,9 +379,7 @@ QString RestaurantRepository::qrKey(int tableId) {
     q.prepare("SELECT qr_key FROM dining_tables WHERE id = ?");
     q.addBindValue(tableId);
     if (q.exec() && q.next() && q.value(0).toString().size() >= 16) return q.value(0).toString();
-    quint32 bytes[3];
-    QRandomGenerator::system()->fillRange(bytes); // 96 bits: no se adivina desde otra mesa
-    const QString key = QByteArray(reinterpret_cast<const char *>(bytes), sizeof bytes).toHex();
+    const QString key = randomKey();
     return run("UPDATE dining_tables SET qr_key = ? WHERE id = ?", {key, tableId}) ? key : QString();
 }
 
@@ -352,8 +428,13 @@ bool RestaurantRepository::addRequest(int sessionId, const QString &kind, const 
     const QVector<TableRequest> pending = requests(sessionId);
     int same = 0;
     for (const TableRequest &r : pending) same += r.kind == kind;
-    // Volver a tocar el botón no repite el aviso; preórdenes hasta 3 sin confirmar.
-    if (pending.size() >= 10 || same >= (kind == "preorden" ? 3 : 1)) return false;
+    // Volver a tocar el botón no repite el aviso. Preórdenes sin confirmar: una por comensal (mínimo 3, máximo 20),
+    // para que en una mesa de 8 cada quien pida desde su teléfono.
+    QSqlQuery g(DatabaseManager::instance().db());
+    g.prepare("SELECT guests FROM table_sessions WHERE id = ?");
+    g.addBindValue(sessionId);
+    const int preorders = std::clamp(g.exec() && g.next() ? g.value(0).toInt() : 0, 3, 20);
+    if (pending.size() >= preorders + 2 || same >= (kind == "preorden" ? preorders : 1)) return false;
     return run("INSERT INTO table_requests (session_id, kind, payload, created_at) VALUES (?, ?, ?, ?)",
                {sessionId, kind, payload, QDateTime::currentDateTime().toString(Qt::ISODate)});
 }
@@ -389,6 +470,18 @@ bool RestaurantRepository::rated(int sessionId) {
     q.prepare("SELECT 1 FROM waiter_ratings WHERE session_id = ?");
     q.addBindValue(sessionId);
     return q.exec() && q.next();
+}
+
+std::optional<RateableVisit> RestaurantRepository::lastVisitToRate(int tableId) {
+    // Fechas en texto ISO: se comparan como texto.
+    const QString since = QDateTime::currentDateTime().addSecs(-RateGraceMinutes * 60).toString(Qt::ISODate);
+    QSqlQuery q(DatabaseManager::instance().db());
+    q.prepare("SELECT id, waiter_id, waiter_name, rate_key FROM table_sessions WHERE table_id = ? AND status = 'cerrada' "
+              "AND COALESCE(bill_at, closed_at) >= ? ORDER BY closed_at DESC LIMIT 1");
+    q.addBindValue(tableId);
+    q.addBindValue(since);
+    if (!q.exec() || !q.next()) return std::nullopt;
+    return RateableVisit{q.value(0).toInt(), q.value(1).toInt(), q.value(2).toString(), q.value(3).toString()};
 }
 
 // opened_at es texto ISO: el rango se compara como texto ("2026-12-01" <= x < "2026-12-15").

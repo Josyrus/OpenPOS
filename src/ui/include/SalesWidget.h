@@ -51,7 +51,8 @@ private:
     int currentLine() const; // línea elegida del ticket, o la última; -1 si está vacío
     void refreshCartTable();
     void updateTotalLabel();
-    void setCustomer(const Customer &customer); // recalcula los descuentos del ticket
+    // Recalcula los descuentos del ticket. onlyDiner: cuenta separada, el descuento es solo para lo que pidió ese teléfono.
+    void setCustomer(const Customer &customer, const QString &onlyDiner = {});
     double customerDiscount(const SaleItem &item) const;
     void stepQuantity(int row, int delta); // botones − / + de la línea; − en la última pieza la quita
     void loadCategories();                  // botones de categoría ("Todos" + las que tienen productos)
@@ -76,6 +77,7 @@ private:
 
     QVector<SaleItem> m_cart;
     Customer m_customer; // id -1 = público en general
+    QString m_customerDiner; // no vacío: el descuento del cliente solo aplica a las líneas de ese teléfono
     int m_tableSession = -1; // visita de mesa que se está cobrando
     QHash<QByteArray, QPixmap> m_thumbs; // bytes de la imagen -> miniatura 96x96 (al editarla cambia la clave)
 };

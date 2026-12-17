@@ -7,6 +7,7 @@
 #include <QBuffer>
 #include <QHash>
 #include <QIconEngine>
+#include <cmath>
 #include <QImageReader>
 #include <QPainter>
 #include <QPalette>
@@ -22,22 +23,34 @@ struct Base {
 };
 const Base Light{false, "#f4f6f5", "#ffffff", "#f7f9f8", "#fafcfb", "#e3e8e5", "#d3dbd6", "#eef1ef",
                  "#1f2a24", "#5b6a62", "#9aa59f", "#c9d2cc", "#a9b5ad", "#c62828"};
-const Base Dark{true, "#141917", "#1d2320", "#242b27", "#212825", "#323b36", "#3f4a44", "#2a322e",
-                "#e4eae6", "#9daba3", "#5f6b65", "#46514b", "#5d6a63", "#ef6f6f"};
+const Base Dark{true, "#0f1311", "#181d1b", "#1f2522", "#1c2220", "#36403b", "#4a5650", "#262d29",
+                "#f1f5f2", "#b4c2ba", "#6b7871", "#46514b", "#5d6a63", "#ef6f6f"};
 
+// El color va aparte de claro/oscuro: cualquiera sirve en los dos.
 struct Entry {
     const char *name;
     const char *accent;
-    const Base *base;
 };
-const Entry Themes[] = {
-    {"Verde", "#43a047", &Light},   {"Verde azulado", "#0f766e", &Light}, {"Azul", "#1e5aa8", &Light},
-    {"Morado", "#5e35b1", &Light}, {"Vino", "#8e2443", &Light},          {"Grafito", "#37474f", &Light},
-    {"Oscuro", "#43a047", &Dark}};
+const Entry Themes[] = {{"Verde", "#43a047"}, {"Verde azulado", "#0f766e"}, {"Azul", "#1e5aa8"},
+                        {"Morado", "#5e35b1"}, {"Vino", "#8e2443"},          {"Grafito", "#37474f"}};
 
 QColor mix(const QColor &a, const QColor &b, double t) { // t de a sobre b
     return QColor::fromRgbF(a.redF() * t + b.redF() * (1 - t), a.greenF() * t + b.greenF() * (1 - t),
                             a.blueF() * t + b.blueF() * (1 - t));
+}
+
+// El acento con la luminancia relativa target (0 negro … 1 blanco), mismo tono y saturación.
+// En oscuro todos los acentos quedan igual de visibles: 0.20 se ve sobre el fondo (4.5:1) y deja leer
+// texto blanco encima (4.2:1). La app hace lo mismo (Color.kt, tone).
+double luminance(const QColor &c) {
+    auto f = [](double x) { return x <= 0.03928 ? x / 12.92 : std::pow((x + 0.055) / 1.055, 2.4); };
+    return 0.2126 * f(c.redF()) + 0.7152 * f(c.greenF()) + 0.0722 * f(c.blueF());
+}
+QColor tone(const QColor &c, double target) {
+    const float h = qMax(0.0f, c.hslHueF()), s = c.hslSaturationF();
+    double lo = 0, hi = 1;
+    for (int i = 0; i < 20; ++i) (luminance(QColor::fromHslF(h, s, (lo + hi) / 2)) < target ? lo : hi) = (lo + hi) / 2;
+    return QColor::fromHslF(h, s, (lo + hi) / 2);
 }
 
 const Entry &find(const QString &name) {
@@ -47,19 +60,19 @@ const Entry &find(const QString &name) {
 }
 
 QHash<QString, QColor> tokens(const Entry &e) {
-    const Base &b = *e.base;
-    const QColor accent(e.accent);
+    const Base &b = Theme::dark() ? Dark : Light;
+    const QColor accent = b.dark ? tone(QColor(e.accent), 0.20) : QColor(e.accent);
     // Los tonos del acento salen del propio acento: un tema nuevo es una línea en Themes.
     // Hover y texto del acento se separan del fondo: más oscuros sobre claro, más claros sobre oscuro.
-    auto away = [&](int amount) { return b.dark ? accent.lighter(amount) : accent.darker(amount); };
     return {{"accent", accent},
-            {"accent-hover", away(112)},
-            {"accent-pressed", b.dark ? accent.darker(115) : accent.darker(125)},
-            {"accent-text", away(b.dark ? 150 : 130)},
-            {"accent-softer", mix(accent, b.surface, 0.07)},
-            {"accent-soft", mix(accent, b.surface, 0.12)},
-            {"accent-pressed-bg", mix(accent, b.surface, 0.24)},
-            {"selection", mix(accent, b.surface, 0.30)},
+            {"accent-hover", b.dark ? tone(accent, 0.26) : accent.darker(112)},
+            {"accent-pressed", b.dark ? tone(accent, 0.15) : accent.darker(125)},
+            {"accent-text", b.dark ? tone(accent, 0.50) : accent.darker(130)},
+            // En oscuro, los tintes del acento más cargados: con 7 % no se distinguían del fondo.
+            {"accent-softer", mix(accent, b.surface, b.dark ? 0.14 : 0.07)},
+            {"accent-soft", mix(accent, b.surface, b.dark ? 0.22 : 0.12)},
+            {"accent-pressed-bg", mix(accent, b.surface, b.dark ? 0.32 : 0.24)},
+            {"selection", mix(accent, b.surface, b.dark ? 0.40 : 0.30)},
             {"selection-text", b.dark ? b.text : accent.darker(200)},
             {"danger", b.danger},
             {"window", b.window},
@@ -114,6 +127,14 @@ QStringList Theme::names() {
 
 QString Theme::current() { return find(QSettings().value("ui/theme").toString()).name; }
 
+// Antes "Oscuro" era un tema más (verde oscuro): sin "ui/dark" guardado se respeta. find() lo lee como Verde.
+bool Theme::dark() { QSettings s; return s.value("ui/dark", s.value("ui/theme").toString() == "Oscuro").toBool(); }
+
+void Theme::setDark(bool on) {
+    QSettings().setValue("ui/dark", on);
+    apply(current());
+}
+
 QColor Theme::color(const QString &token, const QString &theme) { return tokens(find(theme)).value(token); }
 
 void Theme::apply(const QString &name) {
@@ -138,7 +159,7 @@ void Theme::apply(const QString &name) {
 
     // Las flechas de style.qss (url(icons:…)) no pasan por Theme::icon: en el tema oscuro se usa una copia con trazo claro.
     QString iconDir = ":/icons";
-    if (e.base->dark) {
+    if (dark()) {
         iconDir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/icons-oscuro";
         QDir().mkpath(iconDir);
         for (QDirIterator it(":/icons", {"*.svg"}); it.hasNext();) {

@@ -9,6 +9,7 @@ struct StoreConfig {
     QString contactInfo;       // teléfono, dirección, etc.
     QString ticketDescription; // texto que aparece en cada ticket (pie de página, leyenda legal, etc.)
     QString logoPath;          // logo en blanco y negro para ticket y POS
+    bool logoCorner = false;   // en el ticket: chico junto al nombre; si no, arriba y centrado
     bool restaurant = false;   // restaurante: mesas, meseros y comandas a cocina; si no, comercio
     QString wifiSsid;          // red del menú web: va impresa en el QR de cada mesa
     QString wifiPassword;

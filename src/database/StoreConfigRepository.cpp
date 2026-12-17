@@ -10,6 +10,7 @@ StoreConfig StoreConfigRepository::load() {
         cfg.contactInfo = q.value("contact_info").toString();
         cfg.ticketDescription = q.value("ticket_description").toString();
         cfg.logoPath = q.value("logo_path").toString();
+        cfg.logoCorner = q.value("logo_corner").toBool();
         cfg.restaurant = q.value("business_type").toString() == "restaurante";
         cfg.wifiSsid = q.value("wifi_ssid").toString();
         cfg.wifiPassword = q.value("wifi_password").toString();
@@ -33,6 +34,7 @@ bool StoreConfigRepository::save(const StoreConfig &config) {
             contact_info = :ci,
             ticket_description = :td,
             logo_path = :lp,
+            logo_corner = :lc,
             business_type = :bt,
             wifi_ssid = :ws,
             wifi_password = :wp,
@@ -49,6 +51,7 @@ bool StoreConfigRepository::save(const StoreConfig &config) {
     q.bindValue(":ci", config.contactInfo);
     q.bindValue(":td", config.ticketDescription);
     q.bindValue(":lp", config.logoPath);
+    q.bindValue(":lc", config.logoCorner);
     q.bindValue(":bt", config.restaurant ? "restaurante" : "comercio");
     q.bindValue(":ws", config.wifiSsid);
     q.bindValue(":wp", config.wifiPassword);

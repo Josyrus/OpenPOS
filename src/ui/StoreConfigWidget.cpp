@@ -1,4 +1,5 @@
 #include "include/StoreConfigWidget.h"
+#include "../services/include/TicketPrinter.h"
 #include "include/CharactersWidget.h"
 #include "include/PromptsWidget.h"
 #include "../database/include/StoreConfigRepository.h"
@@ -125,7 +126,13 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     }
     themeCombo->setCurrentText(Theme::current());
     connect(themeCombo, &QComboBox::currentTextChanged, this, &Theme::apply);
-    form->addRow("Tema:", themeCombo);
+    auto *darkCheck = new QCheckBox("Modo oscuro");
+    darkCheck->setChecked(Theme::dark());
+    connect(darkCheck, &QCheckBox::toggled, this, &Theme::setDark);
+    auto *themeRow = new QHBoxLayout();
+    themeRow->addWidget(themeCombo, 1);
+    themeRow->addWidget(darkCheck);
+    form->addRow("Tema:", themeRow);
     m_wifiSsidEdit = new QLineEdit();
     m_wifiSsidEdit->setPlaceholderText("Nombre del hotspot donde los clientes ven el menú");
     m_wifiPasswordEdit = new QLineEdit();
@@ -153,8 +160,13 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     m_logoPreview->setObjectName("imagePreview");
     m_logoPreview->setAlignment(Qt::AlignCenter);
     auto *chooseLogoBtn = new QPushButton(Theme::icon("photo"), "Elegir logo (se mostrará en blanco y negro)");
+    m_logoPlaceCombo = new QComboBox();
+    m_logoPlaceCombo->setAccessibleName("Lugar del logo en el ticket");
+    m_logoPlaceCombo->addItem("Arriba, centrado", false);
+    m_logoPlaceCombo->addItem("En la esquina, junto al nombre (más chico)", true);
     logoRow->addWidget(m_logoPreview);
     logoRow->addWidget(chooseLogoBtn);
+    logoRow->addWidget(m_logoPlaceCombo);
     layout->addWidget(logoBox);
     connect(chooseLogoBtn, &QPushButton::clicked, this, &StoreConfigWidget::onChooseLogo);
 
@@ -335,6 +347,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     m_contactEdit->setText(cfg.contactInfo);
     m_ticketDescEdit->setPlainText(cfg.ticketDescription);
     m_logoPath = cfg.logoPath;
+    m_logoPlaceCombo->setCurrentIndex(cfg.logoCorner ? 1 : 0);
     m_typeCombo->setCurrentIndex(cfg.restaurant ? 1 : 0);
     m_wifiSsidEdit->setText(cfg.wifiSsid);
     m_wifiPasswordEdit->setText(cfg.wifiPassword);
@@ -342,9 +355,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     m_menuDesignCombo->setCurrentIndex(qMax(0, m_menuDesignCombo->findData(cfg.menuDesign)));
     m_gameTruthCheck->setChecked(cfg.gameTruth);
     m_gameGuessCheck->setChecked(cfg.gameGuess);
-    if (!cfg.logoPath.isEmpty()) {
-        QImage img(cfg.logoPath);
-        QImage bw = img.convertToFormat(QImage::Format_Grayscale8);
+    if (const QImage bw = TicketPrinter::logo(cfg.logoPath); !bw.isNull()) {
         m_logoPreview->setPixmap(QPixmap::fromImage(bw).scaled(150, 150, Qt::KeepAspectRatio, Qt::SmoothTransformation));
     }
     m_telegramEnabledCheck->setChecked(cfg.telegramEnabled);
@@ -356,8 +367,7 @@ void StoreConfigWidget::onChooseLogo() {
     QString path = QFileDialog::getOpenFileName(this, "Elegir logo", QString(), "Imágenes (*.png *.jpg *.jpeg *.bmp)");
     if (path.isEmpty()) return;
     m_logoPath = path;
-    QImage img(path);
-    QImage bw = img.convertToFormat(QImage::Format_Grayscale8);
+    const QImage bw = TicketPrinter::logo(path);
     m_logoPreview->setPixmap(QPixmap::fromImage(bw).scaled(150, 150, Qt::KeepAspectRatio, Qt::SmoothTransformation));
 }
 
@@ -367,6 +377,7 @@ void StoreConfigWidget::onSave() {
     cfg.contactInfo = m_contactEdit->text().trimmed();
     cfg.ticketDescription = m_ticketDescEdit->toPlainText().trimmed();
     cfg.logoPath = m_logoPath;
+    cfg.logoCorner = m_logoPlaceCombo->currentData().toBool();
     cfg.restaurant = m_typeCombo->currentData().toBool();
     cfg.wifiSsid = m_wifiSsidEdit->text().trimmed();
     cfg.wifiPassword = m_wifiPasswordEdit->text();
