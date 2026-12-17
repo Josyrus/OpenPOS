@@ -23,7 +23,10 @@ jobs:
         run: |
           $p = Start-Process build-win\OpenPOS-setup.exe '/VERYSILENT /SUPPRESSMSGBOXES /LOG=setup.log' -Wait -PassThru
           Get-Content setup.log -Tail 40
-          if ($p.ExitCode -ne 0) { throw "El instalador terminó con código $($p.ExitCode)" }
+          if ($p.ExitCode -ne 0) {
+            Get-Content C:\msys64\tmp\openpos-install.log -ErrorAction SilentlyContinue
+            throw "El instalador terminó con código $($p.ExitCode)"
+          }
           $exe = "$env:LOCALAPPDATA\Programs\OpenPOS\OpenPOS\build\OpenPOS.exe"
           # --backup sale sin abrir ventanas; 0xC0000135 (-1073741515) = falta una DLL.
           $r = Start-Process $exe "--backup $env:RUNNER_TEMP\b" -Wait -PassThru -NoNewWindow

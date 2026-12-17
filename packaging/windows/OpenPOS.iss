@@ -100,5 +100,5 @@ begin
   ExtractTemporaryFile('install.sh');
   Script := Unix(ExpandConstant('{tmp}\install.sh'));
   if not Bash('"' + Script + '" "' + Unix(ExpandConstant('{app}')) + '" "{#RepoUrl}"') then
-    Result := 'No se pudo compilar OpenPOS: el error quedó en la ventana de consola. Corrígelo y vuelve a correr el instalador.';
+    Result := 'No se pudo compilar OpenPOS: el error quedó en ' + Msys + '\tmp\openpos-install.log. Corrígelo y vuelve a correr el instalador.';
 end;

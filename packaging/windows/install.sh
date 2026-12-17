@@ -4,6 +4,8 @@
 # en <carpeta>/OpenPOS/build. Si ya estaba clonado, actualiza con scripts/update.cmake (respalda la base).
 # Uso: install.sh <carpeta> <url del repo>
 set -euo pipefail
+# Copia de la salida en C:\msys64\tmp\openpos-install.log: la consola se cierra y en CI no se ve.
+exec > >(tee /tmp/openpos-install.log) 2>&1
 # La consola se cierra al terminar: si algo falla, esperar a que se lea el error (en CI no hay quien presione Enter).
 trap 'echo; echo "ERROR: la instalación falló (ver arriba)."; [[ -n "${CI:-}" ]] || read -rp "Presiona Enter para cerrar."' ERR
 DIR="$(cygpath -u "$1")/OpenPOS"

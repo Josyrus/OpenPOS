@@ -241,9 +241,12 @@ function renderTable() {
   $('service-status').textContent = (service.length ? 'Avisamos a tu mesero: ' + service.join(', ') + '. ' : '') +
     (table.status === 'cuenta' ? 'Ya pediste la cuenta.' : '');
 
+  // Un solo nombre por teléfono: el cliente frecuente queda a nombre de su cliente, sin otro campo de nombre.
+  const isCustomer = !!table.customer && table.customer === diner;
   $('customer-form').hidden = !!table.customer || !table.open; // sin mesero aún no hay cuenta donde registrarlo
-  $('customer-done').hidden = !table.customer;
-  $('customer-done').textContent = 'Registrado como ' + (table.customer || '') + ': aparecerás en tu ticket.';
+  $('diner-form').hidden = isCustomer;
+  $('customer-done').hidden = !isCustomer;
+  $('customer-done').textContent = 'Registrado como ' + diner + ': aparecerás en tu ticket.';
 
   $('rate-tab').hidden = !table.rateWaiter; // también un rato después de cobrar (tiempo de gracia)
   $('games-tab').hidden = !(table.games.truth || table.games.guess);
@@ -251,6 +254,16 @@ function renderTable() {
   $('rate-name').textContent = table.rateWaiter || 'tu mesero';
   $('rate-form').hidden = table.rated;
   $('rated').hidden = !table.rated;
+}
+
+async function setDiner(name) {
+  const before = diner;
+  diner = name.trim().replace(/\s+/g, ' ').slice(0, 20) || diner;
+  $('diner').value = diner;
+  localStorage.setItem('comensal', diner);
+  // Lo que ya pidió con el nombre anterior (y falta cobrar) también pasa al nuevo.
+  if (diner !== before) await post('/api/nombre?de=' + encodeURIComponent(before) + '&a=' + encodeURIComponent(diner));
+  else if (table) renderTable();
 }
 
 let characters = []; // personajes con foto del juego; se leen al abrir el menú
@@ -323,15 +336,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   $('send-order').addEventListener('click', sendOrder);
   $('diner').value = diner;
-  $('diner').addEventListener('change', async () => {
-    const before = diner;
-    diner = $('diner').value.trim().replace(/\s+/g, ' ') || diner;
-    $('diner').value = diner;
-    localStorage.setItem('comensal', diner);
-    // Lo que ya pidió con el nombre anterior (y falta cobrar) también pasa al nuevo.
-    if (diner !== before) await post('/api/nombre?de=' + encodeURIComponent(before) + '&a=' + encodeURIComponent(diner));
-    else if (table) renderTable();
-  });
+  $('diner').addEventListener('change', () => setDiner($('diner').value));
   $('send-customer').addEventListener('click', async () => {
     const n = $('customer-number').value.trim(), tel = $('customer-phone').value.trim();
     if (!n) return toast('Escribe tu número de cliente', true);
@@ -339,6 +344,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     // diner: si cobran por separado, su descuento es solo para lo que pidió este teléfono.
     if (await post('/api/cliente?numero=' + encodeURIComponent(n) + '&tel=' + encodeURIComponent(tel) + '&diner=' + encodeURIComponent(diner))) {
       $('customer-number').value = ''; $('customer-phone').value = '';
+      await refreshTable();
+      if (table && table.customer) await setDiner(table.customer); // su nombre de cliente reemplaza al que escribió
     }
   });
   for (const b of document.querySelectorAll('[data-service]')) {
