@@ -1,0 +1,49 @@
+# Arma el AppImage de Linux con linuxdeploy (+ plugin de Qt) y prueba que arranca.
+# Pestaña Actions → "AppImage Linux" → Run workflow, o al subir un tag v*. El .AppImage queda en Artifacts.
+# Se compila en Ubuntu 24.04 (Qt6 reciente): corre en distros con glibc >= 2.39.
+name: AppImage Linux
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    env:
+      APPIMAGE_EXTRACT_AND_RUN: 1  # no depender de FUSE en el runner
+    steps:
+      - uses: actions/checkout@v4
+      # qt6-svg: los íconos son SVG. libqt6sql6-*: drivers QSQLITE y QPSQL (este trae libpq).
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build qt6-base-dev qt6-base-dev-tools qmake6 qt6-svg-dev \
+            libqt6sql6-sqlite libqt6sql6-psql libssl-dev
+      - run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --target OpenPOS --parallel
+      - name: Armar AppImage
+        env:
+          QMAKE: /usr/lib/qt6/bin/qmake
+          EXTRA_QT_MODULES: svg
+        run: |
+          base=https://github.com/linuxdeploy
+          wget -q $base/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage \
+                  $base/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
+          chmod +x linuxdeploy*.AppImage
+          cp icon.svg OpenPOS.svg  # linuxdeploy exige que el ícono se llame como el Icon= del .desktop
+          export LINUXDEPLOY_OUTPUT_VERSION=$(head -1 VERSION)
+          ./linuxdeploy-x86_64.AppImage --appdir AppDir -e build/OpenPOS \
+            -d packaging/linux/OpenPOS.desktop -i OpenPOS.svg --plugin qt --output appimage
+      - name: Probar el AppImage
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          # --backup sale sin abrir ventanas; 127 = falta una biblioteca.
+          set +e
+          ./OpenPOS-*.AppImage --backup "$RUNNER_TEMP/b"; r=$?
+          [ $r -ne 127 ] || { echo "Al AppImage le falta una biblioteca"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenPOS-AppImage
+          path: OpenPOS-*.AppImage

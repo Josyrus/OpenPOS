@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=OpenPOS
+Comment=Punto de venta
+Exec=OpenPOS
+Icon=OpenPOS
+Categories=Office;Finance;
+Terminal=false

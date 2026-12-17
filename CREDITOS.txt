@@ -30,6 +30,13 @@ MSYS2 / MinGW-w64 (UCRT64), CMake, Ninja, windeployqt
 Inno Setup (OpenPOS.iss)
   Jordan Russell y Martijn Laan, licencia Inno Setup · https://jrsoftware.org/isinfo.php
 
+== AppImage de Linux ==
+
+linuxdeploy y linuxdeploy-plugin-qt (.github/workflows/appimage.yml)
+  linuxdeploy contributors, MIT · https://github.com/linuxdeploy
+AppImage (runtime)
+  AppImage project, MIT · https://appimage.org
+
 == OpenPOS-App (Android) ==
 
 Kotlin
