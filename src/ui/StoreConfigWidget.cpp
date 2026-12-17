@@ -268,10 +268,10 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     auto *updateBox = new QGroupBox("Actualizar OpenPOS");
     auto *updateLayout = new QVBoxLayout(updateBox);
     const QString script = QStringLiteral(OPENPOS_SOURCE_DIR "/scripts/update.cmake");
-    auto *updateHint = new QLabel(QFile::exists(script)
+    auto *updateHint = new QLabel("Versión instalada: " OPENPOS_VERSION "\n" + (QFile::exists(script)
         ? "Baja la última versión desde " + QDir::toNativeSeparators(QStringLiteral(OPENPOS_SOURCE_DIR))
               + " y la compila. Antes respalda la base en uso en la carpeta backups. Puede tardar unos minutos."
-        : "No se encontró " + script + ": esta copia de OpenPOS no se compiló desde un clon del repo.");
+        : "No se encontró " + script + ": esta copia de OpenPOS no se compiló desde un clon del repo."));
     updateHint->setWordWrap(true);
     updateHint->setObjectName("hint");
     auto *updateBtn = new QPushButton(Theme::icon("refresh"), "Buscar y aplicar actualización");

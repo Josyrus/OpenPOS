@@ -1,5 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
-project(OpenPOS VERSION 1.0 LANGUAGES CXX)
+file(STRINGS "${CMAKE_SOURCE_DIR}/VERSION" OPENPOS_VERSION LIMIT_COUNT 1) # la misma que usa el instalador
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/VERSION")
+project(OpenPOS VERSION ${OPENPOS_VERSION} LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -40,7 +42,8 @@ target_link_libraries(OpenPOS PRIVATE
 )
 
 # El botón Actualizar corre scripts/update.cmake de este clon con este cmake.
-target_compile_definitions(OpenPOS PRIVATE OPENPOS_SOURCE_DIR="${CMAKE_SOURCE_DIR}" OPENPOS_CMAKE="${CMAKE_COMMAND}")
+target_compile_definitions(OpenPOS PRIVATE OPENPOS_SOURCE_DIR="${CMAKE_SOURCE_DIR}" OPENPOS_CMAKE="${CMAKE_COMMAND}"
+    OPENPOS_VERSION="${OPENPOS_VERSION}")
 
 # Los datos (pos.db) viven en ~/.local/share/OpenPOS (Linux) o %LOCALAPPDATA%/OpenPOS (Windows), no junto al ejecutable
 set_target_properties(OpenPOS PROPERTIES
