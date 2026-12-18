@@ -19,47 +19,47 @@
 CashCutWidget::CashCutWidget(QWidget *parent) : QWidget(parent) {
     auto *layout = new QVBoxLayout(this);
 
-    auto *title = new QLabel("Corte de caja");
+    auto *title = new QLabel(QObject::tr("Corte de caja"));
     QFont f = title->font(); f.setBold(true); f.setPointSize(13); title->setFont(f);
     layout->addWidget(title);
 
     // Tres secciones: el efectivo se cuenta y se compara, la tarjeta solo se informa, y al final el total de ambos.
-    auto *cashBox = new QGroupBox("Efectivo");
+    auto *cashBox = new QGroupBox(QObject::tr("Efectivo"));
     auto *cashForm = new QFormLayout(cashBox);
     m_sinceLabel = new QLabel();
-    cashForm->addRow("Desde:", m_sinceLabel);
+    cashForm->addRow(QObject::tr("Desde:"), m_sinceLabel);
     m_systemTotalLabel = new QLabel();
     QFont bold = m_systemTotalLabel->font(); bold.setBold(true); m_systemTotalLabel->setFont(bold);
-    cashForm->addRow("Ventas en efectivo:", m_systemTotalLabel);
+    cashForm->addRow(QObject::tr("Ventas en efectivo:"), m_systemTotalLabel);
     m_countedSpin = new QDoubleSpinBox();
     m_countedSpin->setRange(0, 99999999);
     m_countedSpin->setDecimals(2);
     m_countedSpin->setPrefix("$ ");
-    cashForm->addRow("Dinero contado en caja:", m_countedSpin);
+    cashForm->addRow(QObject::tr("Dinero contado en caja:"), m_countedSpin);
     m_differenceLabel = new QLabel("$0.00");
-    cashForm->addRow("Diferencia:", m_differenceLabel);
+    cashForm->addRow(QObject::tr("Diferencia:"), m_differenceLabel);
     layout->addWidget(cashBox);
 
-    auto *cardBox = new QGroupBox("Tarjeta");
+    auto *cardBox = new QGroupBox(QObject::tr("Tarjeta"));
     auto *cardForm = new QFormLayout(cardBox);
     m_cardTotalLabel = new QLabel();
     m_cardTotalLabel->setFont(bold);
-    m_cardTotalLabel->setToolTip("Cuadra con los vouchers de la terminal; este dinero no está en la caja");
-    cardForm->addRow("Cobrado con tarjeta:", m_cardTotalLabel);
+    m_cardTotalLabel->setToolTip(QObject::tr("Cuadra con los vouchers de la terminal; este dinero no está en la caja"));
+    cardForm->addRow(QObject::tr("Cobrado con tarjeta:"), m_cardTotalLabel);
     layout->addWidget(cardBox);
 
-    auto *totalBox = new QGroupBox("Total del corte");
+    auto *totalBox = new QGroupBox(QObject::tr("Total del corte"));
     auto *totalForm = new QFormLayout(totalBox);
     m_grandTotalLabel = new QLabel();
     m_grandTotalLabel->setObjectName("total");
-    totalForm->addRow("Efectivo + tarjeta:", m_grandTotalLabel);
+    totalForm->addRow(QObject::tr("Efectivo + tarjeta:"), m_grandTotalLabel);
     layout->addWidget(totalBox);
 
     auto *notesForm = new QFormLayout();
     m_notesEdit = new QTextEdit();
     m_notesEdit->setMaximumHeight(80);
-    m_notesEdit->setPlaceholderText("Notas u observaciones (opcional)...");
-    notesForm->addRow("Notas:", m_notesEdit);
+    m_notesEdit->setPlaceholderText(QObject::tr("Notas u observaciones (opcional)..."));
+    notesForm->addRow(QObject::tr("Notas:"), m_notesEdit);
     layout->addLayout(notesForm);
 
     connect(m_countedSpin, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, [this](double v) {
@@ -69,14 +69,14 @@ CashCutWidget::CashCutWidget(QWidget *parent) : QWidget(parent) {
     });
     loadTotals();
 
-    auto *cutBtn = new QPushButton(Theme::icon("cash-w"), "Realizar corte y enviar al administrador");
+    auto *cutBtn = new QPushButton(Theme::icon("cash-w"), QObject::tr("Realizar corte y enviar al administrador"));
     cutBtn->setObjectName("primary");
     layout->addWidget(cutBtn);
     connect(cutBtn, &QPushButton::clicked, this, &CashCutWidget::onDoCut);
 
-    layout->addWidget(new QLabel("Historial de cortes:"));
+    layout->addWidget(new QLabel(QObject::tr("Historial de cortes:")));
     m_historyTable = new QTableWidget(0, 7);
-    m_historyTable->setHorizontalHeaderLabels({"Fecha", "Vendedor", "Efectivo (sistema)", "Contado", "Diferencia", "Tarjeta", "Total"});
+    m_historyTable->setHorizontalHeaderLabels({QObject::tr("Fecha"), QObject::tr("Vendedor"), QObject::tr("Efectivo (sistema)"), QObject::tr("Contado"), QObject::tr("Diferencia"), QObject::tr("Tarjeta"), QObject::tr("Total")});
     m_historyTable->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
     m_historyTable->horizontalHeader()->setStretchLastSection(true);
     m_historyTable->verticalHeader()->hide();
@@ -92,10 +92,10 @@ void CashCutWidget::onDoCut() {
     mgr.db();
     const int pending = mgr.pendingSales();
     if (mgr.isOffline() || pending > 0) {
-        QMessageBox::warning(this, "Corte bloqueado",
-            mgr.isOffline() ? QString("Sin conexión con la base central. El corte se habilita cuando vuelva la conexión "
+        QMessageBox::warning(this, QObject::tr("Corte bloqueado"),
+            mgr.isOffline() ? QObject::tr("Sin conexión con la base central. El corte se habilita cuando vuelva la conexión "
                                       "y se suban las %1 ventas hechas sin conexión.").arg(pending)
-                            : QString("Faltan subir %1 ventas hechas sin conexión. Espera unos segundos e inténtalo de nuevo.").arg(pending));
+                            : QObject::tr("Faltan subir %1 ventas hechas sin conexión. Espera unos segundos e inténtalo de nuevo.").arg(pending));
         return;
     }
     CashCut cut;
@@ -109,14 +109,14 @@ void CashCutWidget::onDoCut() {
     cut.cardTotal = m_cardTotal;
 
     if (!SaleRepository::createCashCut(cut)) {
-        QMessageBox::critical(this, "Error", "No se pudo registrar el corte.");
+        QMessageBox::critical(this, QObject::tr("Error"), QObject::tr("No se pudo registrar el corte."));
         return;
     }
 
     StoreConfig cfg = StoreConfigRepository::load();
     if (cfg.telegramEnabled) {
         static TelegramService telegram;
-        QString msg = QString("*Corte de caja*\nVendedor: %1\nEfectivo (sistema): $%2\nContado: $%3\nDiferencia: $%4\n"
+        QString msg = QObject::tr("*Corte de caja*\nVendedor: %1\nEfectivo (sistema): $%2\nContado: $%3\nDiferencia: $%4\n"
                               "Tarjeta: $%5\nTotal: $%6\nNotas: %7")
                           .arg(cut.sellerName)
                           .arg(cut.systemTotal, 0, 'f', 2)
@@ -128,8 +128,8 @@ void CashCutWidget::onDoCut() {
         telegram.sendMessage(cfg.telegramBotToken, cfg.telegramChatId, msg);
     }
 
-    QMessageBox::information(this, "Corte registrado",
-        QString("Corte guardado y enviado al log del administrador.\nDiferencia: $%1")
+    QMessageBox::information(this, QObject::tr("Corte registrado"),
+        QObject::tr("Corte guardado y enviado al log del administrador.\nDiferencia: $%1")
             .arg(cut.difference, 0, 'f', 2));
 
     m_countedSpin->setValue(0);

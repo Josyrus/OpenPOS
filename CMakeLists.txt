@@ -41,6 +41,15 @@ target_link_libraries(OpenPOS PRIVATE
     OpenSSL::Crypto
 )
 
+# Traducciones (Configuración → Idioma): el código está en español; los .ts se editan con Qt Linguist.
+# Sin LinguistTools compila igual, solo en español. Tras cambiar textos: cmake --build build --target update_translations
+find_package(Qt6 QUIET COMPONENTS LinguistTools)
+if(Qt6LinguistTools_FOUND)
+    qt_add_translations(OpenPOS
+        TS_FILES translations/openpos_en.ts translations/openpos_pt.ts translations/openpos_fr.ts translations/openpos_zh_CN.ts
+        RESOURCE_PREFIX /i18n)
+endif()
+
 # El botón Actualizar corre scripts/update.cmake de este clon con este cmake.
 target_compile_definitions(OpenPOS PRIVATE OPENPOS_SOURCE_DIR="${CMAKE_SOURCE_DIR}" OPENPOS_CMAKE="${CMAKE_COMMAND}"
     OPENPOS_VERSION="${OPENPOS_VERSION}")
@@ -85,4 +94,10 @@ if(Qt6Test_FOUND)
         src/services/ServerEncryption.cpp src/services/TlsIdentity.cpp)
     target_link_libraries(ServerEncryptionTest PRIVATE Qt6::Sql Qt6::Network Qt6::Test OpenSSL::Crypto)
     add_test(NAME ServerEncryptionTest COMMAND ServerEncryptionTest)
+endif()
+# Idiomas del menú web de clientes: solo si hay Node.js.
+find_program(NODE_EXECUTABLE node)
+if(NODE_EXECUTABLE)
+    enable_testing()
+    add_test(NAME WebI18nTest COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/web_i18n_test.js ${CMAKE_SOURCE_DIR})
 endif()

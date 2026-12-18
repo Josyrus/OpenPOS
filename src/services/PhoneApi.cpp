@@ -18,7 +18,12 @@
 
 namespace PhoneApi {
 
-static ScannerServer::Reply text(int status, const QString &msg) { return {status, msg.toUtf8() + "\n"}; }
+// Aviso con clave para que la app lo traduzca (ver ScannerServer::message); el salto de línea es para curl.
+static ScannerServer::Reply text(int status, const char *key, const QString &spanish, const QStringList &args = {}) {
+    ScannerServer::Reply reply = ScannerServer::message(status, key, spanish, args);
+    reply.body += '\n';
+    return reply;
+}
 
 // Foto chica en base64 para listas del teléfono: 8 fotos de 400 px pesarían cientos de KB por tecla.
 static QString thumbnail(const QByteArray &image, int size) {
@@ -56,7 +61,7 @@ static QDateTime lockedUntil;
 
 static ScannerServer::Reply login(const QByteArray &body) {
     const QDateTime now = QDateTime::currentDateTime();
-    if (now < lockedUntil) return text(429, "Demasiados intentos fallidos. Espera 30 segundos.");
+    if (now < lockedUntil) return text(429, "TOO_MANY_ATTEMPTS", "Demasiados intentos fallidos. Espera 30 segundos.");
     const QUrlQuery form(QString::fromUtf8(body).replace('+', "%20"));
     const auto user = UserRepository::authenticate(form.queryItemValue("user", QUrl::FullyDecoded).trimmed(),
                                                    form.queryItemValue("pass", QUrl::FullyDecoded));
@@ -65,10 +70,10 @@ static ScannerServer::Reply login(const QByteArray &body) {
             failedLogins = 0;
             lockedUntil = now.addSecs(30);
         }
-        return text(401, "Usuario o contraseña incorrectos, o usuario deshabilitado");
+        return text(401, "WRONG_LOGIN", "Usuario o contraseña incorrectos, o usuario deshabilitado");
     }
     failedLogins = 0;
-    if (!user->canLogIn()) return text(403, "El rol Cocinero todavía no tiene pantalla en la app");
+    if (!user->canLogIn()) return text(403, "COOK_ROLE_UNSUPPORTED", "El rol Cocinero todavía no tiene pantalla en la app");
     quint32 bytes[4];
     QRandomGenerator::system()->fillRange(bytes); // impredecible: el token es la llave de la sesión
     const QString token = QByteArray(reinterpret_cast<const char *>(bytes), sizeof bytes).toHex();
@@ -95,9 +100,9 @@ static bool isWaiterPath(const QString &path) {
 std::optional<ScannerServer::Reply> guard(const QString &path, const QUrlQuery &query) {
     if (path == "/login" || path == "/logout") return std::nullopt;
     const int userId = sessions().value(query.queryItemValue("t"), -1);
-    if (userId < 0) return text(401, "Inicia sesión en la app con tu usuario del POS");
+    if (userId < 0) return text(401, "LOGIN_REQUIRED", "Inicia sesión en la app con tu usuario del POS");
     if (isWaiterPath(path) && StoreConfigRepository::load().restaurant) return std::nullopt;
-    if (userId != SessionManager::instance().currentUser().id) return text(409, "No has iniciado sesión en tu lugar de trabajo");
+    if (userId != SessionManager::instance().currentUser().id) return text(409, "NOT_AT_WORKSTATION", "No has iniciado sesión en tu lugar de trabajo");
     return std::nullopt;
 }
 
@@ -111,7 +116,7 @@ static QJsonObject tableJson(const DiningTable &t, const User &me) {
 static ScannerServer::Reply json(const QJsonDocument &doc) { return {200, doc.toJson(QJsonDocument::Compact), "application/json"}; }
 
 static ScannerServer::Reply tables(const QString &method, const QString &path, const QUrlQuery &query, const QByteArray &body, const User &me) {
-    if (!StoreConfigRepository::load().restaurant) return text(404, "La tienda no está en modo restaurante");
+    if (!StoreConfigRepository::load().restaurant) return text(404, "NOT_RESTAURANT", "La tienda no está en modo restaurante");
     if (path == "/mesas") {
         QJsonArray list;
         for (const DiningTable &t : RestaurantRepository::tables()) list.append(tableJson(t, me));
@@ -128,7 +133,7 @@ static ScannerServer::Reply tables(const QString &method, const QString &path, c
     }
     // Una mesa juntada a otra se atiende con la cuenta de esa otra.
     auto table = RestaurantRepository::billTable(query.queryItemValue("id").toInt());
-    if (!table) return text(404, "No existe esa mesa");
+    if (!table) return text(404, "TABLE_NOT_FOUND", "No existe esa mesa");
     if (path == "/mesa") {
         QJsonObject o = tableJson(*table, me);
         QJsonArray items;
@@ -146,85 +151,87 @@ static ScannerServer::Reply tables(const QString &method, const QString &path, c
         o["requests"] = requests;
         return json(QJsonDocument(o));
     }
-    if (method != "POST") return text(405, "Usa POST para cambiar datos");
+    if (method != "POST") return text(405, "POST_REQUIRED", "Usa POST para cambiar datos");
 
     if (path == "/mesa/abrir") {
         bool ok;
         const int guests = query.queryItemValue("guests").toInt(&ok);
-        if (!ok || guests < 1 || guests > table->seats) return text(400, QString("Comensales: de 1 a %1").arg(table->seats));
-        if (table->sessionId >= 0) return text(409, QString("%1 ya está ocupada (la atiende %2)").arg(table->name, table->waiterName));
-        if (RestaurantRepository::open(table->id, me, guests) < 0) return text(409, "No se pudo abrir la mesa; vuelve a intentar");
+        if (!ok || guests < 1 || guests > table->seats) return text(400, "GUESTS_RANGE", "Comensales: de 1 a %1", {QString::number(table->seats)});
+        if (table->sessionId >= 0) return text(409, "TABLE_TAKEN", "%1 ya está ocupada (la atiende %2)", {table->name, table->waiterName});
+        if (RestaurantRepository::open(table->id, me, guests) < 0) return text(409, "TABLE_OPEN_FAILED", "No se pudo abrir la mesa; vuelve a intentar");
         const QString name = table->name;
         table = RestaurantRepository::table(table->id);
         const bool printed = kitchenPrinter && table && kitchenPrinter(*table, {});
-        return text(200, QString("%1 queda a tu cargo").arg(name) + (printed ? "" : ". No se imprimió el aviso a cocina"));
+        return printed ? text(200, "TABLE_ASSIGNED", "%1 queda a tu cargo", {name})
+                       : text(200, "TABLE_ASSIGNED_NOT_PRINTED", "%1 queda a tu cargo. No se imprimió el aviso a cocina", {name});
     }
-    if (table->sessionId < 0) return text(409, QString("%1 está libre: ábrela primero con sus comensales").arg(table->name));
+    if (table->sessionId < 0) return text(409, "TABLE_FREE", "%1 está libre: ábrela primero con sus comensales", {table->name});
     if (table->waiterId != me.id && !me.canManageProducts())
-        return text(403, QString("%1 la atiende %2").arg(table->name, table->waiterName));
+        return text(403, "TABLE_OTHER_WAITER", "%1 la atiende %2", {table->name, table->waiterName});
 
     if (path == "/mesa/pedido") {
         QVector<TableItem> items;
-        const QString error = RestaurantRepository::parseOrder(QJsonDocument::fromJson(body).array(), &items);
-        if (!error.isEmpty()) return text(400, error);
-        if (!RestaurantRepository::addItems(table->sessionId, items)) return text(500, "No se pudo guardar el pedido");
+        if (const auto problem = RestaurantRepository::parseOrder(QJsonDocument::fromJson(body).array(), &items))
+            return text(400, problem->key, problem->spanish, problem->args);
+        if (!RestaurantRepository::addItems(table->sessionId, items)) return text(500, "ORDER_SAVE_FAILED", "No se pudo guardar el pedido");
         const bool printed = kitchenPrinter && kitchenPrinter(*table, items);
-        return text(200, printed ? QString("Pedido de %1 enviado a cocina").arg(table->name)
-                                 : QString("Pedido de %1 guardado, pero NO se imprimió: avisa a cocina").arg(table->name));
+        return printed ? text(200, "ORDER_SENT", "Pedido de %1 enviado a cocina", {table->name})
+                       : text(200, "ORDER_NOT_PRINTED", "Pedido de %1 guardado, pero NO se imprimió: avisa a cocina", {table->name});
     }
     if (path == "/mesa/atender") { // ok=1: la preorden se confirmó con el cliente y va a cocina; ok=0: se descarta
         const auto request = RestaurantRepository::request(table->sessionId, query.queryItemValue("req").toInt());
-        if (!request) return text(404, "Ya la había atendido alguien");
+        if (!request) return text(404, "REQUEST_ALREADY_HANDLED", "Ya la había atendido alguien");
         const bool confirm = request->kind == "preorden" && query.queryItemValue("ok") == "1";
         if (confirm) {
-            if (request->lines.isEmpty()) return text(409, "Los productos de esa preorden ya no están disponibles: descártala");
-            if (!RestaurantRepository::addItems(table->sessionId, request->lines)) return text(500, "No se pudo guardar el pedido");
+            if (request->lines.isEmpty()) return text(409, "PREORDER_UNAVAILABLE", "Los productos de esa preorden ya no están disponibles: descártala");
+            if (!RestaurantRepository::addItems(table->sessionId, request->lines)) return text(500, "ORDER_SAVE_FAILED", "No se pudo guardar el pedido");
         }
         RestaurantRepository::resolveRequest(table->sessionId, request->id, me.id);
-        if (!confirm) return text(200, "Atendido");
+        if (!confirm) return text(200, "REQUEST_HANDLED", "Atendido");
         const bool printed = kitchenPrinter && kitchenPrinter(*table, request->lines);
-        return text(200, printed ? QString("Preorden de %1 enviada a cocina").arg(table->name)
-                                 : QString("Preorden de %1 guardada, pero NO se imprimió: avisa a cocina").arg(table->name));
+        return printed ? text(200, "PREORDER_SENT", "Preorden de %1 enviada a cocina", {table->name})
+                       : text(200, "PREORDER_NOT_PRINTED", "Preorden de %1 guardada, pero NO se imprimió: avisa a cocina", {table->name});
     }
     if (path == "/mesa/quitar" || path == "/mesa/nota") { // un platillo de una preorden: quitarlo o cambiar su nota; "de" = renglones que veía
         const auto request = RestaurantRepository::request(table->sessionId, query.queryItemValue("req").toInt());
-        if (!request || request->kind != "preorden") return text(404, "Esa preorden ya se atendió");
+        if (!request || request->kind != "preorden") return text(404, "PREORDER_GONE", "Esa preorden ya se atendió");
         const int line = query.queryItemValue("linea").toInt();
         QJsonArray lines = request->raw;
         if (query.queryItemValue("de").toInt() != lines.size() || line < 0 || line >= lines.size())
-            return text(409, "La preorden cambió: revísala y vuelve a intentar"); // no tocar el equivocado
+            return text(409, "PREORDER_CHANGED", "La preorden cambió: revísala y vuelve a intentar"); // no tocar el equivocado
         if (path == "/mesa/nota") {
             const QString note = query.queryItemValue("nota", QUrl::FullyDecoded).simplified();
-            if (note.size() > 100) return text(400, "La nota es muy larga (máximo 100 letras)");
+            if (note.size() > 100) return text(400, "NOTE_TOO_LONG", "La nota es muy larga (máximo 100 letras)");
             QJsonObject o = lines[line].toObject();
             o["note"] = note;
             lines[line] = o;
-            if (!RestaurantRepository::setPreorder(table->sessionId, request->id, lines)) return text(404, "Esa preorden ya se atendió");
-            return text(200, note.isEmpty() ? "Nota quitada" : "Nota guardada");
+            if (!RestaurantRepository::setPreorder(table->sessionId, request->id, lines)) return text(404, "PREORDER_GONE", "Esa preorden ya se atendió");
+            return note.isEmpty() ? text(200, "NOTE_REMOVED", "Nota quitada") : text(200, "NOTE_SAVED", "Nota guardada");
         }
         lines.removeAt(line);
         const bool ok = lines.isEmpty() ? RestaurantRepository::resolveRequest(table->sessionId, request->id, me.id)
                                         : RestaurantRepository::setPreorder(table->sessionId, request->id, lines);
-        if (!ok) return text(404, "Esa preorden ya se atendió");
-        return text(200, lines.isEmpty() ? "Era el último platillo: preorden descartada" : "Platillo quitado de la preorden");
+        if (!ok) return text(404, "PREORDER_GONE", "Esa preorden ya se atendió");
+        return lines.isEmpty() ? text(200, "PREORDER_DISCARDED", "Era el último platillo: preorden descartada")
+                              : text(200, "PREORDER_ITEM_REMOVED", "Platillo quitado de la preorden");
     }
     if (path == "/mesa/cuenta") {
-        if (!RestaurantRepository::requestBill(table->sessionId)) return text(409, "La cuenta ya se había pedido");
-        return text(200, QString("%1 pidió la cuenta").arg(table->name));
+        if (!RestaurantRepository::requestBill(table->sessionId)) return text(409, "BILL_ALREADY_REQUESTED", "La cuenta ya se había pedido");
+        return text(200, "BILL_REQUESTED", "%1 pidió la cuenta", {table->name});
     }
-    return text(404, "Ruta desconocida");
+    return text(404, "UNKNOWN_ROUTE", "Ruta desconocida");
 }
 
 ScannerServer::Reply handle(const QString &method, const QString &path, const QUrlQuery &query, const QByteArray &body) {
     const User &user = SessionManager::instance().currentUser();
-    if (path == "/login") return method == "POST" ? login(body) : text(405, "Usa POST");
+    if (path == "/login") return method == "POST" ? login(body) : text(405, "POST_REQUIRED", "Usa POST para cambiar datos");
     if (path == "/logout") {
         sessions().remove(query.queryItemValue("t"));
-        return text(200, "Sesión cerrada");
+        return text(200, "LOGGED_OUT", "Sesión cerrada");
     }
     if (path == "/session" || path == "/menu" || path.startsWith("/mesa")) {
         const auto me = phoneUser(query);
-        if (!me) return text(401, "Inicia sesión en la app con tu usuario del POS");
+        if (!me) return text(401, "LOGIN_REQUIRED", "Inicia sesión en la app con tu usuario del POS");
         // La app muestra solo los modos que esta persona puede usar.
         if (path == "/session")
             return json(QJsonDocument(QJsonObject{{"user", me->fullName}, {"canManageProducts", me->canManageProducts()},
@@ -247,11 +254,10 @@ ScannerServer::Reply handle(const QString &method, const QString &path, const QU
         return {200, QJsonDocument(found).toJson(QJsonDocument::Compact), "application/json"};
     }
     const QString code = query.queryItemValue("code");
-    if (!ScannerServer::isValidCode(code)) return text(400, "Código de barras no válido");
+    if (!ScannerServer::isValidCode(code)) return text(400, "INVALID_BARCODE", "Código de barras no válido");
     auto product = ProductRepository::findByBarcode(code);
-    if (!product) return text(404, "No existe un producto con ese código de barras");
-    const QString unit = product->soldByWeight ? "g" : "pzs";
-    if (path == "/scan") return text(200, "Agregado al ticket: " + product->title); // ScannerServer lo manda a Ventas
+    if (!product) return text(404, "PRODUCT_NOT_FOUND", "No existe un producto con ese código de barras");
+    if (path == "/scan") return text(200, "ADDED_TO_TICKET", "Agregado al ticket: %1", {product->title}); // ScannerServer lo manda a Ventas
 
     if (path == "/product") {
         const QJsonObject o{{"title", product->title}, {"stock", product->stock}, {"soldByWeight", product->soldByWeight},
@@ -262,20 +268,22 @@ ScannerServer::Reply handle(const QString &method, const QString &path, const QU
                             {"user", user.fullName}, {"canEditPhoto", user.canManageProducts()}};
         return {200, QJsonDocument(o).toJson(QJsonDocument::Compact), "application/json"};
     }
-    if (method != "POST") return text(405, "Usa POST para cambiar datos");
+    if (method != "POST") return text(405, "POST_REQUIRED", "Usa POST para cambiar datos");
 
     double qty;
     if (path == "/stock") {
         // Como en la PC: el vendedor no ve Productos ni cambia existencias.
         if (!user.canManageProducts())
-            return text(403, QString("%1 no puede sumar inventario: abre sesión en el POS como gerente o administrador").arg(user.fullName));
-        if (!parseQuantity(query, &qty)) return text(400, "Cantidad no válida");
-        if (!ProductRepository::addStock(*product, qty, user)) return text(500, "No se pudo guardar la entrada");
-        return text(200, QString("+%1 %2 a %3, registrado a nombre de %4").arg(qty).arg(unit, product->title, user.fullName));
+            return text(403, "NO_STOCK_PERMISSION", "%1 no puede sumar inventario: abre sesión en el POS como gerente o administrador", {user.fullName});
+        if (!parseQuantity(query, &qty)) return text(400, "INVALID_QUANTITY", "Cantidad no válida");
+        if (!ProductRepository::addStock(*product, qty, user)) return text(500, "STOCK_SAVE_FAILED", "No se pudo guardar la entrada");
+        return product->soldByWeight
+            ? text(200, "STOCK_ADDED_GRAMS", "+%1 g a %2, registrado a nombre de %3", {QString::number(qty), product->title, user.fullName})
+            : text(200, "STOCK_ADDED_PIECES", "+%1 pzs a %2, registrado a nombre de %3", {QString::number(qty), product->title, user.fullName});
     }
     if (path == "/return") {
-        if (StoreConfigRepository::load().restaurant) return text(403, "En un restaurante no hay devoluciones");
-        if (!parseQuantity(query, &qty)) return text(400, "Cantidad no válida");
+        if (StoreConfigRepository::load().restaurant) return text(403, "NO_RETURNS_IN_RESTAURANT", "En un restaurante no hay devoluciones");
+        if (!parseQuantity(query, &qty)) return text(400, "INVALID_QUANTITY", "Cantidad no válida");
         ReturnRecord ret;
         ret.saleId = query.queryItemValue("sale").toInt();
         ret.productId = product->id;
@@ -285,38 +293,40 @@ ScannerServer::Reply handle(const QString &method, const QString &path, const QU
         ret.userId = user.id;
         ret.sellerName = user.fullName;
         ret.timestamp = QDateTime::currentDateTime();
-        if (!SaleRepository::createReturn(ret)) return text(500, "No se pudo registrar la devolución");
+        if (!SaleRepository::createReturn(ret)) return text(500, "RETURN_SAVE_FAILED", "No se pudo registrar la devolución");
         TelegramService::notifyReturn(ret);
-        return text(200, QString("Devolución: %1 %2 de %3, a nombre de %4").arg(qty).arg(unit, product->title, user.fullName));
+        return product->soldByWeight
+            ? text(200, "RETURN_DONE_GRAMS", "Devolución: %1 g de %2, a nombre de %3", {QString::number(qty), product->title, user.fullName})
+            : text(200, "RETURN_DONE_PIECES", "Devolución: %1 pzs de %2, a nombre de %3", {QString::number(qty), product->title, user.fullName});
     }
     if (path == "/edit") { // datos básicos desde el teléfono; los campos personalizados se quedan como están
         if (!user.canManageProducts())
-            return text(403, QString("%1 no puede editar productos: abre sesión en el POS como gerente o administrador").arg(user.fullName));
+            return text(403, "NO_EDIT_PERMISSION", "%1 no puede editar productos: abre sesión en el POS como gerente o administrador", {user.fullName});
         const QUrlQuery form(QString::fromUtf8(body).replace('+', "%20"));
         const QString title = form.queryItemValue("title", QUrl::FullyDecoded).trimmed();
         const QString category = form.queryItemValue("category", QUrl::FullyDecoded).trimmed();
         bool ok;
         const double price = form.queryItemValue("price").toDouble(&ok);
-        if (title.isEmpty() || title.size() > 200) return text(400, "El nombre es obligatorio (máximo 200 letras)");
-        if (category.size() > 100) return text(400, "La categoría es muy larga");
-        if (!ok || price <= 0 || price > 10000000) return text(400, "Precio no válido");
+        if (title.isEmpty() || title.size() > 200) return text(400, "NAME_REQUIRED", "El nombre es obligatorio (máximo 200 letras)");
+        if (category.size() > 100) return text(400, "CATEGORY_TOO_LONG", "La categoría es muy larga");
+        if (!ok || price <= 0 || price > 10000000) return text(400, "INVALID_PRICE", "Precio no válido");
         product->title = title;
         product->category = category;
         product->price = product->soldByWeight ? price / 1000 : price; // llega por kg
         product->active = form.queryItemValue("active") != "0";
-        if (!ProductRepository::update(*product)) return text(500, "No se pudo guardar el producto");
-        return text(200, QString("Producto actualizado: %1").arg(product->title));
+        if (!ProductRepository::update(*product)) return text(500, "PRODUCT_SAVE_FAILED", "No se pudo guardar el producto");
+        return text(200, "PRODUCT_UPDATED", "Producto actualizado: %1", {product->title});
     }
     if (path == "/photo") {
         if (!user.canManageProducts())
-            return text(403, QString("%1 no puede cambiar fotos: abre sesión en el POS como gerente o administrador").arg(user.fullName));
+            return text(403, "NO_PHOTO_PERMISSION", "%1 no puede cambiar fotos: abre sesión en el POS como gerente o administrador", {user.fullName});
         QImage img;
-        if (!img.loadFromData(body)) return text(400, "La foto no es una imagen válida");
+        if (!img.loadFromData(body)) return text(400, "INVALID_PHOTO", "La foto no es una imagen válida");
         product->image = ProductRepository::encodeImage(img);
-        if (!ProductRepository::update(*product)) return text(500, "No se pudo guardar la foto");
-        return text(200, QString("Foto guardada para %1").arg(product->title));
+        if (!ProductRepository::update(*product)) return text(500, "PHOTO_SAVE_FAILED", "No se pudo guardar la foto");
+        return text(200, "PHOTO_SAVED", "Foto guardada para %1", {product->title});
     }
-    return text(404, "Ruta desconocida");
+    return text(404, "UNKNOWN_ROUTE", "Ruta desconocida");
 }
 
 }

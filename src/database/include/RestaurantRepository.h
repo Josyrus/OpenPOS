@@ -38,8 +38,14 @@ public:
     static bool pay(int sessionId, const QVector<int> &itemIds, int saleId);
     static bool close(int sessionId, int saleId); // libera la mesa y las juntadas; saleId -1 = se fueron sin consumir
 
-    // Pedido llegado por red [{"code","qty","note","diner"}] -> líneas con precio de la base. Vacío si está bien; si no, el error.
-    static QString parseOrder(const QJsonArray &lines, QVector<TableItem> *items);
+    // Por qué no se aceptó un pedido: clave y texto en español con %1 para el teléfono (ver ScannerServer::message).
+    struct OrderProblem {
+        const char *key;
+        QString spanish;
+        QStringList args;
+    };
+    // Pedido llegado por red [{"code","qty","note","diner"}] -> líneas con precio de la base. Nada si está bien.
+    static std::optional<OrderProblem> parseOrder(const QJsonArray &lines, QVector<TableItem> *items);
 
     // Menú web: la clave del QR de la mesa (se crea la primera vez). Cambiarla invalida el QR impreso.
     static QString qrKey(int tableId);

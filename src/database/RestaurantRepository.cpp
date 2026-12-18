@@ -333,9 +333,9 @@ bool RestaurantRepository::close(int sessionId, int saleId) {
     return q.exec() && q.numRowsAffected() >= 1;
 }
 
-QString RestaurantRepository::parseOrder(const QJsonArray &lines, QVector<TableItem> *items) {
+std::optional<RestaurantRepository::OrderProblem> RestaurantRepository::parseOrder(const QJsonArray &lines, QVector<TableItem> *items) {
     static const QRegularExpression codeRe("^[A-Za-z0-9._-]{1,64}$");
-    if (lines.isEmpty() || lines.size() > 50) return "El pedido debe tener de 1 a 50 líneas";
+    if (lines.isEmpty() || lines.size() > 50) return OrderProblem{"ORDER_SIZE", "El pedido debe tener de 1 a 50 líneas", {}};
     items->clear();
     for (const QJsonValue &v : lines) {
         const QJsonObject o = v.toObject();
@@ -343,16 +343,16 @@ QString RestaurantRepository::parseOrder(const QJsonArray &lines, QVector<TableI
         const int qty = o.value("qty").toInt();
         const QString note = o.value("note").toString().simplified();
         const QString diner = o.value("diner").toString().simplified();
-        if (diner.size() > 20) return "El nombre para la cuenta es muy largo (máximo 20 letras)";
-        if (!codeRe.match(code).hasMatch()) return "Código no válido: " + code.left(40);
+        if (diner.size() > 20) return OrderProblem{"DINER_NAME_TOO_LONG", "El nombre para la cuenta es muy largo (máximo 20 letras)", {}};
+        if (!codeRe.match(code).hasMatch()) return OrderProblem{"INVALID_PRODUCT_CODE", "Código no válido: %1", {code.left(40)}};
         const auto product = ProductRepository::findByBarcode(code);
-        if (!product || !product->active) return "Ya no está disponible el producto " + code;
-        if (product->soldByWeight) return product->title + " se vende a granel: no se puede pedir en mesa";
-        if (qty < 1 || qty > 99) return "Cantidad no válida para " + product->title;
-        if (note.size() > 100) return "La nota es muy larga (máximo 100 letras)";
+        if (!product || !product->active) return OrderProblem{"PRODUCT_UNAVAILABLE", "Ya no está disponible el producto %1", {code}};
+        if (product->soldByWeight) return OrderProblem{"SOLD_BY_WEIGHT", "%1 se vende a granel: no se puede pedir en mesa", {product->title}};
+        if (qty < 1 || qty > 99) return OrderProblem{"INVALID_QUANTITY_FOR", "Cantidad no válida para %1", {product->title}};
+        if (note.size() > 100) return OrderProblem{"NOTE_TOO_LONG", "La nota es muy larga (máximo 100 letras)", {}};
         items->append({-1, product->id, product->title, double(qty), product->price, note, diner});
     }
-    return {};
+    return std::nullopt;
 }
 
 static QString randomKey() {

@@ -4,6 +4,8 @@
 #include <QStyleFactory>
 #include <QStandardPaths>
 #include <QSettings>
+#include <QTranslator>
+#include <QLibraryInfo>
 #include "database/include/DatabaseManager.h"
 #include "ui/include/LoginWindow.h"
 #include "ui/include/MainWindow.h"
@@ -45,6 +47,13 @@ int main(int argc, char *argv[]) {
     app.setApplicationName("OpenPOS");
     app.setOrganizationName("OpenPOS");
 
+    // Idioma (Configuración → Idioma, por computadora). Los textos del código están en español.
+    const QString language = QSettings().value("ui/language", "es").toString();
+    static QTranslator appTranslator, qtTranslator;
+    if (language != "es" && appTranslator.load(":/i18n/openpos_" + language)) app.installTranslator(&appTranslator);
+    if (qtTranslator.load("qtbase_" + language, QLibraryInfo::path(QLibraryInfo::TranslationsPath))) // botones Sí/No de Qt
+        app.installTranslator(&qtTranslator);
+
     // Fusion + paleta propia: el tema oscuro/claro del sistema no altera la UI; el tema lo elige el admin.
     app.setStyle(QStyleFactory::create("Fusion"));
     QFont font = app.font();
@@ -67,8 +76,8 @@ int main(int argc, char *argv[]) {
     // Sin base (p. ej. el servidor central apagado): ofrecer corregir la conexión en vez de cerrar sin decir nada.
     while (!DatabaseManager::instance().open(dbPath)) {
         const auto answer = QMessageBox::critical(nullptr, "OpenPOS",
-            "No se pudo abrir la base de datos:\n" + DatabaseManager::instance().lastError()
-                + "\n\n¿Revisar la conexión?", QMessageBox::Retry | QMessageBox::Open | QMessageBox::Close);
+            QObject::tr("No se pudo abrir la base de datos:\n") + DatabaseManager::instance().lastError()
+                + QObject::tr("\n\n¿Revisar la conexión?"), QMessageBox::Retry | QMessageBox::Open | QMessageBox::Close);
         if (answer == QMessageBox::Close) return 1;
         if (answer == QMessageBox::Open) editDatabaseConnection(nullptr);
     }

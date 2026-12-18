@@ -4,7 +4,7 @@ Se va llenando conforme se agrega algo nuevo. Para la documentación de crédito
 
 == OpenPOS (escritorio) ==
 
-Qt 6 (Widgets, Sql, Network, PrintSupport, Svg; Test en las pruebas)
+Qt 6 (Widgets, Sql, Network, PrintSupport, Svg; Test en las pruebas; Linguist para las traducciones)
   The Qt Company y colaboradores, LGPL v3 · https://www.qt.io
 
 OpenSSL (certificado propio y cifrado del servidor del escáner)

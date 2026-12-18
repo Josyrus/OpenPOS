@@ -14,17 +14,17 @@
 AdminLogsWidget::AdminLogsWidget(QWidget *parent) : QWidget(parent) {
     auto *layout = new QVBoxLayout(this);
 
-    layout->addWidget(new QLabel("<b>Log de cortes de caja (todos los vendedores)</b>"));
+    layout->addWidget(new QLabel(QObject::tr("<b>Log de cortes de caja (todos los vendedores)</b>")));
     m_cutsTable = new QTableWidget(0, 8);
-    m_cutsTable->setHorizontalHeaderLabels({"Fecha", "Vendedor", "Efectivo (sistema)", "Contado", "Diferencia", "Tarjeta", "Total", "Notas"});
+    m_cutsTable->setHorizontalHeaderLabels({QObject::tr("Fecha"), QObject::tr("Vendedor"), QObject::tr("Efectivo (sistema)"), QObject::tr("Contado"), QObject::tr("Diferencia"), QObject::tr("Tarjeta"), QObject::tr("Total"), QObject::tr("Notas")});
     m_cutsTable->horizontalHeader()->setStretchLastSection(true);
     m_cutsTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     layout->addWidget(m_cutsTable, 1);
 
-    auto *returnsTitle = new QLabel("<b>Log de devoluciones (todos los vendedores)</b>");
+    auto *returnsTitle = new QLabel(QObject::tr("<b>Log de devoluciones (todos los vendedores)</b>"));
     layout->addWidget(returnsTitle);
     m_returnsTable = new QTableWidget(0, 5);
-    m_returnsTable->setHorizontalHeaderLabels({"Fecha", "Producto", "Cantidad", "Vendedor", "Motivo"});
+    m_returnsTable->setHorizontalHeaderLabels({QObject::tr("Fecha"), QObject::tr("Producto"), QObject::tr("Cantidad"), QObject::tr("Vendedor"), QObject::tr("Motivo")});
     m_returnsTable->horizontalHeader()->setStretchLastSection(true);
     m_returnsTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     layout->addWidget(m_returnsTable, 1);
@@ -33,21 +33,21 @@ AdminLogsWidget::AdminLogsWidget(QWidget *parent) : QWidget(parent) {
         m_returnsTable->hide();
     }
 
-    layout->addWidget(new QLabel("<b>Log de entradas de inventario (desde el teléfono)</b>"));
+    layout->addWidget(new QLabel(QObject::tr("<b>Log de entradas de inventario (desde el teléfono)</b>")));
     m_stockTable = new QTableWidget(0, 4);
-    m_stockTable->setHorizontalHeaderLabels({"Fecha", "Producto", "Cantidad", "Usuario"});
+    m_stockTable->setHorizontalHeaderLabels({QObject::tr("Fecha"), QObject::tr("Producto"), QObject::tr("Cantidad"), QObject::tr("Usuario")});
     m_stockTable->horizontalHeader()->setStretchLastSection(true);
     m_stockTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     layout->addWidget(m_stockTable, 1);
 
-    layout->addWidget(new QLabel("<b>Log de borrados (usuarios, clientes, frases y personajes)</b>"));
+    layout->addWidget(new QLabel(QObject::tr("<b>Log de borrados (usuarios, clientes, frases y personajes)</b>")));
     m_deletionsTable = new QTableWidget(0, 4);
-    m_deletionsTable->setHorizontalHeaderLabels({"Fecha", "Qué", "Detalle", "Borró"});
+    m_deletionsTable->setHorizontalHeaderLabels({QObject::tr("Fecha"), QObject::tr("Qué"), QObject::tr("Detalle"), QObject::tr("Borró")});
     m_deletionsTable->horizontalHeader()->setStretchLastSection(true);
     m_deletionsTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     layout->addWidget(m_deletionsTable, 1);
 
-    auto *refreshBtn = new QPushButton(Theme::icon("refresh"), "Actualizar");
+    auto *refreshBtn = new QPushButton(Theme::icon("refresh"), QObject::tr("Actualizar"));
     layout->addWidget(refreshBtn);
     connect(refreshBtn, &QPushButton::clicked, this, &AdminLogsWidget::refresh);
 
@@ -90,8 +90,8 @@ void AdminLogsWidget::refresh() {
         m_stockTable->setItem(i, 3, new QTableWidgetItem(e.userName));
     }
 
-    static const QHash<QString, QString> kinds = {{"users", "Usuario"}, {"customers", "Cliente"},
-                                                  {"game_prompts", "Frase del juego"}, {"game_characters", "Personaje del juego"}};
+    static const QHash<QString, QString> kinds = {{"users", QObject::tr("Usuario")}, {"customers", QObject::tr("Cliente")},
+                                                  {"game_prompts", QObject::tr("Frase del juego")}, {"game_characters", QObject::tr("Personaje del juego")}};
     const auto deletions = DatabaseManager::deletions();
     m_deletionsTable->setRowCount(deletions.size());
     for (int i = 0; i < deletions.size(); ++i) {

@@ -11,8 +11,8 @@ trap 'echo; echo "ERROR: la instalación falló (ver arriba)."; [[ -n "${CI:-}" 
 DIR="$(cygpath -u "$1")/OpenPOS"
 B="$DIR/build"
 
-# qt6-svg: los íconos son SVG. postgresql: trae libpq.dll para el driver QPSQL (base central).
-pacman -S --needed --noconfirm git mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,qt6-base,qt6-svg,openssl,postgresql}
+# qt6-svg: los íconos son SVG. qt6-tools: traducciones (Idioma). postgresql: trae libpq.dll para el driver QPSQL (base central).
+pacman -S --needed --noconfirm git mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,qt6-base,qt6-svg,qt6-tools,openssl,postgresql}
 
 if [[ -d "$DIR/.git" ]]; then
     cmake -P "$DIR/scripts/update.cmake"

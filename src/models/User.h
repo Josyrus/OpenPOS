@@ -1,6 +1,7 @@
 #pragma once
 #include <QString>
 #include <QDateTime>
+#include <QCoreApplication>
 
 enum class Role {
     Admin,
@@ -21,6 +22,19 @@ inline QString roleToString(Role r) {
         case Role::Cocinero: return "cocinero";
     }
     return "vendedor";
+}
+
+// Nombre del rol para mostrar, en el idioma de la app (roleToString es la clave que se guarda en la base).
+inline QString roleLabel(Role r) {
+    switch (r) {
+        case Role::Admin:    return QCoreApplication::translate("QObject", "Administrador");
+        case Role::Gerente:  return QCoreApplication::translate("QObject", "Gerente");
+        case Role::Vendedor: return QCoreApplication::translate("QObject", "Vendedor");
+        case Role::Mesero:   return QCoreApplication::translate("QObject", "Mesero");
+        case Role::Recepcionista: return QCoreApplication::translate("QObject", "Recepcionista");
+        case Role::Cocinero: return QCoreApplication::translate("QObject", "Cocinero");
+    }
+    return QString();
 }
 
 inline Role roleFromString(const QString &s) {

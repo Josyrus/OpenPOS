@@ -61,14 +61,14 @@ StatsWidget::StatsWidget(QWidget *parent) : QWidget(parent) {
     auto *outer = new QVBoxLayout(this);
     outer->setContentsMargins(24, 16, 24, 8);
     auto *top = new QHBoxLayout();
-    auto *title = new QLabel("Estadísticas");
+    auto *title = new QLabel(QObject::tr("Estadísticas"));
     title->setObjectName("pageTitle");
     top->addWidget(title);
     top->addStretch();
     m_from = new QDateEdit(QDate::currentDate().addDays(-30));
     m_to = new QDateEdit(QDate::currentDate());
     // Atajos de periodo: lo que más se consulta, a un clic.
-    for (const auto &[label, days] : {std::pair{"Hoy", 0}, std::pair{"7 días", 7}, std::pair{"30 días", 30}}) {
+    for (const auto &[label, days] : {std::pair{QObject::tr("Hoy"), 0}, std::pair{QObject::tr("7 días"), 7}, std::pair{QObject::tr("30 días"), 30}}) {
         auto *b = new QPushButton(label);
         b->setObjectName("chip");
         connect(b, &QPushButton::clicked, this, [this, days] {
@@ -84,7 +84,7 @@ StatsWidget::StatsWidget(QWidget *parent) : QWidget(parent) {
         d->setMinimumWidth(130);
         connect(d, &QDateEdit::dateChanged, this, &StatsWidget::refresh);
     }
-    top->addWidget(new QLabel("Del"));
+    top->addWidget(new QLabel(QObject::tr("Del")));
     top->addWidget(m_from);
     top->addWidget(new QLabel("al"));
     top->addWidget(m_to);
@@ -107,7 +107,7 @@ StatsWidget::StatsWidget(QWidget *parent) : QWidget(parent) {
     m_heat = new QGridLayout();
     m_heat->setSpacing(8);
     m_heat->setAlignment(Qt::AlignLeft | Qt::AlignTop);
-    layout->addWidget(card("Mesas más usadas", m_heat, "Más oscuro = se ocupó más veces. Mismo acomodo que la pantalla Mesas."));
+    layout->addWidget(card(QObject::tr("Mesas más usadas"), m_heat, QObject::tr("Más oscuro = se ocupó más veces. Mismo acomodo que la pantalla Mesas.")));
 
     auto *row = new QHBoxLayout();
     row->setSpacing(16);
@@ -115,18 +115,18 @@ StatsWidget::StatsWidget(QWidget *parent) : QWidget(parent) {
     m_dishes->setHorizontalSpacing(12);
     m_dishes->setVerticalSpacing(10);
     m_dishes->setColumnStretch(1, 1);
-    row->addWidget(card(QString("Platillos más pedidos (top %1)").arg(TopDishes), m_dishes), 1);
+    row->addWidget(card(QObject::tr("Platillos más pedidos (top %1)").arg(TopDishes), m_dishes), 1);
     m_waiters = new QVBoxLayout();
     m_waiters->setSpacing(12);
-    row->addWidget(card("Ranking de meseros", m_waiters,
-                        "Puntaje de 0 a 100: la mitad son sus estrellas y la otra mitad las mesas y clientes que atendió, "
+    row->addWidget(card(QObject::tr("Ranking de meseros"), m_waiters,
+                        QObject::tr("Puntaje de 0 a 100: la mitad son sus estrellas y la otra mitad las mesas y clientes que atendió, "
                         "comparado con quien más atendió. Con pocas calificaciones, las estrellas cuentan como 3 hasta que "
-                        "lleguen más: una sola de 5 no le gana a muchas de 4.8."), 1);
+                        "lleguen más: una sola de 5 no le gana a muchas de 4.8.")), 1);
     layout->addLayout(row);
 
     m_comments = new QVBoxLayout();
     m_comments->setSpacing(8);
-    layout->addWidget(card("Comentarios de los clientes", m_comments));
+    layout->addWidget(card(QObject::tr("Comentarios de los clientes"), m_comments));
     layout->addStretch();
 }
 
@@ -154,11 +154,11 @@ void StatsWidget::refresh() {
     for (const WaiterRating &r : comments) starSum += r.stars;
     const QString avg = comments.isEmpty() ? "—" : QString::number(double(starSum) / comments.size(), 'f', 1) + " ★";
     const std::tuple<QString, QString, QString> kpis[] = {
-        {"Mesas atendidas", QString::number(visits), "veces que se ocupó una mesa"},
-        {"Clientes", QString::number(guests), "comensales registrados al abrir la mesa"},
-        {"Calificación promedio", avg, QString("%1 calificaciones").arg(comments.size())},
-        {"Platillo más pedido", dishes.isEmpty() ? "—" : dishes.first().title,
-         dishes.isEmpty() ? QString() : QString("%1 pedidos").arg(dishes.first().quantity, 0, 'g', 6)}};
+        {QObject::tr("Mesas atendidas"), QString::number(visits), QObject::tr("veces que se ocupó una mesa")},
+        {QObject::tr("Clientes"), QString::number(guests), QObject::tr("comensales registrados al abrir la mesa")},
+        {QObject::tr("Calificación promedio"), avg, QObject::tr("%1 calificaciones").arg(comments.size())},
+        {QObject::tr("Platillo más pedido"), dishes.isEmpty() ? "—" : dishes.first().title,
+         dishes.isEmpty() ? QString() : QObject::tr("%1 pedidos").arg(dishes.first().quantity, 0, 'g', 6)}};
     int col = 0;
     for (const auto &[label, value, note] : kpis) {
         auto *frame = new QFrame();
@@ -184,14 +184,14 @@ void StatsWidget::refresh() {
         const double heat = max ? double(u.visits) / max : 0; // 0 = nada, 1 = la más usada
         const QColor color = QColor::fromRgbF(1.0 - 0.1 * heat, 0.95 - 0.6 * heat, 0.88 - 0.88 * heat); // crema -> naranja oscuro
         // El número va escrito: se entiende sin distinguir colores.
-        auto *cell = new QLabel(QString("%1\n%2 %3 · %4 clientes").arg(u.name).arg(u.visits).arg(u.visits == 1 ? "vez" : "veces").arg(u.guests));
+        auto *cell = new QLabel(QObject::tr("%1\n%2 %3 · %4 clientes").arg(u.name).arg(u.visits).arg(u.visits == 1 ? QObject::tr("vez") : QObject::tr("veces")).arg(u.guests));
         cell->setAlignment(Qt::AlignCenter);
         cell->setFixedSize(TablesWidget::CellWidth, 64);
         cell->setStyleSheet(QString("background: %1; color: %2; border-radius: 10px; font-weight: bold;")
                                 .arg(color.name(), heat > 0.55 ? "white" : "#1f2a24"));
         m_heat->addWidget(cell, i / TablesWidget::Columns, i % TablesWidget::Columns);
     }
-    if (usage.isEmpty()) m_heat->addWidget(new QLabel("No hay mesas."), 0, 0);
+    if (usage.isEmpty()) m_heat->addWidget(new QLabel(QObject::tr("No hay mesas.")), 0, 0);
 
     // ---- Platillos: nombre, barra y cantidad ----
     const double top = dishes.isEmpty() ? 1 : dishes.first().quantity;
@@ -204,26 +204,26 @@ void StatsWidget::refresh() {
         m_dishes->addWidget(bar(qRound(d.quantity), qRound(top), Theme::color("accent").name()), i, 1);
         m_dishes->addWidget(count, i, 2);
     }
-    if (dishes.isEmpty()) m_dishes->addWidget(new QLabel("Sin pedidos en estas fechas."), 0, 0);
+    if (dishes.isEmpty()) m_dishes->addWidget(new QLabel(QObject::tr("Sin pedidos en estas fechas.")), 0, 0);
 
     // ---- Meseros: posición, nombre, puntaje con barra y el detalle debajo ----
     for (int i = 0; i < waiters.size(); ++i) {
         const WaiterStat &w = waiters[i];
         auto *head = new QHBoxLayout();
         auto *name = new QLabel(QString("<b>%1.</b> %2").arg(i + 1).arg(w.name));
-        auto *score = new QLabel(QString("<b>%1</b> pts").arg(w.score, 0, 'f', 0));
+        auto *score = new QLabel(QObject::tr("<b>%1</b> pts").arg(w.score, 0, 'f', 0));
         head->addWidget(name, 1);
         head->addWidget(score);
-        auto *detail = new QLabel(QString("%1 mesas · %2 clientes · %3")
+        auto *detail = new QLabel(QObject::tr("%1 mesas · %2 clientes · %3")
                                       .arg(w.tables).arg(w.guests)
-                                      .arg(w.ratings ? QString("%1 ★ (%2 calificaciones)").arg(w.avgStars, 0, 'f', 1).arg(w.ratings)
-                                                     : QString("sin calificaciones")));
+                                      .arg(w.ratings ? QObject::tr("%1 ★ (%2 calificaciones)").arg(w.avgStars, 0, 'f', 1).arg(w.ratings)
+                                                     : QObject::tr("sin calificaciones")));
         detail->setObjectName("hint");
         m_waiters->addLayout(head);
         m_waiters->addWidget(bar(qRound(w.score), 100, Theme::color(i == 0 ? "accent" : "selection").name()));
         m_waiters->addWidget(detail);
     }
-    if (waiters.isEmpty()) m_waiters->addWidget(new QLabel("No hay meseros."));
+    if (waiters.isEmpty()) m_waiters->addWidget(new QLabel(QObject::tr("No hay meseros.")));
 
     // ---- Comentarios: estrellas, texto y quién/cuándo ----
     int shown = 0;
@@ -231,7 +231,7 @@ void StatsWidget::refresh() {
         if (r.comment.isEmpty()) continue; // solo estrellas: ya cuentan en el promedio y el ranking
         if (shown++ == MaxComments) break;
         const QDateTime when = QDateTime::fromString(r.date, Qt::ISODate);
-        auto *line = new QLabel(QString("<span style='color:%1; font-size:13pt'>%2</span>&nbsp;&nbsp;%3<br>"
+        auto *line = new QLabel(QObject::tr("<span style='color:%1; font-size:13pt'>%2</span>&nbsp;&nbsp;%3<br>"
                                         "<span style='color:%6'>%4 · %5</span>")
                                     .arg(r.stars >= 4 ? "#f9a825" : r.stars == 3 ? "#8a968f" : "#e53935", stars(r.stars),
                                          r.comment.toHtmlEscaped(), r.waiter.toHtmlEscaped(),
@@ -241,5 +241,5 @@ void StatsWidget::refresh() {
         line->setObjectName("commentRow");
         m_comments->addWidget(line);
     }
-    if (shown == 0) m_comments->addWidget(new QLabel("Sin comentarios en estas fechas."));
+    if (shown == 0) m_comments->addWidget(new QLabel(QObject::tr("Sin comentarios en estas fechas.")));
 }

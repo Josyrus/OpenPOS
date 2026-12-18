@@ -5,121 +5,128 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Menú</title>
 <link rel="stylesheet" href="/app.css">
+<script src="/i18n.js" defer></script>
+<script src="/i18n/es.js" defer></script>
+<script src="/i18n/en.js" defer></script>
+<script src="/i18n/pt.js" defer></script>
+<script src="/i18n/fr.js" defer></script>
+<script src="/i18n/zh.js" defer></script>
 <script src="/games.js" defer></script>
 <script src="/app.js" defer></script>
 </head>
 <body>
 <header>
-  <h1 id="store">Menú</h1>
+  <h1 id="store" data-i18n="PAGE.TITLE">Menú</h1>
   <p id="table"></p>
+  <select id="lang" class="lang" data-i18n-aria-label="PAGE.LANGUAGE" aria-label="Idioma"></select>
 </header>
 
 <p id="notice" class="notice" hidden></p>
 
 <main>
   <section id="tab-menu">
-    <nav id="categories" class="chips" aria-label="Categorías"></nav>
+    <nav id="categories" class="chips" data-i18n-aria-label="MENU.CATEGORIES" aria-label="Categorías"></nav>
     <div id="products"></div>
   </section>
 
   <section id="tab-service" hidden>
-    <h2>¿Necesitas algo?</h2>
-    <label for="extras-note">Complementos (salsas, servilletas, cubiertos…)</label>
+    <h2 data-i18n="SERVICE.TITLE">¿Necesitas algo?</h2>
+    <label for="extras-note" data-i18n="SERVICE.EXTRAS">Complementos (salsas, servilletas, cubiertos…)</label>
     <div class="row">
-      <input id="extras-note" maxlength="100" placeholder="¿Qué necesitas?">
-      <button data-service="complementos">Pedir</button>
+      <input id="extras-note" maxlength="100" data-i18n-placeholder="SERVICE.WHAT_DO_YOU_NEED" placeholder="¿Qué necesitas?">
+      <button data-service="complementos" data-i18n="SERVICE.ASK">Pedir</button>
     </div>
-    <button data-service="platos" class="wide">Retirar platos vacíos</button>
-    <button data-service="cuenta" class="wide primary">Pedir la cuenta</button>
+    <button data-service="platos" class="wide" data-i18n="SERVICE.CLEAR_PLATES">Retirar platos vacíos</button>
+    <button data-service="cuenta" class="wide primary" data-i18n="SERVICE.ASK_BILL">Pedir la cuenta</button>
     <p id="service-status" class="pending"></p>
   </section>
 
   <section id="tab-games" hidden></section>
 
   <section id="tab-rate" hidden>
-    <h2>¿Cómo te atendió <span id="rate-name">tu mesero</span>?</h2>
+    <h2 id="rate-title"></h2>
     <div id="rate-form">
-      <div class="stars" role="radiogroup" aria-label="Estrellas">
-        <button data-stars="1" role="radio" aria-label="1 estrella">★</button>
-        <button data-stars="2" role="radio" aria-label="2 estrellas">★</button>
-        <button data-stars="3" role="radio" aria-label="3 estrellas">★</button>
-        <button data-stars="4" role="radio" aria-label="4 estrellas">★</button>
-        <button data-stars="5" role="radio" aria-label="5 estrellas">★</button>
+      <div class="stars" role="radiogroup" data-i18n-aria-label="RATE.STARS" aria-label="Estrellas">
+        <button data-stars="1" role="radio" data-i18n-aria-label="RATE.STARS_1" aria-label="1 estrella">★</button>
+        <button data-stars="2" role="radio" data-i18n-aria-label="RATE.STARS_2" aria-label="2 estrellas">★</button>
+        <button data-stars="3" role="radio" data-i18n-aria-label="RATE.STARS_3" aria-label="3 estrellas">★</button>
+        <button data-stars="4" role="radio" data-i18n-aria-label="RATE.STARS_4" aria-label="4 estrellas">★</button>
+        <button data-stars="5" role="radio" data-i18n-aria-label="RATE.STARS_5" aria-label="5 estrellas">★</button>
       </div>
-      <label for="comment">Comentario (opcional)</label>
+      <label for="comment" data-i18n="RATE.COMMENT">Comentario (opcional)</label>
       <textarea id="comment" maxlength="254" rows="3"></textarea>
       <p class="hint"><span id="comment-count">0</span>/254</p>
-      <button id="send-rate" class="primary" disabled>Enviar calificación</button>
+      <button id="send-rate" class="primary" disabled data-i18n="RATE.SEND">Enviar calificación</button>
     </div>
-    <p id="rated" hidden>¡Gracias por tu calificación!</p>
+    <p id="rated" hidden data-i18n="RATE.THANKS">¡Gracias por tu calificación!</p>
   </section>
 </main>
 
 <!-- Botón flotante vertical: abre el pedido (panel que entra desde la derecha). -->
-<button id="cart-fab" class="fab" aria-haspopup="dialog">Mi pedido <span id="cart-count"></span></button>
+<button id="cart-fab" class="fab" aria-haspopup="dialog"><span data-i18n="NAV.MY_ORDER">Mi pedido</span> <span id="cart-count"></span></button>
 
-<nav class="tabs" aria-label="Secciones">
-  <button data-tab="menu" aria-current="page">Menú</button>
-  <button data-tab="service">Servicio</button>
-  <button data-tab="games" id="games-tab" hidden>Juegos</button>
-  <button data-tab="rate" id="rate-tab" hidden>Calificar</button>
+<nav class="tabs" data-i18n-aria-label="NAV.SECTIONS" aria-label="Secciones">
+  <button data-tab="menu" aria-current="page" data-i18n="PAGE.TITLE">Menú</button>
+  <button data-tab="service" data-i18n="NAV.SERVICE">Servicio</button>
+  <button data-tab="games" id="games-tab" hidden data-i18n="NAV.GAMES">Juegos</button>
+  <button data-tab="rate" id="rate-tab" hidden data-i18n="NAV.RATE">Calificar</button>
 </nav>
 
 <!-- Platillo: sube desde abajo con su modelo 3D (o su foto) y "Agregar" al final. -->
 <dialog id="sheet" class="sheet" aria-labelledby="sheet-title">
   <div class="grip" aria-hidden="true"></div>
-  <button class="close" id="sheet-close" aria-label="Cerrar">✕</button>
+  <button class="close" id="sheet-close" data-i18n-aria-label="COMMON.CLOSE" aria-label="Cerrar">✕</button>
   <div id="sheet-stage" class="stage"></div>
-  <p id="sheet-hint" class="hint center">Desliza para girarlo; pellizca para acercar.</p>
+  <p id="sheet-hint" class="hint center" data-i18n="PRODUCT.MODEL_HINT">Desliza para girarlo; pellizca para acercar.</p>
   <h2 id="sheet-title"></h2>
   <p id="sheet-desc" class="desc"></p>
   <div class="sheet-buy">
     <div class="stepper">
-      <button id="sheet-minus" aria-label="Uno menos">−</button>
+      <button id="sheet-minus" data-i18n-aria-label="PRODUCT.ONE_LESS" aria-label="Uno menos">−</button>
       <span id="sheet-qty" aria-live="polite">1</span>
-      <button id="sheet-plus" aria-label="Uno más">+</button>
+      <button id="sheet-plus" data-i18n-aria-label="PRODUCT.ONE_MORE" aria-label="Uno más">+</button>
     </div>
-    <button id="sheet-add" class="primary">Agregar</button>
+    <button id="sheet-add" class="primary" data-i18n="PRODUCT.ADD">Agregar</button>
   </div>
 </dialog>
 
 <!-- Pedido: entra desde la derecha hasta el centro; arriba, el mesero con su foto. -->
 <dialog id="order" class="drawer" aria-labelledby="order-title">
-  <button class="close" id="order-close" aria-label="Cerrar">✕</button>
+  <button class="close" id="order-close" data-i18n-aria-label="COMMON.CLOSE" aria-label="Cerrar">✕</button>
   <div id="waiter" class="waiter" hidden>
     <img id="waiter-photo" alt="" hidden>
-    <div><small>Te atiende</small><strong id="waiter-name"></strong></div>
+    <div><small data-i18n="ORDER.YOUR_WAITER">Te atiende</small><strong id="waiter-name"></strong></div>
   </div>
-  <h2 id="order-title">Tu pedido</h2>
+  <h2 id="order-title" data-i18n="ORDER.TITLE">Tu pedido</h2>
   <div id="diner-form">
-    <label for="diner">Tu nombre para la cuenta (así la caja cobra por separado lo de cada teléfono)</label>
+    <label for="diner" data-i18n="ORDER.DINER_NAME">Tu nombre para la cuenta (así la caja cobra por separado lo de cada teléfono)</label>
     <input id="diner" maxlength="20" autocomplete="given-name">
   </div>
   <p id="customer-done" hidden></p>
   <details id="customer-form">
-    <summary>¿Eres cliente frecuente? Usa tu número de cliente</summary>
-    <label for="customer-number">Tu número de cliente (queda en tu ticket)</label>
+    <summary data-i18n="CUSTOMER.QUESTION">¿Eres cliente frecuente? Usa tu número de cliente</summary>
+    <label for="customer-number" data-i18n="CUSTOMER.NUMBER">Tu número de cliente (queda en tu ticket)</label>
     <div class="row">
-      <input id="customer-number" maxlength="20" inputmode="numeric" autocomplete="off" placeholder="Ej. 1765900000">
+      <input id="customer-number" maxlength="20" inputmode="numeric" autocomplete="off" data-i18n-placeholder="CUSTOMER.NUMBER_EXAMPLE" placeholder="Ej. 1765900000">
     </div>
-    <label for="customer-phone">Últimos 4 dígitos de tu teléfono</label>
+    <label for="customer-phone" data-i18n="CUSTOMER.PHONE_DIGITS">Últimos 4 dígitos de tu teléfono</label>
     <div class="row">
-      <input id="customer-phone" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="Ej. 4567">
-      <button id="send-customer">Registrar</button>
+      <input id="customer-phone" maxlength="4" inputmode="numeric" autocomplete="off" data-i18n-placeholder="CUSTOMER.PHONE_EXAMPLE" placeholder="Ej. 4567">
+      <button id="send-customer" data-i18n="CUSTOMER.REGISTER">Registrar</button>
     </div>
   </details>
-  <p class="hint">Tu mesero lo confirma contigo antes de mandarlo a cocina.</p>
+  <p class="hint" data-i18n="ORDER.CONFIRM_HINT">Tu mesero lo confirma contigo antes de mandarlo a cocina.</p>
   <ul id="cart" class="lines"></ul>
-  <p id="cart-empty" class="hint">Toca un platillo del menú para agregarlo.</p>
-  <button id="send-order" class="primary wide" hidden>Enviar a mi mesero</button>
+  <p id="cart-empty" class="hint" data-i18n="ORDER.EMPTY_HINT">Toca un platillo del menú para agregarlo.</p>
+  <button id="send-order" class="primary wide" hidden data-i18n="ORDER.SEND">Enviar a mi mesero</button>
   <div id="waiting" hidden>
-    <h2>Por confirmar</h2>
-    <p class="hint">Tu mesero lo confirma contigo. Mientras tanto puedes quitar platillos.</p>
+    <h2 data-i18n="ORDER.PENDING_TITLE">Por confirmar</h2>
+    <p class="hint" data-i18n="ORDER.PENDING_HINT">Tu mesero lo confirma contigo. Mientras tanto puedes quitar platillos.</p>
     <div id="preorders"></div>
   </div>
-  <h2>Lo que llevan</h2>
+  <h2 data-i18n="ORDER.SERVED_TITLE">Lo que llevan</h2>
   <ul id="consumed" class="lines"></ul>
-  <p class="total">Total: <strong id="total">$0.00</strong></p>
+  <p class="total"><span data-i18n="ORDER.TOTAL">Total:</span> <strong id="total">$0.00</strong></p>
   <p class="hint" id="my-total" hidden></p>
 </dialog>
 

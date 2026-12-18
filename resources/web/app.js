@@ -14,7 +14,7 @@ let table = null;
 let cart = JSON.parse(sessionStorage.getItem(cartKey) || '[]'); // [{code, title, qty, note}]
 let stars = 0;
 // Nombre de este teléfono en la cuenta: va en cada platillo que pide; sin escribir uno, "Teléfono 123".
-let diner = localStorage.getItem('comensal') || 'Teléfono ' + (100 + Math.floor(Math.random() * 900));
+let diner = localStorage.getItem('comensal') || t('ORDER.PHONE') + ' ' + (100 + Math.floor(Math.random() * 900));
 localStorage.setItem('comensal', diner);
 
 function el(tag, text, cls) {
@@ -39,15 +39,15 @@ async function api(path, options) {
     const v = localStorage.getItem(visitKey);
     const r = await fetch(path + (path.includes('?') ? '&' : '?') + auth + (v ? '&v=' + encodeURIComponent(v) : ''), options);
     const body = await r.text();
-    return { ok: r.ok, status: r.status, body };
+    return { ok: r.ok, status: r.status, body, msg: r.headers.get('X-Msg') };
   } catch (e) {
-    return { ok: false, status: 0, body: 'Sin conexión: revisa que sigas en el wifi del restaurante.' };
+    return { ok: false, status: 0, body: t('COMMON.NO_CONNECTION') };
   }
 }
 
 async function post(path, data) {
   const r = await api(path, { method: 'POST', body: data === undefined ? '' : JSON.stringify(data) });
-  toast(r.body, !r.ok);
+  toast(tServer(r), !r.ok);
   refreshTable();
   return r.ok;
 }
@@ -66,7 +66,7 @@ function addToCart(item, qty) {
   else cart.push({ code: item.code, title: item.title, qty: Math.min(99, qty), note: '' });
   saveCart();
   renderProducts();
-  toast(qty + ' × ' + item.title + ' en tu pedido');
+  toast(t('ORDER.ADDED', qty, item.title));
 }
 
 // Paneles (platillo y pedido): <dialog> modal que entra deslizándose; Esc o tocar fuera lo cierran.
@@ -86,7 +86,7 @@ function renderCategories() {
   const cats = [...new Set(menu.map((p) => p.category).filter(Boolean))];
   if (!cats.length) return;
   for (const c of [''].concat(cats)) {
-    const b = el('button', c || 'Todo');
+    const b = el('button', c || t('MENU.ALL'));
     b.setAttribute('aria-pressed', String(c === category));
     b.addEventListener('click', () => { category = c; renderCategories(); renderProducts(); });
     nav.append(b);
@@ -106,7 +106,7 @@ function renderProducts() {
     const group = el('details', undefined, 'group');
     group.open = !collapsed.has(cat) || !!category;
     const summary = el('summary');
-    summary.append(el('span', cat || 'Menú'), el('span', String(items.length), 'count'));
+    summary.append(el('span', cat || t('PAGE.TITLE')), el('span', String(items.length), 'count'));
     group.append(summary);
     group.addEventListener('toggle', () => { if (group.open) collapsed.delete(cat); else collapsed.add(cat); });
     for (const p of items) {
@@ -116,9 +116,9 @@ function renderProducts() {
       top.append(el('strong', p.title), el('span', money(p.price), 'price'));
       row.append(top);
       if (p.description) row.append(el('span', p.description, 'desc'));
-      if (n) row.append(el('span', 'En tu pedido: ' + n, 'badge'));
-      row.setAttribute('aria-label', p.title + ', ' + money(p.price) + (p.description ? ', ' + p.description : '') +
-        (n ? ', llevas ' + n : '') + '. Ver detalle');
+      if (n) row.append(el('span', t('MENU.IN_ORDER', n), 'badge'));
+      row.setAttribute('aria-label', [p.title, money(p.price), p.description, n && t('MENU.YOU_HAVE', n)].filter(Boolean).join(', ') +
+        '. ' + t('MENU.SEE_DETAILS'));
       row.addEventListener('click', () => openProduct(p));
       group.append(row);
     }
@@ -132,7 +132,7 @@ let sheetProduct = null, sheetQty = 1;
 function setSheetQty(q) {
   sheetQty = Math.max(1, Math.min(99, q));
   $('sheet-qty').textContent = String(sheetQty);
-  $('sheet-add').textContent = 'Agregar ' + sheetQty + ' · ' + money(sheetQty * sheetProduct.price);
+  $('sheet-add').textContent = t('PRODUCT.ADD_TOTAL', sheetQty, money(sheetQty * sheetProduct.price));
 }
 async function openProduct(p) {
   sheetProduct = p;
@@ -151,17 +151,17 @@ async function openProduct(p) {
   stage.hidden = !p.img && !p.model;
   openPanel($('sheet'));
   if (!p.model) return;
-  stage.append(el('p', 'Cargando el modelo 3D…', 'hint center'));
+  stage.append(el('p', t('PRODUCT.MODEL_LOADING'), 'hint center'));
   viewerLoaded = viewerLoaded || import('/vendor/model-viewer.min.js');
-  try { await viewerLoaded; } catch (e) { viewerLoaded = null; stage.replaceChildren(el('p', 'No se pudo abrir el visor 3D.', 'hint center')); return; }
+  try { await viewerLoaded; } catch (e) { viewerLoaded = null; stage.replaceChildren(el('p', t('PRODUCT.MODEL_VIEWER_FAILED'), 'hint center')); return; }
   if (sheetProduct !== p) return; // ya abrió otro
   const mv = document.createElement('model-viewer');
   mv.setAttribute('src', '/modelo?code=' + encodeURIComponent(p.code));
-  mv.setAttribute('alt', 'Modelo 3D de ' + p.title);
+  mv.setAttribute('alt', t('PRODUCT.MODEL_LABEL', p.title));
   mv.setAttribute('camera-controls', '');
   mv.setAttribute('auto-rotate', '');
   mv.setAttribute('touch-action', 'pan-y');
-  mv.addEventListener('error', () => stage.replaceChildren(el('p', 'No se pudo cargar el modelo 3D.', 'hint center')));
+  mv.addEventListener('error', () => stage.replaceChildren(el('p', t('PRODUCT.MODEL_FAILED'), 'hint center')));
   stage.replaceChildren(mv);
 }
 
@@ -173,19 +173,19 @@ function renderCart() {
     const top = el('div', undefined, 'top');
     top.append(el('span', line.title));
     const minus = el('button', '−');
-    minus.setAttribute('aria-label', 'Quitar uno de ' + line.title);
+    minus.setAttribute('aria-label', t('ORDER.REMOVE_ONE', line.title));
     minus.addEventListener('click', () => {
       if (line.qty > 1) line.qty--; else cart.splice(i, 1);
       saveCart(); renderProducts();
     });
     const plus = el('button', '+');
-    plus.setAttribute('aria-label', 'Agregar otro ' + line.title);
+    plus.setAttribute('aria-label', t('ORDER.ADD_ONE', line.title));
     plus.addEventListener('click', () => { line.qty = Math.min(99, line.qty + 1); saveCart(); renderProducts(); });
     top.append(minus, el('span', String(line.qty), 'qty'), plus);
     const note = el('input');
     note.maxLength = 100;
-    note.placeholder = 'Nota para cocina (sin cebolla…)';
-    note.setAttribute('aria-label', 'Nota para ' + line.title);
+    note.placeholder = t('ORDER.NOTE_PLACEHOLDER');
+    note.setAttribute('aria-label', t('ORDER.NOTE_LABEL', line.title));
     note.value = line.note;
     note.addEventListener('change', () => { line.note = note.value.trim(); sessionStorage.setItem(cartKey, JSON.stringify(cart)); });
     li.append(top, note);
@@ -208,7 +208,7 @@ function renderTable() {
   if (table.waiterPhoto) {
     const src = '/api/mesero-foto?' + auth + '&w=' + encodeURIComponent(table.waiter); // cambia de mesero: otra foto
     if (photo.getAttribute('src') !== src) photo.src = src;
-    photo.alt = 'Foto de ' + table.waiter;
+    photo.alt = t('PRODUCT.PHOTO_OF', table.waiter);
   }
   photo.hidden = !table.waiterPhoto;
 
@@ -216,9 +216,9 @@ function renderTable() {
   notice.hidden = table.open;
   // Sin mesero se puede pedir igual: el POS guarda el pedido en la mesa y se lo pasa al mesero que la tome.
   const w = table.waitingItems || 0;
-  notice.textContent = w ? 'Tu pedido (' + w + (w === 1 ? ' platillo' : ' platillos') + ') llegará a tu mesero en cuanto te lo asignen.'
-                         : 'Ya puedes armar tu pedido: llegará a tu mesero en cuanto te lo asignen.';
-  $('send-order').textContent = table.open ? 'Enviar a mi mesero' : 'Enviar (llega al asignarte mesero)';
+  notice.textContent = w ? t(w === 1 ? 'ORDER.QUEUED_ONE' : 'ORDER.QUEUED_MANY', w)
+                         : t('ORDER.QUEUED_EMPTY');
+  $('send-order').textContent = table.open ? t('ORDER.SEND') : t('ORDER.SEND_QUEUED');
 
   const consumed = $('consumed');
   consumed.replaceChildren();
@@ -227,31 +227,31 @@ function renderTable() {
     if (it.note) li.append(el('div', it.note, 'hint'));
     consumed.append(li);
   }
-  if (!table.items.length) consumed.append(el('li', 'Todavía nada en cocina.', 'hint'));
+  if (!table.items.length) consumed.append(el('li', t('ORDER.NOTHING_YET'), 'hint'));
   const mine = table.items.filter((it) => it.diner === diner).reduce((s, it) => s + it.qty * it.price, 0);
   $('my-total').hidden = !mine;
-  $('my-total').textContent = 'Lo tuyo (' + diner + '): ' + money(mine);
+  $('my-total').textContent = t('ORDER.YOURS', diner, money(mine));
   // Lo preordenado suma (no ver $0 con pedido), pero aparte: se cobra cuando el mesero lo confirma.
   const unconfirmed = table.pendingTotal || 0;
-  $('total').textContent = money(table.total + unconfirmed) + (unconfirmed ? ' (' + money(unconfirmed) + ' por confirmar)' : '');
+  $('total').textContent = money(table.total + unconfirmed) + (unconfirmed ? ' (' + t('ORDER.PENDING_COUNT', money(unconfirmed)) + ')' : '');
 
   renderPreorders();
-  const names = { complementos: 'complementos', platos: 'retirar platos' };
+  const names = { complementos: t('SERVICE.KIND_EXTRAS'), platos: t('SERVICE.KIND_PLATES') };
   const service = table.pending.filter((k) => names[k]).map((k) => names[k]);
-  $('service-status').textContent = (service.length ? 'Avisamos a tu mesero: ' + service.join(', ') + '. ' : '') +
-    (table.status === 'cuenta' ? 'Ya pediste la cuenta.' : '');
+  $('service-status').textContent = (service.length ? t('SERVICE.NOTIFIED', service.join(', ')) + ' ' : '') +
+    (table.status === 'cuenta' ? t('SERVICE.BILL_ALREADY_ASKED') : '');
 
   // Un solo nombre por teléfono: el cliente frecuente queda a nombre de su cliente, sin otro campo de nombre.
   const isCustomer = !!table.customer && table.customer === diner;
   $('customer-form').hidden = !!table.customer || !table.open; // sin mesero aún no hay cuenta donde registrarlo
   $('diner-form').hidden = isCustomer;
   $('customer-done').hidden = !isCustomer;
-  $('customer-done').textContent = 'Registrado como ' + diner + ': aparecerás en tu ticket.';
+  $('customer-done').textContent = t('CUSTOMER.REGISTERED_AS', diner);
 
   $('rate-tab').hidden = !table.rateWaiter; // también un rato después de cobrar (tiempo de gracia)
   $('games-tab').hidden = !(table.games.truth || table.games.guess);
   Games.render($('tab-games'), table.games, characters, prompts);
-  $('rate-name').textContent = table.rateWaiter || 'tu mesero';
+  $('rate-title').textContent = t('RATE.QUESTION', table.rateWaiter || t('RATE.YOUR_WAITER'));
   $('rate-form').hidden = table.rated;
   $('rated').hidden = !table.rated;
 }
@@ -282,7 +282,7 @@ async function refreshTable() {
     if (table.visitKey) localStorage.setItem(visitKey, table.visitKey); // sobrevive a cerrar la pestaña
     renderTable();
   }
-  else if (r.status === 403) { $('notice').hidden = false; $('notice').textContent = r.body; }
+  else if (r.status === 403) { $('notice').hidden = false; $('notice').textContent = tServer(r); }
 }
 
 // Pedidos enviados que el mesero no ha confirmado (o en espera de mesero): se pueden quitar platillos o cancelar.
@@ -296,23 +296,23 @@ function renderPreorders() {
     p.lines.forEach((l, i) => {
       const li = el('li');
       const top = el('div', undefined, 'top');
-      top.append(el('span', l.qty + ' × ' + l.title + (l.diner ? ' · ' + l.diner : '')));
-      const remove = el('button', 'Quitar');
-      remove.setAttribute('aria-label', 'Quitar ' + l.title + ' del pedido');
+      top.append(el('span', l.qty + ' × ' + (l.gone ? t('ORDER.ITEM_GONE') : l.title) + (l.diner ? ' · ' + l.diner : '')));
+      const remove = el('button', t('ORDER.REMOVE'));
+      remove.setAttribute('aria-label', t('ORDER.REMOVE_LABEL', l.title));
       remove.addEventListener('click', () => cancelPreorder(p, i));
       top.append(remove);
       li.append(top);
       if (l.note) li.append(el('div', l.note, 'hint'));
       ul.append(li);
     });
-    const all = el('button', 'Cancelar este pedido', 'wide');
+    const all = el('button', t('ORDER.CANCEL'), 'wide');
     all.addEventListener('click', () => cancelPreorder(p, -1));
     box.append(ul, all);
   }
 }
 
 async function cancelPreorder(p, line) {
-  if (!confirm(line < 0 ? '¿Cancelar este pedido completo?' : '¿Quitar ' + p.lines[line].title + ' del pedido?')) return;
+  if (!confirm(line < 0 ? t('ORDER.CANCEL_CONFIRM') : t('ORDER.REMOVE_CONFIRM', p.lines[line].title))) return;
   // "de": cuántos renglones veía; si otro teléfono de la mesa ya lo cambió, el POS no quita el equivocado.
   await post('/api/cancelar?id=' + p.id + (line >= 0 ? '&linea=' + line + '&de=' + p.lines.length : ''));
 }
@@ -339,8 +339,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('diner').addEventListener('change', () => setDiner($('diner').value));
   $('send-customer').addEventListener('click', async () => {
     const n = $('customer-number').value.trim(), tel = $('customer-phone').value.trim();
-    if (!n) return toast('Escribe tu número de cliente', true);
-    if (!/^\d{4}$/.test(tel)) return toast('Escribe los últimos 4 dígitos de tu teléfono', true);
+    if (!n) return toast(t('CUSTOMER.NUMBER_MISSING'), true);
+    if (!/^\d{4}$/.test(tel)) return toast(t('CUSTOMER.PHONE_MISSING'), true);
     // diner: si cobran por separado, su descuento es solo para lo que pidió este teléfono.
     if (await post('/api/cliente?numero=' + encodeURIComponent(n) + '&tel=' + encodeURIComponent(tel) + '&diner=' + encodeURIComponent(diner))) {
       $('customer-number').value = ''; $('customer-phone').value = '';
@@ -351,7 +351,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   for (const b of document.querySelectorAll('[data-service]')) {
     b.addEventListener('click', async () => {
       const kind = b.dataset.service;
-      if (kind === 'cuenta' && !confirm('¿Pedir la cuenta?')) return;
+      if (kind === 'cuenta' && !confirm(t('SERVICE.ASK_BILL_CONFIRM'))) return;
       const note = kind === 'complementos' ? '&nota=' + encodeURIComponent($('extras-note').value.trim()) : '';
       if (await post('/api/servicio?tipo=' + kind + note) && kind === 'complementos') $('extras-note').value = '';
     });
@@ -382,7 +382,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const r = await api('/api/menu');
   if (r.ok) { menu = JSON.parse(r.body); renderCategories(); renderProducts(); }
-  else toast(r.body, true);
+  else toast(tServer(r), true);
   saveCart();
   await loadGames();
   refreshTable();
