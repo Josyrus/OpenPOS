@@ -1,4 +1,5 @@
-# Actualiza OpenPOS desde el repo público (el remoto "origin" de este clon) y recompila.
+# Actualiza OpenPOS a la última versión publicada (el tag vX.Y.Z más alto del remoto "origin", el mismo de
+# su Release en GitHub) y recompila. Lo que esté en main sin publicar no se baja.
 # Uso, igual en Windows, Linux y macOS (desde cualquier carpeta):
 #     cmake -P scripts/update.cmake
 # También lo corre el botón Configuración de tienda → Actualizar, con la app abierta: el respaldo
@@ -31,14 +32,22 @@ if(dirty)
     message(FATAL_ERROR "Hay cambios locales sin guardar: haz commit o 'git stash' antes de actualizar.\n${dirty}")
 endif()
 
-git(_ fetch --quiet)
+git(_ fetch --tags --force --quiet)
 file(STRINGS "${ROOT}/VERSION" before LIMIT_COUNT 1)
-git(head rev-parse HEAD)
-git(upstream rev-parse "@{u}")
-if(head STREQUAL upstream AND EXISTS "${ROOT}/build/CMakeCache.txt")
-    message("Ya estás en la última versión (${before}).")
+git(tags tag --list "v*" --sort=-v:refname)
+string(REPLACE "\n" ";" tags "${tags}")
+list(FILTER tags INCLUDE REGEX "^v[0-9]+\\.[0-9]+\\.[0-9]+$") # sin preliminares (v1.2.0-beta)
+if(NOT tags)
+    message(FATAL_ERROR "El repo no tiene versiones publicadas (tags vX.Y.Z).")
+endif()
+list(GET tags 0 tag)
+string(SUBSTRING "${tag}" 1 -1 latest)
+# Igual o más nueva (p. ej. un clon de desarrollo adelante de la última publicada): no se baja de versión.
+if(NOT latest VERSION_GREATER before AND EXISTS "${ROOT}/build/CMakeCache.txt")
+    message("Ya estás en la última versión (${before}; la última publicada es ${latest}).")
     return()
 endif()
+message("Versión nueva publicada: ${latest} (instalada: ${before}).")
 
 # Misma carpeta que usa la app (QStandardPaths::GenericDataLocation + /OpenPOS).
 if(CMAKE_HOST_WIN32)
@@ -84,7 +93,7 @@ foreach(kind pos central)
     endwhile()
 endforeach()
 
-git(_ merge --ff-only "@{u}")
+git(_ checkout --quiet "${tag}") # queda en el tag (detached HEAD): la siguiente vez se pasa al siguiente
 # Windows no deja reemplazar un .exe abierto pero sí renombrarlo: así se compila aunque OpenPOS siga abierto.
 set(renamed "")
 if(CMAKE_HOST_WIN32 AND EXE)
@@ -106,5 +115,4 @@ if(failed)
     message(FATAL_ERROR "No se pudo compilar la versión nueva. El código ya se actualizó: corrige el error y vuelve a correr este script.")
 endif()
 file(STRINGS "${ROOT}/VERSION" version LIMIT_COUNT 1)
-git(commit log -1 "--format=%h %s")
-message("Actualizado a: versión ${version} (antes ${before}; ${commit}). Vuelve a abrir OpenPOS.")
+message("Actualizado a: versión ${version} (antes ${before}). Vuelve a abrir OpenPOS.")

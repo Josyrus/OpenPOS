@@ -6,6 +6,8 @@
 #include "../models/Sale.h"
 #include "../models/Customer.h"
 #include "../models/Restaurant.h"
+#include "../models/Promotion.h"
+#include <optional>
 
 class QLineEdit;
 class QTableWidget;
@@ -54,6 +56,8 @@ private:
     // Recalcula los descuentos del ticket. onlyDiner: cuenta separada, el descuento es solo para lo que pidió ese teléfono.
     void setCustomer(const Customer &customer, const QString &onlyDiner = {});
     double customerDiscount(const SaleItem &item) const;
+    void applyDiscounts();                     // cliente, F6, promociones vigentes y vale, en ese orden; lo llama refreshCartTable
+    void applyVoucher(const QString &code);    // escaneado: lo valida contra la central y lo pone (o lo quita si ya estaba)
     void stepQuantity(int row, int delta); // botones − / + de la línea; − en la última pieza la quita
     void loadCategories();                  // botones de categoría ("Todos" + las que tienen productos)
     void refreshTables(); // restaurante: mesas con cuenta abierta en el selector del ticket
@@ -79,5 +83,7 @@ private:
     Customer m_customer; // id -1 = público en general
     QString m_customerDiner; // no vacío: el descuento del cliente solo aplica a las líneas de ese teléfono
     int m_tableSession = -1; // visita de mesa que se está cobrando
+    std::optional<Voucher> m_voucher; // vale escaneado para este ticket
+    double m_voucherAmount = 0.0;     // lo que descuenta ahora
     QHash<QByteArray, QPixmap> m_thumbs; // bytes de la imagen -> miniatura 96x96 (al editarla cambia la clave)
 };

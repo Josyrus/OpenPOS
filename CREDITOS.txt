@@ -4,7 +4,7 @@ Se va llenando conforme se agrega algo nuevo. Para la documentación de crédito
 
 == OpenPOS (escritorio) ==
 
-Qt 6 (Widgets, Sql, Network, PrintSupport, Svg; Test en las pruebas)
+Qt 6 (Widgets, Sql, Network, PrintSupport, Svg; Test en las pruebas; Linguist para las traducciones)
   The Qt Company y colaboradores, LGPL v3 · https://www.qt.io
 
 OpenSSL (certificado propio y cifrado del servidor del escáner)
@@ -12,6 +12,12 @@ OpenSSL (certificado propio y cifrado del servidor del escáner)
 
 PostgreSQL (base de datos central, controlador QPSQL de Qt)
   PostgreSQL Global Development Group, licencia PostgreSQL · https://www.postgresql.org
+
+QtKeychain (contraseña de la base central en el llavero del sistema)
+  Frank Osterfeld y colaboradores, BSD 3-Clause · https://github.com/frankosterfeld/qtkeychain
+
+ZXing-cpp (lee el QR de CoDi de la captura del banco para volver a dibujarlo limpio)
+  Axel Waggershauser y colaboradores, Apache 2.0 · https://github.com/zxing-cpp/zxing-cpp
 
 QR Code generator library (src/third_party/qrcodegen)
   Project Nayuki, MIT · https://www.nayuki.io/page/qr-code-generator-library

@@ -2,6 +2,7 @@
 #include "../models/Sale.h"
 #include "../models/StoreConfig.h"
 #include "../models/Restaurant.h"
+#include "../models/Promotion.h"
 #include <QWidget>
 
 // Genera e imprime el ticket de venta en una impresora térmica (o cualquier
@@ -19,6 +20,8 @@ namespace TicketPrinter {
     void prepareKitchenPrinter();
     // Tarjeta para cada mesa: QR del wifi de clientes y QR de su menú (urls en el mismo orden que tables).
     void printTableCards(const QVector<DiningTable> &tables, const QStringList &urls, const StoreConfig &config, QWidget *parentWidget);
+    // Vales de despensa, uno por hoja, con su código de barras para escanearlo en Ventas.
+    void printVouchers(const QVector<Voucher> &vouchers, const StoreConfig &config, QWidget *parentWidget);
     // Una de esas tarjetas, del tamaño de una hoja A6 a 300 ppp.
     QImage tableCard(const DiningTable &table, const QString &url, const StoreConfig &config);
 }

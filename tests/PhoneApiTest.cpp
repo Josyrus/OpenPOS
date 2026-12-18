@@ -84,6 +84,13 @@ private slots:
         QCOMPARE(call("GET", "/session", "t=" + ana).status, 401);
     }
 
+    void messagesCarryKeyAndData() {
+        // La app y la web traducen por la clave; un "%2", "&" o "+" dentro de un nombre no rompe el texto ni la cabecera.
+        const auto r = ScannerServer::message(409, "TABLE_TAKEN", "%1 ya está ocupada (la atiende %2)", {"Mesa %2 & 1+1", "Luis"});
+        QCOMPARE(QString::fromUtf8(r.body), QString("Mesa %2 & 1+1 ya está ocupada (la atiende Luis)"));
+        QCOMPARE(r.headers, QByteArray("X-Msg: key=TABLE_TAKEN&arg=Mesa%20%252%20%26%201%2B1&arg=Luis\r\n"));
+    }
+
     void searchSuggestsWhileTyping() {
         QCOMPARE(call("GET", "/search", "q=pa").status, 401); // sin sesión, nada
         const QString t = login("ana", "clave+ 1"); // la prueba anterior dejó a Ana en la computadora
@@ -293,8 +300,8 @@ private slots:
         QCOMPARE(RestaurantRepository::items(RestaurantRepository::table(id)->sessionId).first().note, QString("sin cebolla"));
         { // cuentas separadas por teléfono: el nombre viaja con cada platillo hasta la cuenta
             QVector<TableItem> mine;
-            QVERIFY(!RestaurantRepository::parseOrder(QJsonDocument::fromJson(R"([{"code":"750222","qty":1,"diner":")" + QByteArray(21, 'a') + R"("}])").array(), &mine).isEmpty());
-            QVERIFY(RestaurantRepository::parseOrder(QJsonDocument::fromJson(R"([{"code":"750222","qty":1,"diner":"  Luis  "}])").array(), &mine).isEmpty());
+            QVERIFY(RestaurantRepository::parseOrder(QJsonDocument::fromJson(R"([{"code":"750222","qty":1,"diner":")" + QByteArray(21, 'a') + R"("}])").array(), &mine).has_value());
+            QVERIFY(!RestaurantRepository::parseOrder(QJsonDocument::fromJson(R"([{"code":"750222","qty":1,"diner":"  Luis  "}])").array(), &mine).has_value());
             const int session = RestaurantRepository::table(id)->sessionId;
             QVERIFY(RestaurantRepository::addItems(session, mine));
             QVector<TableItem> all = RestaurantRepository::items(session);

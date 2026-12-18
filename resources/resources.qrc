@@ -6,11 +6,18 @@
         <file>web/app.js</file>
         <file>web/app.css</file>
         <file>web/games.js</file>
+        <file>web/i18n.js</file>
+        <file>web/i18n/es.js</file>
+        <file>web/i18n/en.js</file>
+        <file>web/i18n/pt.js</file>
+        <file>web/i18n/fr.js</file>
+        <file>web/i18n/zh.js</file>
         <!-- Visor 3D: @google/model-viewer 4.4.0 (Apache-2.0, web/vendor/model-viewer.LICENSE), sin internet -->
         <file>web/vendor/model-viewer.min.js</file>
         <!-- Íconos: Tabler Icons (MIT, icons/LICENSE), color fijo; -w = blanco para fondos verdes -->
         <file>icons/cash-register.svg</file>
         <file>icons/palette.svg</file>
+        <file>icons/language.svg</file>
         <file>icons/search.svg</file>
         <file>icons/tools-kitchen.svg</file>
         <file>icons/cash-w.svg</file>

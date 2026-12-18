@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./resources/web/vendor/**)",
+      "Read(./src/third_party/**)",
+      "Read(./build/**)",
+      "Read(./resources/icons/**)"
+    ]
+  }
+}

@@ -24,6 +24,12 @@ MenuServer::MenuServer(QObject *parent) : QTcpServer(parent) {
                     {"/app.js", {":/web/app.js", "text/javascript; charset=utf-8"}},
                     {"/app.css", {":/web/app.css", "text/css; charset=utf-8"}},
                     {"/games.js", {":/web/games.js", "text/javascript; charset=utf-8"}},
+                    {"/i18n.js", {":/web/i18n.js", "text/javascript; charset=utf-8"}},
+                    {"/i18n/es.js", {":/web/i18n/es.js", "text/javascript; charset=utf-8"}},
+                    {"/i18n/en.js", {":/web/i18n/en.js", "text/javascript; charset=utf-8"}},
+                    {"/i18n/pt.js", {":/web/i18n/pt.js", "text/javascript; charset=utf-8"}},
+                    {"/i18n/fr.js", {":/web/i18n/fr.js", "text/javascript; charset=utf-8"}},
+                    {"/i18n/zh.js", {":/web/i18n/zh.js", "text/javascript; charset=utf-8"}},
                     {"/vendor/model-viewer.min.js", {":/web/vendor/model-viewer.min.js", "text/javascript; charset=utf-8"}}};
                 if (files.contains(path)) {
                     QFile f(files[path].first);
@@ -33,7 +39,7 @@ MenuServer::MenuServer(QObject *parent) : QTcpServer(parent) {
                             path.startsWith("/vendor/") ? "Cache-Control: max-age=86400\r\n" : "Cache-Control: no-store\r\n"};
                 }
                 ScannerServer::Reply reply = CustomerApi::handle(method, path, ScannerServer::queryFromRequest(line), body);
-                if (reply.headers.isEmpty()) reply.headers = "Cache-Control: no-store\r\n";
+                if (!reply.headers.contains("Cache-Control")) reply.headers += "Cache-Control: no-store\r\n";
                 return reply;
             }, 64 * 1024, SecurityHeaders);
     });

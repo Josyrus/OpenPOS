@@ -18,6 +18,10 @@
 #include <QCryptographicHash>
 #include <QTimer>
 #include <QThread>
+#include <QEventLoop>
+#include <QHash>
+#include <QCoreApplication>
+#include <qt6keychain/keychain.h>
 #include <memory>
 
 DatabaseManager &DatabaseManager::instance() {
@@ -58,6 +62,56 @@ static QSqlDatabase connectTo(const DbConnection &c, const QString &name) {
     return db;
 }
 
+// Secretos (contraseña de la central, token de Telegram) en el llavero del sistema: Administrador de credenciales en
+// Windows, Secret Service/KWallet en Linux; no en QSettings (registro o .ini en texto plano). El servicio es el nombre
+// de la app, así las pruebas no pisan los de la app.
+static bool runKeychainJob(QKeychain::Job &job, const QString &key) {
+    job.setAutoDelete(false);
+    job.setKey(key);
+    QEventLoop loop;
+    QObject::connect(&job, &QKeychain::Job::finished, &loop, &QEventLoop::quit);
+    job.start();
+    loop.exec();
+    return job.error() == QKeychain::NoError || job.error() == QKeychain::EntryNotFound;
+}
+
+static QHash<QString, QString> &secretCache() { // load() se llama muy seguido: no ir al llavero cada vez
+    static QHash<QString, QString> cache;
+    return cache;
+}
+
+QString DatabaseManager::secret(const QString &key) {
+    if (secretCache().contains(key)) return secretCache().value(key);
+    // En QSettings: de una versión anterior, o de cuando no había llavero. Se intenta pasar al llavero.
+    QString value = QSettings().value(key).toString();
+    if (!value.isEmpty()) {
+        setSecret(key, value);
+        return value;
+    }
+    QKeychain::ReadPasswordJob job(QCoreApplication::applicationName());
+    if (!runKeychainJob(job, key)) qWarning() << "No se pudo leer" << key << "del llavero del sistema:" << job.errorString();
+    else secretCache().insert(key, job.textData()); // si falló, se reintenta la próxima vez
+    return job.textData();
+}
+
+void DatabaseManager::setSecret(const QString &key, const QString &value) {
+    secretCache().insert(key, value);
+    QSettings s;
+    bool ok;
+    if (value.isEmpty()) {
+        QKeychain::DeletePasswordJob job(QCoreApplication::applicationName());
+        ok = runKeychainJob(job, key);
+    } else {
+        QKeychain::WritePasswordJob job(QCoreApplication::applicationName());
+        job.setTextData(value);
+        ok = runKeychainJob(job, key);
+        if (!ok) qWarning() << "No se pudo guardar" << key << "en el llavero del sistema:" << job.errorString();
+    }
+    // Sin llavero (p. ej. Linux sin Secret Service) se queda en QSettings como antes: perderlo dejaría la caja sin él.
+    if (ok || value.isEmpty()) s.remove(key);
+    else s.setValue(key, value);
+}
+
 DbConnection DatabaseManager::central() {
     QSettings s;
     DbConnection c;
@@ -65,8 +119,8 @@ DbConnection DatabaseManager::central() {
     c.port = s.value("db/port", c.port).toInt();
     c.name = s.value("db/name", c.name).toString();
     c.user = s.value("db/user").toString();
-    c.password = s.value("db/password").toString();
     c.serverCert = s.value("db/servercert").toByteArray();
+    if (!c.host.isEmpty()) c.password = secret("db/password");
     return c;
 }
 
@@ -74,13 +128,14 @@ void DatabaseManager::saveCentral(const DbConnection &c) {
     QSettings s;
     if (c.host.isEmpty()) {
         s.remove("db");
+        setSecret("db/password", {});
         return;
     }
     s.setValue("db/host", c.host);
     s.setValue("db/port", c.port);
     s.setValue("db/name", c.name);
     s.setValue("db/user", c.user);
-    s.setValue("db/password", c.password);
+    setSecret("db/password", c.password);
     s.setValue("db/servercert", c.serverCert);
 }
 
@@ -135,7 +190,7 @@ QString DatabaseManager::localPath() {
 // Padres antes que hijos, por las llaves foráneas.
 static const QStringList tables = {"users", "products", "product_models", "store_config", "sales", "sale_items",
                                    "returns", "cash_cuts", "stock_entries", "customers",
-                                   "dining_tables", "table_sessions", "table_items", "table_requests", "waiter_ratings", "game_characters", "game_prompts", "deletion_log"};
+                                   "dining_tables", "table_sessions", "table_items", "table_requests", "waiter_ratings", "game_characters", "game_prompts", "promotions", "vouchers", "deletion_log"};
 
 QString DatabaseManager::migrateToCentral(const QString &sqlitePath, const DbConnection &c, int *rows) {
     *rows = 0;
@@ -441,7 +496,7 @@ void DatabaseManager::refreshCache() {
     if (!m_central || m_offline || !m_cache.isOpen() || pendingSales() > 0) return; // no pisar ventas sin subir
     if (!m_cache.transaction()) return;
     int rows = 0;
-    for (const QString &t : {QString("users"), QString("products"), QString("store_config"), QString("customers")}) {
+    for (const QString &t : {QString("users"), QString("products"), QString("store_config"), QString("customers"), QString("promotions")}) {
         QSqlQuery del(m_cache);
         const QString error = del.exec("DELETE FROM " + t) ? copyTable(m_db, m_cache, t, &rows) : del.lastError().text();
         if (!error.isEmpty()) {
@@ -621,6 +676,41 @@ void DatabaseManager::createSchema(QSqlDatabase db) {
     if (QSqlQuery(db).exec(ddl(db, "ALTER TABLE sales ADD COLUMN card_amount REAL NOT NULL DEFAULT 0;"))) // solo al crearla
         QSqlQuery(db).exec("UPDATE sales SET card_amount = total WHERE payment_method = 'tarjeta';");
     QSqlQuery(db).exec(ddl(db, "ALTER TABLE cash_cuts ADD COLUMN card_total REAL NOT NULL DEFAULT 0;"));
+    QSqlQuery(db).exec(ddl(db, "ALTER TABLE cash_cuts ADD COLUMN transfer_total REAL NOT NULL DEFAULT 0;"));
+    QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN transfer_qr TEXT;"); // datos de transferencia (CLABE...), como texto
+    QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN codi_payload TEXT;"); // en la base: todas las cajas lo ven
+    QSqlQuery(db).exec("ALTER TABLE sales ADD COLUMN voucher_code TEXT;");
+    QSqlQuery(db).exec(ddl(db, "ALTER TABLE sales ADD COLUMN vale_amount REAL NOT NULL DEFAULT 0;")); // vales externos
+    QSqlQuery(db).exec(ddl(db, "ALTER TABLE cash_cuts ADD COLUMN vale_total REAL NOT NULL DEFAULT 0;"));
+    QSqlQuery(db).exec("ALTER TABLE sale_items ADD COLUMN promotion_id INTEGER;"); // NxM en que entró: se devuelve completa
+    // Promociones automáticas: a un producto (product_id) o a una categoría; vigentes entre las dos fechas (AAAA-MM-DD).
+    QSqlQuery(db).exec(ddl(db, R"(
+        CREATE TABLE IF NOT EXISTS promotions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            product_id INTEGER,
+            category TEXT NOT NULL DEFAULT '',
+            kind TEXT NOT NULL CHECK(kind IN ('porcentaje','nxm')),
+            percent REAL NOT NULL DEFAULT 0,
+            buy INTEGER NOT NULL DEFAULT 0,
+            pay INTEGER NOT NULL DEFAULT 0,
+            start_date TEXT NOT NULL,
+            end_date TEXT NOT NULL
+        );
+    )"));
+    // Vales de un solo uso: used_sale es el uuid de la venta que lo usó.
+    QSqlQuery(db).exec(ddl(db, R"(
+        CREATE TABLE IF NOT EXISTS vouchers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            code TEXT NOT NULL UNIQUE,
+            percent BOOLEAN NOT NULL,
+            value REAL NOT NULL,
+            stackable BOOLEAN NOT NULL,
+            created_at TEXT NOT NULL,
+            used_at TEXT,
+            used_sale TEXT
+        );
+    )"));
     QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN business_type TEXT NOT NULL DEFAULT 'comercio';"); // o 'restaurante'
 
     // Restaurante: una sesión es una visita a la mesa, de que se ocupa hasta que se cobra (sale_id).

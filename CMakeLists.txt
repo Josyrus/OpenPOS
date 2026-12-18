@@ -12,6 +12,8 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON) # build/compile_commands.json para clangd 
 
 find_package(Qt6 REQUIRED COMPONENTS Widgets Sql Network PrintSupport)
 find_package(OpenSSL REQUIRED COMPONENTS Crypto) # crea el certificado propio del escáner (HTTPS)
+find_package(Qt6Keychain REQUIRED) # contraseña de la base central en el llavero del sistema
+find_package(ZXing REQUIRED) # lee el QR de CoDi de la captura del banco para dibujarlo limpio
 
 qt_standard_project_setup()
 
@@ -39,7 +41,18 @@ target_link_libraries(OpenPOS PRIVATE
     Qt6::Network
     Qt6::PrintSupport
     OpenSSL::Crypto
+    Qt6Keychain::Qt6Keychain
+    ZXing::ZXing
 )
+
+# Traducciones (Configuración → Idioma): el código está en español; los .ts se editan con Qt Linguist.
+# Sin LinguistTools compila igual, solo en español. Tras cambiar textos: cmake --build build --target update_translations
+find_package(Qt6 QUIET COMPONENTS LinguistTools)
+if(Qt6LinguistTools_FOUND)
+    qt_add_translations(OpenPOS
+        TS_FILES translations/openpos_en.ts translations/openpos_pt.ts translations/openpos_fr.ts translations/openpos_zh_CN.ts
+        RESOURCE_PREFIX /i18n)
+endif()
 
 # El botón Actualizar corre scripts/update.cmake de este clon con este cmake.
 target_compile_definitions(OpenPOS PRIVATE OPENPOS_SOURCE_DIR="${CMAKE_SOURCE_DIR}" OPENPOS_CMAKE="${CMAKE_COMMAND}"
@@ -65,24 +78,34 @@ if(Qt6Test_FOUND)
         src/services/ProductCsv.cpp src/services/include/ProductCsv.h)
     target_link_libraries(ProductCsvTest PRIVATE Qt6::Core Qt6::Test)
     add_test(NAME ProductCsvTest COMMAND ProductCsvTest)
+    qt_add_executable(BarcodeTest tests/BarcodeTest.cpp src/services/BarcodeGenerator.cpp src/third_party/qrcodegen/qrcodegen.cpp)
+    target_link_libraries(BarcodeTest PRIVATE Qt6::Gui Qt6::Test ZXing::ZXing)
+    add_test(NAME BarcodeTest COMMAND BarcodeTest)
+    set_tests_properties(BarcodeTest PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen) # dibuja texto: sin pantalla
     # Con OPENPOS_TEST_PG="host:puerto:base:usuario" corre contra PostgreSQL en vez de SQLite.
     file(GLOB DATABASE_SOURCES src/database/*.cpp)
     qt_add_executable(DatabaseTest tests/DatabaseTest.cpp ${DATABASE_SOURCES})
     target_include_directories(DatabaseTest PRIVATE src/database)
-    target_link_libraries(DatabaseTest PRIVATE Qt6::Sql Qt6::Gui Qt6::Network Qt6::Test)
+    target_link_libraries(DatabaseTest PRIVATE Qt6::Sql Qt6::Gui Qt6::Network Qt6::Test Qt6Keychain::Qt6Keychain)
     add_test(NAME DatabaseTest COMMAND DatabaseTest)
     qt_add_executable(MigrationTest tests/MigrationTest.cpp ${DATABASE_SOURCES} src/services/TlsIdentity.cpp) # se salta sin OPENPOS_TEST_PG
     target_include_directories(MigrationTest PRIVATE src/database)
-    target_link_libraries(MigrationTest PRIVATE Qt6::Sql Qt6::Gui Qt6::Network Qt6::Test OpenSSL::Crypto)
+    target_link_libraries(MigrationTest PRIVATE Qt6::Sql Qt6::Gui Qt6::Network Qt6::Test OpenSSL::Crypto Qt6Keychain::Qt6Keychain)
     add_test(NAME MigrationTest COMMAND MigrationTest)
     qt_add_executable(PhoneApiTest tests/PhoneApiTest.cpp ${DATABASE_SOURCES}
         src/services/PhoneApi.cpp src/services/CustomerApi.cpp src/services/ScannerServer.cpp src/services/SessionManager.cpp src/services/TelegramService.cpp
         src/services/include/ScannerServer.h src/services/include/TelegramService.h src/services/TlsIdentity.cpp)
     target_include_directories(PhoneApiTest PRIVATE src/database src/services)
-    target_link_libraries(PhoneApiTest PRIVATE Qt6::Sql Qt6::Gui Qt6::Network Qt6::Test OpenSSL::Crypto)
+    target_link_libraries(PhoneApiTest PRIVATE Qt6::Sql Qt6::Gui Qt6::Network Qt6::Test OpenSSL::Crypto Qt6Keychain::Qt6Keychain)
     add_test(NAME PhoneApiTest COMMAND PhoneApiTest)
     qt_add_executable(ServerEncryptionTest tests/ServerEncryptionTest.cpp # lo real solo con OPENPOS_TEST_PG_SETUP
         src/services/ServerEncryption.cpp src/services/TlsIdentity.cpp)
     target_link_libraries(ServerEncryptionTest PRIVATE Qt6::Sql Qt6::Network Qt6::Test OpenSSL::Crypto)
     add_test(NAME ServerEncryptionTest COMMAND ServerEncryptionTest)
+endif()
+# Idiomas del menú web de clientes: solo si hay Node.js.
+find_program(NODE_EXECUTABLE node)
+if(NODE_EXECUTABLE)
+    enable_testing()
+    add_test(NAME WebI18nTest COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/web_i18n_test.js ${CMAKE_SOURCE_DIR})
 endif()

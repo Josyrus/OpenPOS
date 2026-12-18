@@ -32,11 +32,13 @@ void TelegramService::notifyReturn(const ReturnRecord &ret) {
     StoreConfig cfg = StoreConfigRepository::load();
     if (cfg.telegramEnabled) {
         static TelegramService telegram;
-        QString msg = QString("*Devolución registrada*\nProducto: %1\nCantidad: %2\nVendedor: %3\nMotivo: %4")
+        QString msg = QString("*Devolución registrada*\nVenta: #%5\nProducto: %1\nCantidad: %2\nReembolso: $%6\nVendedor: %3\nMotivo: %4")
                           .arg(ret.productTitle)
                           .arg(ret.quantity)
                           .arg(ret.sellerName)
-                          .arg(ret.reason.isEmpty() ? "(sin especificar)" : ret.reason);
+                          .arg(ret.reason.isEmpty() ? "(sin especificar)" : ret.reason)
+                          .arg(ret.saleId)
+                          .arg(ret.refund, 0, 'f', 2);
         telegram.sendMessage(cfg.telegramBotToken, cfg.telegramChatId, msg);
     }
     SaleRepository::markReturnNotified(ret.id);

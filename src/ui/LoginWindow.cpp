@@ -14,7 +14,7 @@
 
 LoginWindow::LoginWindow(QWidget *parent) : QDialog(parent) {
     StoreConfig cfg = StoreConfigRepository::load();
-    setWindowTitle(cfg.storeName + " - Iniciar sesión");
+    setWindowTitle(cfg.storeName + QObject::tr(" - Iniciar sesión"));
     setFixedSize(380, 340);
 
     auto *layout = new QVBoxLayout(this);
@@ -33,29 +33,29 @@ LoginWindow::LoginWindow(QWidget *parent) : QDialog(parent) {
     m_userEdit = new QLineEdit();
     m_passEdit = new QLineEdit();
     m_passEdit->setEchoMode(QLineEdit::Password);
-    form->addRow("Usuario:", m_userEdit);
-    form->addRow("Contraseña:", m_passEdit);
+    form->addRow(QObject::tr("Usuario:"), m_userEdit);
+    form->addRow(QObject::tr("Contraseña:"), m_passEdit);
     layout->addLayout(form);
 
     m_errorLabel = new QLabel();
     m_errorLabel->setObjectName("error");
     layout->addWidget(m_errorLabel);
 
-    auto *loginBtn = new QPushButton(Theme::icon("login-w"), "Entrar");
+    auto *loginBtn = new QPushButton(Theme::icon("login-w"), QObject::tr("Entrar"));
     loginBtn->setObjectName("primary");
     layout->addWidget(loginBtn);
     connect(loginBtn, &QPushButton::clicked, this, &LoginWindow::onLoginClicked);
     connect(m_passEdit, &QLineEdit::returnPressed, this, &LoginWindow::onLoginClicked);
 
-    auto *dbBtn = new QPushButton(DatabaseManager::instance().isCentral() ? "Base central: " + DatabaseManager::central().host
-                                                                          : "Datos en esta computadora");
+    auto *dbBtn = new QPushButton(DatabaseManager::instance().isCentral() ? QObject::tr("Base central: ") + DatabaseManager::central().host
+                                                                          : QObject::tr("Datos en esta computadora"));
     dbBtn->setFlat(true);
     dbBtn->setCursor(Qt::PointingHandCursor);
-    dbBtn->setToolTip("Cambiar a la base central que comparten varias cajas");
+    dbBtn->setToolTip(QObject::tr("Cambiar a la base central que comparten varias cajas"));
     layout->addWidget(dbBtn);
     connect(dbBtn, &QPushButton::clicked, this, [this] {
         if (!editDatabaseConnection(this)) return;
-        QMessageBox::information(this, "Base de datos", "Guardado. Vuelve a abrir OpenPOS para usar la nueva conexión.");
+        QMessageBox::information(this, QObject::tr("Base de datos"), QObject::tr("Guardado. Vuelve a abrir OpenPOS para usar la nueva conexión."));
         reject(); // cierra la app: la conexión se elige al arrancar
     });
 }
@@ -63,11 +63,11 @@ LoginWindow::LoginWindow(QWidget *parent) : QDialog(parent) {
 void LoginWindow::onLoginClicked() {
     auto userOpt = UserRepository::authenticate(m_userEdit->text().trimmed(), m_passEdit->text());
     if (!userOpt.has_value()) {
-        m_errorLabel->setText("Usuario o contraseña incorrectos, o usuario deshabilitado.");
+        m_errorLabel->setText(QObject::tr("Usuario o contraseña incorrectos, o usuario deshabilitado."));
         return;
     }
     if (!userOpt->canLogIn()) {
-        m_errorLabel->setText("El rol Cocinero todavía no tiene pantalla en el POS.");
+        m_errorLabel->setText(QObject::tr("El rol Cocinero todavía no tiene pantalla en el POS."));
         return;
     }
     SessionManager::instance().login(userOpt.value());

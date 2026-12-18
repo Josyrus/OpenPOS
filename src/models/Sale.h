@@ -12,6 +12,9 @@ struct SaleItem {
     bool byWeight = false;  // solo en memoria (no se guarda): para mostrar gramos y precio por kg
     int tableItemId = -1;   // solo en memoria: línea de la cuenta de una mesa que se cobra con esta venta
     QString diner;          // solo en memoria: quién la pidió desde su teléfono (cuentas separadas)
+    QString category;       // solo en memoria: para las promociones por categoría
+    double manualDiscount = -1; // solo en memoria: descuento puesto a mano (F6); -1 = no hay, se calcula solo
+    int promotionId = -1;   // promoción NxM en la que entró (se guarda): en una devolución se regresa completa
     double subtotal() const { return (quantity * unitPrice) - discount; }
 };
 
@@ -27,9 +30,12 @@ struct Sale {
     QString customerName;    // snapshot; vacío = público en general
     QString customerRfc;     // solo para el ticket impreso: no se guarda
     QString customerNumber;  // solo para el ticket impreso: no se guarda
-    QString paymentMethod = "efectivo"; // "efectivo", "tarjeta" o "mixto" (parte y parte)
-    double cardAmount = 0.0;  // lo pagado con tarjeta; el resto (total - cardAmount) fue en efectivo y va a la caja
+    QString paymentMethod = "efectivo"; // "efectivo", "tarjeta", "mixto" (parte y parte), "transferencia" (QR o SPEI) o "vales"
+    double cardAmount = 0.0;  // lo pagado con tarjeta
+    double valeAmount = 0.0;  // lo pagado con vales externos (despensa, gobierno, otras tiendas); no dan cambio
+                              // el resto (total - cardAmount - valeAmount) fue en efectivo y va a la caja
     double cashReceived = 0.0; // solo para el ticket: con cuánto pagó en efectivo (el cambio no se guarda)
+    QString voucherCode;     // vale de un solo uso aplicado (ya repartido en los descuentos de las líneas); se marca usado al guardar
 
     double total() const {
         double t = 0.0;
@@ -49,6 +55,7 @@ struct ReturnRecord {
     QString sellerName;
     QDateTime timestamp;
     bool adminNotified = false;
+    double refund = 0.0; // solo en memoria: lo que se pagó por esas piezas en la venta (con descuentos, 2x1 y vale)
 };
 
 struct CashCut {
@@ -59,6 +66,9 @@ struct CashCut {
     double systemTotal = 0.0;   // ventas en efectivo desde el corte anterior
     double countedTotal = 0.0;  // lo que el vendedor contó físicamente
     double difference = 0.0;    // countedTotal - systemTotal
-    double cardTotal = 0.0;     // cobrado con tarjeta: no está en la caja; total del corte = systemTotal + cardTotal
+    double cardTotal = 0.0;     // cobrado con tarjeta: no está en la caja
+    double transferTotal = 0.0; // cobrado por transferencia: tampoco
+    double valeTotal = 0.0;     // cobrado con vales externos: se cuentan aparte del efectivo
+    double total() const { return systemTotal + cardTotal + transferTotal + valeTotal; }
     QString notes;
 };

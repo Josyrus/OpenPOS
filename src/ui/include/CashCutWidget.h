@@ -19,6 +19,8 @@ private:
     void loadTotals(); // ventas desde el último corte de este vendedor
     QLabel *m_systemTotalLabel;
     QLabel *m_cardTotalLabel;
+    QLabel *m_transferTotalLabel;
+    QLabel *m_valeTotalLabel;
     QLabel *m_grandTotalLabel;
     QLabel *m_sinceLabel;
     QDoubleSpinBox *m_countedSpin;
@@ -28,4 +30,6 @@ private:
 
     double m_systemTotal = 0.0; // efectivo
     double m_cardTotal = 0.0;
+    double m_transferTotal = 0.0;
+    double m_valeTotal = 0.0;
 };

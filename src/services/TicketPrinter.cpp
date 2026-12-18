@@ -6,24 +6,13 @@
 #include <QImage>
 #include <QFont>
 #include <QPageSize>
-#include "../third_party/qrcodegen/qrcodegen.hpp"
+#include "include/BarcodeGenerator.h"
 #include <QDateTime>
 
 namespace {
 
 QString customerLine(const Sale &sale) {
-    return sale.customerNumber.isEmpty() ? sale.customerName : QString("%1 (No. %2)").arg(sale.customerName, sale.customerNumber);
-}
-
-QImage qrImage(const QString &text) {
-    const auto qr = qrcodegen::QrCode::encodeText(text.toUtf8().constData(), qrcodegen::QrCode::Ecc::MEDIUM);
-    const int border = 2;
-    QImage img(qr.getSize() + 2 * border, qr.getSize() + 2 * border, QImage::Format_RGB32);
-    img.fill(Qt::white);
-    for (int y = 0; y < qr.getSize(); ++y)
-        for (int x = 0; x < qr.getSize(); ++x)
-            if (qr.getModule(x, y)) img.setPixel(x + border, y + border, qRgb(0, 0, 0));
-    return img; // un píxel por módulo: se dibuja escalado sin suavizar
+    return sale.customerNumber.isEmpty() ? sale.customerName : QObject::tr("%1 (No. %2)").arg(sale.customerName, sale.customerNumber);
 }
 
 // Texto del QR de wifi; \ ; , : " van escapados.
@@ -86,13 +75,13 @@ void drawTicket(QPainter &painter, QPrinter *printer, const Sale &sale, const St
                       sale.timestamp.toString("dd/MM/yyyy HH:mm"));
     y += 16;
     painter.drawText(QRect(0, y, width, 16), Qt::AlignCenter,
-                      QString("Vendedor: %1").arg(sale.sellerName));
+                      QObject::tr("Vendedor: %1").arg(sale.sellerName));
     y += 16;
     if (!sale.customerName.isEmpty()) {
-        painter.drawText(QRect(0, y, width, 16), Qt::AlignCenter, QString("Cliente: %1").arg(customerLine(sale)));
+        painter.drawText(QRect(0, y, width, 16), Qt::AlignCenter, QObject::tr("Cliente: %1").arg(customerLine(sale)));
         y += 16;
         if (!sale.customerRfc.isEmpty()) {
-            painter.drawText(QRect(0, y, width, 16), Qt::AlignCenter, QString("RFC: %1").arg(sale.customerRfc));
+            painter.drawText(QRect(0, y, width, 16), Qt::AlignCenter, QObject::tr("RFC: %1").arg(sale.customerRfc));
             y += 16;
         }
     }
@@ -104,12 +93,12 @@ void drawTicket(QPainter &painter, QPrinter *printer, const Sale &sale, const St
         QString line1 = item.title;
         painter.drawText(QRect(0, y, width, 16), Qt::AlignLeft, line1);
         y += 14;
-        QString qtyStr = item.byWeight ? QString::number(item.quantity / 1000, 'f', 3) + " kg"
+        QString qtyStr = item.byWeight ? QString::number(item.quantity / 1000, 'f', 3) + QObject::tr(" kg")
                          : item.quantity == qRound(item.quantity) ? QString::number(item.quantity, 'f', 0)
                                                                   : QString::number(item.quantity, 'f', 3);
         QString priceStr = item.byWeight ? QString::number(item.unitPrice * 1000, 'f', 2) + "/kg"
                                          : QString::number(item.unitPrice, 'f', 2);
-        QString line2 = QString("  %1 x $%2 = $%3")
+        QString line2 = QObject::tr("  %1 x $%2 = $%3")
                              .arg(qtyStr, priceStr)
                              .arg(item.quantity * item.unitPrice, 0, 'f', 2); // sin descuento: va abajo en "Descuento"
         painter.drawText(QRect(0, y, width, 16), Qt::AlignLeft, line2);
@@ -121,31 +110,44 @@ void drawTicket(QPainter &painter, QPrinter *printer, const Sale &sale, const St
 
     if (sale.totalDiscount > 0) {
         painter.drawText(QRect(0, y, width, 16), Qt::AlignRight,
-                          QString("Descuento: -$%1").arg(sale.totalDiscount, 0, 'f', 2));
+                          QObject::tr("Descuento: -$%1").arg(sale.totalDiscount, 0, 'f', 2));
         y += 16;
     }
 
     painter.setFont(titleFont);
     painter.drawText(QRect(0, y, width, 20), Qt::AlignRight,
-                      QString("TOTAL: $%1").arg(sale.total(), 0, 'f', 2));
+                      QObject::tr("TOTAL: $%1").arg(sale.total(), 0, 'f', 2));
     y += 22;
     painter.setFont(smallFont);
+    if (!sale.voucherCode.isEmpty()) {
+        painter.drawText(QRect(0, y, width, 16), Qt::AlignRight, QObject::tr("Vale aplicado: %1").arg(sale.voucherCode));
+        y += 16;
+    }
     if (sale.paymentMethod == "mixto") {
         painter.drawText(QRect(0, y, width, 16), Qt::AlignRight,
-                          QString("Efectivo: $%1").arg(sale.total() - sale.cardAmount, 0, 'f', 2));
+                          QObject::tr("Efectivo: $%1").arg(sale.total() - sale.cardAmount, 0, 'f', 2));
         y += 16;
-        painter.drawText(QRect(0, y, width, 16), Qt::AlignRight, QString("Tarjeta: $%1").arg(sale.cardAmount, 0, 'f', 2));
+        painter.drawText(QRect(0, y, width, 16), Qt::AlignRight, QObject::tr("Tarjeta: $%1").arg(sale.cardAmount, 0, 'f', 2));
+    } else if (sale.paymentMethod == "vales") {
+        painter.drawText(QRect(0, y, width, 16), Qt::AlignRight, QObject::tr("Vales: $%1").arg(sale.valeAmount, 0, 'f', 2));
+        if (sale.total() - sale.valeAmount >= 0.005) {
+            y += 16;
+            painter.drawText(QRect(0, y, width, 16), Qt::AlignRight,
+                              QObject::tr("Efectivo: $%1").arg(sale.total() - sale.valeAmount, 0, 'f', 2));
+        }
     } else {
         painter.drawText(QRect(0, y, width, 16), Qt::AlignRight,
-                          sale.paymentMethod == "tarjeta" ? "Pagado con tarjeta" : "Pagado en efectivo");
+                          sale.paymentMethod == "tarjeta"         ? QObject::tr("Pagado con tarjeta")
+                          : sale.paymentMethod == "transferencia" ? QObject::tr("Pagado por transferencia")
+                                                                  : QObject::tr("Pagado en efectivo"));
     }
-    const double cashPart = sale.total() - sale.cardAmount;
+    const double cashPart = sale.total() - sale.cardAmount - sale.valeAmount;
     if (sale.cashReceived - cashPart >= 0.005) {
         y += 16;
-        painter.drawText(QRect(0, y, width, 16), Qt::AlignRight, QString("Recibido: $%1").arg(sale.cashReceived, 0, 'f', 2));
+        painter.drawText(QRect(0, y, width, 16), Qt::AlignRight, QObject::tr("Recibido: $%1").arg(sale.cashReceived, 0, 'f', 2));
         y += 16;
         painter.drawText(QRect(0, y, width, 16), Qt::AlignRight,
-                          QString("Cambio: $%1").arg(sale.cashReceived - cashPart, 0, 'f', 2));
+                          QObject::tr("Cambio: $%1").arg(sale.cashReceived - cashPart, 0, 'f', 2));
     }
     y += 22;
 
@@ -175,15 +177,15 @@ void drawCardReceipt(QPainter &painter, QPrinter *printer, const Sale &sale, con
         y += height;
     };
     line(bold, config.storeName, 20);
-    line(small, "COMPROBANTE DE PAGO CON TARJETA");
-    line(small, "(copia del vendedor)");
-    line(small, sale.timestamp.toString("dd/MM/yyyy HH:mm") + (sale.id > 0 ? QString("  Venta #%1").arg(sale.id) : QString()));
-    line(small, "Vendedor: " + sale.sellerName);
-    if (!sale.customerName.isEmpty()) line(small, "Cliente: " + customerLine(sale));
+    line(small, QObject::tr("COMPROBANTE DE PAGO CON TARJETA"));
+    line(small, QObject::tr("(copia del vendedor)"));
+    line(small, sale.timestamp.toString("dd/MM/yyyy HH:mm") + (sale.id > 0 ? QObject::tr("  Venta #%1").arg(sale.id) : QString()));
+    line(small, QObject::tr("Vendedor: ") + sale.sellerName);
+    if (!sale.customerName.isEmpty()) line(small, QObject::tr("Cliente: ") + customerLine(sale));
     y += 4;
-    line(bold, QString("PAGADO CON TARJETA: $%1").arg(sale.cardAmount, 0, 'f', 2), 22);
+    line(bold, QObject::tr("PAGADO CON TARJETA: $%1").arg(sale.cardAmount, 0, 'f', 2), 22);
     if (sale.paymentMethod == "mixto")
-        line(small, QString("Total de la venta $%1 (efectivo $%2)").arg(sale.total(), 0, 'f', 2).arg(sale.total() - sale.cardAmount, 0, 'f', 2));
+        line(small, QObject::tr("Total de la venta $%1 (efectivo $%2)").arg(sale.total(), 0, 'f', 2).arg(sale.total() - sale.cardAmount, 0, 'f', 2));
     painter.restore();
 }
 
@@ -204,7 +206,7 @@ void printSaleTicket(const Sale &sale, const StoreConfig &config, QWidget *paren
             // Hoja corta aparte: el cliente se lleva el ticket, el vendedor solo el total pagado.
             const QPageLayout ticketLayout = p->pageLayout();
             p->setPageSize(QPageSize(QSizeF(ticketLayout.pageSize().size(QPageSize::Millimeter).width(), 45),
-                                     QPageSize::Millimeter, "Comprobante"));
+                                     QPageSize::Millimeter, QObject::tr("Comprobante")));
             p->newPage();
             drawCardReceipt(painter, p, sale, config);
             p->setPageLayout(ticketLayout); // la siguiente vista previa vuelve a empezar con el ticket
@@ -243,15 +245,15 @@ QImage tableCard(const DiningTable &table, const QString &url, const StoreConfig
     // Dos columnas: título arriba, código, y su dato debajo, cada una centrada sobre su propio QR.
     const int gap = 60, col = (W - 2 * Margin - gap) / 2, side = col - 20;
     const QRect left(Margin, y, col, 400), right(Margin + col + gap, y, col, 400);
-    const int titles = qMax(text(bold, "1. Conéctate al wifi", left), text(bold, "2. Abre el menú", right));
+    const int titles = qMax(text(bold, QObject::tr("1. Conéctate al wifi"), left), text(bold, QObject::tr("2. Abre el menú"), right));
     y += titles + 30;
-    painter.drawImage(QRect(left.x() + (col - side) / 2, y, side, side), qrImage(wifiQr(config.wifiSsid, config.wifiPassword)));
-    painter.drawImage(QRect(right.x() + (col - side) / 2, y, side, side), qrImage(url));
+    painter.drawImage(QRect(left.x() + (col - side) / 2, y, side, side), BarcodeGenerator::qrCode(wifiQr(config.wifiSsid, config.wifiPassword)));
+    painter.drawImage(QRect(right.x() + (col - side) / 2, y, side, side), BarcodeGenerator::qrCode(url));
     y += side + 30;
-    const int below = qMax(text(normal, QString("Red: %1\nContraseña: %2").arg(config.wifiSsid, config.wifiPassword), QRect(left.x(), y, col, 400)),
-                           text(normal, "Escanéalo ya conectado", QRect(right.x(), y, col, 400)));
+    const int below = qMax(text(normal, QObject::tr("Red: %1\nContraseña: %2").arg(config.wifiSsid, config.wifiPassword), QRect(left.x(), y, col, 400)),
+                           text(normal, QObject::tr("Escanéalo ya conectado"), QRect(right.x(), y, col, 400)));
     y += below + 70;
-    text(normal, "Pide desde tu teléfono; tu mesero lo confirma contigo.", QRect(Margin, y, W - 2 * Margin, 400));
+    text(normal, QObject::tr("Pide desde tu teléfono; tu mesero lo confirma contigo."), QRect(Margin, y, W - 2 * Margin, 400));
     return img;
 }
 
@@ -267,6 +269,43 @@ void printTableCards(const QVector<DiningTable> &tables, const QStringList &urls
             const QImage card = tableCard(tables[i], urls[i], config);
             QRect page = p->paperRect(QPrinter::DevicePixel).toRect();
             painter.drawImage(QRect(page.topLeft(), card.size().scaled(page.size(), Qt::KeepAspectRatio)), card);
+        }
+    });
+    preview.exec();
+}
+
+void printVouchers(const QVector<Voucher> &vouchers, const StoreConfig &config, QWidget *parentWidget) {
+    QPrinter printer(QPrinter::HighResolution);
+    printer.setPageSize(QPageSize(QPageSize::A6)); // como el ticket; un vale por hoja
+    QPrintPreviewDialog preview(&printer, parentWidget);
+    QObject::connect(&preview, &QPrintPreviewDialog::paintRequested, [&](QPrinter *p) {
+        QPainter painter(p);
+        const qreal k = p->resolution() / 96.0;
+        painter.scale(k, k);
+        const int width = int(p->pageRect(QPrinter::DevicePixel).width() / k);
+        QFont title("Monospace"), big("Monospace"), small("Monospace");
+        title.setPixelSize(16);
+        title.setBold(true);
+        big.setPixelSize(26);
+        big.setBold(true);
+        small.setPixelSize(11);
+        for (int n = 0; n < vouchers.size(); ++n) {
+            const Voucher &v = vouchers[n];
+            if (n > 0) p->newPage();
+            int y = 10;
+            auto line = [&](const QFont &font, const QString &text, int height) {
+                painter.setFont(font);
+                painter.drawText(QRect(0, y, width, height), Qt::AlignCenter | Qt::TextWordWrap, text);
+                y += height;
+            };
+            line(title, config.storeName, 22);
+            line(small, QObject::tr("VALE DE DESPENSA"), 18);
+            line(big, v.percent ? QObject::tr("%1 % de descuento").arg(v.value, 0, 'g', 4) : QObject::tr("$%1").arg(v.value, 0, 'f', 2), 36);
+            line(small, v.stackable ? QObject::tr("Acumulable con otras ofertas") : QObject::tr("Solo en productos sin oferta"), 16);
+            line(small, QObject::tr("Un solo uso. No da cambio."), 22);
+            const QImage barcode = BarcodeGenerator::generateCode39(v.code, 60, 2);
+            const int w = qMin(width - 20, barcode.width());
+            painter.drawImage(QRect((width - w) / 2, y, w, barcode.height() * w / barcode.width()), barcode);
         }
     });
     preview.exec();
@@ -310,10 +349,10 @@ bool printKitchenOrder(const DiningTable &table, const QVector<TableItem> &items
         painter.drawText(r, flags | Qt::TextWordWrap, text);
         y += r.height() + 2;
     };
-    line(big, QString("%1 · %2 comensales").arg(table.name).arg(table.guests), Qt::AlignCenter);
-    line(normal, QString("Mesero: %1   %2").arg(table.waiterName, QDateTime::currentDateTime().toString("HH:mm")), Qt::AlignCenter);
+    line(big, QObject::tr("%1 · %2 comensales").arg(table.name).arg(table.guests), Qt::AlignCenter);
+    line(normal, QObject::tr("Mesero: %1   %2").arg(table.waiterName, QDateTime::currentDateTime().toString("HH:mm")), Qt::AlignCenter);
     line(normal, "----------------------------------------", Qt::AlignCenter);
-    if (items.isEmpty()) line(big, "MESA ABIERTA: preparar servicio", Qt::AlignCenter);
+    if (items.isEmpty()) line(big, QObject::tr("MESA ABIERTA: preparar servicio"), Qt::AlignCenter);
     for (const TableItem &it : items) {
         line(big, QString("%1  %2").arg(it.quantity, 0, 'g', 6).arg(it.title));
         if (!it.note.isEmpty()) line(normal, "   -> " + it.note);

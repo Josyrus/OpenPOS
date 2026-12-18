@@ -37,6 +37,8 @@ public:
     // shortcut: la contraseña de la base central queda en texto plano en OpenPOS.conf; usar un llavero del sistema si la computadora es compartida.
     static DbConnection central();
     static void saveCentral(const DbConnection &c);
+    static QString secret(const QString &key); // del llavero del sistema, por computadora
+    static void setSecret(const QString &key, const QString &value); // vacío = borrarlo
     static QString testConnection(const DbConnection &c, const QString &name = "openpos-prueba"); // vacío si conecta; si no, el error
     // Lee el certificado que presenta el servidor PostgreSQL (sin validarlo) para que el usuario confirme su huella.
     static QSslCertificate fetchServerCertificate(const QString &host, int port, QString *error);

@@ -1,6 +1,6 @@
 ; Instalador de Windows que compila OpenPOS en la PC destino (hace falta internet):
 ;   1. Instala MSYS2 en C:\msys64 si no está (si ya está, lo reutiliza).
-;   2. Con pacman instala compilador, CMake, Qt6, OpenSSL, libpq y git.
+;   2. Con pacman instala compilador, CMake, Qt6, OpenSSL, libpq, QtKeychain, ZXing-cpp y git.
 ;   3. Clona el repo en <carpeta>\OpenPOS y lo compila (packaging/windows/install.sh).
 ; Así el botón Configuración de tienda -> Actualizar funciona igual que en Linux.
 ; Correr el instalador encima de una instalación existente actualiza (respaldando la base).

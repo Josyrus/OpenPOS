@@ -7,6 +7,7 @@
 #include "../src/database/include/UserRepository.h"
 #include "../src/database/include/StoreConfigRepository.h"
 #include "../src/database/include/CustomerRepository.h"
+#include "../src/database/include/PromotionRepository.h"
 
 // Recorre el SQL de la app contra SQLite, o contra PostgreSQL si OPENPOS_TEST_PG="host:puerto:base:usuario".
 // Debe ser una base vacía: la prueba crea el esquema.
@@ -54,6 +55,14 @@ private slots:
         QVERIFY(StoreConfigRepository::save(cfg));
         QVERIFY(StoreConfigRepository::load().telegramEnabled);
         QVERIFY(StoreConfigRepository::load().logoCorner);
+        cfg.transferInfo = "CLABE 012180001234567891";
+        cfg.codiPayload = R"({"TYP":20,"v":{"DEV":"x"}})";
+        QVERIFY(StoreConfigRepository::save(cfg));
+        QCOMPARE(StoreConfigRepository::load().codiPayload, cfg.codiPayload);
+        QCOMPARE(StoreConfigRepository::load().transferInfo, cfg.transferInfo);
+        cfg.codiPayload.clear();
+        QVERIFY(StoreConfigRepository::save(cfg));
+        QVERIFY(StoreConfigRepository::load().codiPayload.isEmpty());
     }
 
     void products() {
@@ -139,6 +148,30 @@ private slots:
         QCOMPARE(SaleRepository::totalSalesSince(admin.id, today, "tarjeta"), 7.0);
         QVERIFY(ProductRepository::adjustStock(p.id, 250));
 
+        Sale transfer = card; // transferencia: no va a la caja ni a la tarjeta
+        transfer.id = -1;
+        transfer.uuid.clear();
+        transfer.paymentMethod = "transferencia";
+        transfer.cardAmount = 3; // se ignora
+        QVERIFY(SaleRepository::create(transfer));
+        QCOMPARE(SaleRepository::totalSalesSince(admin.id, today), 8.0);
+        QCOMPARE(SaleRepository::totalSalesSince(admin.id, today, "tarjeta"), 7.0);
+        QCOMPARE(SaleRepository::totalSalesSince(admin.id, today, "transferencia"), 5.0);
+        QVERIFY(ProductRepository::adjustStock(p.id, 250));
+
+        Sale vales = card; // vales externos: $3 en vales y $2 en efectivo
+        vales.id = -1;
+        vales.uuid.clear();
+        vales.paymentMethod = "vales";
+        vales.valeAmount = 6; // más que el total: se rechaza
+        QVERIFY(!SaleRepository::create(vales));
+        vales.valeAmount = 3;
+        QVERIFY(SaleRepository::create(vales));
+        QCOMPARE(SaleRepository::totalSalesSince(admin.id, today), 10.0);
+        QCOMPARE(SaleRepository::totalSalesSince(admin.id, today, "vales"), 3.0);
+        QCOMPARE(SaleRepository::totalSalesSince(admin.id, today, "tarjeta"), 7.0);
+        QVERIFY(ProductRepository::adjustStock(p.id, 250));
+
         ReturnRecord r;
         r.saleId = s.id;
         r.productId = p.id;
@@ -148,6 +181,14 @@ private slots:
         r.sellerName = admin.fullName;
         r.timestamp = QDateTime::currentDateTime();
         QVERIFY(SaleRepository::createReturn(r));
+        QCOMPARE(r.refund, 1.0); // 50 de 250 a $0.02
+        QString error;
+        ReturnRecord tooMany = r;
+        tooMany.quantity = 201; // quedan 200
+        QVERIFY(!SaleRepository::createReturn(tooMany, &error));
+        QVERIFY(error.contains("200"));
+        tooMany.saleId = -1; // sin venta no hay devolución
+        QVERIFY(!SaleRepository::createReturn(tooMany));
         QCOMPARE(SaleRepository::allReturns(true).size(), 1);
         QVERIFY(SaleRepository::markReturnNotified(r.id));
         QCOMPARE(SaleRepository::allReturns(true).size(), 0);
@@ -158,9 +199,13 @@ private slots:
         c.timestamp = QDateTime::currentDateTime();
         c.systemTotal = 5;
         c.cardTotal = 5;
+        c.transferTotal = 4;
+        c.valeTotal = 2;
         QVERIFY(SaleRepository::createCashCut(c));
         QVERIFY(c.id > 0);
         QCOMPARE(SaleRepository::allCashCuts().at(0).cardTotal, 5.0);
+        QCOMPARE(SaleRepository::allCashCuts().at(0).transferTotal, 4.0);
+        QCOMPARE(SaleRepository::allCashCuts().at(0).total(), 16.0);
         QVERIFY(SaleRepository::lastCutTimestamp(admin.id).isValid());
     }
 
@@ -225,6 +270,142 @@ private slots:
         QCOMPARE(DatabaseManager::deletions().first().table, QString("customers"));
         QVERIFY(DatabaseManager::deletions().first().label.isEmpty()); // sin datos personales del cliente
         QVERIFY(CustomerRepository::all().isEmpty());
+    }
+
+    void centralPasswordInKeychain() {
+        const DbConnection before = DatabaseManager::central();
+        DbConnection c = before;
+        c.host = before.host.isEmpty() ? "central.invalid" : before.host;
+        c.password = "secreta";
+        DatabaseManager::saveCentral(c);
+        QCOMPARE(DatabaseManager::central().password, QString("secreta")); // del llavero, o de QSettings si no hay llavero
+        DatabaseManager::saveCentral(before);
+        QCOMPARE(DatabaseManager::central().password, before.password);
+
+        StoreConfig cfg = StoreConfigRepository::load();
+        cfg.telegramBotToken = "123:abc";
+        QVERIFY(StoreConfigRepository::save(cfg));
+        QCOMPARE(StoreConfigRepository::load().telegramBotToken, QString("123:abc"));
+        QSqlQuery q("SELECT telegram_bot_token FROM store_config WHERE id = 1", DatabaseManager::instance().db());
+        QVERIFY(q.next());
+        QVERIFY(q.value(0).toString().isEmpty()); // no queda en la base compartida
+        cfg.telegramBotToken.clear();
+        QVERIFY(StoreConfigRepository::save(cfg));
+        QVERIFY(StoreConfigRepository::load().telegramBotToken.isEmpty());
+    }
+
+    void promotionsAndVouchers() {
+        auto line = [](int productId, const QString &category, double qty, double price) {
+            SaleItem it;
+            it.productId = productId;
+            it.category = category;
+            it.quantity = qty;
+            it.unitPrice = price;
+            return it;
+        };
+        Promotion pct;
+        pct.name = "10 % en pan";
+        pct.productId = 1;
+        pct.percent = 10;
+        Promotion twoForOne;
+        twoForOne.name = "2x1 en lácteos";
+        twoForOne.category = "Lácteos";
+        twoForOne.kind = "nxm";
+        twoForOne.id = 8;
+
+        // Categoría: 3 piezas de dos productos distintos, se regala 1, la más barata.
+        QVector<SaleItem> items{line(1, "Pan", 2, 10), line(2, "Lácteos", 2, 30), line(3, "Lácteos", 1, 20)};
+        items[0].discount = 3; // del cliente: mayor que el 10 % de la promoción ($2), gana
+        QCOMPARE(PromotionRepository::apply(items, {pct, twoForOne}, std::nullopt), 0.0);
+        QCOMPARE(items[0].discount, 3.0);
+        QCOMPARE(items[1].discount, 0.0);
+        QCOMPARE(items[2].discount, 20.0);
+        QCOMPARE(items[1].promotionId, 8); // la que se paga también es parte del 2x1
+        QCOMPARE(items[2].promotionId, 8);
+        QCOMPARE(items[0].promotionId, -1);
+
+        // Vale no acumulable: solo la línea sin oferta ($60). Acumulable: sobre lo que queda de todo, sin pasarse.
+        Voucher v;
+        v.value = 100;
+        items = {line(1, "Pan", 2, 10), line(2, "Lácteos", 2, 30), line(3, "Lácteos", 1, 20)};
+        QCOMPARE(PromotionRepository::apply(items, {pct, twoForOne}, v), 60.0);
+        QCOMPARE(items[1].discount, 60.0);
+        QCOMPARE(items[0].discount, 2.0);
+        v.stackable = true;
+        v.percent = true;
+        v.value = 50;
+        items = {line(1, "Pan", 2, 10), line(2, "Lácteos", 2, 30), line(3, "Lácteos", 1, 20)};
+        QCOMPARE(PromotionRepository::apply(items, {pct, twoForOne}, v), 39.0); // 50 % de (18 + 60 + 0)
+        items[0].manualDiscount = 0; // F6 a mano: ninguna promoción la toca
+        items[0].discount = 0;
+        PromotionRepository::apply(items, {pct}, std::nullopt);
+        QCOMPARE(items[0].discount, 0.0);
+
+        QVERIFY(!PromotionRepository::validate(pct).isEmpty()); // sin fechas
+        pct.start = QDate::currentDate();
+        pct.end = pct.start;
+        QVERIFY(PromotionRepository::save(pct));
+        QCOMPARE(PromotionRepository::activeOn(QDate::currentDate()).size(), 1);
+        QCOMPARE(PromotionRepository::activeOn(QDate::currentDate().addDays(1)).size(), 0);
+
+        // Vale de un solo uso: la segunda venta con el mismo código se rechaza entera.
+        const auto vouchers = PromotionRepository::createVouchers(2, false, 5, false);
+        QCOMPARE(vouchers.size(), 2);
+        QVERIFY(vouchers[0].code.startsWith("VALE"));
+        QVERIFY(vouchers[0].code != vouchers[1].code);
+        const User admin = *UserRepository::findByUsername("admin");
+        Sale s;
+        s.timestamp = QDateTime::currentDateTime();
+        s.userId = admin.id;
+        s.sellerName = admin.fullName;
+        s.items << line(-1, QString(), 1, 10);
+        s.items[0].title = "Varios";
+        s.voucherCode = vouchers[0].code;
+        QVERIFY(SaleRepository::create(s));
+        QVERIFY(PromotionRepository::findVoucher(vouchers[0].code.toLower())->usedAt.isValid());
+        Sale copy = s;
+        copy.uuid.clear();
+        QVERIFY(!SaleRepository::create(copy));
+        QVERIFY(!PromotionRepository::findVoucher(vouchers[1].code)->usedAt.isValid());
+
+        // Devolución de un 2x1 de categoría guardado: 2 leches de $30 y un yogurt de $20 regalado, pagado $60.
+        // Se devuelve completo o nada: con una sola leche el cliente se quedaría piezas a precio de promoción.
+        Product milk = product("780001", "Leche"), yogurt = product("780002", "Yogurt");
+        QVERIFY(ProductRepository::create(milk));
+        QVERIFY(ProductRepository::create(yogurt));
+        Sale promo;
+        promo.timestamp = QDateTime::currentDateTime();
+        promo.userId = admin.id;
+        promo.sellerName = admin.fullName;
+        promo.items << line(milk.id, QString(), 2, 30) << line(yogurt.id, QString(), 1, 20);
+        promo.items[0].title = milk.title;
+        promo.items[1].title = yogurt.title;
+        promo.items[1].discount = 20;
+        promo.items[0].promotionId = promo.items[1].promotionId = 8;
+        promo.items << line(milk.id, QString(), 1, 30); // otro renglón de leche, sin promoción: también va
+        promo.items[2].title = milk.title;
+        QVERIFY(SaleRepository::create(promo));
+        ReturnRecord r;
+        r.saleId = promo.id;
+        r.productId = milk.id;
+        r.quantity = 1;
+        r.userId = admin.id;
+        r.sellerName = admin.fullName;
+        r.timestamp = QDateTime::currentDateTime();
+        QString error;
+        QVERIFY(!SaleRepository::createReturn(r, &error));
+        QVERIFY(error.contains(yogurt.title));
+        r.quantity = 3;
+        QVector<ReturnRecord> rows;
+        QVERIFY(SaleRepository::createReturn(r, &error, &rows));
+        QCOMPARE(rows.size(), 2);
+        QCOMPARE(rows[0].productId, milk.id);
+        QCOMPARE(rows[0].refund + rows[1].refund, 90.0);
+        QCOMPARE(rows[1].quantity, 1.0);
+        QVERIFY(!SaleRepository::createReturn(r)); // ya se devolvió
+        r.productId = yogurt.id;
+        r.quantity = 1;
+        QVERIFY(!SaleRepository::createReturn(r));
     }
 
     void failedRowDoesNotAbortImport() {

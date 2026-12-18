@@ -1,3 +1,4 @@
+#include "../services/include/BarcodeGenerator.h"
 #include "include/Theme.h"
 #include "include/SalesWidget.h"
 #include "../database/include/RestaurantRepository.h"
@@ -5,6 +6,8 @@
 #include "../database/include/SaleRepository.h"
 #include "../database/include/CustomerRepository.h"
 #include "../database/include/StoreConfigRepository.h"
+#include "../database/include/PromotionRepository.h"
+#include "../database/include/DatabaseManager.h"
 #include "../services/include/SessionManager.h"
 #include "../services/include/TicketPrinter.h"
 #include <QVBoxLayout>
@@ -84,7 +87,7 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
 
     auto *inputRow = new QHBoxLayout();
     m_barcodeEdit = new QLineEdit();
-    m_barcodeEdit->setPlaceholderText("Buscar producto o escanear código…   (3* antes: 3 piezas · Esc: borrar)");
+    m_barcodeEdit->setPlaceholderText(QObject::tr("Buscar producto o escanear código…   (3* antes: 3 piezas · Esc: borrar)"));
     m_barcodeEdit->addAction(Theme::icon("search"), QLineEdit::LeadingPosition);
     m_barcodeEdit->setClearButtonEnabled(true);
     m_barcodeEdit->installEventFilter(this); // flechas, Supr y Esc sin soltar el teclado
@@ -113,8 +116,8 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     m_productGrid->setUniformItemSizes(true);
     m_productGrid->setFocusPolicy(Qt::NoFocus); // el foco se queda en el campo del escáner
     left->addWidget(m_productGrid, 1);
-    auto *keysHint = new QLabel("↑↓ línea del ticket  ·  F4 cantidad  ·  Supr quitar  ·  F6 descuento  ·  F7 cliente  ·  F12 cobrar  ·  "
-                                "Shift+clic: elegir cantidad");
+    auto *keysHint = new QLabel(QObject::tr("↑↓ línea del ticket  ·  F4 cantidad  ·  Supr quitar  ·  F6 descuento  ·  F7 cliente  ·  F12 cobrar  ·  "
+                                "Shift+clic: elegir cantidad"));
     keysHint->setObjectName("hint");
     keysHint->setWordWrap(true);
     left->addWidget(keysHint);
@@ -128,7 +131,7 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     right->setContentsMargins(0, 0, 0, 0);
     right->setSpacing(0);
 
-    m_ticketTitle = new QLabel("Ticket");
+    m_ticketTitle = new QLabel(QObject::tr("Ticket"));
     m_ticketTitle->setObjectName("panelTitle");
     m_ticketTitle->setContentsMargins(16, 14, 16, 10);
     right->addWidget(m_ticketTitle);
@@ -136,10 +139,10 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     // Restaurante: el ticket es la cuenta de una mesa; lo que se agregue aquí se suma a esa cuenta al cobrar.
     m_tableRow = new QWidget();
     m_tableCombo = new QComboBox();
-    m_tableCombo->setAccessibleName("Mesa del ticket");
+    m_tableCombo->setAccessibleName(QObject::tr("Mesa del ticket"));
     auto *tableRow = new QHBoxLayout(m_tableRow);
     tableRow->setContentsMargins(16, 0, 16, 8);
-    tableRow->addWidget(new QLabel("Mesa:"));
+    tableRow->addWidget(new QLabel(QObject::tr("Mesa:")));
     tableRow->addWidget(m_tableCombo, 1);
     right->addWidget(m_tableRow);
     m_tableRow->hide();
@@ -167,9 +170,9 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     auto *btnRow = new QGridLayout(); // 2 x 2: con el atajo escrito, tres en fila no caben en 400 px
     btnRow->setContentsMargins(16, 10, 16, 6);
     // Cada atajo va escrito en su botón; funcionan solo mientras Ventas está a la vista.
-    auto *quantityBtn = new QPushButton(Theme::icon("plus"), "Cantidad F4");
-    auto *removeBtn = new QPushButton(Theme::icon("trash"), "Quitar Supr");
-    auto *discountBtn = new QPushButton(Theme::icon("discount"), "Desc. F6");
+    auto *quantityBtn = new QPushButton(Theme::icon("plus"), QObject::tr("Cantidad F4"));
+    auto *removeBtn = new QPushButton(Theme::icon("trash"), QObject::tr("Quitar Supr"));
+    auto *discountBtn = new QPushButton(Theme::icon("discount"), QObject::tr("Desc. F6"));
     for (QPushButton *b : {quantityBtn, removeBtn, discountBtn}) b->setObjectName("small");
     btnRow->addWidget(quantityBtn, 0, 0);
     btnRow->addWidget(removeBtn, 0, 1);
@@ -178,7 +181,7 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
 
     m_customerBtn = new QPushButton(Theme::icon("address-book"), QString());
     m_customerBtn->setObjectName("rowButton");
-    m_customerBtn->setToolTip("Elegir cliente: su descuento se aplica a cada producto del ticket");
+    m_customerBtn->setToolTip(QObject::tr("Elegir cliente: su descuento se aplica a cada producto del ticket"));
     auto *customerRow = new QHBoxLayout();
     customerRow->setContentsMargins(16, 0, 16, 6);
     customerRow->addWidget(m_customerBtn, 1);
@@ -191,7 +194,7 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     right->addWidget(m_subtotalLabel);
     auto *totalRow = new QHBoxLayout();
     totalRow->setContentsMargins(16, 0, 16, 10);
-    auto *totalCaption = new QLabel("Total");
+    auto *totalCaption = new QLabel(QObject::tr("Total"));
     totalCaption->setObjectName("totalCaption");
     totalRow->addWidget(totalCaption);
     totalRow->addStretch();
@@ -202,10 +205,10 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
 
     auto *payRow = new QHBoxLayout();
     payRow->setContentsMargins(16, 0, 16, 16);
-    auto *cancelBtn = new QPushButton(Theme::icon("trash"), "Cancelar");
+    auto *cancelBtn = new QPushButton(Theme::icon("trash"), QObject::tr("Cancelar"));
     cancelBtn->setObjectName("cancel");
-    cancelBtn->setToolTip("Vaciar el ticket");
-    m_chargeBtn = new QPushButton(Theme::icon("cash-w"), "Cobrar");
+    cancelBtn->setToolTip(QObject::tr("Vaciar el ticket"));
+    m_chargeBtn = new QPushButton(Theme::icon("cash-w"), QObject::tr("Cobrar"));
     m_chargeBtn->setObjectName("charge");
     m_chargeBtn->setIconSize(QSize(22, 22));
     payRow->addWidget(cancelBtn);
@@ -213,8 +216,8 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     right->addLayout(payRow);
     connect(cancelBtn, &QPushButton::clicked, this, [this] {
         if (m_cart.isEmpty()) return;
-        const QString note = m_tableSession >= 0 ? "\n\nLa cuenta de la mesa no se borra: sigue abierta en Mesas." : QString();
-        if (QMessageBox::question(this, "Cancelar", "¿Vaciar el ticket?" + note) != QMessageBox::Yes) return m_barcodeEdit->setFocus();
+        const QString note = m_tableSession >= 0 ? QObject::tr("\n\nLa cuenta de la mesa no se borra: sigue abierta en Mesas.") : QString();
+        if (QMessageBox::question(this, QObject::tr("Cancelar"), QObject::tr("¿Vaciar el ticket?") + note) != QMessageBox::Yes) return m_barcodeEdit->setFocus();
         m_cart.clear();
         m_tableSession = -1;
         setCustomer({}); // también repinta
@@ -229,7 +232,7 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
         // Que se vea que "3*" se entendió antes de escanear.
         const auto [pieces, rest] = splitQuantity(text);
         const bool pending = text.contains(QRegularExpression("^\\s*\\d{1,4}\\s*[*xX]"));
-        m_pendingLabel->setText(pending ? QString("Siguiente producto: %1 pieza%2").arg(pieces).arg(pieces == 1 ? "" : "s") : QString());
+        m_pendingLabel->setText(pending ? QObject::tr("Siguiente producto: %1 pieza%2").arg(pieces).arg(pieces == 1 ? "" : "s") : QString());
         m_pendingLabel->setVisible(pending);
     });
     connect(m_productGrid, &QListWidget::itemClicked, this, [this](QListWidgetItem *it) {
@@ -299,7 +302,7 @@ void SalesWidget::loadProducts() {
             painter.setFont(f);
             painter.drawText(pix.rect(), Qt::AlignCenter, p.title.left(2).toUpper());
         }
-        QString price = p.soldByWeight ? QString::number(p.price * 1000, 'f', 2) + " /kg" : QString::number(p.price, 'f', 2);
+        QString price = p.soldByWeight ? QString::number(p.price * 1000, 'f', 2) + QObject::tr(" /kg") : QString::number(p.price, 'f', 2);
         auto *item = new QListWidgetItem(QIcon(pix), p.title);
         item->setData(Qt::UserRole, p.id);
         item->setData(Qt::UserRole + 1, "$" + price);
@@ -318,11 +321,44 @@ void SalesWidget::onBarcodeEntered() {
         addProductToCart(*product, false, pieces);
         return;
     }
+    if (code.startsWith("VALE", Qt::CaseInsensitive)) return applyVoucher(code.toUpper());
     if (singleId >= 0) {
         if (auto p = ProductRepository::findById(singleId)) addProductToCart(*p, false, pieces);
         return;
     }
-    QMessageBox::warning(this, "No encontrado", QString("No existe un producto con el código %1.").arg(code));
+    QMessageBox::warning(this, QObject::tr("No encontrado"), QObject::tr("No existe un producto con el código %1.").arg(code));
+}
+
+void SalesWidget::applyVoucher(const QString &code) {
+    if (m_voucher && m_voucher->code == code) {
+        if (QMessageBox::question(this, QObject::tr("Vale"), QObject::tr("El vale %1 ya está aplicado. ¿Quitarlo del ticket?").arg(code)) == QMessageBox::Yes) {
+            m_voucher.reset();
+            refreshCartTable();
+        }
+        return;
+    }
+    if (m_cart.isEmpty())
+        return void(QMessageBox::information(this, QObject::tr("Vale"), QObject::tr("Agrega los productos antes de escanear el vale.")));
+    auto &mgr = DatabaseManager::instance();
+    mgr.db(); // detecta si se cayó la central
+    if (mgr.isOffline())
+        return void(QMessageBox::warning(this, QObject::tr("Vale"), QObject::tr("Sin conexión con la base central no se puede saber si el vale ya se usó en otra caja. "
+                                                                               "Cobra sin vale o espera a que vuelva la conexión.")));
+    const auto v = PromotionRepository::findVoucher(code);
+    if (!v) return void(QMessageBox::warning(this, QObject::tr("Vale"), QObject::tr("No existe el vale %1.").arg(code)));
+    if (v->usedAt.isValid())
+        return void(QMessageBox::warning(this, QObject::tr("Vale"), QObject::tr("El vale %1 ya se usó el %2.").arg(code, v->usedAt.toString("dd/MM/yyyy HH:mm"))));
+    m_voucher = v;
+    refreshCartTable();
+    if (m_voucherAmount < 0.005)
+        QMessageBox::information(this, QObject::tr("Vale"), QObject::tr("El vale solo aplica a productos sin oferta, y todos los del ticket ya tienen una. "
+                                                                        "Queda puesto por si agregas otros."));
+}
+
+void SalesWidget::applyDiscounts() {
+    if (m_cart.isEmpty()) m_voucher.reset(); // ticket nuevo: sin vale
+    for (SaleItem &it : m_cart) it.discount = it.manualDiscount >= 0 ? it.manualDiscount : customerDiscount(it);
+    m_voucherAmount = PromotionRepository::apply(m_cart, PromotionRepository::activeOn(QDate::currentDate()), m_voucher);
 }
 
 bool SalesWidget::addByBarcode(const QString &code) {
@@ -350,13 +386,14 @@ std::pair<int, QString> SalesWidget::splitQuantity(const QString &text) {
 
 void SalesWidget::addProductToCart(const Product &product, bool askQuantity, int pieces) {
     if (!product.active) { // el código de barras sigue existiendo aunque esté desactivado
-        QMessageBox::warning(this, "Producto desactivado", QString("\"%1\" está desactivado y no se puede vender.").arg(product.title));
+        QMessageBox::warning(this, QObject::tr("Producto desactivado"), QObject::tr("\"%1\" está desactivado y no se puede vender.").arg(product.title));
         m_barcodeEdit->setFocus();
         return;
     }
     SaleItem item;
     item.productId = product.id;
     item.title = product.title;
+    item.category = product.category;
     item.byWeight = product.soldByWeight;
     item.unitPrice = product.price;
     item.quantity = pieces; // escanear = 1 pieza, o las del prefijo "3*"
@@ -370,8 +407,8 @@ void SalesWidget::addProductToCart(const Product &product, bool askQuantity, int
         for (const SaleItem &line : std::as_const(m_cart))
             if (line.productId == product.id) inCart += line.quantity;
         if (inCart > product.stock) // solo avisa: la venta sigue y las existencias quedan en negativo
-            QMessageBox::warning(this, "Producto agotado",
-                QString("\"%1\" está marcado como agotado (existencias: %2).\nSe agrega a la venta de todos modos.")
+            QMessageBox::warning(this, QObject::tr("Producto agotado"),
+                QObject::tr("\"%1\" está marcado como agotado (existencias: %2).\nSe agrega a la venta de todos modos.")
                     .arg(product.title).arg(qMax(0.0, product.stock)));
     }
     // Mismo producto por pieza: se suma a su línea. No se juntan los pesados (cada pesada es una línea), los de la cuenta
@@ -380,14 +417,12 @@ void SalesWidget::addProductToCart(const Product &product, bool askQuantity, int
     for (int i = 0; i < m_cart.size() && !item.byWeight; ++i) {
         const SaleItem &line = m_cart[i];
         if (line.productId == item.productId && line.tableItemId < 0 && line.unitPrice == item.unitPrice
-            && qAbs(line.discount - customerDiscount(line)) < 0.005)
+            && line.manualDiscount < 0)
             row = i;
     }
     if (row >= 0) {
         m_cart[row].quantity += item.quantity;
-        m_cart[row].discount = customerDiscount(m_cart[row]);
     } else {
-        item.discount = customerDiscount(item);
         m_cart.append(item);
         row = m_cart.size() - 1;
     }
@@ -400,18 +435,18 @@ bool SalesWidget::askLineQuantity(SaleItem &item, double initial) {
     // En pantalla todo es kg; por dentro la cantidad y el precio siguen en gramos.
     QInputDialog dlg(this);
     dlg.setInputMode(QInputDialog::DoubleInput);
-    dlg.setWindowTitle(item.byWeight ? "Peso" : "Cantidad");
+    dlg.setWindowTitle(item.byWeight ? QObject::tr("Peso") : QObject::tr("Cantidad"));
     dlg.setDoubleRange(item.byWeight ? 0.001 : 1, item.byWeight ? 100 : 9999); // 1 g a 100 kg
     dlg.setDoubleDecimals(item.byWeight ? 3 : 0);
     const double scale = item.byWeight ? 1000 : 1;
     auto text = [&](double shown) {
-        return QString("%1  ($%2%3)\n\nTotal: $%4\n\n%5 (Enter para aceptar, Esc para cancelar):")
-            .arg(item.title).arg(item.unitPrice * scale, 0, 'f', 2).arg(item.byWeight ? " /kg" : " c/u")
-            .arg(shown * scale * item.unitPrice, 0, 'f', 2).arg(item.byWeight ? "Kg a vender" : "Piezas a vender");
+        return QObject::tr("%1  ($%2%3)\n\nTotal: $%4\n\n%5 (Enter para aceptar, Esc para cancelar):")
+            .arg(item.title).arg(item.unitPrice * scale, 0, 'f', 2).arg(item.byWeight ? QObject::tr(" /kg") : QObject::tr(" c/u"))
+            .arg(shown * scale * item.unitPrice, 0, 'f', 2).arg(item.byWeight ? QObject::tr("Kg a vender") : QObject::tr("Piezas a vender"));
     };
     connect(&dlg, &QInputDialog::doubleValueChanged, &dlg, [&](double v) { dlg.setLabelText(text(v)); });
-    dlg.setOkButtonText("Aceptar (Enter)");
-    dlg.setCancelButtonText("Cancelar (Esc)");
+    dlg.setOkButtonText(QObject::tr("Aceptar (Enter)"));
+    dlg.setCancelButtonText(QObject::tr("Cancelar (Esc)"));
     dlg.setDoubleValue(initial / scale);
     dlg.setLabelText(text(dlg.doubleValue()));
     if (dlg.exec() != QDialog::Accepted) return false;
@@ -429,7 +464,6 @@ void SalesWidget::onChangeQuantity() {
     if (row < 0) return;
     SaleItem item = m_cart[row];
     if (askLineQuantity(item, item.quantity)) {
-        item.discount = customerDiscount(item);
         m_cart[row] = item;
         refreshCartTable();
         m_cartTable->selectRow(row);
@@ -458,10 +492,11 @@ bool SalesWidget::eventFilter(QObject *watched, QEvent *event) {
 }
 
 void SalesWidget::refreshCartTable() {
+    applyDiscounts();
     m_cartTable->setRowCount(m_cart.size());
     for (int i = 0; i < m_cart.size(); ++i) {
         const auto &item = m_cart[i];
-        const QString qty = item.byWeight ? QString::number(item.quantity / 1000, 'f', 3) + " kg" : QString::number(item.quantity, 'g', 6);
+        const QString qty = item.byWeight ? QString::number(item.quantity / 1000, 'f', 3) + QObject::tr(" kg") : QString::number(item.quantity, 'g', 6);
         // − cantidad +: piezas agregadas aquí. A granel se pesa (F4) y lo de una mesa viene de su cuenta: solo se muestra.
         auto *stepper = new QWidget();
         auto *row = new QHBoxLayout(stepper);
@@ -477,7 +512,7 @@ void SalesWidget::refreshCartTable() {
                 auto *b = new QToolButton();
                 b->setObjectName("stepper");
                 b->setText(delta < 0 ? "−" : "+");
-                b->setAccessibleName(delta < 0 ? "Una pieza menos" : "Una pieza más");
+                b->setAccessibleName(delta < 0 ? QObject::tr("Una pieza menos") : QObject::tr("Una pieza más"));
                 b->setFocusPolicy(Qt::NoFocus);
                 b->setCursor(Qt::PointingHandCursor);
                 connect(b, &QToolButton::clicked, this, [this, i, delta] { stepQuantity(i, delta); });
@@ -487,10 +522,10 @@ void SalesWidget::refreshCartTable() {
         }
         m_cartTable->setCellWidget(i, 0, stepper);
         auto *name = new QTableWidgetItem(item.discount > 0 ? QString("%1   (−$%2)").arg(item.title).arg(item.discount, 0, 'f', 2) : item.title);
-        name->setToolTip(QString("%1\n%2 c/u%3").arg(item.title,
+        name->setToolTip(QObject::tr("%1\n%2 c/u%3").arg(item.title,
                                                     item.byWeight ? "$" + QString::number(item.unitPrice * 1000, 'f', 2) + "/kg"
                                                                   : "$" + QString::number(item.unitPrice, 'f', 2),
-                                                    item.discount > 0 ? QString("\nDescuento: $%1").arg(item.discount, 0, 'f', 2) : QString()));
+                                                    item.discount > 0 ? QObject::tr("\nDescuento: $%1").arg(item.discount, 0, 'f', 2) : QString()));
         m_cartTable->setItem(i, 1, name);
         auto *amount = new QTableWidgetItem(QString("$%1").arg(item.subtotal(), 0, 'f', 2));
         amount->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
@@ -506,7 +541,6 @@ void SalesWidget::stepQuantity(int row, int delta) {
         return onRemoveSelected(); // − en la última pieza: quita la línea
     }
     m_cart[row].quantity += delta;
-    m_cart[row].discount = customerDiscount(m_cart[row]);
     refreshCartTable();
     m_cartTable->selectRow(row);
     m_barcodeEdit->setFocus();
@@ -520,7 +554,7 @@ void SalesWidget::loadCategories() {
     const QStringList categories = ProductRepository::categories();
     if (!categories.contains(m_category)) m_category.clear(); // la renombraron o ya no tiene productos
     for (const QString &name : QStringList{QString()} + categories) {
-        auto *chip = new QPushButton(name.isEmpty() ? "Todos" : name);
+        auto *chip = new QPushButton(name.isEmpty() ? QObject::tr("Todos") : name);
         chip->setObjectName("chip");
         chip->setCheckable(true);
         chip->setChecked(name == m_category);
@@ -559,7 +593,7 @@ void SalesWidget::refreshTables() {
     m_tableRow->setVisible(restaurant);
     if (!restaurant) return;
     m_tableCombo->clear();
-    m_tableCombo->addItem("Elige la mesa…", -1);
+    m_tableCombo->addItem(QObject::tr("Elige la mesa…"), -1);
     for (const DiningTable &t : RestaurantRepository::tables())
         if (t.sessionId >= 0 && t.joinedToId < 0) m_tableCombo->addItem(t.name + " · " + t.waiterName, t.id);
     int index = 0;
@@ -578,7 +612,7 @@ void SalesWidget::setTableLines(const DiningTable &table, const QVector<TableIte
         s.quantity = it.quantity;
         s.unitPrice = it.unitPrice;
         s.diner = it.diner;
-        s.discount = customerDiscount(s);
+        if (const auto p = ProductRepository::findById(it.productId)) s.category = p->category;
         m_cart.append(s);
     }
     m_tableSession = table.sessionId;
@@ -602,11 +636,12 @@ void SalesWidget::updateTotalLabel() {
     for (const auto &it : m_cart) total += it.subtotal();
     double discount = 0;
     for (const auto &it : m_cart) discount += it.discount;
-    m_subtotalLabel->setText(discount > 0 ? QString("Subtotal $%1   ·   Descuento −$%2").arg(total + discount, 0, 'f', 2).arg(discount, 0, 'f', 2)
-                                          : QString("Subtotal $%1").arg(total, 0, 'f', 2));
+    m_subtotalLabel->setText((discount > 0 ? QObject::tr("Subtotal $%1   ·   Descuento −$%2").arg(total + discount, 0, 'f', 2).arg(discount, 0, 'f', 2)
+                                           : QObject::tr("Subtotal $%1").arg(total, 0, 'f', 2))
+                             + (m_voucher ? QObject::tr("   ·   Vale %1: −$%2").arg(m_voucher->code).arg(m_voucherAmount, 0, 'f', 2) : QString()));
     m_totalLabel->setText(QString("$%1").arg(total, 0, 'f', 2));
-    m_chargeBtn->setText(QString("Cobrar (F12)  $%1").arg(total, 0, 'f', 2));
-    m_ticketTitle->setText(m_tableSession >= 0 && !m_tableName.isEmpty() ? m_tableName : "Ticket");
+    m_chargeBtn->setText(QObject::tr("Cobrar (F12)  $%1").arg(total, 0, 'f', 2));
+    m_ticketTitle->setText(m_tableSession >= 0 && !m_tableName.isEmpty() ? m_tableName : QObject::tr("Ticket"));
 }
 
 void SalesWidget::onRemoveSelected() {
@@ -625,10 +660,10 @@ void SalesWidget::onApplyLineDiscount() {
     if (row < 0) return;
 
     bool ok;
-    double discount = QInputDialog::getDouble(this, "Descuento", "Monto de descuento para esta línea:",
+    double discount = QInputDialog::getDouble(this, QObject::tr("Descuento"), QObject::tr("Monto de descuento para esta línea:"),
                                                 m_cart[row].discount, 0, 999999, 2, &ok);
     if (ok) {
-        m_cart[row].discount = discount;
+        m_cart[row].manualDiscount = discount; // manda sobre cliente y promociones
         refreshCartTable();
         m_cartTable->selectRow(row);
     }
@@ -638,45 +673,49 @@ void SalesWidget::onApplyLineDiscount() {
 void SalesWidget::onFinishSale() {
     const auto refocus = qScopeGuard([this] { m_barcodeEdit->setFocus(); }); // cobrado o cancelado: a escanear
     if (m_cart.isEmpty()) {
-        QMessageBox::information(this, "Carrito vacío", "Agrega al menos un producto antes de cobrar.");
+        QMessageBox::information(this, QObject::tr("Carrito vacío"), QObject::tr("Agrega al menos un producto antes de cobrar."));
         return;
     }
     if (StoreConfigRepository::load().restaurant && m_tableSession < 0) {
-        QMessageBox::information(this, "Mesa", "Elige la mesa de este ticket antes de cobrar.");
+        QMessageBox::information(this, QObject::tr("Mesa"), QObject::tr("Elige la mesa de este ticket antes de cobrar."));
         return m_tableCombo->setFocus();
     }
 
     double due = 0;
     for (const auto &it : m_cart) due += it.subtotal();
-    QMessageBox ask(QMessageBox::Question, "Cobrar", QString("Total a cobrar: $%1\n\n¿Cómo paga el cliente?").arg(due, 0, 'f', 2),
+    QMessageBox ask(QMessageBox::Question, QObject::tr("Cobrar"), QObject::tr("Total a cobrar: $%1\n\n¿Cómo paga el cliente?").arg(due, 0, 'f', 2),
                     QMessageBox::Cancel, this);
-    QPushButton *cashBtn = ask.addButton("Efectivo (E / Enter)", QMessageBox::AcceptRole);
-    QPushButton *cardBtn = ask.addButton("Tarjeta (T)", QMessageBox::AcceptRole);
-    QPushButton *mixedBtn = ask.addButton("Mixto (M)", QMessageBox::AcceptRole);
+    QPushButton *cashBtn = ask.addButton(QObject::tr("Efectivo (E / Enter)"), QMessageBox::AcceptRole);
+    QPushButton *cardBtn = ask.addButton(QObject::tr("Tarjeta (T)"), QMessageBox::AcceptRole);
+    QPushButton *mixedBtn = ask.addButton(QObject::tr("Mixto (M)"), QMessageBox::AcceptRole);
+    QPushButton *transferBtn = ask.addButton(QObject::tr("Transferencia / QR (Q)"), QMessageBox::AcceptRole);
+    transferBtn->setShortcut(Qt::Key_Q);
+    QPushButton *valeBtn = ask.addButton(QObject::tr("Vales (V)"), QMessageBox::AcceptRole);
+    valeBtn->setShortcut(Qt::Key_V);
     cashBtn->setShortcut(Qt::Key_E);
     cardBtn->setShortcut(Qt::Key_T);
     mixedBtn->setShortcut(Qt::Key_M);
-    ask.button(QMessageBox::Cancel)->setText("Cancelar (Esc)");
+    ask.button(QMessageBox::Cancel)->setText(QObject::tr("Cancelar (Esc)"));
     cashBtn->setIcon(Theme::icon("cash-register"));
     ask.setDefaultButton(cashBtn);
     ask.exec();
-    double cardPart = 0;
+    double cardPart = 0, valePart = 0;
     if (ask.clickedButton() == mixedBtn) {
         if (due < 0.02) {
-            QMessageBox::information(this, "Pago mixto", "El total es muy chico para dividirlo; cóbralo en efectivo o con tarjeta.");
+            QMessageBox::information(this, QObject::tr("Pago mixto"), QObject::tr("El total es muy chico para dividirlo; cóbralo en efectivo o con tarjeta."));
             return;
         }
         bool ok = false;
         QInputDialog dlg(this);
-        dlg.setWindowTitle("Pago mixto");
+        dlg.setWindowTitle(QObject::tr("Pago mixto"));
         dlg.setInputMode(QInputDialog::DoubleInput);
         dlg.setDoubleRange(0.01, due - 0.01);
         dlg.setDoubleDecimals(2);
         dlg.setDoubleValue(qRound(due * 50) / 100.0); // mitad, a centavos
-        dlg.setOkButtonText("Aceptar (Enter)");
-        dlg.setCancelButtonText("Cancelar (Esc)");
+        dlg.setOkButtonText(QObject::tr("Aceptar (Enter)"));
+        dlg.setCancelButtonText(QObject::tr("Cancelar (Esc)"));
         auto text = [due](double card) {
-            return QString("Total: $%1\n\nEn efectivo: $%2\n\n¿Cuánto se paga con tarjeta?")
+            return QObject::tr("Total: $%1\n\nEn efectivo: $%2\n\n¿Cuánto se paga con tarjeta?")
                 .arg(due, 0, 'f', 2).arg(due - card, 0, 'f', 2);
         };
         dlg.setLabelText(text(dlg.doubleValue()));
@@ -684,24 +723,67 @@ void SalesWidget::onFinishSale() {
         ok = dlg.exec() == QDialog::Accepted;
         if (!ok) return;
         cardPart = dlg.doubleValue();
+    } else if (ask.clickedButton() == transferBtn) {
+        // CLABE y/o QR estático de CoDi: el cliente teclea el monto en su app; aquí solo se confirma que llegó.
+        const StoreConfig cfg = StoreConfigRepository::load();
+        const QImage codi = cfg.codiPayload.isEmpty() ? QImage() : BarcodeGenerator::qrCode(cfg.codiPayload);
+        QStringList how;
+        if (!codi.isNull()) how << QObject::tr("Escanea el QR de CoDi con la app de tu banco.");
+        if (!cfg.transferInfo.isEmpty()) how << QObject::tr("Transfiere a:\n%1").arg(cfg.transferInfo);
+        if (how.isEmpty()) how << QObject::tr("No hay CLABE ni QR de CoDi configurados (Configuración > Cobro por transferencia).");
+        QMessageBox show(QMessageBox::NoIcon, QObject::tr("Pago por transferencia"),
+                         QObject::tr("Total: $%1\n\n%2\n\nConfirma en tu banco que la transferencia llegó.").arg(due, 0, 'f', 2).arg(how.join("\n\n")),
+                         QMessageBox::Cancel, this);
+        if (!codi.isNull()) show.setIconPixmap(QPixmap::fromImage(codi).scaled(260, 260, Qt::KeepAspectRatio, Qt::FastTransformation));
+        QPushButton *okBtn = show.addButton(QObject::tr("Transferencia recibida (Enter)"), QMessageBox::AcceptRole);
+        show.button(QMessageBox::Cancel)->setText(QObject::tr("Cancelar (Esc)"));
+        show.setDefaultButton(okBtn);
+        show.exec();
+        if (show.clickedButton() != okBtn) return;
+    } else if (ask.clickedButton() == valeBtn) {
+        // Vales externos (despensa, gobierno, otras tiendas): no dan cambio; si no alcanzan, el resto va en efectivo.
+        QInputDialog dlg(this);
+        dlg.setWindowTitle(QObject::tr("Pago con vales"));
+        dlg.setInputMode(QInputDialog::DoubleInput);
+        dlg.setDoubleRange(0.01, 999999);
+        dlg.setDoubleDecimals(2);
+        dlg.setOkButtonText(QObject::tr("Aceptar (Enter)"));
+        dlg.setCancelButtonText(QObject::tr("Cancelar (Esc)"));
+        auto text = [due](double vales) {
+            return QObject::tr("Total: $%1\n\n%2\n\n¿Cuánto suman los vales que entrega el cliente?")
+                .arg(due, 0, 'f', 2)
+                .arg(vales < due ? QObject::tr("Resta en efectivo: $%1").arg(due - vales, 0, 'f', 2)
+                                 : QObject::tr("Sobran $%1: los vales no dan cambio").arg(vales - due, 0, 'f', 2));
+        };
+        dlg.setDoubleValue(due);
+        dlg.setLabelText(text(due));
+        connect(&dlg, &QInputDialog::doubleValueChanged, &dlg, [&](double v) { dlg.setLabelText(text(v)); });
+        if (dlg.exec() != QDialog::Accepted) return;
+        const double given = dlg.doubleValue();
+        if (given - due >= 0.005
+            && QMessageBox::question(this, QObject::tr("Pago con vales"),
+                                     QObject::tr("Los vales suman $%1, $%2 más que el total, y no dan cambio. ¿Cobrar así?")
+                                         .arg(given, 0, 'f', 2).arg(given - due, 0, 'f', 2)) != QMessageBox::Yes)
+            return;
+        valePart = qMin(given, due);
     } else if (ask.clickedButton() != cashBtn && ask.clickedButton() != cardBtn) {
         return;
     }
 
     // Efectivo (o su parte en un mixto): con cuánto paga el cliente y cuánto cambio se le da.
-    const double cashDue = ask.clickedButton() == cardBtn ? 0 : qRound((due - cardPart) * 100) / 100.0;
+    const double cashDue = ask.clickedButton() == cardBtn || ask.clickedButton() == transferBtn ? 0 : qRound((due - cardPart - valePart) * 100) / 100.0;
     double received = cashDue;
     if (cashDue > 0) {
         QInputDialog dlg(this);
-        dlg.setWindowTitle("Pago en efectivo");
+        dlg.setWindowTitle(QObject::tr("Pago en efectivo"));
         dlg.setInputMode(QInputDialog::DoubleInput);
         dlg.setDoubleRange(cashDue, 999999); // menos de lo que se debe no alcanza
         dlg.setDoubleDecimals(2);
         dlg.setDoubleValue(cashDue);
-        dlg.setOkButtonText("Cobrar (Enter)");
-        dlg.setCancelButtonText("Cancelar (Esc)");
+        dlg.setOkButtonText(QObject::tr("Cobrar (Enter)"));
+        dlg.setCancelButtonText(QObject::tr("Cancelar (Esc)"));
         auto text = [cashDue](double paid) {
-            return QString("A pagar en efectivo: $%1\n\nCambio: $%2\n\n¿Con cuánto paga el cliente?")
+            return QObject::tr("A pagar en efectivo: $%1\n\nCambio: $%2\n\n¿Con cuánto paga el cliente?")
                 .arg(cashDue, 0, 'f', 2).arg(paid - cashDue, 0, 'f', 2);
         };
         dlg.setLabelText(text(cashDue));
@@ -719,9 +801,16 @@ void SalesWidget::onFinishSale() {
     double totalDiscount = 0;
     for (const auto &it : m_cart) totalDiscount += it.discount;
     sale.totalDiscount = totalDiscount;
-    sale.paymentMethod = ask.clickedButton() == cardBtn ? "tarjeta" : ask.clickedButton() == mixedBtn ? "mixto" : "efectivo";
+    sale.paymentMethod = ask.clickedButton() == cardBtn       ? "tarjeta"
+                         : ask.clickedButton() == mixedBtn    ? "mixto"
+                         : ask.clickedButton() == transferBtn ? "transferencia"
+                         : ask.clickedButton() == valeBtn     ? "vales"
+                                                              : "efectivo";
     sale.cardAmount = cardPart; // tarjeta: el repositorio pone el total
+    sale.valeAmount = valePart;
     sale.cashReceived = received;
+    if (m_voucher) sale.voucherCode = m_voucher->code;
+    const auto voucher = m_voucher; // vaciar el carrito lo quita
 
     if (m_customer.id >= 0) {
         sale.customerName = m_customer.name;
@@ -734,8 +823,13 @@ void SalesWidget::onFinishSale() {
 
     if (!SaleRepository::create(sale)) {
         m_cart = sale.items + m_cart;
+        const auto again = voucher ? PromotionRepository::findVoucher(voucher->code) : std::nullopt;
+        if (again && !again->usedAt.isValid()) m_voucher = again; // la falla fue otra: el vale sigue puesto
         refreshCartTable();
-        QMessageBox::critical(this, "Error", "No se pudo registrar la venta.");
+        QMessageBox::critical(this, QObject::tr("Error"),
+                              voucher && !m_voucher ? QObject::tr("No se pudo registrar la venta: el vale %1 ya se usó en otra caja o no hay conexión. "
+                                                                  "Se quitó del ticket; vuelve a cobrar.").arg(voucher->code)
+                                                    : QObject::tr("No se pudo registrar la venta."));
         return;
     }
 
@@ -752,14 +846,14 @@ void SalesWidget::onFinishSale() {
             for (const TableItem &it : RestaurantRepository::items(m_tableSession))
                 if (!before.contains(it.id)) paid.append(it.id);
         if (!RestaurantRepository::pay(std::exchange(m_tableSession, -1), paid, sale.id))
-            QMessageBox::warning(this, "Mesa", "La venta se registró, pero no se pudo descontar de la cuenta de la mesa. Revisa en Mesas.");
+            QMessageBox::warning(this, QObject::tr("Mesa"), QObject::tr("La venta se registró, pero no se pudo descontar de la cuenta de la mesa. Revisa en Mesas."));
         refreshTables();
     }
     TicketPrinter::printSaleTicket(sale, cfg, this);
     const double change = received - cashDue;
-    QMessageBox::information(this, "Venta completada",
-                             change >= 0.005 ? QString("La venta se registró correctamente.\n\nCambio a entregar: $%1").arg(change, 0, 'f', 2)
-                                             : QString("La venta se registró correctamente."));
+    QMessageBox::information(this, QObject::tr("Venta completada"),
+                             change >= 0.005 ? QObject::tr("La venta se registró correctamente.\n\nCambio a entregar: $%1").arg(change, 0, 'f', 2)
+                                             : QObject::tr("La venta se registró correctamente."));
 }
 
 double SalesWidget::customerDiscount(const SaleItem &item) const {
@@ -770,20 +864,19 @@ double SalesWidget::customerDiscount(const SaleItem &item) const {
 void SalesWidget::setCustomer(const Customer &customer, const QString &onlyDiner) {
     m_customer = customer;
     m_customerDiner = customer.id < 0 ? QString() : onlyDiner;
-    m_customerBtn->setText(customer.id < 0 ? "Cliente (F7): público en general"
-                                           : QString("Cliente (F7): %1 (%2 % desc.%3)").arg(customer.name).arg(customer.discount, 0, 'g', 4)
-                                                 .arg(m_customerDiner.isEmpty() ? QString() : " solo en lo de " + m_customerDiner));
-    for (auto &item : m_cart) item.discount = customerDiscount(item);
+    m_customerBtn->setText(customer.id < 0 ? QObject::tr("Cliente (F7): público en general")
+                                           : QObject::tr("Cliente (F7): %1 (%2 % desc.%3)").arg(customer.name).arg(customer.discount, 0, 'g', 4)
+                                                 .arg(m_customerDiner.isEmpty() ? QString() : QObject::tr(" solo en lo de ") + m_customerDiner));
     refreshCartTable();
 }
 
 void SalesWidget::onChooseCustomer() {
     const QVector<Customer> customers = CustomerRepository::all();
-    QStringList names{"Público en general (sin descuento)"};
+    QStringList names{QObject::tr("Público en general (sin descuento)")};
     for (const Customer &c : customers)
         names << QString("%1%2 · %3 · %4 %").arg(c.number.isEmpty() ? QString() : c.number + " · ", c.name, c.phone).arg(c.discount, 0, 'g', 4);
     bool ok = false;
-    const QString chosen = QInputDialog::getItem(this, "Cliente", "Elige al cliente (al cambiarlo se recalculan los descuentos del ticket):",
+    const QString chosen = QInputDialog::getItem(this, QObject::tr("Cliente"), QObject::tr("Elige al cliente (al cambiarlo se recalculan los descuentos del ticket):"),
                                                  names, 0, false, &ok);
     if (!ok) return;
     const int index = names.indexOf(chosen) - 1;

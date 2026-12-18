@@ -1,6 +1,7 @@
 #include "include/Theme.h"
 #include "include/MainWindow.h"
 #include "include/SalesWidget.h"
+#include "include/PromotionsWidget.h"
 #include "include/CustomerWidget.h"
 #include <QShortcut>
 #include "include/ReturnsWidget.h"
@@ -49,7 +50,7 @@ static QIcon whiteIcon(const QString &name) {
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     StoreConfig cfg = StoreConfigRepository::load();
     const User &user = SessionManager::instance().currentUser();
-    setWindowTitle(QString("%1 - POS (%2)").arg(cfg.storeName, user.fullName));
+    setWindowTitle(QObject::tr("%1 - POS (%2)").arg(cfg.storeName, user.fullName));
     resize(1280, 780);
 
     auto *central = new QWidget();
@@ -87,14 +88,14 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     m_nav->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_nav->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded); // muchas secciones en pantallas angostas
     m_nav->setFrameShape(QFrame::NoFrame);
-    m_nav->setAccessibleName("Secciones");
+    m_nav->setAccessibleName(QObject::tr("Secciones"));
     topLayout->addWidget(m_nav, 1);
 
     auto *userBtn = new QPushButton(whiteIcon("switch-horizontal"), user.fullName);
     userBtn->setLayoutDirection(Qt::RightToLeft); // ícono a la derecha del nombre
     userBtn->setObjectName("userButton");
     userBtn->setCursor(Qt::PointingHandCursor);
-    userBtn->setToolTip(QString("%1 · %2\nCambiar de usuario").arg(user.fullName, roleToString(user.role)));
+    userBtn->setToolTip(QObject::tr("%1 · %2\nCambiar de usuario").arg(user.fullName, roleLabel(user.role)));
     connect(userBtn, &QPushButton::clicked, this, &MainWindow::switchUser);
     topLayout->addWidget(userBtn);
     root->addWidget(topBar);
@@ -108,7 +109,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     connect(m_nav, &QListWidget::currentRowChanged, m_stack, &QStackedWidget::setCurrentIndex);
     m_nav->setCurrentRow(0);
 
-    QString status = QString("Sesión: %1 (%2)").arg(user.fullName, roleToString(user.role));
+    QString status = QObject::tr("Sesión: %1 (%2)").arg(user.fullName, roleLabel(user.role));
     auto *sales = qobject_cast<SalesWidget *>(m_stack->widget(0));
     auto *scanner = new ScannerServer(this);
     scanner->setGuard(&PhoneApi::guard);
@@ -122,7 +123,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         reply.headers += theme;
         // Quien está en la computadora ve lo que se hizo a su nombre desde el teléfono.
         if (method == "POST" && reply.status == 200)
-            statusBar()->showMessage("Teléfono: " + QString::fromUtf8(reply.body).trimmed(), 10000);
+            statusBar()->showMessage(QObject::tr("Teléfono: ") + QString::fromUtf8(reply.body).trimmed(), 10000);
         return reply;
     });
     QString tlsError;
@@ -132,19 +133,19 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         if (sales) connect(scanner, &ScannerServer::barcodeReceived, this, [this, sales](const QString &code) {
             m_nav->setCurrentRow(0); // muestra Ventas para ver el producto agregado
             if (!sales->addByBarcode(code))
-                statusBar()->showMessage(QString("Código %1 no encontrado").arg(code), 5000);
+                statusBar()->showMessage(QObject::tr("Código %1 no encontrado").arg(code), 5000);
         });
         // Sin la clave: solo el admin la ve, en Configuración de tienda.
-        status += QString("   ·   Escáner de teléfono activo en %1:%2").arg(ScannerServer::localIp()).arg(ScannerServer::DefaultPort);
+        status += QObject::tr("   ·   Escáner de teléfono activo en %1:%2").arg(ScannerServer::localIp()).arg(ScannerServer::DefaultPort);
     } else {
-        status += tls ? "   ·   Escáner de teléfono no disponible (puerto ocupado)"
-                      : "   ·   Escáner de teléfono no disponible: " + tlsError;
+        status += tls ? QObject::tr("   ·   Escáner de teléfono no disponible (puerto ocupado)")
+                      : QObject::tr("   ·   Escáner de teléfono no disponible: ") + tlsError;
     }
     if (StoreConfigRepository::load().restaurant) {
         auto *menu = new MenuServer(this);
         status += menu->listen(QHostAddress::Any, MenuServer::DefaultPort)
-                      ? QString("   ·   Menú de clientes en http://%1:%2").arg(ScannerServer::localIp()).arg(MenuServer::DefaultPort)
-                      : QString("   ·   Menú de clientes no disponible (puerto %1 ocupado)").arg(MenuServer::DefaultPort);
+                      ? QObject::tr("   ·   Menú de clientes en http://%1:%2").arg(ScannerServer::localIp()).arg(MenuServer::DefaultPort)
+                      : QObject::tr("   ·   Menú de clientes no disponible (puerto %1 ocupado)").arg(MenuServer::DefaultPort);
     }
     statusBar()->addWidget(new QLabel(status)); // widget, no mensaje: reaparece tras los avisos temporales
 
@@ -158,8 +159,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
             mgr.db(); // nota la caída aunque la caja esté sin usarse
             if (!mgr.isOffline() && mgr.pendingSales() > 0) mgr.sync(); // reintenta las que no subieron
             const int pending = mgr.pendingSales();
-            dbStatus->setText(mgr.isOffline() ? QString("Sin conexión con la base central · vendiendo sin conexión · %1 ventas pendientes").arg(pending)
-                              : pending > 0   ? QString("%1 ventas pendientes por subir").arg(pending)
+            dbStatus->setText(mgr.isOffline() ? QObject::tr("Sin conexión con la base central · vendiendo sin conexión · %1 ventas pendientes").arg(pending)
+                              : pending > 0   ? QObject::tr("%1 ventas pendientes por subir").arg(pending)
                                               : QString());
         });
         dbTimer->start(3000);
@@ -182,12 +183,12 @@ void MainWindow::addTables() {
     auto *tables = new TablesWidget();
     connect(tables, &TablesWidget::chargeRequested, this, [this](const DiningTable &table, const QVector<TableItem> &items) {
         auto *sales = qobject_cast<SalesWidget *>(m_stack->widget(0));
-        if (!sales) return void(QMessageBox::information(this, table.name, "Cobra en la caja, con la sesión del recepcionista."));
+        if (!sales) return void(QMessageBox::information(this, table.name, QObject::tr("Cobra en la caja, con la sesión del recepcionista.")));
         if (!sales->loadTable(table, items))
-            return void(QMessageBox::warning(this, table.name, "Hay otra venta en el ticket de Ventas: cóbrala o vacíala primero."));
+            return void(QMessageBox::warning(this, table.name, QObject::tr("Hay otra venta en el ticket de Ventas: cóbrala o vacíala primero.")));
         m_nav->setCurrentRow(0);
     });
-    addSection("building-store", "Mesas", tables);
+    addSection("building-store", QObject::tr("Mesas"), tables);
 }
 
 void MainWindow::buildNavigationForRole() {
@@ -198,9 +199,9 @@ void MainWindow::buildNavigationForRole() {
     if (restaurant && user.isMesero()) return addTables(); // el mesero trabaja desde el teléfono: aquí solo ve las mesas
 
     // Todos los roles operativos pueden vender (en restaurante, el recepcionista cobra).
-    addSection("shopping-cart", "Ventas", new SalesWidget());
-    if (!restaurant) addSection("receipt-refund", "Devoluciones", new ReturnsWidget()); // un platillo servido no se devuelve
-    addSection("cash-register", "Corte de caja", new CashCutWidget());
+    addSection("shopping-cart", QObject::tr("Ventas"), new SalesWidget());
+    if (!restaurant) addSection("receipt-refund", QObject::tr("Devoluciones"), new ReturnsWidget()); // un platillo servido no se devuelve
+    addSection("cash-register", QObject::tr("Corte de caja"), new CashCutWidget());
     // Las de todos los días, a una tecla: el atajo va escrito junto al nombre.
     for (int i = 0; i < m_nav->count(); ++i) {
         const QKeySequence key(Qt::Key_F1 + i);
@@ -210,35 +211,36 @@ void MainWindow::buildNavigationForRole() {
 
     if (restaurant) addTables();
 
-    if (restaurant && user.canManageProducts()) addSection("file-text", "Estadísticas", new StatsWidget()); // dueño y gerente
+    if (restaurant && user.canManageProducts()) addSection("file-text", QObject::tr("Estadísticas"), new StatsWidget()); // dueño y gerente
 
     if (user.canManageProducts()) {
-        addSection("package", "Productos", new ProductManagementWidget());
-        addSection("address-book", "Clientes", new CustomerWidget());
+        addSection("package", QObject::tr("Productos"), new ProductManagementWidget());
+        addSection("address-book", QObject::tr("Clientes"), new CustomerWidget());
+        addSection("discount", QObject::tr("Promociones"), new PromotionsWidget());
     }
 
     if (user.canCreateSellers()) {
-        addSection("users", "Usuarios", new UserManagementWidget());
+        addSection("users", QObject::tr("Usuarios"), new UserManagementWidget());
     }
 
     // El gerente no ve la configuración del dueño, pero sí administra los juegos: personajes y verdad o reto.
     if (restaurant && !user.isAdmin() && user.canManageProducts()) {
         auto *games = new QTabWidget();
-        games->addTab(new CharactersWidget(), "Personajes del juego");
-        games->addTab(new PromptsWidget(), "Verdad o reto");
-        addSection("settings", "Configuración", games);
+        games->addTab(new CharactersWidget(), QObject::tr("Personajes del juego"));
+        games->addTab(new PromptsWidget(), QObject::tr("Verdad o reto"));
+        addSection("settings", QObject::tr("Configuración"), games);
     }
     if (user.isAdmin()) {
-        addSection("settings", "Configuración", new StoreConfigWidget()); // en restaurante trae los personajes del juego
-        addSection("file-text", "Registros", new AdminLogsWidget());
+        addSection("settings", QObject::tr("Configuración"), new StoreConfigWidget()); // en restaurante trae los personajes del juego
+        addSection("file-text", QObject::tr("Registros"), new AdminLogsWidget());
     }
 }
 
 void MainWindow::switchUser() {
     auto *sales = qobject_cast<SalesWidget *>(m_stack->widget(0));
     if (sales && sales->hasPendingSale() &&
-        QMessageBox::question(this, "Venta en curso",
-                              "Hay productos en el ticket. Si cambias de usuario se descartarán.\n¿Continuar?")
+        QMessageBox::question(this, QObject::tr("Venta en curso"),
+                              QObject::tr("Hay productos en el ticket. Si cambias de usuario se descartarán.\n¿Continuar?"))
             != QMessageBox::Yes)
         return;
 

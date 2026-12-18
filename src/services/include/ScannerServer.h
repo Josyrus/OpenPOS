@@ -41,6 +41,9 @@ public:
     static QString localIp();    // "192.168.x.x": la IP que se configura en el teléfono
     static QString pairingKey(); // clave guardada de 128 bits; se crea la primera vez
     static bool isValidCode(const QString &code);
+    // Aviso para el teléfono. La app y la web lo traducen por `key` (cabecera "X-Msg: key=CLAVE&arg=dato…", cada dato
+    // con %-encoding); el cuerpo lleva `spanish` con %1, %2… ya llenos, para quien no conoce la clave (curl, apps viejas).
+    static Reply message(int status, const char *key, const QString &spanish, const QStringList &args = {});
     // Código de una línea "GET /scan?k=..&code=.. HTTP/1.1"; vacío si es inválido o la clave no coincide.
     static QString codeFromRequest(const QString &requestLine, const QString &key);
     // Query de la URL de una línea de petición; "+" cuenta como espacio, como lo manda un formulario.

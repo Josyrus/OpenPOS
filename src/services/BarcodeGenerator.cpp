@@ -2,6 +2,27 @@
 #include <QPainter>
 #include <QFont>
 #include <QMap>
+#include "../third_party/qrcodegen/qrcodegen.hpp"
+#include <ZXing/ReadBarcode.h>
+
+QImage BarcodeGenerator::qrCode(const QString &text) {
+    const auto qr = qrcodegen::QrCode::encodeText(text.toUtf8().constData(), qrcodegen::QrCode::Ecc::MEDIUM);
+    const int border = 2;
+    QImage img(qr.getSize() + 2 * border, qr.getSize() + 2 * border, QImage::Format_RGB32);
+    img.fill(Qt::white);
+    for (int y = 0; y < qr.getSize(); ++y)
+        for (int x = 0; x < qr.getSize(); ++x)
+            if (qr.getModule(x, y)) img.setPixel(x + border, y + border, qRgb(0, 0, 0));
+    return img;
+}
+
+QString BarcodeGenerator::readQrCode(const QImage &image) {
+    const QImage gray = image.convertToFormat(QImage::Format_Grayscale8);
+    if (gray.isNull()) return {};
+    const ZXing::ImageView view(gray.constBits(), gray.width(), gray.height(), ZXing::ImageFormat::Lum, int(gray.bytesPerLine()));
+    const auto result = ZXing::ReadBarcode(view, ZXing::ReaderOptions().setFormats(ZXing::BarcodeFormat::QRCode).setTryHarder(true));
+    return result.isValid() ? QString::fromStdString(result.text()) : QString();
+}
 
 namespace {
 

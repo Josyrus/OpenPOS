@@ -14,13 +14,19 @@ StoreConfig StoreConfigRepository::load() {
         cfg.restaurant = q.value("business_type").toString() == "restaurante";
         cfg.wifiSsid = q.value("wifi_ssid").toString();
         cfg.wifiPassword = q.value("wifi_password").toString();
+        cfg.transferInfo = q.value("transfer_qr").toString();
+        cfg.codiPayload = q.value("codi_payload").toString();
         cfg.menu3d = q.value("menu_3d").toBool();
         const QString design = q.value("menu_design").toString();
         if (StoreConfig::MenuDesigns.contains(design)) cfg.menuDesign = design; // otro valor: el predeterminado
         cfg.gameTruth = q.value("game_truth").toBool();
         cfg.gameGuess = q.value("game_guess").toBool();
         cfg.telegramEnabled = q.value("telegram_enabled").toBool();
-        cfg.telegramBotToken = q.value("telegram_bot_token").toString();
+        // El token va en el llavero de cada caja, no en la base compartida (ni en sus respaldos). Uno que quedó en la
+        // base de una versión anterior se copia al llavero; la columna se vacía cuando el admin guarda la configuración.
+        cfg.telegramBotToken = DatabaseManager::secret("telegram/token");
+        const QString legacy = q.value("telegram_bot_token").toString();
+        if (cfg.telegramBotToken.isEmpty() && !legacy.isEmpty()) DatabaseManager::setSecret("telegram/token", cfg.telegramBotToken = legacy);
         cfg.telegramChatId = q.value("telegram_chat_id").toString();
     }
     return cfg;
@@ -38,6 +44,8 @@ bool StoreConfigRepository::save(const StoreConfig &config) {
             business_type = :bt,
             wifi_ssid = :ws,
             wifi_password = :wp,
+            transfer_qr = :tq,
+            codi_payload = :codi,
             menu_3d = :m3,
             menu_design = :md,
             game_truth = :gt,
@@ -55,12 +63,16 @@ bool StoreConfigRepository::save(const StoreConfig &config) {
     q.bindValue(":bt", config.restaurant ? "restaurante" : "comercio");
     q.bindValue(":ws", config.wifiSsid);
     q.bindValue(":wp", config.wifiPassword);
+    q.bindValue(":tq", config.transferInfo);
+    q.bindValue(":codi", config.codiPayload);
     q.bindValue(":m3", config.menu3d);
     q.bindValue(":md", StoreConfig::MenuDesigns.contains(config.menuDesign) ? config.menuDesign : StoreConfig::MenuDesigns.first());
     q.bindValue(":gt", config.gameTruth);
     q.bindValue(":gg", config.gameGuess);
     q.bindValue(":te", config.telegramEnabled);
-    q.bindValue(":tt", config.telegramBotToken);
+    q.bindValue(":tt", QVariant(QMetaType(QMetaType::QString))); // va al llavero (ver load)
     q.bindValue(":tc", config.telegramChatId);
-    return q.exec();
+    if (!q.exec()) return false;
+    DatabaseManager::setSecret("telegram/token", config.telegramBotToken);
+    return true;
 }

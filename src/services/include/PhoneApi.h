@@ -11,7 +11,7 @@
 //   GET  /session                {"user"} si coincide con la sesión de la computadora
 //   GET  /product?code=          datos del producto (JSON)
 //   POST /stock?code=&qty=       suma existencias y deja registro (cualquier rol)
-//   POST /return?code=&qty=&reason=&sale=   devolución, igual que la pantalla Devoluciones
+//   POST /return?code=&qty=&reason=&sale=   devolución, igual que la pantalla Devoluciones (sale obligatorio)
 //   POST /photo?code=            cuerpo = imagen; solo gerente o admin
 // Modo restaurante: cada mesero usa su propio teléfono sin estar en la computadora, así que /session, /search
 // y las rutas de mesa solo piden un token válido. Actúan a nombre de quien inició sesión en ese teléfono.

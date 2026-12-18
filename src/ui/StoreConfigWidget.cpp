@@ -1,3 +1,4 @@
+#include "../services/include/BarcodeGenerator.h"
 #include "include/StoreConfigWidget.h"
 #include "../services/include/TicketPrinter.h"
 #include "include/CharactersWidget.h"
@@ -32,6 +33,7 @@
 #include "../database/include/DatabaseManager.h"
 #include "../third_party/qrcodegen/qrcodegen.hpp"
 #include <QFileInfo>
+#include <QSettings>
 #include <QUrlQuery>
 #include <QPainter>
 #include <QImage>
@@ -47,11 +49,11 @@ static QFormLayout *spaced(QFormLayout *form) {
 // Campo secreto: oculto con puntos hasta tocar "Mostrar".
 static QHBoxLayout *maskedRow(QLineEdit *edit) {
     edit->setEchoMode(QLineEdit::Password);
-    auto *btn = new QPushButton(Theme::icon("eye"), "Mostrar");
+    auto *btn = new QPushButton(Theme::icon("eye"), QObject::tr("Mostrar"));
     btn->setCheckable(true);
     QObject::connect(btn, &QPushButton::toggled, edit, [edit, btn](bool shown) {
         edit->setEchoMode(shown ? QLineEdit::Normal : QLineEdit::Password);
-        btn->setText(shown ? "Ocultar" : "Mostrar");
+        btn->setText(shown ? QObject::tr("Ocultar") : QObject::tr("Mostrar"));
         btn->setIcon(Theme::icon(shown ? "eye-off" : "eye"));
     });
     auto *row = new QHBoxLayout();
@@ -63,7 +65,7 @@ static QHBoxLayout *maskedRow(QLineEdit *edit) {
 StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     // Barra lateral de secciones: a la derecha solo se ve una, en vez de todo amontonado en una columna.
     auto *outer = new QVBoxLayout(this);
-    auto *title = new QLabel("Configuración de la tienda");
+    auto *title = new QLabel(QObject::tr("Configuración de la tienda"));
     QFont f = title->font(); f.setBold(true); f.setPointSize(13); title->setFont(f);
     outer->addWidget(title);
     auto *body = new QHBoxLayout();
@@ -71,7 +73,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     auto *sections = new QListWidget();
     sections->setObjectName("subNav");
     sections->setFixedWidth(210);
-    sections->setAccessibleName("Secciones de configuración");
+    sections->setAccessibleName(QObject::tr("Secciones de configuración"));
     sections->setIconSize(QSize(20, 20));
     auto *pages = new QStackedWidget();
     body->addWidget(sections);
@@ -98,24 +100,24 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
         page->setSpacing(14);
         return page;
     };
-    QVBoxLayout *layout = addPage("building-store", "Tienda y ticket");
+    QVBoxLayout *layout = addPage("building-store", QObject::tr("Tienda y ticket"));
 
-    auto *storeBox = new QGroupBox("Datos de la tienda");
+    auto *storeBox = new QGroupBox(QObject::tr("Datos de la tienda"));
     auto *form = spaced(new QFormLayout(storeBox));
     m_nameEdit = new QLineEdit();
     m_contactEdit = new QLineEdit();
     m_ticketDescEdit = new QTextEdit();
     m_ticketDescEdit->setMaximumHeight(80);
-    m_ticketDescEdit->setPlaceholderText("Texto que aparece al pie de cada ticket (política de devoluciones, agradecimiento, etc.)");
+    m_ticketDescEdit->setPlaceholderText(QObject::tr("Texto que aparece al pie de cada ticket (política de devoluciones, agradecimiento, etc.)"));
 
-    form->addRow("Nombre de la tienda:", m_nameEdit);
-    form->addRow("Información de contacto:", m_contactEdit);
-    form->addRow("Descripción del ticket:", m_ticketDescEdit);
+    form->addRow(QObject::tr("Nombre de la tienda:"), m_nameEdit);
+    form->addRow(QObject::tr("Información de contacto:"), m_contactEdit);
+    form->addRow(QObject::tr("Descripción del ticket:"), m_ticketDescEdit);
     m_typeCombo = new QComboBox();
-    m_typeCombo->addItem(Theme::icon("building-store"), "Tienda", false);
-    m_typeCombo->addItem(Theme::icon("tools-kitchen"), "Restaurante: mesas, meseros y comandas a cocina", true);
-    m_typeCombo->setToolTip("Se aplica al volver a iniciar sesión");
-    form->addRow("Tipo de negocio:", m_typeCombo);
+    m_typeCombo->addItem(Theme::icon("building-store"), QObject::tr("Tienda"), false);
+    m_typeCombo->addItem(Theme::icon("tools-kitchen"), QObject::tr("Restaurante: mesas, meseros y comandas a cocina"), true);
+    m_typeCombo->setToolTip(QObject::tr("Se aplica al volver a iniciar sesión"));
+    form->addRow(QObject::tr("Tipo de negocio:"), m_typeCombo);
 
     // Tema de toda la app: por computadora, se ve al momento sin guardar.
     auto *themeCombo = new QComboBox();
@@ -126,84 +128,143 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     }
     themeCombo->setCurrentText(Theme::current());
     connect(themeCombo, &QComboBox::currentTextChanged, this, &Theme::apply);
-    auto *darkCheck = new QCheckBox("Modo oscuro");
+    auto *darkCheck = new QCheckBox(QObject::tr("Modo oscuro"));
     darkCheck->setChecked(Theme::dark());
     connect(darkCheck, &QCheckBox::toggled, this, &Theme::setDark);
     auto *themeRow = new QHBoxLayout();
     themeRow->addWidget(themeCombo, 1);
     themeRow->addWidget(darkCheck);
-    form->addRow("Tema:", themeRow);
+    form->addRow(QObject::tr("Tema:"), themeRow);
     m_wifiSsidEdit = new QLineEdit();
-    m_wifiSsidEdit->setPlaceholderText("Nombre del hotspot donde los clientes ven el menú");
+    m_wifiSsidEdit->setPlaceholderText(QObject::tr("Nombre del hotspot donde los clientes ven el menú"));
     m_wifiPasswordEdit = new QLineEdit();
-    m_wifiPasswordEdit->setPlaceholderText("Contraseña WPA del hotspot (se imprime en el QR de cada mesa)");
-    form->addRow("Wifi de clientes:", m_wifiSsidEdit);
-    form->addRow("Contraseña del wifi:", maskedRow(m_wifiPasswordEdit));
-    m_menu3dCheck = new QCheckBox("Platillos en 3D (los que tengan modelo, en Productos)");
-    m_gameTruthCheck = new QCheckBox("Verdad o reto");
-    m_gameGuessCheck = new QCheckBox("Adivina el personaje (cada quien en su teléfono)");
+    m_wifiPasswordEdit->setPlaceholderText(QObject::tr("Contraseña WPA del hotspot (se imprime en el QR de cada mesa)"));
+    form->addRow(QObject::tr("Wifi de clientes:"), m_wifiSsidEdit);
+    form->addRow(QObject::tr("Contraseña del wifi:"), maskedRow(m_wifiPasswordEdit));
+    m_menu3dCheck = new QCheckBox(QObject::tr("Platillos en 3D (los que tengan modelo, en Productos)"));
+    m_gameTruthCheck = new QCheckBox(QObject::tr("Verdad o reto"));
+    m_gameGuessCheck = new QCheckBox(QObject::tr("Adivina el personaje (cada quien en su teléfono)"));
     m_menuDesignCombo = new QComboBox();
-    m_menuDesignCombo->setAccessibleName("Diseño del menú de clientes");
-    const QStringList designNames{"Clásico (verde, como el POS)", "Elegante (azul marino y dorado)", "Dibujado (crema y azul, a mano)",
-                                  "Barra oscura (carbón y rojo)", "Naranja y negro"};
+    m_menuDesignCombo->setAccessibleName(QObject::tr("Diseño del menú de clientes"));
+    const QStringList designNames{QObject::tr("Clásico (verde, como el POS)"), QObject::tr("Elegante (azul marino y dorado)"), QObject::tr("Dibujado (crema y azul, a mano)"),
+                                  QObject::tr("Barra oscura (carbón y rojo)"), QObject::tr("Naranja y negro")};
     for (int i = 0; i < StoreConfig::MenuDesigns.size(); ++i) m_menuDesignCombo->addItem(designNames[i], StoreConfig::MenuDesigns[i]);
-    form->addRow("Diseño del menú:", m_menuDesignCombo);
-    form->addRow("Menú de clientes:", m_menu3dCheck);
-    form->addRow("Juegos:", m_gameTruthCheck);
+    form->addRow(QObject::tr("Diseño del menú:"), m_menuDesignCombo);
+    form->addRow(QObject::tr("Menú de clientes:"), m_menu3dCheck);
+    form->addRow(QObject::tr("Juegos:"), m_gameTruthCheck);
     form->addRow("", m_gameGuessCheck);
     layout->addWidget(storeBox);
 
-    auto *logoBox = new QGroupBox("Logo del ticket");
+    auto *logoBox = new QGroupBox(QObject::tr("Logo del ticket"));
     auto *logoRow = new QVBoxLayout(logoBox);
-    m_logoPreview = new QLabel("Sin logo");
+    m_logoPreview = new QLabel(QObject::tr("Sin logo"));
     m_logoPreview->setFixedSize(150, 150);
     m_logoPreview->setObjectName("imagePreview");
     m_logoPreview->setAlignment(Qt::AlignCenter);
-    auto *chooseLogoBtn = new QPushButton(Theme::icon("photo"), "Elegir logo (se mostrará en blanco y negro)");
+    auto *chooseLogoBtn = new QPushButton(Theme::icon("photo"), QObject::tr("Elegir logo (se mostrará en blanco y negro)"));
     m_logoPlaceCombo = new QComboBox();
-    m_logoPlaceCombo->setAccessibleName("Lugar del logo en el ticket");
-    m_logoPlaceCombo->addItem("Arriba, centrado", false);
-    m_logoPlaceCombo->addItem("En la esquina, junto al nombre (más chico)", true);
+    m_logoPlaceCombo->setAccessibleName(QObject::tr("Lugar del logo en el ticket"));
+    m_logoPlaceCombo->addItem(QObject::tr("Arriba, centrado"), false);
+    m_logoPlaceCombo->addItem(QObject::tr("En la esquina, junto al nombre (más chico)"), true);
     logoRow->addWidget(m_logoPreview);
     logoRow->addWidget(chooseLogoBtn);
     logoRow->addWidget(m_logoPlaceCombo);
     layout->addWidget(logoBox);
     connect(chooseLogoBtn, &QPushButton::clicked, this, &StoreConfigWidget::onChooseLogo);
 
+    // Cobro por transferencia: lo que esté puesto se muestra al cobrar; el cliente teclea el monto en su app.
+    auto *transferBox = new QGroupBox(QObject::tr("Cobro por transferencia"));
+    auto *transferForm = new QFormLayout(transferBox);
+    m_transferInfoEdit = new QLineEdit();
+    m_transferInfoEdit->setPlaceholderText(QObject::tr("Ej. CLABE 012180001234567891 · Juan Pérez · BBVA"));
+    transferForm->addRow(QObject::tr("CLABE interbancaria:"), m_transferInfoEdit);
+    m_codiPreview = new QLabel();
+    m_codiPreview->setFixedSize(150, 150);
+    m_codiPreview->setObjectName("imagePreview");
+    m_codiPreview->setAlignment(Qt::AlignCenter);
+    auto *chooseCodiBtn = new QPushButton(Theme::icon("photo"), QObject::tr("Elegir imagen"));
+    auto *removeCodiBtn = new QPushButton(Theme::icon("trash"), QObject::tr("Quitar"));
+    auto *codiButtons = new QHBoxLayout();
+    codiButtons->addWidget(chooseCodiBtn);
+    codiButtons->addWidget(removeCodiBtn);
+    codiButtons->addStretch();
+    auto *codiCol = new QVBoxLayout();
+    codiCol->addWidget(m_codiPreview);
+    codiCol->addLayout(codiButtons);
+    auto *codiHint = new QLabel(QObject::tr("Elige una captura del QR estático de CoDi de la app de tu banco: se lee su contenido y se muestra limpio, sin el resto de la captura."));
+    codiHint->setWordWrap(true);
+    codiCol->addWidget(codiHint);
+    transferForm->addRow(QObject::tr("QR de CoDi:"), codiCol);
+    layout->addWidget(transferBox);
+    connect(chooseCodiBtn, &QPushButton::clicked, this, [this] {
+        const QString path = QFileDialog::getOpenFileName(this, QObject::tr("QR de CoDi"), QString(), QObject::tr("Imágenes (*.png *.jpg *.jpeg *.bmp)"));
+        if (path.isEmpty()) return;
+        QFile file(path);
+        const QImage img = file.size() <= 10 * 1024 * 1024 ? QImage(path) : QImage();
+        if (img.isNull())
+            return void(QMessageBox::warning(this, QObject::tr("QR de CoDi"), QObject::tr("No se pudo abrir la imagen (máximo 10 MB).")));
+        const QString payload = BarcodeGenerator::readQrCode(img);
+        if (payload.isEmpty())
+            return void(QMessageBox::warning(this, QObject::tr("QR de CoDi"), QObject::tr("No se encontró un código QR en la imagen. Prueba con una captura más nítida o recortada.")));
+        setCodiPayload(payload);
+    });
+    connect(removeCodiBtn, &QPushButton::clicked, this, [this] { setCodiPayload({}); });
+
     layout->addStretch();
-    layout = addPage("send", "Telegram");
+    layout = addPage("language", QObject::tr("Idioma"));
+
+    // Idioma de la app: por computadora, como el tema. main.cpp lo carga al arrancar.
+    auto *languageBox = new QGroupBox(QObject::tr("Idioma de esta computadora"));
+    auto *languageForm = spaced(new QFormLayout(languageBox));
+    auto *languageCombo = new QComboBox();
+    languageCombo->setAccessibleName(QObject::tr("Idioma"));
+    // Cada idioma con su propio nombre, para encontrarlo aunque la app esté en otro.
+    for (const auto &[code, name] : {std::pair{"es", "Español"}, std::pair{"en", "English"}, std::pair{"pt", "Português"},
+                                     std::pair{"fr", "Français"}, std::pair{"zh_CN", "中文（简体）"}})
+        languageCombo->addItem(QString::fromUtf8(name), QString(code));
+    languageCombo->setCurrentIndex(qMax(0, languageCombo->findData(QSettings().value("ui/language", "es").toString())));
+    connect(languageCombo, &QComboBox::currentIndexChanged, this, [this, languageCombo] {
+        QSettings().setValue("ui/language", languageCombo->currentData().toString());
+        QMessageBox::information(this, QObject::tr("Idioma"), QObject::tr("Se aplica al volver a abrir OpenPOS."));
+    });
+    languageForm->addRow(QObject::tr("Idioma:"), languageCombo);
+    languageForm->addRow(new QLabel(QObject::tr("Cambia los textos de las pantallas y del ticket. Lo que escribiste "
+                                                "(productos, categorías, nombre de la tienda) no se traduce.")));
+    layout->addWidget(languageBox);
+    layout->addStretch();
+    layout = addPage("send", QObject::tr("Telegram"));
 
     // --- Telegram (solo admin) ---
-    auto *telegramBox = new QGroupBox("Notificaciones por Telegram (solo administrador)");
+    auto *telegramBox = new QGroupBox(QObject::tr("Notificaciones por Telegram (solo administrador)"));
     auto *telegramLayout = spaced(new QFormLayout(telegramBox));
-    m_telegramEnabledCheck = new QCheckBox("Habilitar notificaciones por Telegram");
+    m_telegramEnabledCheck = new QCheckBox(QObject::tr("Habilitar notificaciones por Telegram"));
     m_telegramTokenEdit = new QLineEdit();
-    m_telegramTokenEdit->setPlaceholderText("Token del bot (BotFather)");
+    m_telegramTokenEdit->setPlaceholderText(QObject::tr("Token del bot (BotFather); se guarda solo en esta computadora"));
     m_telegramChatIdEdit = new QLineEdit();
-    m_telegramChatIdEdit->setPlaceholderText("Chat ID del administrador");
-    auto *testBtn = new QPushButton(Theme::icon("send"), "Enviar mensaje de prueba");
+    m_telegramChatIdEdit->setPlaceholderText(QObject::tr("Chat ID del administrador"));
+    auto *testBtn = new QPushButton(Theme::icon("send"), QObject::tr("Enviar mensaje de prueba"));
 
     telegramLayout->addRow(m_telegramEnabledCheck);
-    telegramLayout->addRow("Bot Token:", maskedRow(m_telegramTokenEdit));
-    telegramLayout->addRow("Chat ID:", m_telegramChatIdEdit);
+    telegramLayout->addRow(QObject::tr("Bot Token:"), maskedRow(m_telegramTokenEdit));
+    telegramLayout->addRow(QObject::tr("Chat ID:"), m_telegramChatIdEdit);
     telegramLayout->addRow(testBtn);
     layout->addWidget(telegramBox);
     connect(testBtn, &QPushButton::clicked, this, &StoreConfigWidget::onTestTelegram);
 
     layout->addStretch();
-    layout = addPage("device-mobile", "Escáner de teléfono");
+    layout = addPage("device-mobile", QObject::tr("Escáner de teléfono"));
 
     // --- Escáner de teléfono: datos para la app EscanerPOS. El código va oculto hasta pedir verlo. ---
-    auto *scannerBox = new QGroupBox("Escáner de teléfono (app EscanerPOS)");
+    auto *scannerBox = new QGroupBox(QObject::tr("Escáner de teléfono (app EscanerPOS)"));
     auto *scannerLayout = spaced(new QFormLayout(scannerBox));
     auto *ipLabel = new QLabel(ScannerServer::localIp());
     auto *portLabel = new QLabel(QString::number(ScannerServer::DefaultPort));
     for (QLabel *l : {ipLabel, portLabel}) l->setTextInteractionFlags(Qt::TextSelectableByMouse);
     auto *keyEdit = new QLineEdit(ScannerServer::pairingKey());
     keyEdit->setReadOnly(true);
-    scannerLayout->addRow("IP local:", ipLabel);
-    scannerLayout->addRow("Puerto:", portLabel);
-    scannerLayout->addRow("Código:", maskedRow(keyEdit));
+    scannerLayout->addRow(QObject::tr("IP local:"), ipLabel);
+    scannerLayout->addRow(QObject::tr("Puerto:"), portLabel);
+    scannerLayout->addRow(QObject::tr("Código:"), maskedRow(keyEdit));
 
     // Huella del certificado HTTPS: el teléfono solo acepta un POS con esta huella.
     QSslCertificate cert;
@@ -217,7 +278,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     fpLabel->setWordWrap(true);
     fpLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
     fpLabel->setStyleSheet("font-family: monospace;");
-    scannerLayout->addRow("Huella:", fpLabel);
+    scannerLayout->addRow(QObject::tr("Huella:"), fpLabel);
 
     // El QR lleva el código: oculto hasta pedirlo, como el campo de arriba.
     QUrlQuery qrQuery;
@@ -237,19 +298,19 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     painter.end();
     auto *qrLabel = new QLabel();
     qrLabel->setPixmap(QPixmap::fromImage(qrImage));
-    qrLabel->setAccessibleName("Código QR para configurar la app del teléfono");
+    qrLabel->setAccessibleName(QObject::tr("Código QR para configurar la app del teléfono"));
     qrLabel->setVisible(false);
-    auto *qrBtn = new QPushButton("Mostrar código QR");
+    auto *qrBtn = new QPushButton(QObject::tr("Mostrar código QR"));
     qrBtn->setCheckable(true);
     qrBtn->setEnabled(!fp.isEmpty());
     connect(qrBtn, &QPushButton::toggled, qrLabel, [qrLabel, qrBtn](bool shown) {
         qrLabel->setVisible(shown);
-        qrBtn->setText(shown ? "Ocultar código QR" : "Mostrar código QR");
+        qrBtn->setText(shown ? QObject::tr("Ocultar código QR") : QObject::tr("Mostrar código QR"));
     });
     scannerLayout->addRow(qrBtn);
     scannerLayout->addRow(qrLabel);
-    auto *hint = new QLabel("En la app del teléfono: Configuración → Escanear código QR del POS. O escribe estos datos a mano. "
-                            "Teléfono y computadora deben estar en la misma red wifi.");
+    auto *hint = new QLabel(QObject::tr("En la app del teléfono: Configuración → Escanear código QR del POS. O escribe estos datos a mano. "
+                            "Teléfono y computadora deben estar en la misma red wifi."));
     hint->setWordWrap(true);
     hint->setObjectName("hint");
     scannerLayout->addRow(hint);
@@ -258,28 +319,28 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
 
     // --- Actualizar: corre scripts/update.cmake (respalda la base, baja la versión nueva y recompila). ---
     if (StoreConfigRepository::load().restaurant) { // se aplica al volver a iniciar sesión, como el resto del modo
-        layout = addPage("users", "Personajes del juego");
+        layout = addPage("users", QObject::tr("Personajes del juego"));
         layout->addWidget(new CharactersWidget(), 1);
-        layout = addPage("file-text", "Verdad o reto");
+        layout = addPage("file-text", QObject::tr("Verdad o reto"));
         layout->addWidget(new PromptsWidget(), 1);
     }
 
-    layout = addPage("refresh", "Actualizar");
-    auto *updateBox = new QGroupBox("Actualizar OpenPOS");
+    layout = addPage("refresh", QObject::tr("Actualizar"));
+    auto *updateBox = new QGroupBox(QObject::tr("Actualizar OpenPOS"));
     auto *updateLayout = new QVBoxLayout(updateBox);
     const QString script = QStringLiteral(OPENPOS_SOURCE_DIR "/scripts/update.cmake");
-    auto *updateHint = new QLabel("Versión instalada: " OPENPOS_VERSION "\n" + (QFile::exists(script)
-        ? "Baja la última versión desde " + QDir::toNativeSeparators(QStringLiteral(OPENPOS_SOURCE_DIR))
-              + " y la compila. Antes respalda la base en uso en la carpeta backups. Puede tardar unos minutos."
-        : "No se encontró " + script + ": esta copia de OpenPOS no se compiló desde un clon del repo."));
+    auto *updateHint = new QLabel(QObject::tr("Versión instalada: %1").arg(OPENPOS_VERSION) + "\n" + (QFile::exists(script)
+        ? QObject::tr("Baja la última versión publicada en ") + QDir::toNativeSeparators(QStringLiteral(OPENPOS_SOURCE_DIR))
+              + QObject::tr(" y la compila. Antes respalda la base en uso en la carpeta backups. Puede tardar unos minutos.")
+        : QObject::tr("No se encontró ") + script + QObject::tr(": esta copia de OpenPOS no se compiló desde un clon del repo.")));
     updateHint->setWordWrap(true);
     updateHint->setObjectName("hint");
-    auto *updateBtn = new QPushButton(Theme::icon("refresh"), "Buscar y aplicar actualización");
+    auto *updateBtn = new QPushButton(Theme::icon("refresh"), QObject::tr("Buscar y aplicar actualización"));
     updateBtn->setEnabled(QFile::exists(script));
     auto *updateLog = new QPlainTextEdit();
     updateLog->setReadOnly(true);
     updateLog->setMinimumHeight(260);
-    updateLog->setAccessibleName("Avance de la actualización");
+    updateLog->setAccessibleName(QObject::tr("Avance de la actualización"));
     updateLog->setStyleSheet("font-family: monospace;");
     updateLayout->addWidget(updateHint);
     updateLayout->addWidget(updateBtn, 0, Qt::AlignLeft);
@@ -300,7 +361,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
         });
         connect(proc, &QProcess::errorOccurred, this, [proc, updateBtn, updateLog](QProcess::ProcessError e) {
             if (e != QProcess::FailedToStart) return;
-            updateLog->appendPlainText("No se pudo ejecutar cmake: " + proc->errorString());
+            updateLog->appendPlainText(QObject::tr("No se pudo ejecutar cmake: ") + proc->errorString());
             updateBtn->setEnabled(true);
             proc->deleteLater();
         });
@@ -308,16 +369,16 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
             proc->deleteLater();
             updateBtn->setEnabled(true);
             if (status != QProcess::NormalExit || code != 0) {
-                QMessageBox::warning(this, "Actualizar", "La actualización no se completó. El detalle está en el recuadro.");
+                QMessageBox::warning(this, QObject::tr("Actualizar"), QObject::tr("La actualización no se completó. El detalle está en el recuadro."));
                 return;
             }
             if (!updateLog->toPlainText().contains("Actualizado a:")) return; // ya estaba en la última versión
-            if (QMessageBox::question(this, "Actualizar",
-                    "Listo. ¿Reiniciar OpenPOS ahora para usar la versión nueva?\n"
-                    "Si hay un ticket abierto en Ventas, se descarta.") != QMessageBox::Yes)
+            if (QMessageBox::question(this, QObject::tr("Actualizar"),
+                    QObject::tr("Listo. ¿Reiniciar OpenPOS ahora para usar la versión nueva?\n"
+                    "Si hay un ticket abierto en Ventas, se descarta.")) != QMessageBox::Yes)
                 return;
             if (QProcess::startDetached(exe, {})) qApp->quit();
-            else QMessageBox::warning(this, "Actualizar", "No se pudo abrir la versión nueva: ciérrala y ábrela a mano.");
+            else QMessageBox::warning(this, QObject::tr("Actualizar"), QObject::tr("No se pudo abrir la versión nueva: ciérrala y ábrela a mano."));
         });
 #ifdef Q_OS_WIN
         // Instalado con el instalador (MSYS2): compilador, ninja y git no están en el PATH de una app abierta
@@ -333,7 +394,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     sections->setCurrentRow(0);
 
     // Fuera de las secciones: guarda todas a la vez.
-    auto *saveBtn = new QPushButton(Theme::icon("device-floppy-w"), "Guardar configuración");
+    auto *saveBtn = new QPushButton(Theme::icon("device-floppy-w"), QObject::tr("Guardar configuración"));
     saveBtn->setObjectName("primary");
     auto *saveRow = new QHBoxLayout();
     saveRow->addStretch();
@@ -351,6 +412,8 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     m_typeCombo->setCurrentIndex(cfg.restaurant ? 1 : 0);
     m_wifiSsidEdit->setText(cfg.wifiSsid);
     m_wifiPasswordEdit->setText(cfg.wifiPassword);
+    m_transferInfoEdit->setText(cfg.transferInfo);
+    setCodiPayload(cfg.codiPayload);
     m_menu3dCheck->setChecked(cfg.menu3d);
     m_menuDesignCombo->setCurrentIndex(qMax(0, m_menuDesignCombo->findData(cfg.menuDesign)));
     m_gameTruthCheck->setChecked(cfg.gameTruth);
@@ -363,8 +426,14 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     m_telegramChatIdEdit->setText(cfg.telegramChatId);
 }
 
+void StoreConfigWidget::setCodiPayload(const QString &payload) {
+    m_codiPayload = payload;
+    if (payload.isEmpty()) m_codiPreview->setText(QObject::tr("Sin QR"));
+    else m_codiPreview->setPixmap(QPixmap::fromImage(BarcodeGenerator::qrCode(payload)).scaled(150, 150, Qt::KeepAspectRatio, Qt::FastTransformation));
+}
+
 void StoreConfigWidget::onChooseLogo() {
-    QString path = QFileDialog::getOpenFileName(this, "Elegir logo", QString(), "Imágenes (*.png *.jpg *.jpeg *.bmp)");
+    QString path = QFileDialog::getOpenFileName(this, QObject::tr("Elegir logo"), QString(), QObject::tr("Imágenes (*.png *.jpg *.jpeg *.bmp)"));
     if (path.isEmpty()) return;
     m_logoPath = path;
     const QImage bw = TicketPrinter::logo(path);
@@ -373,7 +442,7 @@ void StoreConfigWidget::onChooseLogo() {
 
 void StoreConfigWidget::onSave() {
     StoreConfig cfg;
-    cfg.storeName = m_nameEdit->text().trimmed().isEmpty() ? "Mi Tienda" : m_nameEdit->text().trimmed();
+    cfg.storeName = m_nameEdit->text().trimmed().isEmpty() ? QObject::tr("Mi Tienda") : m_nameEdit->text().trimmed();
     cfg.contactInfo = m_contactEdit->text().trimmed();
     cfg.ticketDescription = m_ticketDescEdit->toPlainText().trimmed();
     cfg.logoPath = m_logoPath;
@@ -381,6 +450,8 @@ void StoreConfigWidget::onSave() {
     cfg.restaurant = m_typeCombo->currentData().toBool();
     cfg.wifiSsid = m_wifiSsidEdit->text().trimmed();
     cfg.wifiPassword = m_wifiPasswordEdit->text();
+    cfg.transferInfo = m_transferInfoEdit->text().trimmed();
+    cfg.codiPayload = m_codiPayload;
     cfg.menu3d = m_menu3dCheck->isChecked();
     cfg.menuDesign = m_menuDesignCombo->currentData().toString();
     cfg.gameTruth = m_gameTruthCheck->isChecked();
@@ -390,9 +461,9 @@ void StoreConfigWidget::onSave() {
     cfg.telegramChatId = m_telegramChatIdEdit->text().trimmed();
 
     if (StoreConfigRepository::save(cfg)) {
-        QMessageBox::information(this, "Guardado", "Configuración actualizada correctamente.");
+        QMessageBox::information(this, QObject::tr("Guardado"), QObject::tr("Configuración actualizada correctamente."));
     } else {
-        QMessageBox::critical(this, "Error", "No se pudo guardar la configuración.");
+        QMessageBox::critical(this, QObject::tr("Error"), QObject::tr("No se pudo guardar la configuración."));
     }
 }
 
@@ -400,6 +471,6 @@ void StoreConfigWidget::onTestTelegram() {
     static TelegramService telegram;
     telegram.sendMessage(m_telegramTokenEdit->text().trimmed(),
                           m_telegramChatIdEdit->text().trimmed(),
-                          "✅ Mensaje de prueba desde el POS.");
-    QMessageBox::information(this, "Enviado", "Se envió el mensaje de prueba (revisa Telegram).");
+                          QObject::tr("✅ Mensaje de prueba desde el POS."));
+    QMessageBox::information(this, QObject::tr("Enviado"), QObject::tr("Se envió el mensaje de prueba (revisa Telegram)."));
 }

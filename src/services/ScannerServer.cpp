@@ -36,6 +36,22 @@ bool ScannerServer::isValidCode(const QString &code) {
     return re.match(code).hasMatch();
 }
 
+ScannerServer::Reply ScannerServer::message(int status, const char *key, const QString &spanish, const QStringList &args) {
+    QString text; // en un solo recorrido: un "%2" dentro de un nombre no se vuelve a reemplazar
+    for (qsizetype i = 0; i < spanish.size(); ++i) {
+        const int n = spanish[i] == '%' && i + 1 < spanish.size() ? spanish[i + 1].digitValue() : -1;
+        if (n >= 1 && n <= args.size()) {
+            text += args[n - 1];
+            ++i;
+        } else {
+            text += spanish[i];
+        }
+    }
+    QByteArray header = QByteArray("X-Msg: key=") + key;
+    for (const QString &a : args) header += "&arg=" + QUrl::toPercentEncoding(a);
+    return {status, text.toUtf8(), "text/plain; charset=utf-8", header + "\r\n"};
+}
+
 QUrlQuery ScannerServer::queryFromRequest(const QString &requestLine) {
     QUrl url(requestLine.section(' ', 1, 1));
     return QUrlQuery(url.query(QUrl::FullyEncoded).replace('+', "%20"));
@@ -79,20 +95,20 @@ ScannerServer::Reply ScannerServer::respond(const QString &requestLine, const QB
     const QString method = requestLine.section(' ', 0, 0);
     const QString path = QUrl(requestLine.section(' ', 1, 1)).path();
     const QUrlQuery query = queryFromRequest(requestLine);
-    if (query.queryItemValue("k") != m_key) return {403, "Código de conexión incorrecto\n"};
+    if (query.queryItemValue("k") != m_key) return message(403, "WRONG_PAIRING_KEY", "Código de conexión incorrecto");
     if (m_guard)
         if (auto rejected = m_guard(path, query)) return *rejected;
 
     if (path == "/scan") {
         const QString code = codeFromRequest(requestLine, m_key);
-        if (code.isEmpty()) return {400, "Código de barras no válido. Usa /scan?k=CLAVE&code=XXXX\n"};
+        if (code.isEmpty()) return message(400, "INVALID_BARCODE", "Código de barras no válido. Usa /scan?k=CLAVE&code=XXXX");
         // Con handler, él revisa que el producto exista: el teléfono no debe decir "agregado" si no se agregó.
         const Reply reply = m_handler ? m_handler(method, path, query, body) : Reply{200, "OK\n"};
         if (reply.status == 200) emit barcodeReceived(code);
         return reply;
     }
     if (m_handler) return m_handler(method, path, query, body);
-    return {404, "Ruta desconocida\n"};
+    return message(404, "UNKNOWN_ROUTE", "Ruta desconocida");
 }
 
 void ScannerServer::onNewConnection() {
@@ -117,7 +133,7 @@ void ScannerServer::serve(QTcpSocket *sock, QObject *context, std::function<Repl
         static const QRegularExpression lengthRe("^content-length:\\s*(\\d+)\\s*$",
                                                  QRegularExpression::CaseInsensitiveOption | QRegularExpression::MultilineOption);
         const qsizetype length = lengthRe.match(head).captured(1).toLongLong();
-        Reply reply{413, "Lo enviado es demasiado grande\n"};
+        Reply reply = message(413, "REQUEST_TOO_LARGE", "Lo enviado es demasiado grande");
         if (length <= maxBody) {
             if (buf->size() < headerEnd + 4 + length) return; // falta cuerpo
             reply = respond(head.section("\r\n", 0, 0), buf->mid(headerEnd + 4, length));

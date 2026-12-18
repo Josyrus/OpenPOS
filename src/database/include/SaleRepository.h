@@ -11,10 +11,14 @@ public:
     static int uploadPending(QString *error);
     static QVector<Sale> salesForDay(const QDate &day, int userId = -1);
     // Lo cobrado por un vendedor desde una fecha en "efectivo" (lo que debe haber en caja) o con "tarjeta"
+    // o por "transferencia" o con "vales" externos.
     static double totalSalesSince(int userId, const QDateTime &since, const QString &paymentMethod = "efectivo");
 
     // Devoluciones
-    static bool createReturn(ReturnRecord &ret);
+    // Solo de lo que hubo en esa venta y no se ha devuelto; calcula refund. Si el producto entró en un NxM, registra
+    // la promoción completa (all: cada producto, el escaneado primero). Si no se puede, false y el motivo en error.
+    static bool createReturn(ReturnRecord &ret, QString *error = nullptr, QVector<ReturnRecord> *all = nullptr);
+    static bool previewReturn(const ReturnRecord &ret, QVector<ReturnRecord> *rows, QString *error); // lo mismo, sin guardar
     static QVector<ReturnRecord> allReturns(bool onlyUnnotified = false);
     static bool markReturnNotified(int returnId);
 

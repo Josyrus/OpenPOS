@@ -1,52 +1,85 @@
-# OpenPOS — Punto de venta en C++ / Qt6 / SQLite
+# OpenPOS
 
-Sistema de punto de venta para una máquina o para varias cajas que comparten
-una base central (ver "Varias cajas"), con roles **Administrador**, **Gerente**
-y **Vendedor**.
+Punto de venta gratuito para tiendas y restaurantes. Funciona en una sola
+computadora o en varias cajas que comparten los mismos datos, y se complementa
+con una app de Android y un menú con código QR para los clientes.
 
-Este proyecto **ya fue compilado y probado** (CMake + Qt6 en Linux) y arranca
-correctamente, crea la base de datos y el usuario administrador por defecto.
+## Qué puedes hacer
 
-## Compilar
+- **Vender** con lector de código de barras, teclado o pantalla: productos por
+  pieza o por kilo, descuentos y clientes con descuento propio.
+- **Devoluciones, inventario y corte de caja** al final del turno.
+- **Imprimir** tickets y etiquetas con código de barras.
+- **Tres tipos de usuario:** administrador, gerente y vendedor, cada uno con lo
+  que le toca (ver "Quién puede hacer qué").
+- **Restaurante:** mesas, pedidos desde el teléfono del mesero y un menú con
+  código QR para que los clientes pidan desde su mesa.
+- **Teléfono:** úsalo como escáner de la caja, o como una caja completa sin
+  computadora, con la app de Android.
+- **Avisos por Telegram** de devoluciones y cortes de caja. El token del bot y la contraseña
+  de la base central se guardan en el llavero del sistema de cada computadora (Administrador de
+  credenciales en Windows, GNOME Keyring o KWallet en Linux): el token se captura en cada caja.
+- **Idiomas:** español, inglés, portugués, francés y chino.
 
-Requisitos: Qt6 >= 6.4 (Widgets, Sql, Network, PrintSupport), CMake >= 3.16, un
-compilador C++17, el driver de SQLite de Qt (`libqt6sql6-sqlite` en Debian/Ubuntu)
-y OpenSSL >= 3 con sus encabezados (`libssl-dev` en Debian/Ubuntu; en Arch viene
-con `openssl`; en Windows, el instalador de OpenSSL para desarrolladores), que se
-usa para el HTTPS del escáner de teléfono.
+## Descargar e instalar
 
+Las versiones listas para instalar están en
+[Releases](https://github.com/Josyrus/OpenPOS/releases):
 
-```bash
-sudo pacman -S qt6-base qt6-tools cmake gcc
-```
+- **Windows:** descarga `OpenPOS-setup.exe`, ábrelo y sigue los pasos. Necesita
+  internet, porque prepara OpenPOS en tu computadora (la primera vez tarda
+  varios minutos). No pide permisos de administrador.
+- **Linux:** descarga el archivo `.AppImage`, dale permiso de ejecución (clic
+  derecho → Propiedades → Permitir ejecutar) y ábrelo. Funciona en
+  distribuciones de 2024 en adelante (Ubuntu 24.04, Fedora 40 o más nuevas).
 
-En Debian/Ubuntu:
+¿Prefieres compilarlo tú? Mira "Para desarrolladores", al final.
 
-```bash
-sudo apt install cmake qt6-base-dev libqt6sql6-sqlite qt6-base-dev-tools libssl-dev
-```
+## Primer inicio
 
-Compilar:
-
-```bash
-mkdir build && cd build
-cmake ..
-make -j$(nproc)
-./OpenPOS
-```
-
-El ejecutable crea automáticamente `pos.db` (SQLite) en `~/.local/share/OpenPOS/`
-(Windows: `%LOCALAPPDATA%\OpenPOS\`) la primera vez que se ejecuta, junto con un
-usuario administrador por defecto. Ahí vive todo (configuración, usuarios,
-productos con sus imágenes, ventas), así que borrar `build/` o recompilar no
-pierde datos. Si venías de la versión anterior, que se llamaba QtPOS, la
-primera vez copia tu base de `~/.local/share/QtPOS/` y la clave del escáner
-(lo viejo no se borra). Usuario inicial:
+Al abrir OpenPOS por primera vez se crea la tienda con un usuario administrador:
 
 - **Usuario:** `admin`
 - **Contraseña:** `admin123`
 
 Cámbiala en cuanto entres (Usuarios → Restablecer contraseña).
+
+Tus datos (productos, ventas, usuarios, configuración) se guardan en la
+computadora, fuera de la carpeta del programa: actualizar o reinstalar no los
+borra. Están en `~/.local/share/OpenPOS/` en Linux y en
+`%LOCALAPPDATA%\OpenPOS\` en Windows.
+
+## Idiomas
+
+- **OpenPOS:** elige el idioma en **Configuración de tienda → Idioma** y vuelve
+  a abrir el programa. Cambia las pantallas y el ticket.
+- **App de Android:** sale en el idioma del teléfono. Se cambia en
+  Ajustes → Idioma (modo solo teléfono) o en Configuración (modo con PC).
+- **Menú de los clientes:** sale en el idioma del teléfono de cada cliente, y
+  arriba a la derecha hay un selector para cambiarlo.
+
+Lo que escribe la tienda (productos, categorías, platillos, nombre) no se
+traduce. Si el teléfono está en un idioma que no es de esos cinco, sale en
+español.
+
+## Usar el teléfono
+
+La app de Android **OpenPOS-App** (repo `OpenPOS-App`) se usa de dos maneras. La
+primera vez pregunta cuál, y se puede cambiar después sin perder datos:
+
+- **Solo en este teléfono:** una tienda completa sin computadora, con ventas,
+  corte de caja, productos, usuarios e impresión en impresoras Bluetooth. Los
+  datos se quedan solo en ese teléfono.
+- **Con la computadora:** el teléfono escanea para la caja, suma inventario,
+  registra devoluciones, toma fotos de productos y, en restaurantes, toma
+  pedidos de las mesas.
+
+Para conectarlo a la computadora: en OpenPOS abre **Configuración de tienda →
+Escáner de teléfono → Mostrar código QR** (solo el administrador lo ve). En la
+app toca **Configuración → Escanear código QR del POS** e inicia sesión con tu
+usuario y contraseña de OpenPOS. Teléfono y computadora deben estar en el mismo
+wifi. La conexión va cifrada, y el teléfono solo funciona si esa persona tiene
+la sesión abierta en la computadora.
 
 ## Varias cajas (base central)
 
@@ -124,57 +157,60 @@ Notas:
 - El logo del ticket es una ruta de archivo: ponlo en la misma ruta en cada
   caja, o esa caja imprime sin logo.
 - Cada caja sigue teniendo su propio escáner de teléfono (su IP y su código).
-- Windows: junto a `OpenPOS.exe` deben ir `sqldrivers/qsqlpsql.dll`
-  (`windeployqt` lo copia) y `libpq.dll` con sus DLL (vienen con PostgreSQL).
-- Pruebas contra PostgreSQL: `OPENPOS_TEST_PG="host:puerto:base:usuario"
-  ./build/DatabaseTest` (y `./build/MigrationTest`), cada una sobre una base
-  vacía. Sin la variable, MigrationTest se salta.
-
-## Instalador de Windows
-
-`OpenPOS-setup.exe` compila OpenPOS en la PC destino (necesita internet; no pide
-admin). Instala MSYS2 en `C:\msys64` si no está, y con él el compilador, CMake, Qt6,
-OpenSSL, `libpq` y git. Después clona el repo público en
-`%LOCALAPPDATA%\Programs\OpenPOS\OpenPOS` y lo compila ahí. Así el botón
-*Actualizar* funciona igual que en Linux. Los pasos largos se ven en una ventana de
-consola, y si algo falla esa ventana queda abierta con el error. Si corres el
-instalador sobre una instalación existente, la actualiza (con respaldo de la base).
-
-Para armar el `setup.exe`:
-
-- **Sin Windows:** en GitHub, pestaña *Actions* → *Instalador Windows* →
-  *Run workflow* (o sube un tag `v*`). Además de armarlo, lo instala y lo prueba.
-  El instalador queda en los *Artifacts*.
-- **En Windows:** con Inno Setup 6, `iscc packaging\windows\OpenPOS.iss`. Sale en `build-win\`.
-
-Desinstalar borra el clon y lo compilado. No toca MSYS2 ni los datos
-(`%LOCALAPPDATA%\OpenPOS\`).
 
 ## Actualizar
 
-Si instalaste clonando el repo público: como admin, en **Configuración de
-tienda → Actualizar**, toca *Buscar y aplicar actualización*. Muestra el avance
-y al terminar ofrece reiniciar OpenPOS. O desde una terminal (igual en Windows,
-Linux y macOS; solo necesita `git` y `cmake`):
+- **Instalado en Windows o compilado:** como administrador, en **Configuración
+  de tienda → Actualizar**, toca *Buscar y aplicar actualización*. Al terminar
+  ofrece reiniciar OpenPOS.
+- **AppImage:** descarga el nuevo desde
+  [Releases](https://github.com/Josyrus/OpenPOS/releases) y reemplaza el anterior.
 
-```bash
-cmake -P scripts/update.cmake
-```
+Antes de actualizar, OpenPOS guarda un respaldo de tus datos en la carpeta
+`backups`, junto a los datos. Se quedan los 10 más recientes. Para conservar uno
+para siempre, crea junto a él un archivo con el mismo nombre más `.hold` (por
+ejemplo `pos-2026-12-01-093000.db.hold`).
 
-Baja la última versión (del remoto `origin`) y recompila. Si hay versión nueva,
-antes respalda la base en uso en la carpeta `backups` junto a los datos
-(`~/.local/share/OpenPOS/backups` o `%LOCALAPPDATA%\OpenPOS\backups`):
-`pos-*.db` si es la base local, `central-*.db` si es la base central (PostgreSQL),
-copiada a un archivo SQLite. Guarda los 10 más recientes de cada tipo. Para
-conservar uno para siempre (p. ej. por una retención legal), crea junto a él un
-archivo con el mismo nombre más `.hold` (`pos-2026-12-01-093000.db.hold`): ese
-respaldo nunca se borra y no cuenta entre los 10. El
-respaldo lo hace la app (`OpenPOS --backup <carpeta>`), así que funciona aunque
-esté abierta. Si la base central no responde, no actualiza. No toca tus datos.
-Si cambiaste archivos del código, se detiene para que no se pierdan. En Windows
-el `.exe` abierto se renombra a `OpenPOS.old.exe` para poder compilar el nuevo,
-y si la compilación falla vuelve a su nombre. El ejecutable queda en
-`build\Release\OpenPOS.exe` (Visual Studio) o `build\OpenPOS.exe` (MinGW/Ninja).
+## Quién puede hacer qué
+
+| Acción                                         | Vendedor | Gerente | Admin |
+|-------------------------------------------------|:--------:|:-------:|:-----:|
+| Vender productos                                |    ✅    |   ✅    |  ✅   |
+| Registrar devoluciones (alerta al admin)         |    ✅    |   ✅    |  ✅   |
+| Sumar existencias desde el teléfono (con registro) |  ❌    |   ✅    |  ✅   |
+| Cambiar foto de producto desde el teléfono       |    ❌    |   ✅    |  ✅   |
+| Eliminar usuarios sin historial                  |    ❌    |   ❌    |  ✅   |
+| Hacer corte de caja (contar y comparar)          |    ✅    |   ✅    |  ✅   |
+| Dar de alta/editar productos                     |    ❌    |   ✅    |  ✅   |
+| Elegir cliente al cobrar (aplica su descuento)   |    ✅    |   ✅    |  ✅   |
+| Dar de alta/editar/borrar clientes y su descuento |   ❌    |   ✅    |  ✅   |
+| Crear vendedores                                 |    ❌    |   ✅    |  ✅   |
+| Desactivar / cambiar contraseña de vendedores    |    ❌    |   ✅    |  ✅   |
+| Desactivar / cambiar contraseña de gerentes y admins |  ❌  |   ❌    |  ✅   |
+| Cambiar su propia contraseña                     |    ❌    |   ✅    |  ✅   |
+| Crear gerentes o administradores                 |    ❌    |   ❌    |  ✅   |
+| Configurar nombre/contacto/ticket de la tienda    |    ❌    |   ❌    |  ✅   |
+| Habilitar/configurar notificaciones Telegram      |    ❌    |   ❌    |  ✅   |
+| Ver logs globales de cortes y devoluciones        |    ❌    |   ❌    |  ✅   |
+
+## Atajos de teclado
+
+Pensados para vender sin soltar el teclado ni el lector. Cada atajo está escrito en su botón.
+
+| Tecla | Dónde | Hace |
+|-------|-------|------|
+| F1 / F2 / F3 | Siempre | Ventas / Devoluciones / Corte de caja |
+| Enter | Ventas | Agrega el producto escaneado o buscado: siempre 1 pieza (a granel pide el peso) |
+| `3*` y escanear (o `3x`) | Ventas | Agrega 3 piezas de una vez (`*` del teclado numérico) |
+| Shift+clic | Ventas | Agrega un producto de la cuadrícula pidiendo cuántas piezas |
+| ↑ ↓ | Ventas | Elige la línea del ticket |
+| F4 | Ventas | Cambia la cantidad de la línea elegida (o la última) |
+| Supr | Ventas | Quita la línea elegida (con el buscador vacío) |
+| F6 / F7 | Ventas | Descuento de la línea / elegir cliente |
+| F12 | Ventas | Cobrar; luego E efectivo (o Enter), T tarjeta, M mixto, Esc cancela |
+| Esc | Ventas | Borra la búsqueda |
+| Enter | Devoluciones | Del código pasa a la cantidad, y de ahí al motivo |
+| Ctrl+Enter | Devoluciones | Registra la devolución |
 
 ## Retención de datos
 
@@ -194,6 +230,149 @@ cuándo, en la misma transacción que el borrado: o pasan las dos cosas o
 ninguna. Se ve en **Logs → Log de borrados**. De los clientes solo se anota su
 número, no su nombre ni sus datos, porque si pidió que se borraran no deben
 quedarse ahí.
+
+---
+
+# Para desarrolladores
+
+## Compilar
+
+Requisitos: Qt6 >= 6.4 (Widgets, Sql, Network, PrintSupport), CMake >= 3.16, un
+compilador C++17, el driver de SQLite de Qt (`libqt6sql6-sqlite` en Debian/Ubuntu)
+y OpenSSL >= 3 con sus encabezados (`libssl-dev` en Debian/Ubuntu; en Arch viene
+con `openssl`; en Windows, el instalador de OpenSSL para desarrolladores), que se
+usa para el HTTPS del escáner de teléfono.
+
+En Arch:
+
+```bash
+sudo pacman -S qt6-base qt6-tools cmake gcc
+```
+
+En Debian/Ubuntu:
+
+```bash
+sudo apt install cmake qt6-base-dev libqt6sql6-sqlite qt6-base-dev-tools libssl-dev qt6-tools-dev qt6-l10n-tools
+```
+
+Compilar:
+
+```bash
+mkdir build && cd build
+cmake ..
+make -j$(nproc)
+./OpenPOS
+```
+
+El ejecutable crea automáticamente `pos.db` (SQLite) en `~/.local/share/OpenPOS/`
+(Windows: `%LOCALAPPDATA%\OpenPOS\`) la primera vez que se ejecuta, junto con un
+usuario administrador por defecto. Ahí vive todo (configuración, usuarios,
+productos con sus imágenes, ventas), así que borrar `build/` o recompilar no
+pierde datos. Si venías de la versión anterior, que se llamaba QtPOS, la
+primera vez copia tu base de `~/.local/share/QtPOS/` y la clave del escáner
+(lo viejo no se borra). Usuario inicial:
+
+- **Usuario:** `admin`
+- **Contraseña:** `admin123`
+
+Cámbiala en cuanto entres (Usuarios → Restablecer contraseña).
+
+## Publicar una versión
+
+Cambia `VERSION`, haz commit y sube un tag con ese número:
+
+```bash
+git tag v1.0.4 && git push origin v1.0.4
+```
+
+Las dos GitHub Actions (`.github/workflows/`) arman el instalador de Windows y
+el AppImage, los prueban y los suben al Release `v1.0.4`. Si alguna falla, ese
+archivo no se publica; puedes volver a correrla desde la pestaña *Actions*.
+También se pueden correr a mano (*Run workflow*): entonces el archivo queda en
+los *Artifacts* de esa corrida y no se publica.
+
+## Instalador de Windows
+
+`OpenPOS-setup.exe` compila OpenPOS en la PC destino (necesita internet; no pide
+admin). Instala MSYS2 en `C:\msys64` si no está, y con él el compilador, CMake, Qt6,
+OpenSSL, `libpq` y git. Después clona el repo público en
+`%LOCALAPPDATA%\Programs\OpenPOS\OpenPOS` y lo compila ahí. Así el botón
+*Actualizar* funciona igual que en Linux. Los pasos largos se ven en una ventana de
+consola, y si algo falla esa ventana queda abierta con el error. Si corres el
+instalador sobre una instalación existente, la actualiza (con respaldo de la base).
+
+Para armar el `setup.exe`:
+
+- **Sin Windows:** en GitHub, pestaña *Actions* → *Instalador Windows* →
+  *Run workflow*. Además de armarlo, lo instala y lo prueba. El instalador queda
+  en los *Artifacts* (con un tag `v*` se publica en Releases, ver "Publicar una versión").
+- **En Windows:** con Inno Setup 6, `iscc packaging\windows\OpenPOS.iss`. Sale en `build-win\`.
+
+Desinstalar borra el clon y lo compilado. No toca MSYS2 ni los datos
+(`%LOCALAPPDATA%\OpenPOS\`).
+
+## Actualizar desde la terminal
+
+Si instalaste clonando el repo, también se actualiza desde una terminal (igual en
+Windows, Linux y macOS; solo necesita `git` y `cmake`):
+
+```bash
+cmake -P scripts/update.cmake
+```
+
+Busca la última versión publicada (el tag `vX.Y.Z` más alto del remoto `origin`,
+el mismo de su Release) y, si es más nueva que la de `VERSION`, se pone en ese tag
+y recompila. Lo que esté en `main` sin publicar no se baja. Si hay versión nueva,
+antes respalda la base en uso en la carpeta `backups` junto a los datos
+(`~/.local/share/OpenPOS/backups` o `%LOCALAPPDATA%\OpenPOS\backups`):
+`pos-*.db` si es la base local, `central-*.db` si es la base central (PostgreSQL),
+copiada a un archivo SQLite. Guarda los 10 más recientes de cada tipo. Para
+conservar uno para siempre (p. ej. por una retención legal), crea junto a él un
+archivo con el mismo nombre más `.hold` (`pos-2026-12-01-093000.db.hold`): ese
+respaldo nunca se borra y no cuenta entre los 10. El
+respaldo lo hace la app (`OpenPOS --backup <carpeta>`), así que funciona aunque
+esté abierta. Si la base central no responde, no actualiza. No toca tus datos.
+Si cambiaste archivos del código, se detiene para que no se pierdan. En Windows
+el `.exe` abierto se renombra a `OpenPOS.old.exe` para poder compilar el nuevo,
+y si la compilación falla vuelve a su nombre. El ejecutable queda en
+`build\Release\OpenPOS.exe` (Visual Studio) o `build\OpenPOS.exe` (MinGW/Ninja).
+
+## Idiomas: textos y traducciones
+
+Los avisos que el POS manda a la app y al menú web llevan una clave fija, por
+ejemplo `TABLE_TAKEN`, con sus datos en la cabecera `X-Msg`. El cuerpo de la
+respuesta lleva el texto en español (`ScannerServer::message`), así que una app
+o una página que no conozca la clave muestra ese texto. Puedes cambiar la redacción
+en español sin romper las traducciones. Si agregas un aviso nuevo, dale su clave y
+pon su texto en los clientes: en `POS.<CLAVE>` de `resources/web/i18n/*.js` y en
+`pos_<clave>` de los `strings.xml` de la app. `WebI18nTest` y el `I18nTest` de la
+app fallan si falta alguno.
+
+Los textos del menú web están en `resources/web/i18n/<idioma>.js`, uno por
+idioma, con una clave por texto (`ORDER.SEND`, `MENU.ALL`…). En `app.js` y
+`games.js` se usan con `t('CLAVE')`; en `index.html`, con `data-i18n="CLAVE"`
+(o `data-i18n-placeholder` / `data-i18n-aria-label`). `WebI18nTest` falla si una
+clave falta en algún idioma.
+
+Los textos del código están en español dentro de `QObject::tr("...")`, y las
+traducciones viven en `translations/openpos_<idioma>.ts`. Para compilarlas hace
+falta Qt Linguist (`qt6-tools` en Arch y MSYS2; `qt6-tools-dev` y
+`qt6-l10n-tools` en Debian/Ubuntu); sin él, OpenPOS compila igual, solo en español.
+
+- **Después de cambiar o agregar textos:** `cmake --build build --target update_translations`
+  agrega los textos nuevos a cada `.ts`. Tradúcelos con Qt Linguist
+  (`linguist translations/openpos_en.ts`) o editando el XML, y recompila.
+- **Otro idioma:** agrega `translations/openpos_<código>.ts` a `qt_add_translations`
+  en `CMakeLists.txt`, corre `update_translations`, tradúcelo y súmalo a la lista
+  de la sección Idioma (`StoreConfigWidget.cpp`).
+
+## Varias cajas: detalles técnicos
+
+- Windows: junto a `OpenPOS.exe` deben ir `sqldrivers/qsqlpsql.dll`
+  (`windeployqt` lo copia) y `libpq.dll` con sus DLL (vienen con PostgreSQL).
+- Pruebas contra PostgreSQL: `OPENPOS_TEST_PG="host:puerto:base:usuario"
+  ./build/DatabaseTest` (y `./build/MigrationTest`), cada una sobre una base
+  vacía. Sin la variable, MigrationTest se salta.
 
 ## Tienda de prueba
 
@@ -250,8 +429,8 @@ demás sin imagen).
 cmake --build build && ctest --test-dir build
 ```
 
-Hoy cubren lo que entra por red al escáner de teléfono
-(`tests/ScannerServerTest.cpp`). Solo se compilan si está instalado el módulo
+Están en `tests/`: base de datos, migración, lo que entra por red desde el
+teléfono y el menú web, y que todas las traducciones estén completas. Solo se compilan si está instalado el módulo
 Qt6 Test (en Arch viene en `qt6-base`; en Debian/Ubuntu, `qt6-base-dev`).
 
 ## Estructura del proyecto
@@ -283,52 +462,13 @@ scripts/        seed_demo.sh: tienda de prueba. update.cmake: actualizar.
 tests/          Pruebas con QtTest (ctest).
 ```
 
-## Roles y permisos implementados
-
-| Acción                                         | Vendedor | Gerente | Admin |
-|-------------------------------------------------|:--------:|:-------:|:-----:|
-| Vender productos                                |    ✅    |   ✅    |  ✅   |
-| Registrar devoluciones (alerta al admin)         |    ✅    |   ✅    |  ✅   |
-| Sumar existencias desde el teléfono (con registro) |  ❌    |   ✅    |  ✅   |
-| Cambiar foto de producto desde el teléfono       |    ❌    |   ✅    |  ✅   |
-| Eliminar usuarios sin historial                  |    ❌    |   ❌    |  ✅   |
-| Hacer corte de caja (contar y comparar)          |    ✅    |   ✅    |  ✅   |
-| Dar de alta/editar productos                     |    ❌    |   ✅    |  ✅   |
-| Elegir cliente al cobrar (aplica su descuento)   |    ✅    |   ✅    |  ✅   |
-| Dar de alta/editar/borrar clientes y su descuento |   ❌    |   ✅    |  ✅   |
-| Crear vendedores                                 |    ❌    |   ✅    |  ✅   |
-| Desactivar / cambiar contraseña de vendedores    |    ❌    |   ✅    |  ✅   |
-| Desactivar / cambiar contraseña de gerentes y admins |  ❌  |   ❌    |  ✅   |
-| Cambiar su propia contraseña                     |    ❌    |   ✅    |  ✅   |
-| Crear gerentes o administradores                 |    ❌    |   ❌    |  ✅   |
-| Configurar nombre/contacto/ticket de la tienda    |    ❌    |   ❌    |  ✅   |
-| Habilitar/configurar notificaciones Telegram      |    ❌    |   ❌    |  ✅   |
-| Ver logs globales de cortes y devoluciones        |    ❌    |   ❌    |  ✅   |
+## Permisos en el código
 
 Esto está reforzado en dos capas: `MainWindow::buildNavigationForRole()` solo
 agrega las secciones permitidas, y además `User` tiene helpers
 (`canManageProducts()`, `canCreateSellers()`, `canCreateAdmins()`,
 `canEditStoreConfig()`, `canManageUser()`) que puedes usar para validar en cualquier otro punto
 del código si lo extiendes.
-
-## Atajos de teclado
-
-Pensados para vender sin soltar el teclado ni el lector. Cada atajo está escrito en su botón.
-
-| Tecla | Dónde | Hace |
-|-------|-------|------|
-| F1 / F2 / F3 | Siempre | Ventas / Devoluciones / Corte de caja |
-| Enter | Ventas | Agrega el producto escaneado o buscado: siempre 1 pieza (a granel pide el peso) |
-| `3*` y escanear (o `3x`) | Ventas | Agrega 3 piezas de una vez (`*` del teclado numérico) |
-| Shift+clic | Ventas | Agrega un producto de la cuadrícula pidiendo cuántas piezas |
-| ↑ ↓ | Ventas | Elige la línea del ticket |
-| F4 | Ventas | Cambia la cantidad de la línea elegida (o la última) |
-| Supr | Ventas | Quita la línea elegida (con el buscador vacío) |
-| F6 / F7 | Ventas | Descuento de la línea / elegir cliente |
-| F12 | Ventas | Cobrar; luego E efectivo (o Enter), T tarjeta, M mixto, Esc cancela |
-| Esc | Ventas | Borra la búsqueda |
-| Enter | Devoluciones | Del código pasa a la cantidad, y de ahí al motivo |
-| Ctrl+Enter | Devoluciones | Registra la devolución |
 
 ## Cómo funciona cada parte clave
 
@@ -354,7 +494,7 @@ el puerto. El código se genera la primera vez y se guarda en
 `~/.config/OpenPOS/OpenPOS.conf` (para cambiarlo, borra la línea `key=` de la
 sección `[scanner]` y reabre la app).
 
-La app de Android **EscanerPOS** (repo `escaner`) se usa de dos maneras; la
+La app de Android **OpenPOS-App** (repo `OpenPOS-App`) se usa de dos maneras; la
 primera vez pregunta cuál, y se puede cambiar después sin perder datos:
 
 - **Solo en este teléfono**: una tienda completa sin PC. Al abrirla por primera
@@ -432,7 +572,7 @@ el patrón de barras con `QPainter` sin ninguna librería externa (tabla Code39
 completa), así que puedes imprimir etiquetas para productos que no traen
 código de barras de fábrica.
 
-## Cosas que quedan pendientes / que te recomiendo revisar antes de producción
+## Pendientes antes de producción
 
 1. **Selector de impresora térmica real**: hoy se usa `QPrintDialog`/
    `QPrintPreviewDialog` estándar de Qt. Si vas a usar una impresora térmica
@@ -444,22 +584,20 @@ código de barras de fábrica.
    oculta las secciones no permitidas, pero si quieres blindarlo más (por si
    alguien manipula la UI), conviene revalidar el rol también dentro de cada
    repositorio antes de escribir en la BD.
-3. **Multiusuario simultáneo**: como me comentaste que todo corre en una sola
-   máquina por ahora, SQLite es perfecto. Si algún día agregas backoffice/red,
-   probablemente quieras migrar a un backend con Postgres.
-4. **Backups**: no hay backup automático de `pos.db` todavía — es un archivo
-   único (incluye las imágenes), cópialo periódicamente, por ejemplo con
+3. **Backups**: además del respaldo que se hace al actualizar, no hay respaldo
+   automático. `pos.db` es un solo archivo (incluye las imágenes); cópialo
+   seguido, por ejemplo con
    `sqlite3 ~/.local/share/OpenPOS/pos.db ".backup pos-$(date +%F).db"`.
-5. La contraseña de Telegram/bot token se guarda en texto plano en la BD
-   local; como es una sola máquina física es un riesgo aceptado, pero si
-   luego hay red, conviene cifrarlo.
-6. **Escáner de teléfono**: usa HTTP simple, sin cifrado, así que alguien
-   que espíe el tráfico del wifi podría ver la clave. Basta para una red de
-   tienda; en una red pública o compartida, apágalo o usa una red aparte.
-   El logo del ticket aún se guarda como ruta de archivo, no dentro de la BD.
+4. El logo del ticket se guarda como ruta de archivo, no dentro de la base.
 
-Si quieres, en el siguiente paso puedo:
-- Agregar impresión ESC/POS real para tu impresora térmica.
-- Agregar reportes (ventas por rango de fechas, producto más vendido, etc.).
-- Agregar lector de código de barras con la cámara de la propia computadora
-  o tablet (hoy se escanea con un lector USB o con el teléfono).
+# Licencia
+
+Copyright (C) 2026 josyrus
+
+OpenPOS es software libre: puedes redistribuirlo y modificarlo bajo los términos de la
+[Licencia Pública General de GNU](LICENSE), versión 3 o (a tu elección) cualquier versión
+posterior, publicada por la Free Software Foundation (GPL-3.0-or-later).
+
+Quien distribuya OpenPOS o una versión modificada debe entregar también su código fuente
+bajo la misma licencia: no se puede convertir en software cerrado. Se distribuye sin
+ninguna garantía. Las tecnologías de terceros y sus licencias están en `CREDITOS.txt`.

@@ -7,7 +7,12 @@
 [hidden] { display: none !important; } /* el display de una clase no debe ganarle a hidden */
 * { box-sizing: border-box; }
 body { margin: 0; font: 16px/1.4 var(--font); color: var(--dark); background: var(--bg); padding-bottom: 72px; }
-header { background: var(--head-bg); color: var(--head-text); padding: 14px 16px; }
+header { position: relative; background: var(--head-bg); color: var(--head-text); padding: 14px 16px; }
+/* Selector de idioma: arriba a la derecha; el nombre de la tienda no le pasa por debajo. */
+header h1, header p { padding-right: 120px; }
+.lang { position: absolute; top: 12px; right: 12px; font: inherit; font-size: .9rem; min-height: 36px; max-width: 110px;
+  padding: 4px 6px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .5); background: rgba(0, 0, 0, .15); color: inherit; }
+.lang option { color: #1f2a24; }
 h1 { margin: 0; font-size: 1.3rem; font-family: var(--font-title); }
 header p { margin: 2px 0 0; opacity: .9; }
 h2 { font-size: 1.15rem; margin: 18px 0 6px; font-family: var(--font-title); }

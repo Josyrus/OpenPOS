@@ -2,34 +2,10 @@
 'use strict';
 
 const Games = (() => {
-  const truths = [
-    '¿Cuál es la comida que más odias?', '¿Qué es lo más vergonzoso que te ha pasado en público?',
-    '¿A quién de esta mesa conoces desde hace más tiempo?', '¿Cuál fue tu peor corte de cabello?',
-    '¿Qué canción cantas cuando nadie te oye?', '¿Cuál es tu mayor miedo?', '¿Qué superpoder elegirías?',
-    '¿Cuál ha sido tu peor cita?', '¿Qué es lo último que buscaste en internet?', '¿Qué apodo te ponían de niño?',
-    '¿Cuál es tu placer culposo?', '¿Qué es lo más raro que has comido?', '¿A qué personaje famoso te pareces?',
-    '¿Qué harías si ganaras la lotería?', '¿Cuál es la mentira más grande que le dijiste a tus papás?',
-    '¿Qué talento escondido tienes?', '¿Cuál es tu recuerdo favorito con alguien de esta mesa?',
-    '¿Qué es lo que más te cuesta admitir?', '¿Qué serie viste completa en un fin de semana?',
-    '¿Cuál fue el regalo más feo que recibiste?', '¿Qué cambiarías de tu primer trabajo?',
-    '¿Con quién de esta mesa irías a una isla desierta?', '¿Qué es lo más tonto por lo que has llorado?',
-    '¿Qué palabra siempre escribes mal?', '¿Qué hábito tuyo molesta a los demás?',
-  ];
-  const dares = [
-    'Imita a alguien de la mesa hasta que adivinen quién es.', 'Habla con acento extranjero hasta tu próximo turno.',
-    'Cuenta un chiste; si nadie se ríe, cuenta otro.', 'Haz tu mejor imitación de un animal.',
-    'Canta el coro de una canción que todos conozcan.', 'Deja que la mesa elija tu foto de perfil por un día.',
-    'Describe tu platillo como si fueras crítico de cocina.', 'Haz 10 sentadillas junto a tu silla.',
-    'Habla sin usar la letra "e" durante un minuto.', 'Inventa un brindis para la mesa.',
-    'Di tres cumplidos a la persona de tu derecha.', 'Actúa una escena de película sin hablar hasta que la adivinen.',
-    'Muestra el último emoji que usaste y explica por qué.', 'Habla como robot hasta tu próximo turno.',
-    'Haz tu mejor cara de sorpresa y mantenla 10 segundos.', 'Baila sentado durante 15 segundos.',
-    'Inventa un nombre nuevo para el restaurante.', 'Cuenta una historia de 3 frases con las palabras taco, luna y zapato.',
-    'Imita al mesero (con respeto).', 'Di el abecedario al revés hasta la "p".',
-    'Deja que la persona de tu izquierda te haga un peinado.', 'Cuenta tu sueño más raro.',
-    'Haz un trabalenguas tres veces seguidas.', 'Escribe un poema de 4 versos sobre el postre.',
-    'Elige a alguien para que tome tu próximo turno.',
-  ];
+  // Preguntas y retos de fábrica: GAMES.TRUTH_01…25 y GAMES.DARE_01…25 en i18n/<idioma>.js.
+  const numbered = (prefix) => Array.from({ length: 25 }, (_, i) => prefix + String(i + 1).padStart(2, '0'));
+  const truths = numbered('GAMES.TRUTH_');
+  const dares = numbered('GAMES.DARE_');
 
   // Personajes propios (dibujados aquí): piel, cabello, peinado y accesorios para hacer preguntas de sí o no.
   const skins = { clara: '#f6d7b8', media: '#d9a577', morena: '#a86b44', oscura: '#6b4228' };
@@ -115,7 +91,7 @@ const Games = (() => {
     const layer = el('div', undefined, 'fs');
     layer.setAttribute('role', 'dialog');
     layer.setAttribute('aria-modal', 'true');
-    const exit = el('button', 'Salir', 'fs-exit');
+    const exit = el('button', t('GAMES.EXIT'), 'fs-exit');
     const close = () => {
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
       try { screen.orientation.unlock(); } catch (e) { /* no todos lo permiten */ }
@@ -131,15 +107,15 @@ const Games = (() => {
   }
 
   function truthOrDare(layer, custom) {
-    const nextTruth = bag(custom.verdad.length ? custom.verdad : truths);
-    const nextDare = bag(custom.reto.length ? custom.reto : dares);
-    const card = el('p', 'Pónganse de acuerdo en quién sigue. Esa persona elige.', 'fs-card');
+    const nextTruth = bag(custom.verdad.length ? custom.verdad : truths.map((s) => t(s)));
+    const nextDare = bag(custom.reto.length ? custom.reto : dares.map((s) => t(s)));
+    const card = el('p', t('GAMES.TRUTH_OR_DARE_HINT'), 'fs-card');
     card.setAttribute('aria-live', 'polite');
     const row = el('div', undefined, 'fs-choices');
-    const truth = el('button', 'Verdad', 'fs-choice truth');
-    const dare = el('button', 'Reto', 'fs-choice dare');
-    truth.addEventListener('click', () => { card.textContent = nextTruth(); card.dataset.kind = 'Verdad'; });
-    dare.addEventListener('click', () => { card.textContent = nextDare(); card.dataset.kind = 'Reto'; });
+    const truth = el('button', t('GAMES.TRUTH'), 'fs-choice truth');
+    const dare = el('button', t('GAMES.DARE'), 'fs-choice dare');
+    truth.addEventListener('click', () => { card.textContent = nextTruth(); card.dataset.kind = t('GAMES.TRUTH'); });
+    dare.addEventListener('click', () => { card.textContent = nextDare(); card.dataset.kind = t('GAMES.DARE'); });
     row.append(truth, dare);
     layer.append(card, row);
   }
@@ -157,7 +133,7 @@ const Games = (() => {
 
     function countdown() {
       timers.forEach(clearTimeout);
-      const msg = el('p', 'Coloca tu teléfono en horizontal sobre tu frente', 'gw-msg');
+      const msg = el('p', t('GAMES.GUESS_HOLD_PHONE'), 'gw-msg');
       const count = el('p', '3', 'gw-count');
       count.setAttribute('aria-live', 'assertive');
       stage.className = 'gw';
@@ -165,7 +141,7 @@ const Games = (() => {
       later(1000, () => { count.textContent = '2'; });
       later(2000, () => { count.textContent = '1'; });
       later(3000, () => {
-        stage.replaceChildren(el('p', 'Toca la pantalla para ver tu personaje', 'gw-msg'));
+        stage.replaceChildren(el('p', t('GAMES.GUESS_TAP'), 'gw-msg'));
         stage.addEventListener('click', reveal, { once: true });
       });
     }
@@ -176,7 +152,7 @@ const Games = (() => {
       pic.append(portrait(who));
       const name = el('p', who.name, 'gw-name');
       name.setAttribute('aria-live', 'assertive');
-      const again = el('button', 'Otro personaje', 'gw-again');
+      const again = el('button', t('GAMES.GUESS_AGAIN'), 'gw-again');
       again.addEventListener('click', (e) => { e.stopPropagation(); countdown(); });
       stage.replaceChildren(pic, name, again);
       stage.className = 'gw show-name';
@@ -195,17 +171,17 @@ const Games = (() => {
       const key = JSON.stringify([games, custom, prompts]);
       if (key === shown) return;
       shown = key;
-      root.replaceChildren(el('p', 'Elige un juego. Pónganse de acuerdo en quién juega.', 'hint'));
+      root.replaceChildren(el('p', t('GAMES.CHOOSE'), 'hint'));
       const tiles = el('div', undefined, 'game-tiles');
       if (games.truth) {
         const b = el('button', undefined, 'game-tile truth');
-        b.append(el('strong', 'Verdad o reto'), el('span', 'Para toda la mesa'));
+        b.append(el('strong', t('GAMES.TRUTH_OR_DARE')), el('span', t('GAMES.TRUTH_OR_DARE_SUB')));
         b.addEventListener('click', () => fullscreen((layer) => truthOrDare(layer, prompts)));
         tiles.append(b);
       }
       if (games.guess) {
         const b = el('button', undefined, 'game-tile guess');
-        b.append(el('strong', 'Adivina el personaje'), el('span', 'Con el teléfono en la frente'));
+        b.append(el('strong', t('GAMES.GUESS')), el('span', t('GAMES.GUESS_SUB')));
         b.addEventListener('click', () => fullscreen((layer) => guessWho(layer, custom)));
         tiles.append(b);
       }

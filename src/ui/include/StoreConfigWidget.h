@@ -25,6 +25,10 @@ private:
     QComboBox *m_typeCombo;
     QLineEdit *m_wifiSsidEdit;
     QLineEdit *m_wifiPasswordEdit;
+    QLineEdit *m_transferInfoEdit;
+    QLabel *m_codiPreview;
+    QString m_codiPayload;
+    void setCodiPayload(const QString &payload); // vacío = sin QR
     QCheckBox *m_menu3dCheck;
     QComboBox *m_menuDesignCombo;
     QCheckBox *m_gameTruthCheck;

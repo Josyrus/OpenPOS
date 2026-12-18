@@ -1,0 +1,311 @@
+#include "include/Theme.h"
+#include "include/PromotionsWidget.h"
+#include "../database/include/PromotionRepository.h"
+#include "../database/include/ProductRepository.h"
+#include "../database/include/StoreConfigRepository.h"
+#include "../services/include/SessionManager.h"
+#include "../services/include/TicketPrinter.h"
+#include <QCheckBox>
+#include <QComboBox>
+#include <QDateEdit>
+#include <QDoubleSpinBox>
+#include <QFormLayout>
+#include <QHBoxLayout>
+#include <QHeaderView>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QSpinBox>
+#include <QTabWidget>
+#include <QTableWidget>
+#include <QVBoxLayout>
+
+static QTableWidget *makeTable(const QStringList &headers) {
+    auto *t = new QTableWidget(0, headers.size());
+    t->setHorizontalHeaderLabels(headers);
+    t->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+    t->horizontalHeader()->setStretchLastSection(true);
+    t->verticalHeader()->hide();
+    t->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    t->setSelectionBehavior(QAbstractItemView::SelectRows);
+    return t;
+}
+
+PromotionsWidget::PromotionsWidget(QWidget *parent) : QWidget(parent) {
+    auto *layout = new QVBoxLayout(this);
+    auto *title = new QLabel(QObject::tr("Promociones"));
+    QFont f = title->font(); f.setBold(true); f.setPointSize(13); title->setFont(f);
+    layout->addWidget(title);
+    auto *tabs = new QTabWidget();
+    tabs->addTab(buildPromotionsPage(), QObject::tr("Promociones automáticas"));
+    tabs->addTab(buildVouchersPage(), QObject::tr("Vales de despensa"));
+    layout->addWidget(tabs, 1);
+}
+
+QWidget *PromotionsWidget::buildPromotionsPage() {
+    auto *page = new QWidget();
+    auto *layout = new QVBoxLayout(page);
+    m_modeLabel = new QLabel();
+    m_modeLabel->setObjectName("panelTitle");
+    layout->addWidget(m_modeLabel);
+
+    auto *form = new QFormLayout();
+    m_nameEdit = new QLineEdit();
+    m_nameEdit->setPlaceholderText(QObject::tr("Ej. 2x1 en lácteos"));
+    m_targetCombo = new QComboBox();
+    m_targetCombo->addItems({QObject::tr("Un producto"), QObject::tr("Una categoría")});
+    m_productCombo = new QComboBox();
+    m_productCombo->setEditable(true); // se escribe para buscar entre muchos productos
+    m_productCombo->setInsertPolicy(QComboBox::NoInsert);
+    m_categoryCombo = new QComboBox();
+    m_kindCombo = new QComboBox();
+    m_kindCombo->addItem(QObject::tr("% de descuento"), "porcentaje");
+    m_kindCombo->addItem(QObject::tr("NxM (2x1, 3x2…)"), "nxm");
+    m_percentSpin = new QDoubleSpinBox();
+    m_percentSpin->setRange(0.1, 100);
+    m_percentSpin->setDecimals(1);
+    m_percentSpin->setSuffix(" %");
+    m_buySpin = new QSpinBox();
+    m_buySpin->setRange(2, 99);
+    m_buySpin->setPrefix(QObject::tr("Lleva "));
+    m_paySpin = new QSpinBox();
+    m_paySpin->setRange(1, 98);
+    m_paySpin->setPrefix(QObject::tr("paga "));
+    auto *nxmRow = new QHBoxLayout();
+    nxmRow->addWidget(m_buySpin);
+    nxmRow->addWidget(m_paySpin);
+    m_startEdit = new QDateEdit();
+    m_endEdit = new QDateEdit();
+    for (QDateEdit *d : {m_startEdit, m_endEdit}) {
+        d->setCalendarPopup(true);
+        d->setDisplayFormat("dd/MM/yyyy");
+    }
+    auto *dates = new QHBoxLayout();
+    dates->addWidget(m_startEdit);
+    dates->addWidget(new QLabel(QObject::tr("al")));
+    dates->addWidget(m_endEdit);
+    form->addRow(QObject::tr("Nombre:"), m_nameEdit);
+    form->addRow(QObject::tr("Aplica a:"), m_targetCombo);
+    form->addRow(QObject::tr("Producto:"), m_productCombo);
+    form->addRow(QObject::tr("Categoría:"), m_categoryCombo);
+    form->addRow(QObject::tr("Tipo:"), m_kindCombo);
+    form->addRow(QObject::tr("Descuento:"), m_percentSpin);
+    form->addRow(QObject::tr("NxM:"), nxmRow);
+    form->addRow(QObject::tr("Vigencia:"), dates);
+    layout->addLayout(form);
+    auto *hint = new QLabel(QObject::tr("Se aplican solas en Ventas mientras estén vigentes. Si un producto tiene varias ofertas "
+                                        "(otra promoción o el descuento del cliente), gana la mayor; no se suman. En NxM se regalan las piezas más baratas."));
+    hint->setWordWrap(true);
+    layout->addWidget(hint);
+
+    auto *btnRow = new QHBoxLayout();
+    auto *newBtn = new QPushButton(Theme::icon("plus"), QObject::tr("Nueva"));
+    auto *deleteBtn = new QPushButton(Theme::icon("trash"), QObject::tr("Eliminar"));
+    auto *saveBtn = new QPushButton(Theme::icon("device-floppy-w"), QObject::tr("Guardar promoción"));
+    saveBtn->setObjectName("primary");
+    btnRow->addWidget(newBtn);
+    btnRow->addStretch();
+    btnRow->addWidget(deleteBtn);
+    btnRow->addWidget(saveBtn);
+    layout->addLayout(btnRow);
+
+    m_promoTable = makeTable({QObject::tr("Nombre"), QObject::tr("Aplica a"), QObject::tr("Promoción"), QObject::tr("Vigencia"), QObject::tr("Estado")});
+    m_promoTable->setSelectionMode(QAbstractItemView::SingleSelection);
+    layout->addWidget(m_promoTable, 1);
+
+    connect(m_targetCombo, &QComboBox::currentIndexChanged, this, &PromotionsWidget::updateKind);
+    connect(m_kindCombo, &QComboBox::currentIndexChanged, this, &PromotionsWidget::updateKind);
+    connect(newBtn, &QPushButton::clicked, this, &PromotionsWidget::clearForm);
+    connect(saveBtn, &QPushButton::clicked, this, &PromotionsWidget::onSave);
+    connect(deleteBtn, &QPushButton::clicked, this, &PromotionsWidget::onDelete);
+    connect(m_promoTable, &QTableWidget::itemSelectionChanged, this, [this] {
+        const int row = m_promoTable->currentRow();
+        if (row < 0 || row >= m_promotions.size() || m_promoTable->selectedItems().isEmpty()) return;
+        const Promotion &p = m_promotions[row];
+        m_editingId = p.id;
+        m_nameEdit->setText(p.name);
+        m_targetCombo->setCurrentIndex(p.productId > 0 ? 0 : 1);
+        m_productCombo->setCurrentIndex(m_productCombo->findData(p.productId));
+        m_categoryCombo->setCurrentText(p.category);
+        m_kindCombo->setCurrentIndex(m_kindCombo->findData(p.kind));
+        if (p.kind == "porcentaje") m_percentSpin->setValue(p.percent);
+        else {
+            m_buySpin->setValue(p.buy);
+            m_paySpin->setValue(p.pay);
+        }
+        m_startEdit->setDate(p.start);
+        m_endEdit->setDate(p.end);
+        m_modeLabel->setText(QObject::tr("Editando: ") + p.name);
+    });
+    return page;
+}
+
+QWidget *PromotionsWidget::buildVouchersPage() {
+    auto *page = new QWidget();
+    auto *layout = new QVBoxLayout(page);
+    auto *form = new QFormLayout();
+    m_countSpin = new QSpinBox();
+    m_countSpin->setRange(1, 500);
+    m_voucherKindCombo = new QComboBox();
+    m_voucherKindCombo->addItems({QObject::tr("Monto en pesos"), QObject::tr("% del ticket")});
+    m_valueSpin = new QDoubleSpinBox();
+    m_valueSpin->setRange(1, 99999);
+    m_valueSpin->setDecimals(2);
+    m_valueSpin->setValue(50);
+    m_stackableCheck = new QCheckBox(QObject::tr("Acumulable con otras ofertas (si no, solo en productos sin oferta)"));
+    form->addRow(QObject::tr("Cantidad de vales:"), m_countSpin);
+    form->addRow(QObject::tr("Tipo:"), m_voucherKindCombo);
+    form->addRow(QObject::tr("Valor:"), m_valueSpin);
+    form->addRow(QString(), m_stackableCheck);
+    layout->addLayout(form);
+    auto *hint = new QLabel(QObject::tr("Cada vale lleva un código al azar de un solo uso: se escanea en Ventas como un producto. "
+                                        "Una fotocopia ya no pasa después del primer uso. Sin conexión con la base central no se aceptan."));
+    hint->setWordWrap(true);
+    layout->addWidget(hint);
+
+    auto *btnRow = new QHBoxLayout();
+    auto *reprintBtn = new QPushButton(Theme::icon("printer"), QObject::tr("Reimprimir seleccionados"));
+    auto *createBtn = new QPushButton(QObject::tr("Generar e imprimir"));
+    createBtn->setObjectName("primary");
+    btnRow->addWidget(reprintBtn);
+    btnRow->addStretch();
+    btnRow->addWidget(createBtn);
+    layout->addLayout(btnRow);
+
+    m_voucherTable = makeTable({QObject::tr("Código"), QObject::tr("Valor"), QObject::tr("Acumulable"), QObject::tr("Creado"), QObject::tr("Usado")});
+    m_voucherTable->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    layout->addWidget(m_voucherTable, 1);
+
+    connect(m_voucherKindCombo, &QComboBox::currentIndexChanged, this, [this](int i) {
+        m_valueSpin->setRange(1, i == 1 ? 100 : 99999);
+        m_valueSpin->setPrefix(i == 1 ? QString() : "$ ");
+        m_valueSpin->setSuffix(i == 1 ? " %" : QString());
+    });
+    m_valueSpin->setPrefix("$ ");
+    connect(createBtn, &QPushButton::clicked, this, &PromotionsWidget::onCreateVouchers);
+    connect(reprintBtn, &QPushButton::clicked, this, &PromotionsWidget::onReprint);
+    return page;
+}
+
+void PromotionsWidget::showEvent(QShowEvent *event) {
+    QWidget::showEvent(event);
+    const int product = m_productCombo->currentData().toInt();
+    const QString category = m_categoryCombo->currentText();
+    m_productCombo->clear();
+    for (const Product &p : ProductRepository::all()) m_productCombo->addItem(p.title, p.id);
+    m_productCombo->setCurrentIndex(m_productCombo->findData(product));
+    m_categoryCombo->clear();
+    m_categoryCombo->addItems(ProductRepository::categories());
+    m_categoryCombo->setCurrentText(category);
+    if (m_editingId < 0 && m_nameEdit->text().isEmpty()) clearForm();
+    refreshPromotions();
+    refreshVouchers();
+}
+
+void PromotionsWidget::updateKind() {
+    const bool product = m_targetCombo->currentIndex() == 0;
+    m_productCombo->setEnabled(product);
+    m_categoryCombo->setEnabled(!product);
+    const bool percent = m_kindCombo->currentData() == "porcentaje";
+    m_percentSpin->setEnabled(percent);
+    m_buySpin->setEnabled(!percent);
+    m_paySpin->setEnabled(!percent);
+}
+
+void PromotionsWidget::clearForm() {
+    m_editingId = -1;
+    m_nameEdit->clear();
+    m_percentSpin->setValue(10);
+    m_buySpin->setValue(2);
+    m_paySpin->setValue(1);
+    m_startEdit->setDate(QDate::currentDate());
+    m_endEdit->setDate(QDate::currentDate().addMonths(1));
+    m_modeLabel->setText(QObject::tr("Nueva promoción"));
+    m_promoTable->clearSelection();
+    updateKind();
+}
+
+void PromotionsWidget::onSave() {
+    Promotion p;
+    p.id = m_editingId;
+    p.name = m_nameEdit->text();
+    if (m_targetCombo->currentIndex() == 0) {
+        // Escrito a mano y sin elegir de la lista: se busca por nombre exacto.
+        const int i = m_productCombo->findText(m_productCombo->currentText());
+        p.productId = i >= 0 ? m_productCombo->itemData(i).toInt() : -1;
+    } else {
+        p.category = m_categoryCombo->currentText();
+    }
+    p.kind = m_kindCombo->currentData().toString();
+    p.percent = m_percentSpin->value();
+    p.buy = m_buySpin->value();
+    p.pay = m_paySpin->value();
+    p.start = m_startEdit->date();
+    p.end = m_endEdit->date();
+    if (const QString error = PromotionRepository::validate(p); !error.isEmpty())
+        return void(QMessageBox::warning(this, QObject::tr("Revisa los datos"), error));
+    if (!PromotionRepository::save(p))
+        return void(QMessageBox::critical(this, QObject::tr("Error"), QObject::tr("No se pudo guardar la promoción.")));
+    refreshPromotions();
+    clearForm();
+}
+
+void PromotionsWidget::onDelete() {
+    const int row = m_promoTable->currentRow();
+    if (row < 0 || row >= m_promotions.size() || m_promoTable->selectedItems().isEmpty()) return;
+    const Promotion p = m_promotions[row];
+    if (QMessageBox::question(this, QObject::tr("Eliminar promoción"), QObject::tr("¿Eliminar \"%1\"?").arg(p.name)) != QMessageBox::Yes) return;
+    if (!PromotionRepository::remove(p.id, SessionManager::instance().currentUser()))
+        QMessageBox::critical(this, QObject::tr("Error"), QObject::tr("No se pudo eliminar la promoción."));
+    refreshPromotions();
+    clearForm();
+}
+
+void PromotionsWidget::refreshPromotions() {
+    m_promotions = PromotionRepository::all();
+    const QDate today = QDate::currentDate();
+    m_promoTable->setRowCount(m_promotions.size());
+    for (int i = 0; i < m_promotions.size(); ++i) {
+        const Promotion &p = m_promotions[i];
+        const auto product = p.productId > 0 ? ProductRepository::findById(p.productId) : std::nullopt;
+        const QString target = p.productId > 0 ? (product ? product->title : QObject::tr("(producto borrado)")) : QObject::tr("Categoría: ") + p.category;
+        m_promoTable->setItem(i, 0, new QTableWidgetItem(p.name));
+        m_promoTable->setItem(i, 1, new QTableWidgetItem(target));
+        m_promoTable->setItem(i, 2, new QTableWidgetItem(p.kind == "porcentaje" ? QString::number(p.percent, 'g', 4) + " %"
+                                                                                : QString("%1x%2").arg(p.buy).arg(p.pay)));
+        m_promoTable->setItem(i, 3, new QTableWidgetItem(p.start.toString("dd/MM/yyyy") + " – " + p.end.toString("dd/MM/yyyy")));
+        m_promoTable->setItem(i, 4, new QTableWidgetItem(today < p.start ? QObject::tr("Programada") : today > p.end ? QObject::tr("Terminada") : QObject::tr("Vigente")));
+    }
+}
+
+void PromotionsWidget::onCreateVouchers() {
+    const bool percent = m_voucherKindCombo->currentIndex() == 1;
+    const QVector<Voucher> created = PromotionRepository::createVouchers(m_countSpin->value(), percent, m_valueSpin->value(), m_stackableCheck->isChecked());
+    if (created.isEmpty())
+        return void(QMessageBox::critical(this, QObject::tr("Error"), QObject::tr("No se pudieron crear los vales. Revisa la conexión con la base de datos.")));
+    refreshVouchers();
+    TicketPrinter::printVouchers(created, StoreConfigRepository::load(), this);
+}
+
+void PromotionsWidget::onReprint() {
+    QVector<Voucher> selected;
+    for (const QModelIndex &index : m_voucherTable->selectionModel()->selectedRows())
+        if (index.row() < m_vouchers.size() && !m_vouchers[index.row()].usedAt.isValid()) selected << m_vouchers[index.row()];
+    if (selected.isEmpty())
+        return void(QMessageBox::information(this, QObject::tr("Vales"), QObject::tr("Elige en la lista los vales sin usar que quieras reimprimir.")));
+    TicketPrinter::printVouchers(selected, StoreConfigRepository::load(), this);
+}
+
+void PromotionsWidget::refreshVouchers() {
+    m_vouchers = PromotionRepository::allVouchers();
+    m_voucherTable->setRowCount(m_vouchers.size());
+    for (int i = 0; i < m_vouchers.size(); ++i) {
+        const Voucher &v = m_vouchers[i];
+        m_voucherTable->setItem(i, 0, new QTableWidgetItem(v.code));
+        m_voucherTable->setItem(i, 1, new QTableWidgetItem(v.percent ? QString::number(v.value, 'g', 4) + " %" : "$" + QString::number(v.value, 'f', 2)));
+        m_voucherTable->setItem(i, 2, new QTableWidgetItem(v.stackable ? QObject::tr("Sí") : QObject::tr("No")));
+        m_voucherTable->setItem(i, 3, new QTableWidgetItem(v.createdAt.toString("dd/MM/yyyy HH:mm")));
+        m_voucherTable->setItem(i, 4, new QTableWidgetItem(v.usedAt.isValid() ? v.usedAt.toString("dd/MM/yyyy HH:mm") : QObject::tr("Sin usar")));
+    }
+}

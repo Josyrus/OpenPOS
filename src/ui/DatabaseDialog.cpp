@@ -18,14 +18,14 @@
 bool editDatabaseConnection(QWidget *parent) {
     const DbConnection current = DatabaseManager::central();
     QDialog dlg(parent);
-    dlg.setWindowTitle("Base de datos");
+    dlg.setWindowTitle(QObject::tr("Base de datos"));
     auto *lay = new QVBoxLayout(&dlg);
 
     auto *mode = new QComboBox();
-    mode->addItem("Solo esta computadora");
-    mode->addItem("Base central (varias cajas)");
+    mode->addItem(QObject::tr("Solo esta computadora"));
+    mode->addItem(QObject::tr("Base central (varias cajas)"));
     auto *host = new QLineEdit(current.host);
-    host->setPlaceholderText("IP del servidor, ej. 192.168.1.10");
+    host->setPlaceholderText(QObject::tr("IP del servidor, ej. 192.168.1.10"));
     auto *port = new QSpinBox();
     port->setRange(1, 65535);
     port->setValue(current.port);
@@ -35,24 +35,24 @@ bool editDatabaseConnection(QWidget *parent) {
     password->setEchoMode(QLineEdit::Password);
 
     auto *form = new QFormLayout();
-    form->addRow("Datos en:", mode);
-    form->addRow("Servidor:", host);
-    form->addRow("Puerto:", port);
-    form->addRow("Base de datos:", name);
-    form->addRow("Usuario:", user);
-    form->addRow("Contraseña:", password);
+    form->addRow(QObject::tr("Datos en:"), mode);
+    form->addRow(QObject::tr("Servidor:"), host);
+    form->addRow(QObject::tr("Puerto:"), port);
+    form->addRow(QObject::tr("Base de datos:"), name);
+    form->addRow(QObject::tr("Usuario:"), user);
+    form->addRow(QObject::tr("Contraseña:"), password);
     lay->addLayout(form);
-    auto *hint = new QLabel("Todas las cajas con la misma base central comparten productos, existencias, "
-                            "usuarios, ventas y cortes. Los datos de \"solo esta computadora\" no se copian.");
+    auto *hint = new QLabel(QObject::tr("Todas las cajas con la misma base central comparten productos, existencias, "
+                            "usuarios, ventas y cortes. Los datos de \"solo esta computadora\" no se copian."));
     hint->setWordWrap(true);
     lay->addWidget(hint);
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel);
-    auto *testBtn = buttons->addButton("Probar conexión", QDialogButtonBox::ActionRole);
-    auto *migrateBtn = buttons->addButton("Migrar datos de esta computadora", QDialogButtonBox::ActionRole);
-    migrateBtn->setToolTip("Copia el pos.db de esta computadora a una base central vacía");
-    auto *prepareBtn = buttons->addButton("Preparar servidor…", QDialogButtonBox::ActionRole);
-    prepareBtn->setToolTip("En la computadora donde está PostgreSQL: activa el cifrado y deja entrar a las cajas de la red");
+    auto *testBtn = buttons->addButton(QObject::tr("Probar conexión"), QDialogButtonBox::ActionRole);
+    auto *migrateBtn = buttons->addButton(QObject::tr("Migrar datos de esta computadora"), QDialogButtonBox::ActionRole);
+    migrateBtn->setToolTip(QObject::tr("Copia el pos.db de esta computadora a una base central vacía"));
+    auto *prepareBtn = buttons->addButton(QObject::tr("Preparar servidor…"), QDialogButtonBox::ActionRole);
+    prepareBtn->setToolTip(QObject::tr("En la computadora donde está PostgreSQL: activa el cifrado y deja entrar a las cajas de la red"));
     lay->addWidget(buttons);
 
     // Certificado del servidor en el que el usuario confió al ver su huella; cambia si cambia el servidor.
@@ -84,17 +84,17 @@ bool editDatabaseConnection(QWidget *parent) {
         QString error;
         const QSslCertificate cert = DatabaseManager::fetchServerCertificate(host->text().trimmed(), port->value(), &error);
         if (cert.isNull()) {
-            QMessageBox::warning(&dlg, "Conexión", "No se pudo conectar:\n" + error);
+            QMessageBox::warning(&dlg, QObject::tr("Conexión"), QObject::tr("No se pudo conectar:\n") + error);
             return false;
         }
         const QByteArray pem = cert.toPem();
         if (pem == trustedCert) return true;
         const QString question = QString(trustedCert.isEmpty()
-            ? "Huella del certificado del servidor:\n\n%1\n\nCompárala con la que muestra el servidor "
-              "(comando en el README). ¿Coinciden?"
-            : "¡El certificado del servidor CAMBIÓ!\n\nHuella nueva:\n%1\n\nSi nadie lo cambió a propósito, alguien "
-              "podría estar haciéndose pasar por el servidor. ¿Confiar en el nuevo?").arg(DatabaseManager::fingerprint(cert));
-        if (QMessageBox::question(&dlg, "Certificado del servidor", question) != QMessageBox::Yes) return false;
+            ? QObject::tr("Huella del certificado del servidor:\n\n%1\n\nCompárala con la que muestra el servidor "
+              "(comando en el README). ¿Coinciden?")
+            : QObject::tr("¡El certificado del servidor CAMBIÓ!\n\nHuella nueva:\n%1\n\nSi nadie lo cambió a propósito, alguien "
+              "podría estar haciéndose pasar por el servidor. ¿Confiar en el nuevo?")).arg(DatabaseManager::fingerprint(cert));
+        if (QMessageBox::question(&dlg, QObject::tr("Certificado del servidor"), question) != QMessageBox::Yes) return false;
         trustedCert = pem;
         return true;
     };
@@ -102,14 +102,14 @@ bool editDatabaseConnection(QWidget *parent) {
     QObject::connect(testBtn, &QPushButton::clicked, &dlg, [&] {
         if (!confirmServer()) return;
         const QString error = DatabaseManager::testConnection(read());
-        if (error.isEmpty()) QMessageBox::information(&dlg, "Conexión", "Conexión correcta.");
-        else QMessageBox::warning(&dlg, "Conexión", "No se pudo conectar:\n" + error);
+        if (error.isEmpty()) QMessageBox::information(&dlg, QObject::tr("Conexión"), QObject::tr("Conexión correcta."));
+        else QMessageBox::warning(&dlg, QObject::tr("Conexión"), QObject::tr("No se pudo conectar:\n") + error);
     });
     QObject::connect(migrateBtn, &QPushButton::clicked, &dlg, [&] {
         if (!confirmServer()) return;
         const DbConnection c = read();
-        if (QMessageBox::question(&dlg, "Migrar datos",
-                QString("Se copiarán usuarios, productos con fotos, ventas, devoluciones, cortes, entradas de inventario "
+        if (QMessageBox::question(&dlg, QObject::tr("Migrar datos"),
+                QObject::tr("Se copiarán usuarios, productos con fotos, ventas, devoluciones, cortes, entradas de inventario "
                         "y la configuración de la tienda de esta computadora a la base central en %1.\n\n"
                         "La base central debe estar vacía. El pos.db de esta computadora no se modifica.\n\n¿Continuar?")
                     .arg(c.host)) != QMessageBox::Yes)
@@ -119,25 +119,25 @@ bool editDatabaseConnection(QWidget *parent) {
         const QString error = DatabaseManager::migrateToCentral(DatabaseManager::localPath(), c, &rows);
         QApplication::restoreOverrideCursor();
         if (!error.isEmpty()) {
-            QMessageBox::warning(&dlg, "Migrar datos", "No se migró nada:\n" + error);
+            QMessageBox::warning(&dlg, QObject::tr("Migrar datos"), QObject::tr("No se migró nada:\n") + error);
             return;
         }
-        QMessageBox::information(&dlg, "Migrar datos",
-            QString("Listo: se copiaron %1 registros.\nToca Guardar para que esta caja use la base central.").arg(rows));
+        QMessageBox::information(&dlg, QObject::tr("Migrar datos"),
+            QObject::tr("Listo: se copiaron %1 registros.\nToca Guardar para que esta caja use la base central.").arg(rows));
     });
     // Una sola vez, en la computadora del servidor: lo deja cifrado sin consola (Windows o Linux).
     QObject::connect(prepareBtn, &QPushButton::clicked, &dlg, [&] {
         const DbConnection c = read();
         if (c.name.isEmpty() || c.user.isEmpty()) {
-            QMessageBox::warning(&dlg, "Preparar servidor", "Escribe primero la base de datos y el usuario de las cajas.");
+            QMessageBox::warning(&dlg, QObject::tr("Preparar servidor"), QObject::tr("Escribe primero la base de datos y el usuario de las cajas."));
             return;
         }
         QDialog ask(&dlg);
-        ask.setWindowTitle("Preparar servidor");
+        ask.setWindowTitle(QObject::tr("Preparar servidor"));
         auto *askLay = new QVBoxLayout(&ask);
-        auto *info = new QLabel("Hazlo en la computadora donde está instalado PostgreSQL, con Servidor = localhost. "
+        auto *info = new QLabel(QObject::tr("Hazlo en la computadora donde está instalado PostgreSQL, con Servidor = localhost. "
                                 "Crea un certificado propio (gratis), activa el cifrado y deja entrar a las cajas de tu red "
-                                "solo con conexión cifrada.");
+                                "solo con conexión cifrada."));
         info->setWordWrap(true);
         askLay->addWidget(info);
         auto *superUser = new QLineEdit("postgres");
@@ -146,12 +146,12 @@ bool editDatabaseConnection(QWidget *parent) {
         QString ip = ScannerServer::localIp();
         auto *network = new QLineEdit(ip.section('.', 0, 2) + ".0/24");
         auto *askForm = new QFormLayout();
-        askForm->addRow("Administrador de PostgreSQL:", superUser);
-        askForm->addRow("Su contraseña:", superPass);
-        askForm->addRow("Red de las cajas:", network);
+        askForm->addRow(QObject::tr("Administrador de PostgreSQL:"), superUser);
+        askForm->addRow(QObject::tr("Su contraseña:"), superPass);
+        askForm->addRow(QObject::tr("Red de las cajas:"), network);
         askLay->addLayout(askForm);
         auto *askButtons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-        askButtons->button(QDialogButtonBox::Ok)->setText("Preparar");
+        askButtons->button(QDialogButtonBox::Ok)->setText(QObject::tr("Preparar"));
         QObject::connect(askButtons, &QDialogButtonBox::accepted, &ask, &QDialog::accept);
         QObject::connect(askButtons, &QDialogButtonBox::rejected, &ask, &QDialog::reject);
         askLay->addWidget(askButtons);
@@ -169,19 +169,18 @@ bool editDatabaseConnection(QWidget *parent) {
         const ServerEncryption::Result res = ServerEncryption::setup(req);
         QApplication::restoreOverrideCursor();
         if (!res.error.isEmpty()) {
-            QMessageBox::warning(&dlg, "Preparar servidor", "No se terminó:\n" + res.error);
+            QMessageBox::warning(&dlg, QObject::tr("Preparar servidor"), QObject::tr("No se terminó:\n") + res.error);
             return;
         }
         trustedCert = res.serverCert; // lo acabamos de crear: esta caja no necesita confirmarlo
-        QMessageBox::information(&dlg, "Preparar servidor", QString(
-            "Listo: el servidor solo acepta conexiones cifradas desde %1.\n\n"
+        QMessageBox::information(&dlg, QObject::tr("Preparar servidor"), QObject::tr("Listo: el servidor solo acepta conexiones cifradas desde %1.\n\n"
             "%2"
             "Huella del certificado (confírmala en cada caja al tocar Probar conexión; anótala o toma foto):\n%3\n\n"
             "Permite el puerto %4 en el firewall de esta computadora solo para la red local.\n"
             "Copia de la configuración anterior: %5")
             .arg(req.network,
-                 res.needsRestart ? "FALTA UN PASO: reinicia el servicio de PostgreSQL para que escuche en la red "
-                                    "(Windows: Servicios → postgresql → Reiniciar; Linux: sudo systemctl restart postgresql).\n\n"
+                 res.needsRestart ? QObject::tr("FALTA UN PASO: reinicia el servicio de PostgreSQL para que escuche en la red "
+                                    "(Windows: Servicios → postgresql → Reiniciar; Linux: sudo systemctl restart postgresql).\n\n")
                                   : QString(),
                  res.fingerprint, QString::number(req.port), res.hbaBackup));
     });
@@ -189,7 +188,7 @@ bool editDatabaseConnection(QWidget *parent) {
     QObject::connect(buttons, &QDialogButtonBox::accepted, &dlg, [&] {
         const DbConnection c = read();
         if (mode->currentIndex() == 1 && (c.host.isEmpty() || c.name.isEmpty() || c.user.isEmpty())) {
-            QMessageBox::warning(&dlg, "Faltan datos", "Escribe el servidor, la base de datos y el usuario.");
+            QMessageBox::warning(&dlg, QObject::tr("Faltan datos"), QObject::tr("Escribe el servidor, la base de datos y el usuario."));
             return;
         }
         if (mode->currentIndex() == 1 && !confirmServer()) return;
