@@ -23,6 +23,7 @@ private:
     QListWidget *m_list;
     QLineEdit *m_name;
     QList<QPair<int, QCheckBox *>> m_perms;
+    bool m_restaurant = false;
     QLabel *m_status;
     QTimer *m_autoSave;
     int m_currentId = -1; // rol en edición; -1 = nuevo, aún sin guardar

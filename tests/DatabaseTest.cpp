@@ -385,6 +385,10 @@ private slots:
         QCOMPARE(RoleRepository::all().size(), 5); // no se duplican al volver a abrir
         RoleRepository::seedDefaults(DatabaseManager::instance().db());
         QCOMPARE(RoleRepository::all().size(), 5);
+        QStringList tienda; // fuera de restaurante no salen Mesero, Cocinero ni Recepcionista
+        for (const UserRole &r : RoleRepository::forStore(false)) tienda << r.name;
+        QCOMPARE(tienda, QStringList({"Gerente", "Vendedor"}));
+        QCOMPARE(RoleRepository::forStore(true).size(), 5);
 
         UserRole barra{-1, "Barra", Perm::Ventas | Perm::Cocina};
         QCOMPARE(RoleRepository::save(barra), QString());

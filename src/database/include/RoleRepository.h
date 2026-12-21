@@ -13,6 +13,8 @@ struct UserRole {
 class RoleRepository {
 public:
     static QVector<UserRole> all(); // por nombre
+    // Los que tienen sentido en ese tipo de tienda: fuera de restaurante, sin Mesero, Cocinero ni Recepcionista.
+    static QVector<UserRole> forStore(bool restaurant);
     // Crea (id -1) o cambia un rol; a sus usuarios les actualiza users.role (ver Role). Devuelve el error, o vacío.
     static QString save(UserRole &role);
     static int usersWith(int roleId);

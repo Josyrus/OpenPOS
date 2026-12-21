@@ -236,7 +236,7 @@ void UserManagementWidget::refreshTable() {
 void UserManagementWidget::fillRoles(QComboBox *combo) {
     const User &current = SessionManager::instance().currentUser();
     combo->clear();
-    for (const UserRole &r : RoleRepository::all())
+    for (const UserRole &r : RoleRepository::forStore(StoreConfigRepository::load().restaurant))
         if (current.canAssign(r.perms)) combo->addItem(r.name, r.id);
     if (current.canCreateAdmins()) combo->addItem(roleLabel(Role::Admin), AdminRole);
 }

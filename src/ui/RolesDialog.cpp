@@ -1,6 +1,7 @@
 #include "include/RolesDialog.h"
 #include "include/Theme.h"
 #include "../database/include/RoleRepository.h"
+#include "../database/include/StoreConfigRepository.h"
 #include "../services/include/SessionManager.h"
 #include <QCheckBox>
 #include <QDialogButtonBox>
@@ -32,9 +33,12 @@ RolesDialog::RolesDialog(QWidget *parent) : QDialog(parent) {
     form->addRow(QObject::tr("Nombre:"), m_name);
     right->addLayout(form);
     right->addWidget(new QLabel(QObject::tr("Permisos:")));
+    m_restaurant = StoreConfigRepository::load().restaurant;
     for (const auto &[bit, key] : Perm::keys()) {
         auto *box = new QCheckBox(Perm::label(bit));
         box->setCursor(Qt::PointingHandCursor);
+        // Oculta, no quitada: el rol conserva el bit al guardarse (por si la tienda vuelve a ser restaurante).
+        box->setVisible(m_restaurant || !(bit & (Perm::Mesas | Perm::Cocina)));
         m_perms.append({bit, box});
         right->addWidget(box);
     }
@@ -74,7 +78,7 @@ void RolesDialog::reload(int selectId) {
     m_list->blockSignals(true);
     m_list->clear();
     int row = selectId < 0 ? 0 : -1;
-    for (const UserRole &r : RoleRepository::all()) {
+    for (const UserRole &r : RoleRepository::forStore(m_restaurant)) {
         auto *item = new QListWidgetItem(r.name);
         item->setData(Qt::UserRole, r.id);
         item->setData(Qt::UserRole + 1, r.perms);

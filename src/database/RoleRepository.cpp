@@ -12,6 +12,16 @@ QVector<UserRole> RoleRepository::all() {
     return result;
 }
 
+QVector<UserRole> RoleRepository::forStore(bool restaurant) {
+    QVector<UserRole> result = all();
+    if (restaurant) return result;
+    result.removeIf([](const UserRole &r) {
+        // shortcut: Recepcionista tiene los permisos de Vendedor y solo se reconoce por el nombre sembrado; si lo renombran, vuelve a salir.
+        return !(r.perms & ~(Perm::Mesas | Perm::Cocina)) || r.name.compare("Recepcionista", Qt::CaseInsensitive) == 0;
+    });
+    return result;
+}
+
 QString RoleRepository::save(UserRole &role) {
     role.name = role.name.simplified();
     if (role.name.isEmpty() || role.name.size() > 40) return QObject::tr("El nombre del rol debe tener de 1 a 40 letras.");
