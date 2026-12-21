@@ -15,11 +15,22 @@ AdminLogsWidget::AdminLogsWidget(QWidget *parent) : QWidget(parent) {
     auto *layout = new QVBoxLayout(this);
 
     layout->addWidget(new QLabel(QObject::tr("<b>Log de cortes de caja (todos los vendedores)</b>")));
-    m_cutsTable = new QTableWidget(0, 10);
-    m_cutsTable->setHorizontalHeaderLabels({QObject::tr("Fecha"), QObject::tr("Vendedor"), QObject::tr("Efectivo (sistema)"), QObject::tr("Contado"), QObject::tr("Diferencia"), QObject::tr("Tarjeta"), QObject::tr("Transferencia"), QObject::tr("Vales"), QObject::tr("Total"), QObject::tr("Notas")});
+    // Mismas columnas que el historial de Corte de caja: esperado = fondo + ventas en efectivo + entradas - salidas.
+    m_cutsTable = new QTableWidget(0, 14);
+    m_cutsTable->setHorizontalHeaderLabels({QObject::tr("Fecha"), QObject::tr("Vendedor"), QObject::tr("Fondo"), QObject::tr("Ventas efectivo"),
+                                            QObject::tr("Entradas"), QObject::tr("Salidas"), QObject::tr("Esperado"), QObject::tr("Contado"),
+                                            QObject::tr("Diferencia"), QObject::tr("Tarjeta"), QObject::tr("Transferencia"), QObject::tr("Vales"),
+                                            QObject::tr("Total vendido"), QObject::tr("Notas")});
     m_cutsTable->horizontalHeader()->setStretchLastSection(true);
     m_cutsTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     layout->addWidget(m_cutsTable, 1);
+
+    layout->addWidget(new QLabel(QObject::tr("<b>Log de movimientos de caja (aperturas, entradas y salidas de efectivo)</b>")));
+    m_movementsTable = new QTableWidget(0, 5);
+    m_movementsTable->setHorizontalHeaderLabels({QObject::tr("Fecha"), QObject::tr("Vendedor"), QObject::tr("Tipo"), QObject::tr("Monto"), QObject::tr("Motivo")});
+    m_movementsTable->horizontalHeader()->setStretchLastSection(true);
+    m_movementsTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    layout->addWidget(m_movementsTable, 1);
 
     auto *returnsTitle = new QLabel(QObject::tr("<b>Log de devoluciones (todos los vendedores)</b>"));
     layout->addWidget(returnsTitle);
@@ -59,17 +70,35 @@ void AdminLogsWidget::refresh() {
     m_cutsTable->setRowCount(cuts.size());
     for (int i = 0; i < cuts.size(); ++i) {
         const auto &c = cuts[i];
+        const QVector<double> amounts = {c.openingTotal, c.systemTotal, c.cashIn, c.cashOut, c.expectedCash(), c.countedTotal,
+                                         c.difference, c.cardTotal, c.transferTotal, c.valeTotal, c.total()};
         m_cutsTable->setItem(i, 0, new QTableWidgetItem(c.timestamp.toString("dd/MM/yyyy HH:mm")));
         m_cutsTable->setItem(i, 1, new QTableWidgetItem(c.sellerName));
-        m_cutsTable->setItem(i, 2, new QTableWidgetItem(QString::number(c.systemTotal, 'f', 2)));
-        m_cutsTable->setItem(i, 3, new QTableWidgetItem(QString::number(c.countedTotal, 'f', 2)));
-        m_cutsTable->setItem(i, 4, new QTableWidgetItem(QString::number(c.difference, 'f', 2)));
-        m_cutsTable->setItem(i, 5, new QTableWidgetItem(QString::number(c.cardTotal, 'f', 2)));
-        m_cutsTable->setItem(i, 6, new QTableWidgetItem(QString::number(c.transferTotal, 'f', 2)));
-        m_cutsTable->setItem(i, 7, new QTableWidgetItem(QString::number(c.valeTotal, 'f', 2)));
-        m_cutsTable->setItem(i, 8, new QTableWidgetItem(QString::number(c.total(), 'f', 2)));
-        m_cutsTable->setItem(i, 9, new QTableWidgetItem(c.notes));
+        for (int k = 0; k < amounts.size(); ++k) {
+            auto *item = new QTableWidgetItem(QString::number(amounts[k], 'f', 2));
+            item->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+            m_cutsTable->setItem(i, 2 + k, item);
+        }
+        m_cutsTable->setItem(i, 13, new QTableWidgetItem(c.notes));
     }
+    m_cutsTable->resizeColumnsToContents(); // una vez al llenarla, no por celda
+
+    const auto movements = SaleRepository::allCashMovements();
+    m_movementsTable->setRowCount(movements.size());
+    for (int i = 0; i < movements.size(); ++i) {
+        const auto &m = movements[i];
+        const bool out = m.kind == "salida";
+        m_movementsTable->setItem(i, 0, new QTableWidgetItem(m.timestamp.toString("dd/MM/yyyy HH:mm")));
+        m_movementsTable->setItem(i, 1, new QTableWidgetItem(m.sellerName));
+        m_movementsTable->setItem(i, 2, new QTableWidgetItem(m.kind == "apertura" ? QObject::tr("Apertura (fondo)")
+                                                             : out ? QObject::tr("Salida") : QObject::tr("Entrada")));
+        auto *amount = new QTableWidgetItem(QString("%1%2").arg(out ? "-" : "").arg(m.amount, 0, 'f', 2));
+        amount->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        if (out) amount->setForeground(Theme::color("danger"));
+        m_movementsTable->setItem(i, 3, amount);
+        m_movementsTable->setItem(i, 4, new QTableWidgetItem(m.reason));
+    }
+    m_movementsTable->resizeColumnsToContents();
 
     auto returns = SaleRepository::allReturns();
     m_returnsTable->setRowCount(returns.size());
@@ -92,7 +121,7 @@ void AdminLogsWidget::refresh() {
         m_stockTable->setItem(i, 3, new QTableWidgetItem(e.userName));
     }
 
-    static const QHash<QString, QString> kinds = {{"users", QObject::tr("Usuario")}, {"customers", QObject::tr("Cliente")},
+    static const QHash<QString, QString> kinds = {{"users", QObject::tr("Usuario")}, {"customers", QObject::tr("Cliente")}, {"roles", QObject::tr("Rol")},
                                                   {"game_prompts", QObject::tr("Frase del juego")}, {"game_characters", QObject::tr("Personaje del juego")}};
     const auto deletions = DatabaseManager::deletions();
     m_deletionsTable->setRowCount(deletions.size());

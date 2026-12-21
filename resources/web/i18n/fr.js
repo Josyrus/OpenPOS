@@ -92,6 +92,7 @@ TEXTS.fr = {
   "SERVICE.BILL_ALREADY_ASKED": "Vous avez déjà demandé l'addition.",
 
   "CUSTOMER.REGISTERED_AS": "Enregistré comme {0} : vous apparaîtrez sur votre ticket.",
+  "CUSTOMER.PENDING_AS": "Enregistré comme {0} : votre serveur le confirmera en prenant votre commande.",
 
   "RATE.QUESTION": "Comment {0} vous a-t-il servi ?",
   "RATE.YOUR_WAITER": "votre serveur",
@@ -217,4 +218,5 @@ TEXTS.fr = {
   "POS.CUSTOMER_MISMATCH": "Le numéro client ou les chiffres du téléphone ne correspondent pas. Vérifiez-les ou demandez à votre serveur.",
   "POS.CUSTOMER_REGISTER_FAILED": "Impossible de s'enregistrer : réessayez.",
   "POS.CUSTOMER_REGISTERED": "Bonjour {0} ! Vous êtes enregistré sur cette addition.",
+  "POS.CUSTOMER_REGISTERED_PENDING": "Bonjour {0} ! Passez votre commande : votre serveur confirmera votre enregistrement en la prenant.",
 };

@@ -18,7 +18,9 @@
 //                                         diner: quién la pidió (nombre del teléfono); en caja se cobra por separado
 //   POST /api/servicio?tipo=&nota=        tipo: complementos, platos (retirar) o cuenta
 //   POST /api/nombre?de=&a=               el teléfono cambió su nombre para la cuenta: lo que falta cobrar pasa al nuevo
-//   POST /api/cliente?numero=&tel=&diner= se identifica con su número de cliente (no el id) y los últimos 4 dígitos de su teléfono: queda en la visita y en el ticket
+//   POST /api/cliente?numero=&tel=&diner= se identifica con su número de cliente (no el id) y los últimos 4 dígitos de su teléfono: queda en la visita y en el ticket;
+//                                         sin mesero aún, se guarda en la mesa; si ese teléfono dejó pedido en espera,
+//                                         al abrirla le llega al mesero para confirmarlo ("customerPending" en /api/mesa)
 //   POST /api/calificar                   cuerpo {"stars":1..5,"comment":"..."} (menos de 255 letras), una vez por visita;
 //                                         ya cobrada, hasta 15 min después de pedir la cuenta y con v=<visitKey>,
 //                                         el código que /api/mesa le dio a ese navegador con la mesa abierta

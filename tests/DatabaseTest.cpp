@@ -5,6 +5,7 @@
 #include "../src/database/include/ProductRepository.h"
 #include "../src/database/include/SaleRepository.h"
 #include "../src/database/include/UserRepository.h"
+#include "../src/database/include/RoleRepository.h"
 #include "../src/database/include/StoreConfigRepository.h"
 #include "../src/database/include/CustomerRepository.h"
 #include "../src/database/include/PromotionRepository.h"
@@ -50,9 +51,12 @@ private slots:
         StoreConfig cfg = StoreConfigRepository::load();
         QCOMPARE(cfg.storeName, QString("Mi Tienda"));
         QVERIFY(!cfg.logoCorner); // por omisión, arriba
+        QVERIFY(!cfg.blindCut);   // por omisión, el corte muestra lo esperado
         cfg.telegramEnabled = true;
         cfg.logoCorner = true;
+        cfg.blindCut = true;
         QVERIFY(StoreConfigRepository::save(cfg));
+        QVERIFY(StoreConfigRepository::load().blindCut);
         QVERIFY(StoreConfigRepository::load().telegramEnabled);
         QVERIFY(StoreConfigRepository::load().logoCorner);
         cfg.transferInfo = "CLABE 012180001234567891";
@@ -209,6 +213,127 @@ private slots:
         QVERIFY(SaleRepository::lastCutTimestamp(admin.id).isValid());
     }
 
+    void cashDrawerOpensAfterCut() {
+        User u;
+        u.username = "cajero-caja";
+        u.fullName = "Cajero Caja";
+        QVERIFY(UserRepository::create(u, "1234"));
+        QVERIFY(SaleRepository::isDrawerOpen(u.id)); // sin cortes todavía: se puede vender
+
+        const QDateTime start = QDateTime::currentDateTime().addSecs(-10);
+        CashMovement in{-1, u.id, u.fullName, start.addSecs(1), "entrada", 100, "cambio"};
+        CashMovement out{-1, u.id, u.fullName, start.addSecs(2), "salida", 30, "proveedor"};
+        QVERIFY(SaleRepository::addCashMovement(in));
+        QVERIFY(SaleRepository::addCashMovement(out));
+        QCOMPARE(SaleRepository::cashMovementsSince(u.id, start).size(), 2);
+
+        CashCut cut;
+        cut.userId = u.id;
+        cut.sellerName = u.fullName;
+        cut.timestamp = start.addSecs(3);
+        cut.openingTotal = 200;
+        cut.systemTotal = 50;
+        cut.cashIn = 100;
+        cut.cashOut = 30;
+        cut.countedTotal = 320;
+        cut.difference = cut.countedTotal - cut.expectedCash();
+        QCOMPARE(cut.expectedCash(), 320.0);
+        QVERIFY(SaleRepository::createCashCut(cut));
+        QVERIFY(!SaleRepository::isDrawerOpen(u.id)); // tras el corte, cerrada
+
+        bool found = false;
+        for (const CashCut &c : SaleRepository::allCashCuts())
+            if (c.id == cut.id) {
+                found = true;
+                QCOMPARE(c.openingTotal, 200.0);
+                QCOMPARE(c.cashIn, 100.0);
+                QCOMPARE(c.cashOut, 30.0);
+                QCOMPARE(c.difference, 0.0);
+            }
+        QVERIFY(found);
+
+        CashMovement opening{-1, u.id, u.fullName, start.addSecs(4), "apertura", 150, QString()};
+        QVERIFY(SaleRepository::addCashMovement(opening));
+        QVERIFY(SaleRepository::isDrawerOpen(u.id)); // abierta contando el fondo
+        QCOMPARE(SaleRepository::cashMovementsSince(u.id, cut.timestamp).size(), 1); // el turno nuevo solo trae la apertura
+    }
+
+    void minStockRoundTrip() {
+        Product p;
+        p.barcode = "min-stock";
+        p.title = "Mínimo";
+        p.trackStock = true;
+        p.minStock = 5;
+        QVERIFY(ProductRepository::create(p));
+        QCOMPARE(ProductRepository::findById(p.id)->minStock, 5.0);
+        p.minStock = 2.5;
+        QVERIFY(ProductRepository::update(p));
+        QCOMPARE(ProductRepository::findById(p.id)->minStock, 2.5);
+    }
+
+    void compositeProducts() {
+        const User admin = *UserRepository::findByUsername("admin");
+        auto make = [](const QString &bc, double price, bool byWeight, double stock) {
+            Product p;
+            p.barcode = bc;
+            p.title = bc;
+            p.price = price;
+            p.soldByWeight = byWeight;
+            p.stock = stock;
+            p.trackStock = true;
+            p.active = true;
+            [&] { QVERIFY(ProductRepository::create(p)); }();
+            return p;
+        };
+        Product pan = make("comp-pan", 3, false, 10);
+        Product jamon = make("comp-jamon", 0.2, true, 1000); // $200/kg
+        Product torta = make("comp-torta", 1, false, 0);
+        QString error;
+        QVERIFY2(ProductRepository::setComposite(torta.id, {{pan.id, 2}, {jamon.id, 50}}, 5, &error), qPrintable(error));
+        QCOMPARE(ProductRepository::findById(torta.id)->price, 2 * 3 + 50 * 0.2 + 5.0); // $21
+        QCOMPARE(ProductRepository::components(torta.id).size(), 2);
+
+        pan.price = 4; // sube un componente: sube el compuesto
+        QVERIFY(ProductRepository::update(pan));
+        QCOMPARE(ProductRepository::findById(torta.id)->price, 23.0);
+
+        // Sin anidar: ni un compuesto como componente, ni un componente convertido en compuesto, ni él mismo.
+        QVERIFY(!ProductRepository::setComposite(pan.id, {{jamon.id, 1}}, 0, &error));
+        Product otra = make("comp-otra", 1, false, 0);
+        QVERIFY(!ProductRepository::setComposite(otra.id, {{torta.id, 1}}, 0, &error));
+        QVERIFY(!ProductRepository::setComposite(otra.id, {{otra.id, 1}}, 0, &error));
+
+        Sale s;
+        s.timestamp = QDateTime::currentDateTime();
+        s.userId = admin.id;
+        s.sellerName = admin.fullName;
+        SaleItem it;
+        it.productId = torta.id;
+        it.title = torta.title;
+        it.quantity = 3;
+        it.unitPrice = 23;
+        s.items << it;
+        QVERIFY(SaleRepository::create(s));
+        QCOMPARE(ProductRepository::findById(pan.id)->stock, 4.0);      // 10 - 3×2
+        QCOMPARE(ProductRepository::findById(jamon.id)->stock, 850.0);  // 1000 - 3×50 g
+
+        ReturnRecord r;
+        r.saleId = s.id;
+        r.productId = torta.id;
+        r.productTitle = torta.title;
+        r.quantity = 1;
+        r.userId = admin.id;
+        r.sellerName = admin.fullName;
+        r.timestamp = QDateTime::currentDateTime();
+        QVERIFY2(SaleRepository::createReturn(r, &error), qPrintable(error));
+        QCOMPARE(ProductRepository::findById(pan.id)->stock, 6.0);
+        QCOMPARE(ProductRepository::findById(jamon.id)->stock, 900.0);
+
+        QVERIFY(ProductRepository::setComposite(torta.id, {}, 0, &error)); // deja de ser compuesto
+        QVERIFY(!ProductRepository::compositeIds().contains(torta.id));
+        for (const Product &p : {pan, jamon, torta, otra}) QVERIFY(ProductRepository::setActive(p.id, false));
+    }
+
     void users() {
         const User admin = *UserRepository::findByUsername("admin");
         QVERIFY(!UserRepository::remove(admin.id, admin)); // tiene ventas: el historial se protege
@@ -229,6 +354,48 @@ private slots:
         QVERIFY(d.timestamp.isValid());
         QVERIFY(!UserRepository::remove(u.id, admin)); // ya no existe: no se anota otra vez
         QCOMPARE(DatabaseManager::deletions().size(), 1);
+    }
+
+    void customRoles() {
+        // Usuario de antes (sin rol asignado): al abrir la base recibe el rol inicial equivalente.
+        QSqlQuery old(DatabaseManager::instance().db());
+        QVERIFY(old.exec("INSERT INTO users (username, password_hash, salt, full_name, role, active, created_at) "
+                         "VALUES ('viejo', 'x', 'y', 'Mesero viejo', 'mesero', TRUE, 'hoy')"));
+        RoleRepository::seedDefaults(DatabaseManager::instance().db());
+        auto viejo = UserRepository::findByUsername("viejo");
+        QVERIFY(viejo && viejo->roleId > 0);
+        QCOMPARE(viejo->roleName, QString("Mesero"));
+        QCOMPARE(viejo->perms, int(Perm::Mesas));
+        QCOMPARE(RoleRepository::all().size(), 5); // no se duplican al volver a abrir
+        RoleRepository::seedDefaults(DatabaseManager::instance().db());
+        QCOMPARE(RoleRepository::all().size(), 5);
+
+        UserRole barra{-1, "Barra", Perm::Ventas | Perm::Cocina};
+        QCOMPARE(RoleRepository::save(barra), QString());
+        UserRole otra{-1, " barra ", Perm::Ventas};
+        QVERIFY(!RoleRepository::save(otra).isEmpty()); // nombre repetido
+        UserRole admin{-1, "Administrador", Perm::Ventas};
+        QVERIFY(!RoleRepository::save(admin).isEmpty());
+
+        viejo->roleId = barra.id;
+        viejo->perms = barra.perms;
+        QVERIFY(UserRepository::update(*viejo));
+        viejo = UserRepository::findByUsername("viejo");
+        QCOMPARE(viejo->roleName, QString("Barra"));
+        QVERIFY(viejo->isCocinero() && viejo->canSell()); // en el teléfono: cocina; en el POS: vende
+        QCOMPARE(viejo->role, Role::Vendedor); // lo que ve una caja con versión anterior
+
+        barra.perms = Perm::Mesas | Perm::Usuarios; // cambiar el rol cambia a todos los que lo tienen
+        QCOMPARE(RoleRepository::save(barra), QString());
+        viejo = UserRepository::findByUsername("viejo");
+        QVERIFY(viejo->servesTables() && !viejo->canSell());
+        QCOMPARE(viejo->role, Role::Gerente);
+
+        const User admin0 = *UserRepository::findByUsername("admin");
+        QVERIFY(admin0.isAdmin() && admin0.has(Perm::All) && admin0.roleId == -1);
+        QVERIFY(!RoleRepository::remove(barra.id, admin0)); // alguien lo tiene
+        QVERIFY(UserRepository::remove(viejo->id, admin0));
+        QVERIFY(RoleRepository::remove(barra.id, admin0));
     }
 
     void customers() {

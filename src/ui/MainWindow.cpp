@@ -26,6 +26,7 @@
 #include "../database/include/StoreConfigRepository.h"
 #include <QListWidget>
 #include <QStackedWidget>
+#include <QScrollArea>
 #include <QHBoxLayout>
 #include <QWidget>
 #include <QLabel>
@@ -95,7 +96,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     userBtn->setLayoutDirection(Qt::RightToLeft); // ícono a la derecha del nombre
     userBtn->setObjectName("userButton");
     userBtn->setCursor(Qt::PointingHandCursor);
-    userBtn->setToolTip(QObject::tr("%1 · %2\nCambiar de usuario").arg(user.fullName, roleLabel(user.role)));
+    userBtn->setToolTip(QObject::tr("%1 · %2\nCambiar de usuario").arg(user.fullName, user.roleTitle()));
     connect(userBtn, &QPushButton::clicked, this, &MainWindow::switchUser);
     topLayout->addWidget(userBtn);
     root->addWidget(topBar);
@@ -109,15 +110,14 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     connect(m_nav, &QListWidget::currentRowChanged, m_stack, &QStackedWidget::setCurrentIndex);
     m_nav->setCurrentRow(0);
 
-    QString status = QObject::tr("Sesión: %1 (%2)").arg(user.fullName, roleLabel(user.role));
-    auto *sales = qobject_cast<SalesWidget *>(m_stack->widget(0));
+    QString status = QObject::tr("Sesión: %1 (%2)").arg(user.fullName, user.roleTitle());
+    auto *sales = m_stack->findChild<SalesWidget *>();
     auto *scanner = new ScannerServer(this);
     scanner->setGuard(&PhoneApi::guard);
     scanner->setHandler([this, sales](const QString &method, const QString &path, const QUrlQuery &query, const QByteArray &body) {
         // El guard ya revisó que sea la misma persona que está en la computadora.
         // Toda respuesta lleva el tema del admin ("#43a047 0", 1 = oscuro): la app lo toma en su siguiente consulta.
-        const QByteArray theme = "X-Pos-Theme: " + Theme::color("accent").name().toUtf8() +
-                                 (Theme::color("window").lightness() < 128 ? " 1" : " 0") + "\r\n";
+        const QByteArray theme = "X-Pos-Theme: " + Theme::posHeader() + "\r\n";
         if (path == "/ticket" && sales) return ScannerServer::Reply{200, sales->ticketJson(), "application/json", theme};
         ScannerServer::Reply reply = PhoneApi::handle(method, path, query, body);
         reply.headers += theme;
@@ -172,17 +172,25 @@ void MainWindow::addSection(const QString &icon, const QString &label, QWidget *
     item->setTextAlignment(Qt::AlignHCenter | Qt::AlignBottom);
     QFont bold = m_nav->font(); // la elegida va en negritas: se mide así para que no se recorte
     bold.setBold(true);
-    item->setSizeHint(QSize(qMax(64, QFontMetrics(bold).horizontalAdvance(label) + 14), 64)); // cada pestaña a lo ancho de su nombre
+    item->setSizeHint(QSize(qMax(64, QFontMetrics(bold).horizontalAdvance(label) + 8), 64)); // cada pestaña a lo ancho de su nombre
     m_nav->addItem(item);
     if (widget->layout() && !qobject_cast<SalesWidget *>(widget))
         widget->layout()->setContentsMargins(24, 20, 24, 20);
-    m_stack->addWidget(widget);
+    // Desplazable: si no, la ventana exige el mínimo de la sección más grande (Productos ~960 px de alto)
+    // y en pantallas bajas se sale de la pantalla, llevándose el botón Cobrar.
+    auto *scroll = new QScrollArea();
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->viewport()->setAutoFillBackground(false); // mismo fondo que el resto de la ventana
+    widget->setAutoFillBackground(false);
+    scroll->setWidget(widget);
+    m_stack->addWidget(scroll);
 }
 
 void MainWindow::addTables() {
     auto *tables = new TablesWidget();
     connect(tables, &TablesWidget::chargeRequested, this, [this](const DiningTable &table, const QVector<TableItem> &items) {
-        auto *sales = qobject_cast<SalesWidget *>(m_stack->widget(0));
+        auto *sales = m_stack->findChild<SalesWidget *>();
         if (!sales) return void(QMessageBox::information(this, table.name, QObject::tr("Cobra en la caja, con la sesión del recepcionista.")));
         if (!sales->loadTable(table, items))
             return void(QMessageBox::warning(this, table.name, QObject::tr("Hay otra venta en el ticket de Ventas: cóbrala o vacíala primero.")));
@@ -196,12 +204,13 @@ void MainWindow::buildNavigationForRole() {
     const bool restaurant = StoreConfigRepository::load().restaurant;
     PhoneApi::setKitchenPrinter(restaurant ? &TicketPrinter::printKitchenOrder : nullptr);
     if (restaurant) QTimer::singleShot(0, this, &TicketPrinter::prepareKitchenPrinter); // tras mostrar la ventana
-    if (restaurant && user.isMesero()) return addTables(); // el mesero trabaja desde el teléfono: aquí solo ve las mesas
 
-    // Todos los roles operativos pueden vender (en restaurante, el recepcionista cobra).
-    addSection("shopping-cart", QObject::tr("Ventas"), new SalesWidget());
-    if (!restaurant) addSection("receipt-refund", QObject::tr("Devoluciones"), new ReturnsWidget()); // un platillo servido no se devuelve
-    addSection("cash-register", QObject::tr("Corte de caja"), new CashCutWidget());
+    // Ventas va primero: Mesas cobra pasando la cuenta a la sección 0. Sin permiso de vender (mesero), no hay ventas.
+    if (user.canSell()) {
+        addSection("shopping-cart", QObject::tr("Ventas"), new SalesWidget());
+        if (!restaurant) addSection("receipt-refund", QObject::tr("Devoluciones"), new ReturnsWidget()); // un platillo servido no se devuelve
+        addSection("cash-register", QObject::tr("Corte de caja"), new CashCutWidget());
+    }
     // Las de todos los días, a una tecla: el atajo va escrito junto al nombre.
     for (int i = 0; i < m_nav->count(); ++i) {
         const QKeySequence key(Qt::Key_F1 + i);
@@ -209,7 +218,7 @@ void MainWindow::buildNavigationForRole() {
         connect(new QShortcut(key, this), &QShortcut::activated, this, [this, i] { m_nav->setCurrentRow(i); });
     }
 
-    if (restaurant) addTables();
+    if (restaurant && (user.canSell() || user.has(Perm::Mesas))) addTables(); // el recepcionista asigna y cobra; el mesero atiende
 
     if (restaurant && user.canManageProducts()) addSection("file-text", QObject::tr("Estadísticas"), new StatsWidget()); // dueño y gerente
 
@@ -234,10 +243,15 @@ void MainWindow::buildNavigationForRole() {
         addSection("settings", QObject::tr("Configuración"), new StoreConfigWidget()); // en restaurante trae los personajes del juego
         addSection("file-text", QObject::tr("Registros"), new AdminLogsWidget());
     }
+
+    // Todas las pestañas al ancho de la más larga: parejas, sin recortar ni achicar ningún nombre.
+    int widest = 0;
+    for (int i = 0; i < m_nav->count(); ++i) widest = qMax(widest, m_nav->item(i)->sizeHint().width());
+    for (int i = 0; i < m_nav->count(); ++i) m_nav->item(i)->setSizeHint(QSize(widest, m_nav->item(i)->sizeHint().height()));
 }
 
 void MainWindow::switchUser() {
-    auto *sales = qobject_cast<SalesWidget *>(m_stack->widget(0));
+    auto *sales = m_stack->findChild<SalesWidget *>();
     if (sales && sales->hasPendingSale() &&
         QMessageBox::question(this, QObject::tr("Venta en curso"),
                               QObject::tr("Hay productos en el ticket. Si cambias de usuario se descartarán.\n¿Continuar?"))

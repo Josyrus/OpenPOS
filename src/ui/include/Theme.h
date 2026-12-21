@@ -12,4 +12,11 @@ bool dark();                            // modo oscuro, aparte del color; por co
 void setDark(bool on);                  // lo guarda y vuelve a aplicar el tema
 QColor color(const QString &token, const QString &theme = current()); // lo que se dibuja a mano (tarjetas, barras)
 QIcon icon(const QString &name);        // ícono de resources/icons; se vuelve a pintar con el tema vigente al cambiarlo
+
+// Tema personalizado: un archivo .opostema (ver ThemeFile) que solo cambia colores. Se guarda una copia por computadora.
+extern const char *const Custom;        // su nombre en names()/current(): "Personalizado"
+QString loadCustom(const QString &path); // lo revisa, lo guarda y lo aplica; devuelve el error, o vacío
+QString customName();                   // el "nombre" del archivo cargado; vacío si no hay
+// Lo que manda cada respuesta al teléfono: "#acento 0|1", y con tema personalizado "#fondo #superficie #texto #secundario #borde".
+QByteArray posHeader();
 } // namespace Theme

@@ -12,6 +12,7 @@ struct TableItem {
     double unitPrice = 0.0;
     QString note;
     QString diner;          // quién lo pidió desde su teléfono (nombre que escribió, o "Teléfono 123"); vacío = el mesero o la caja
+    bool done = false;      // cocina ya lo terminó
 };
 
 // Mesa con su visita abierta, si tiene una.
@@ -33,15 +34,17 @@ struct DiningTable {
     bool waiting = false;      // libre, pero un cliente ya armó su pedido y espera mesero (azul)
     int customerId = -1;       // cliente que se identificó con su número desde el menú web; al cobrar queda en el ticket
     QString customerDiner;     // nombre del teléfono desde el que se identificó (ver TableItem::diner)
+    int kitchenPending = 0;    // platillos que cocina aún no termina (la mesa parpadea en la pantalla del cocinero)
 };
 
 // Pedido del cliente desde el menú web: preorden (el mesero la confirma), complementos o retirar platos.
 struct TableRequest {
-    int id = -1;
-    QString kind;              // "preorden", "complementos" o "platos"
-    QString note;              // complementos: qué pidió
+    int id = -1;               // cliente: siempre 0 (vive en la visita, no en table_requests)
+    QString kind;              // "preorden", "complementos", "platos" o "cliente" (se identificó sin mesero; el mesero lo confirma)
+    QString note;              // complementos: qué pidió; cliente: su nombre y número
     QVector<TableItem> lines;  // preorden, con precio y nombre actuales
-    QJsonArray raw;            // preorden tal como se guardó ({code, qty, note}): el cliente quita renglones por posición
+    QJsonArray raw;            // preorden tal como se guardó ({code, qty, note}): el cliente quita renglones por posición;
+                               // cliente: [{id, diner}]
 };
 
 // Estadísticas del restaurante (administrador y gerente), en un rango de fechas.

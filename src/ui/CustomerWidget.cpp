@@ -14,10 +14,10 @@
 #include <QVBoxLayout>
 
 CustomerWidget::CustomerWidget(QWidget *parent) : QWidget(parent) {
-    auto *layout = new QVBoxLayout(this);
-    auto *title = new QLabel(QObject::tr("Clientes"));
-    QFont f = title->font(); f.setBold(true); f.setPointSize(13); title->setFont(f);
-    layout->addWidget(title);
+    // Como Productos: formulario a la izquierda y tabla a la derecha, para que los campos no se estiren a todo lo ancho.
+    auto *mainLayout = new QHBoxLayout(this);
+    auto *layout = new QVBoxLayout();
+    mainLayout->addLayout(layout, 1);
 
     m_modeLabel = new QLabel();
     m_modeLabel->setObjectName("panelTitle");
@@ -61,6 +61,7 @@ CustomerWidget::CustomerWidget(QWidget *parent) : QWidget(parent) {
     btnRow->addWidget(deleteBtn);
     btnRow->addWidget(saveBtn);
     layout->addLayout(btnRow);
+    layout->addStretch();
 
     m_table = new QTableWidget(0, 6);
     m_table->setHorizontalHeaderLabels({"No.", QObject::tr("Nombre"), QObject::tr("Teléfono"), QObject::tr("Correo"), QObject::tr("RFC"), QObject::tr("Descuento")});
@@ -70,7 +71,7 @@ CustomerWidget::CustomerWidget(QWidget *parent) : QWidget(parent) {
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_table->setSelectionMode(QAbstractItemView::SingleSelection);
-    layout->addWidget(m_table, 1);
+    mainLayout->addWidget(m_table, 2);
 
     connect(newBtn, &QPushButton::clicked, this, &CustomerWidget::clearForm);
     connect(saveBtn, &QPushButton::clicked, this, &CustomerWidget::onSave);

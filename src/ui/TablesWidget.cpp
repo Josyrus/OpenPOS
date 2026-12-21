@@ -155,7 +155,7 @@ void TablesWidget::assign(const DiningTable &table) {
     auto *waiter = new QComboBox();
     QVector<User> waiters;
     for (const User &u : UserRepository::all())
-        if (u.active && (u.isMesero() || u.isGerente())) { // el admin es el dueño: no atiende mesas
+        if (u.active && u.servesTables()) { // el admin es el dueño: no atiende mesas
             waiters.append(u);
             waiter->addItem(u.fullName);
         }
@@ -234,6 +234,8 @@ void TablesWidget::showBill(const DiningTable &table) {
             QStringList lines;
             for (const TableItem &it : r.lines) lines << QString("%1 × %2").arg(it.quantity, 0, 'g', 6).arg(it.title);
             pending << QObject::tr("Preorden (la confirma el mesero en su teléfono): ") + lines.join(", ");
+        } else if (r.kind == "cliente") {
+            pending << QObject::tr("Cliente frecuente (lo confirma el mesero en su teléfono): ") + r.note;
         } else {
             onlyPreorders = false;
             pending << (r.kind == "platos" ? QObject::tr("Retirar platos") : QObject::tr("Complementos") + (r.note.isEmpty() ? QString() : ": " + r.note));
@@ -304,7 +306,7 @@ void TablesWidget::showBill(const DiningTable &table) {
     if (split) connect(split, &QPushButton::clicked, &dlg, [&dlg] { dlg.done(5); });
     if (attend) connect(attend, &QPushButton::clicked, &dlg, [&] {
         for (const TableRequest &r : requests)
-            if (r.kind != "preorden") RestaurantRepository::resolveRequest(table.sessionId, r.id, SessionManager::instance().currentUser().id);
+            if (r.kind == "complementos" || r.kind == "platos") RestaurantRepository::resolveRequest(table.sessionId, r.id, SessionManager::instance().currentUser().id);
         dlg.done(QDialog::Rejected);
     });
     if (release) connect(release, &QPushButton::clicked, &dlg, [&dlg] { dlg.done(2); });

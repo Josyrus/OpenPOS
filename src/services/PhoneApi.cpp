@@ -73,7 +73,8 @@ static ScannerServer::Reply login(const QByteArray &body) {
         return text(401, "WRONG_LOGIN", "Usuario o contraseña incorrectos, o usuario deshabilitado");
     }
     failedLogins = 0;
-    if (!user->canLogIn()) return text(403, "COOK_ROLE_UNSUPPORTED", "El rol Cocinero todavía no tiene pantalla en la app");
+    if (user->isCocinero() && !StoreConfigRepository::load().restaurant)
+        return text(403, "COOK_ROLE_UNSUPPORTED", "El cocinero solo usa la app cuando la tienda es restaurante");
     quint32 bytes[4];
     QRandomGenerator::system()->fillRange(bytes); // impredecible: el token es la llave de la sesión
     const QString token = QByteArray(reinterpret_cast<const char *>(bytes), sizeof bytes).toHex();
@@ -94,7 +95,7 @@ static std::optional<User> phoneUser(const QUrlQuery &query) {
 }
 
 static bool isWaiterPath(const QString &path) {
-    return path == "/session" || path == "/search" || path == "/menu" || path.startsWith("/mesa");
+    return path == "/session" || path == "/search" || path == "/menu" || path.startsWith("/mesa") || path.startsWith("/cocina");
 }
 
 std::optional<ScannerServer::Reply> guard(const QString &path, const QUrlQuery &query) {
@@ -110,7 +111,7 @@ static QJsonObject tableJson(const DiningTable &t, const User &me) {
     return {{"id", t.id}, {"name", t.name}, {"seats", t.seats}, {"status", t.status}, {"waiter", t.waiterName},
             {"guests", t.guests}, {"total", t.total}, {"pendingTotal", t.pendingTotal}, {"mine", t.sessionId >= 0 && t.waiterId == me.id},
             {"joinedTo", t.joinedToId}, {"joinedToName", t.joinedToName}, {"requests", t.pendingRequests},
-            {"waiting", t.waiting}, {"requestsVersion", t.requestsVersion}};
+            {"waiting", t.waiting}, {"requestsVersion", t.requestsVersion}, {"kitchenPending", t.kitchenPending}};
 }
 
 static ScannerServer::Reply json(const QJsonDocument &doc) { return {200, doc.toJson(QJsonDocument::Compact), "application/json"}; }
@@ -134,6 +135,24 @@ static ScannerServer::Reply tables(const QString &method, const QString &path, c
     // Una mesa juntada a otra se atiende con la cuenta de esa otra.
     auto table = RestaurantRepository::billTable(query.queryItemValue("id").toInt());
     if (!table) return text(404, "TABLE_NOT_FOUND", "No existe esa mesa");
+    if (path.startsWith("/cocina")) { // pantalla del cocinero; un gerente o admin también puede marcar
+        if (!me.has(Perm::Cocina) && !me.canManageProducts()) return text(403, "KITCHEN_ONLY", "Solo cocina marca platillos listos");
+        if (table->sessionId < 0) return text(409, "TABLE_FREE", "%1 está libre: ábrela primero con sus comensales", {table->name});
+        if (path == "/cocina") {
+            QJsonObject o = tableJson(*table, me);
+            QJsonArray items;
+            for (const TableItem &it : RestaurantRepository::kitchenItems(table->sessionId))
+                items.append(QJsonObject{{"id", it.id}, {"title", it.title}, {"qty", it.quantity}, {"note", it.note}, {"done", it.done}});
+            o["items"] = items;
+            return json(QJsonDocument(o));
+        }
+        if (path != "/cocina/listo") return text(404, "UNKNOWN_ROUTE", "Ruta desconocida");
+        if (method != "POST") return text(405, "POST_REQUIRED", "Usa POST para cambiar datos");
+        if (!RestaurantRepository::markDone(table->sessionId, query.queryItemValue("item").toInt()))
+            return text(409, "ITEM_ALREADY_DONE", "Ese platillo ya estaba listo o ya no está en la mesa");
+        return text(200, "ITEM_DONE", "Platillo listo en %1", {table->name});
+    }
+    if (me.isCocinero()) return text(403, "COOK_KITCHEN_ONLY", "El cocinero solo ve los pedidos y marca platillos listos");
     if (path == "/mesa") {
         QJsonObject o = tableJson(*table, me);
         QJsonArray items;
@@ -181,6 +200,15 @@ static ScannerServer::Reply tables(const QString &method, const QString &path, c
     if (path == "/mesa/atender") { // ok=1: la preorden se confirmó con el cliente y va a cocina; ok=0: se descarta
         const auto request = RestaurantRepository::request(table->sessionId, query.queryItemValue("req").toInt());
         if (!request) return text(404, "REQUEST_ALREADY_HANDLED", "Ya la había atendido alguien");
+        if (request->kind == "cliente") { // se identificó sin mesero: queda en la cuenta solo si el mesero lo confirma con él
+            const QJsonObject c = request->raw.first().toObject();
+            const bool yes = query.queryItemValue("ok") == "1";
+            if (yes && !RestaurantRepository::setCustomer(table->sessionId, c.value("id").toInt(), c.value("diner").toString()))
+                return text(500, "CUSTOMER_CONFIRM_FAILED", "No se pudo registrar al cliente; vuelve a intentar");
+            RestaurantRepository::resolveRequest(table->sessionId, request->id, me.id);
+            return yes ? text(200, "CUSTOMER_CONFIRMED", "Cliente registrado en la cuenta de %1", {table->name})
+                       : text(200, "REQUEST_HANDLED", "Atendido");
+        }
         const bool confirm = request->kind == "preorden" && query.queryItemValue("ok") == "1";
         if (confirm) {
             if (request->lines.isEmpty()) return text(409, "PREORDER_UNAVAILABLE", "Los productos de esa preorden ya no están disponibles: descártala");
@@ -229,12 +257,12 @@ ScannerServer::Reply handle(const QString &method, const QString &path, const QU
         sessions().remove(query.queryItemValue("t"));
         return text(200, "LOGGED_OUT", "Sesión cerrada");
     }
-    if (path == "/session" || path == "/menu" || path.startsWith("/mesa")) {
+    if (path == "/session" || path == "/menu" || path.startsWith("/mesa") || path.startsWith("/cocina")) {
         const auto me = phoneUser(query);
         if (!me) return text(401, "LOGIN_REQUIRED", "Inicia sesión en la app con tu usuario del POS");
         // La app muestra solo los modos que esta persona puede usar.
         if (path == "/session")
-            return json(QJsonDocument(QJsonObject{{"user", me->fullName}, {"canManageProducts", me->canManageProducts()},
+            return json(QJsonDocument(QJsonObject{{"user", me->fullName}, {"canManageProducts", me->canManageProducts()}, {"cook", me->isCocinero()},
                                                   {"restaurant", StoreConfigRepository::load().restaurant}}));
         return tables(method, path, query, body, *me);
     }

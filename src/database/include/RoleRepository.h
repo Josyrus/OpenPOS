@@ -1,0 +1,22 @@
+#pragma once
+#include "../models/User.h"
+#include <QSqlDatabase>
+#include <QVector>
+
+// Un rol personalizado: el administrador le pone nombre y elige sus permisos (Perm).
+struct UserRole {
+    int id = -1;
+    QString name;
+    int perms = 0;
+};
+
+class RoleRepository {
+public:
+    static QVector<UserRole> all(); // por nombre
+    // Crea (id -1) o cambia un rol; a sus usuarios les actualiza users.role (ver Role). Devuelve el error, o vacío.
+    static QString save(UserRole &role);
+    static int usersWith(int roleId);
+    static bool remove(int roleId, const User &by); // false si alguien lo tiene asignado
+    // Bases de antes: crea los roles fijos como roles editables y se los asigna a quien no tenga rol.
+    static void seedDefaults(QSqlDatabase db);
+};

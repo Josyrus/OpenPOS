@@ -1,4 +1,5 @@
 #include "include/Theme.h"
+#include "../services/include/ThemeFile.h"
 #include <QApplication>
 #include <QDir>
 #include <QDirIterator>
@@ -59,9 +60,41 @@ const Entry &find(const QString &name) {
     return Themes[0];
 }
 
-QHash<QString, QColor> tokens(const Entry &e) {
-    const Base &b = Theme::dark() ? Dark : Light;
-    const QColor accent = b.dark ? tone(QColor(e.accent), 0.20) : QColor(e.accent);
+ThemeColors colorsOf(const Base &b, const QColor &accent) { return {accent, b.window, b.surface, b.text, b.muted, b.border}; }
+
+// El tema personalizado guardado (ya revisado al cargarlo; se vuelve a revisar por si alguien editó la configuración).
+std::optional<ThemeFile> &customFile() {
+    static std::optional<ThemeFile> file;
+    static bool read = false;
+    if (!read) {
+        read = true;
+        QString error;
+        file = ThemeFile::parse(QSettings().value("ui/customTheme").toByteArray(), colorsOf(Light, Themes[0].accent), colorsOf(Dark, Themes[0].accent), &error);
+    }
+    return file;
+}
+
+QHash<QString, QColor> tokens(const QString &name) {
+    Base b = Theme::dark() ? Dark : Light;
+    QColor base = QColor(find(name).accent);
+    if (name == Theme::Custom && customFile()) {
+        // Lo que trae el archivo reemplaza a los neutros; los demás tonos salen de esos, como los de siempre.
+        const ThemeColors c = ThemeFile::resolve(b.dark ? customFile()->dark : customFile()->light, colorsOf(b, base));
+        const bool given = c.window != b.window || c.surface != b.surface || c.text != b.text || c.border != b.border;
+        b.window = c.window; b.surface = c.surface; b.text = c.text; b.muted = c.muted; b.border = c.border;
+        b.dark = b.window.lightness() < 128;
+        if (given) {
+            b.header = mix(b.surface, b.window, 0.6);
+            b.alt = mix(b.surface, b.window, 0.7);
+            b.fieldBorder = mix(b.text, b.border, 0.15);
+            b.divider = mix(b.border, b.surface, 0.6);
+            b.disabled = mix(b.muted, b.surface, 0.55);
+            b.scroll = mix(b.text, b.border, 0.12);
+            b.scrollHover = mix(b.text, b.border, 0.3);
+        }
+        base = c.accent;
+    }
+    const QColor accent = b.dark ? tone(base, 0.20) : base;
     // Los tonos del acento salen del propio acento: un tema nuevo es una línea en Themes.
     // Hover y texto del acento se separan del fondo: más oscuros sobre claro, más claros sobre oscuro.
     return {{"accent", accent},
@@ -119,13 +152,43 @@ private:
 
 QIcon Theme::icon(const QString &name) { return QIcon(new ThemedIconEngine(name)); }
 
+const char *const Theme::Custom = "Personalizado";
+
 QStringList Theme::names() {
     QStringList out;
     for (const Entry &e : Themes) out << e.name;
+    if (customFile()) out << Custom;
     return out;
 }
 
-QString Theme::current() { return find(QSettings().value("ui/theme").toString()).name; }
+QString Theme::current() {
+    const QString saved = QSettings().value("ui/theme").toString();
+    return saved == Custom && customFile() ? QString(Custom) : find(saved).name;
+}
+
+QString Theme::customName() { return customFile() ? customFile()->name : QString(); }
+
+QString Theme::loadCustom(const QString &path) {
+    QFile f(path);
+    if (!f.open(QFile::ReadOnly)) return QObject::tr("No se pudo abrir el archivo.");
+    if (f.size() > ThemeFile::MaxBytes) return QObject::tr("El archivo es muy grande para ser un tema.");
+    const QByteArray json = f.readAll();
+    QString error;
+    auto parsed = ThemeFile::parse(json, colorsOf(Light, Themes[0].accent), colorsOf(Dark, Themes[0].accent), &error);
+    if (!parsed) return error;
+    QSettings().setValue("ui/customTheme", json); // una copia: el archivo se puede borrar o mover
+    customFile() = parsed;
+    apply(Custom);
+    return QString();
+}
+
+QByteArray Theme::posHeader() {
+    const auto t = tokens(current());
+    QByteArray h = t["accent"].name().toUtf8() + (t["window"].lightness() < 128 ? " 1" : " 0");
+    if (current() == Custom) // las apps de antes solo leen las dos primeras partes
+        for (const char *k : {"window", "surface", "text", "muted", "border"}) h += ' ' + t[k].name().toUtf8();
+    return h;
+}
 
 // Antes "Oscuro" era un tema más (verde oscuro): sin "ui/dark" guardado se respeta. find() lo lee como Verde.
 bool Theme::dark() { QSettings s; return s.value("ui/dark", s.value("ui/theme").toString() == "Oscuro").toBool(); }
@@ -135,12 +198,12 @@ void Theme::setDark(bool on) {
     apply(current());
 }
 
-QColor Theme::color(const QString &token, const QString &theme) { return tokens(find(theme)).value(token); }
+QColor Theme::color(const QString &token, const QString &theme) { return tokens(theme).value(token); }
 
-void Theme::apply(const QString &name) {
-    const Entry &e = find(name);
-    QSettings().setValue("ui/theme", QString(e.name)); // por computadora: cada caja puede tener el suyo
-    const auto t = tokens(e);
+void Theme::apply(const QString &requested) {
+    const QString name = requested == Custom && customFile() ? QString(Custom) : QString(find(requested).name);
+    QSettings().setValue("ui/theme", name); // por computadora: cada caja puede tener el suyo
+    const auto t = tokens(name);
 
     QPalette pal;
     pal.setColor(QPalette::Window, t["window"]);
@@ -159,7 +222,7 @@ void Theme::apply(const QString &name) {
 
     // Las flechas de style.qss (url(icons:…)) no pasan por Theme::icon: en el tema oscuro se usa una copia con trazo claro.
     QString iconDir = ":/icons";
-    if (dark()) {
+    if (t["window"].lightness() < 128) { // modo oscuro, o tema personalizado de fondo oscuro
         iconDir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/icons-oscuro";
         QDir().mkpath(iconDir);
         for (QDirIterator it(":/icons", {"*.svg"}); it.hasNext();) {

@@ -43,3 +43,24 @@ void TelegramService::notifyReturn(const ReturnRecord &ret) {
     }
     SaleRepository::markReturnNotified(ret.id);
 }
+
+void TelegramService::notifyCashMovement(const CashMovement &m) {
+    StoreConfig cfg = StoreConfigRepository::load();
+    if (!cfg.telegramEnabled) return;
+    static TelegramService telegram;
+    const QString title = m.kind == "apertura" ? QObject::tr("Apertura de caja")
+                          : m.kind == "entrada" ? QObject::tr("Entrada de efectivo") : QObject::tr("Salida de efectivo");
+    telegram.sendMessage(cfg.telegramBotToken, cfg.telegramChatId,
+                         QObject::tr("*%1*\nVendedor: %2\nMonto: $%3\nMotivo: %4\nFecha: %5")
+                             .arg(title, m.sellerName).arg(m.amount, 0, 'f', 2)
+                             .arg(m.reason.isEmpty() ? "-" : m.reason, m.timestamp.toString("dd/MM/yyyy HH:mm")));
+}
+
+void TelegramService::notifyLowStock(const Product &product) {
+    StoreConfig cfg = StoreConfigRepository::load();
+    if (!cfg.telegramEnabled) return;
+    static TelegramService telegram;
+    telegram.sendMessage(cfg.telegramBotToken, cfg.telegramChatId,
+                         QObject::tr("*Inventario en mínimo crítico*\nProducto: %1\nExistencias: %2\nMínimo: %3")
+                             .arg(product.title).arg(product.stock, 0, 'g', 6).arg(product.minStock, 0, 'g', 6));
+}

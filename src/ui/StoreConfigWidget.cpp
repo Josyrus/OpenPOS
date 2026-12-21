@@ -28,6 +28,8 @@
 #include <QScrollArea>
 #include <QListWidget>
 #include <QStackedWidget>
+#include <QTimer>
+#include <QHideEvent>
 #include "../services/include/ScannerServer.h"
 #include "../services/include/TlsIdentity.h"
 #include "../database/include/DatabaseManager.h"
@@ -63,6 +65,11 @@ static QHBoxLayout *maskedRow(QLineEdit *edit) {
 }
 
 StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
+    // Autoguardado: espera a que el usuario deje de teclear para no escribir en la base a cada letra.
+    m_autoSave = new QTimer(this);
+    m_autoSave->setSingleShot(true);
+    m_autoSave->setInterval(800);
+    connect(m_autoSave, &QTimer::timeout, this, &StoreConfigWidget::onSave);
     // Barra lateral de secciones: a la derecha solo se ve una, en vez de todo amontonado en una columna.
     auto *outer = new QVBoxLayout(this);
     auto *title = new QLabel(QObject::tr("Configuración de la tienda"));
@@ -131,8 +138,26 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     auto *darkCheck = new QCheckBox(QObject::tr("Modo oscuro"));
     darkCheck->setChecked(Theme::dark());
     connect(darkCheck, &QCheckBox::toggled, this, &Theme::setDark);
+    // Tema personalizado: un archivo .opostema que solo cambia colores (ver ThemeFile).
+    auto *loadTheme = new QPushButton(QObject::tr("Cargar tema…"));
+    loadTheme->setToolTip(Theme::customName().isEmpty() ? QObject::tr("Archivo .opostema: solo cambia los colores de la app")
+                                                        : QObject::tr("Personalizado cargado: %1").arg(Theme::customName()));
+    connect(loadTheme, &QPushButton::clicked, this, [this, themeCombo, loadTheme] {
+        const QString path = QFileDialog::getOpenFileName(this, QObject::tr("Cargar tema"), QString(), QObject::tr("Tema de OpenPOS (*.opostema)"));
+        if (path.isEmpty()) return;
+        const QString error = Theme::loadCustom(path);
+        if (!error.isEmpty()) return void(QMessageBox::warning(this, QObject::tr("Tema"), error));
+        QPixmap swatch(16, 16);
+        swatch.fill(Theme::color("accent", Theme::Custom));
+        const int at = themeCombo->findText(Theme::Custom);
+        if (at < 0) themeCombo->addItem(QIcon(swatch), Theme::Custom);
+        else themeCombo->setItemIcon(at, QIcon(swatch));
+        themeCombo->setCurrentText(Theme::Custom);
+        loadTheme->setToolTip(QObject::tr("Personalizado cargado: %1").arg(Theme::customName()));
+    });
     auto *themeRow = new QHBoxLayout();
     themeRow->addWidget(themeCombo, 1);
+    themeRow->addWidget(loadTheme);
     themeRow->addWidget(darkCheck);
     form->addRow(QObject::tr("Tema:"), themeRow);
     m_wifiSsidEdit = new QLineEdit();
@@ -153,6 +178,9 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     form->addRow(QObject::tr("Menú de clientes:"), m_menu3dCheck);
     form->addRow(QObject::tr("Juegos:"), m_gameTruthCheck);
     form->addRow("", m_gameGuessCheck);
+    m_blindCutCheck = new QCheckBox(QObject::tr("Corte a ciegas"));
+    m_blindCutCheck->setToolTip(QObject::tr("El vendedor captura lo que contó sin ver cuánto debería haber; al guardar el corte se le muestra lo registrado y la diferencia"));
+    form->addRow(QObject::tr("Corte de caja:"), m_blindCutCheck);
     layout->addWidget(storeBox);
 
     auto *logoBox = new QGroupBox(QObject::tr("Logo del ticket"));
@@ -207,8 +235,9 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
         if (payload.isEmpty())
             return void(QMessageBox::warning(this, QObject::tr("QR de CoDi"), QObject::tr("No se encontró un código QR en la imagen. Prueba con una captura más nítida o recortada.")));
         setCodiPayload(payload);
+        m_autoSave->start();
     });
-    connect(removeCodiBtn, &QPushButton::clicked, this, [this] { setCodiPayload({}); });
+    connect(removeCodiBtn, &QPushButton::clicked, this, [this] { setCodiPayload({}); m_autoSave->start(); });
 
     layout->addStretch();
     layout = addPage("language", QObject::tr("Idioma"));
@@ -393,14 +422,12 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
 
     sections->setCurrentRow(0);
 
-    // Fuera de las secciones: guarda todas a la vez.
-    auto *saveBtn = new QPushButton(Theme::icon("device-floppy-w"), QObject::tr("Guardar configuración"));
-    saveBtn->setObjectName("primary");
+    // Fuera de las secciones: estado del autoguardado.
+    m_saveStatus = new QLabel(QObject::tr("Los cambios se guardan solos."));
     auto *saveRow = new QHBoxLayout();
     saveRow->addStretch();
-    saveRow->addWidget(saveBtn);
+    saveRow->addWidget(m_saveStatus);
     outer->addLayout(saveRow);
-    connect(saveBtn, &QPushButton::clicked, this, &StoreConfigWidget::onSave);
 
     // Cargar valores actuales
     StoreConfig cfg = StoreConfigRepository::load();
@@ -418,12 +445,29 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     m_menuDesignCombo->setCurrentIndex(qMax(0, m_menuDesignCombo->findData(cfg.menuDesign)));
     m_gameTruthCheck->setChecked(cfg.gameTruth);
     m_gameGuessCheck->setChecked(cfg.gameGuess);
+    m_blindCutCheck->setChecked(cfg.blindCut);
     if (const QImage bw = TicketPrinter::logo(cfg.logoPath); !bw.isNull()) {
         m_logoPreview->setPixmap(QPixmap::fromImage(bw).scaled(150, 150, Qt::KeepAspectRatio, Qt::SmoothTransformation));
     }
     m_telegramEnabledCheck->setChecked(cfg.telegramEnabled);
     m_telegramTokenEdit->setText(cfg.telegramBotToken);
     m_telegramChatIdEdit->setText(cfg.telegramChatId);
+
+    // Conectar después de cargar, para que llenar los campos no dispare un guardado.
+    const auto schedule = [this] { m_autoSave->start(); };
+    for (QLineEdit *e : {m_nameEdit, m_contactEdit, m_wifiSsidEdit, m_wifiPasswordEdit, m_transferInfoEdit, m_telegramTokenEdit, m_telegramChatIdEdit})
+        connect(e, &QLineEdit::textEdited, this, schedule);
+    connect(m_ticketDescEdit, &QTextEdit::textChanged, this, schedule);
+    for (QCheckBox *c : {m_menu3dCheck, m_gameTruthCheck, m_gameGuessCheck, m_blindCutCheck, m_telegramEnabledCheck})
+        connect(c, &QCheckBox::toggled, this, schedule);
+    for (QComboBox *c : {m_typeCombo, m_menuDesignCombo, m_logoPlaceCombo})
+        connect(c, &QComboBox::currentIndexChanged, this, schedule);
+}
+
+void StoreConfigWidget::hideEvent(QHideEvent *event) {
+    // Al cambiar de sección o cerrar la app con un cambio pendiente, se guarda ya.
+    if (m_autoSave->isActive()) { m_autoSave->stop(); onSave(); }
+    QWidget::hideEvent(event);
 }
 
 void StoreConfigWidget::setCodiPayload(const QString &payload) {
@@ -438,6 +482,7 @@ void StoreConfigWidget::onChooseLogo() {
     m_logoPath = path;
     const QImage bw = TicketPrinter::logo(path);
     m_logoPreview->setPixmap(QPixmap::fromImage(bw).scaled(150, 150, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    m_autoSave->start();
 }
 
 void StoreConfigWidget::onSave() {
@@ -456,15 +501,15 @@ void StoreConfigWidget::onSave() {
     cfg.menuDesign = m_menuDesignCombo->currentData().toString();
     cfg.gameTruth = m_gameTruthCheck->isChecked();
     cfg.gameGuess = m_gameGuessCheck->isChecked();
+    cfg.blindCut = m_blindCutCheck->isChecked();
     cfg.telegramEnabled = m_telegramEnabledCheck->isChecked();
     cfg.telegramBotToken = m_telegramTokenEdit->text().trimmed();
     cfg.telegramChatId = m_telegramChatIdEdit->text().trimmed();
 
-    if (StoreConfigRepository::save(cfg)) {
-        QMessageBox::information(this, QObject::tr("Guardado"), QObject::tr("Configuración actualizada correctamente."));
-    } else {
-        QMessageBox::critical(this, QObject::tr("Error"), QObject::tr("No se pudo guardar la configuración."));
-    }
+    // Sin ventanas emergentes: con autoguardado saldrían a cada cambio. El error queda a la vista en rojo.
+    const bool ok = StoreConfigRepository::save(cfg);
+    m_saveStatus->setText(ok ? QObject::tr("Guardado ✓") : QObject::tr("No se pudo guardar la configuración."));
+    m_saveStatus->setStyleSheet(ok ? QString() : QStringLiteral("color: #c0392b; font-weight: bold;"));
 }
 
 void StoreConfigWidget::onTestTelegram() {

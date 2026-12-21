@@ -6,11 +6,15 @@ class QTextEdit;
 class QLabel;
 class QCheckBox;
 class QComboBox;
+class QTimer;
 
 class StoreConfigWidget : public QWidget {
     Q_OBJECT
 public:
     explicit StoreConfigWidget(QWidget *parent = nullptr);
+
+protected:
+    void hideEvent(QHideEvent *event) override;
 
 private slots:
     void onSave();
@@ -33,10 +37,14 @@ private:
     QComboBox *m_menuDesignCombo;
     QCheckBox *m_gameTruthCheck;
     QCheckBox *m_gameGuessCheck;
+    QCheckBox *m_blindCutCheck;
     QString m_logoPath;
     QComboBox *m_logoPlaceCombo;
 
     QCheckBox *m_telegramEnabledCheck;
     QLineEdit *m_telegramTokenEdit;
     QLineEdit *m_telegramChatIdEdit;
+
+    QTimer *m_autoSave;
+    QLabel *m_saveStatus;
 };

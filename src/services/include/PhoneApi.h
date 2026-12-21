@@ -25,6 +25,9 @@
 //   GET /mesa también trae "requests" [{"id","kind","note","lines"}]: lo que pidió el cliente desde el menú web.
 //   POST /mesa/atender?id=&req=&ok=  preorden con ok=1: confirmada, va a cocina; si no, solo se marca atendida
 // Pedir o pedir la cuenta: solo el mesero de la mesa, o un gerente/admin.
+// Cocinero (solo en restaurante): ve /mesas ("kitchenPending" = platillos sin terminar) y las rutas de cocina; nada más.
+//   GET  /cocina?id=             la mesa y todo lo pedido "items" [{"id","title","qty","note","done"}]
+//   POST /cocina/listo?id=&item= marca el platillo terminado (cocinero, gerente o admin); se queda en el ticket
 namespace PhoneApi {
 // Imprime la comanda; la pone la ventana principal (las pruebas no imprimen). Devuelve si se imprimió.
 void setKitchenPrinter(std::function<bool(const DiningTable &, const QVector<TableItem> &)> print);

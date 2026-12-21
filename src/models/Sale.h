@@ -64,11 +64,26 @@ struct CashCut {
     QString sellerName;
     QDateTime timestamp;
     double systemTotal = 0.0;   // ventas en efectivo desde el corte anterior
+    double openingTotal = 0.0;  // fondo contado al abrir la caja
+    double cashIn = 0.0;        // entradas de efectivo registradas (con motivo)
+    double cashOut = 0.0;       // salidas de efectivo registradas (con motivo)
     double countedTotal = 0.0;  // lo que el vendedor contó físicamente
-    double difference = 0.0;    // countedTotal - systemTotal
+    double difference = 0.0;    // countedTotal - expectedCash()
+    double expectedCash() const { return openingTotal + systemTotal + cashIn - cashOut; } // lo que debe haber en la caja
     double cardTotal = 0.0;     // cobrado con tarjeta: no está en la caja
     double transferTotal = 0.0; // cobrado por transferencia: tampoco
     double valeTotal = 0.0;     // cobrado con vales externos: se cuentan aparte del efectivo
     double total() const { return systemTotal + cardTotal + transferTotal + valeTotal; }
     QString notes;
+};
+
+// Dinero que entra o sale de la caja sin ser venta. "apertura": el fondo que se contó al abrirla tras un corte.
+struct CashMovement {
+    int id = -1;
+    int userId = -1;
+    QString sellerName;
+    QDateTime timestamp;
+    QString kind; // "apertura", "entrada" o "salida"
+    double amount = 0.0;
+    QString reason;
 };

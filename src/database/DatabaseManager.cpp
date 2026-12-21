@@ -1,4 +1,5 @@
 #include "include/DatabaseManager.h"
+#include "include/RoleRepository.h"
 #include "../services/include/PasswordUtil.h"
 #include "include/SaleRepository.h"
 #include <QSqlQuery>
@@ -188,8 +189,8 @@ QString DatabaseManager::localPath() {
 }
 
 // Padres antes que hijos, por las llaves foráneas.
-static const QStringList tables = {"users", "products", "product_models", "store_config", "sales", "sale_items",
-                                   "returns", "cash_cuts", "stock_entries", "customers",
+static const QStringList tables = {"roles", "users", "products", "custom_fields", "product_components", "product_models", "store_config", "sales", "sale_items",
+                                   "returns", "cash_cuts", "cash_movements", "stock_entries", "customers",
                                    "dining_tables", "table_sessions", "table_items", "table_requests", "waiter_ratings", "game_characters", "game_prompts", "promotions", "vouchers", "deletion_log"};
 
 QString DatabaseManager::migrateToCentral(const QString &sqlitePath, const DbConnection &c, int *rows) {
@@ -210,12 +211,12 @@ QString DatabaseManager::migrateToCentral(const QString &sqlitePath, const DbCon
                 QSqlQuery count(dst);
                 if (!count.exec("SELECT COUNT(*) FROM " + t) || !count.next())
                     return "No se pudo revisar la base central: " + count.lastError().text();
-                if (count.value(0).toInt() > (t == "users" || t == "store_config" ? 1 : 0))
+                if (count.value(0).toInt() > (t == "users" || t == "store_config" ? 1 : t == "roles" ? 5 : 0)) // roles: los iniciales
                     return QString("La base central ya tiene datos (tabla %1). Solo se migra a una base vacía.").arg(t);
             }
 
             if (!dst.transaction()) return dst.lastError().text();
-            for (const QString &t : {QString("store_config"), QString("users")}) {
+            for (const QString &t : {QString("store_config"), QString("users"), QString("roles")}) {
                 QSqlQuery del(dst);
                 if (!del.exec("DELETE FROM " + t)) {
                     dst.rollback();
@@ -367,6 +368,7 @@ bool DatabaseManager::open(const QString &path) {
 
     createSchema(m_db);
     seedDefaultAdmin();
+    RoleRepository::seedDefaults(m_db);
 
     m_opened = true;
     if (m_central) {
@@ -496,7 +498,7 @@ void DatabaseManager::refreshCache() {
     if (!m_central || m_offline || !m_cache.isOpen() || pendingSales() > 0) return; // no pisar ventas sin subir
     if (!m_cache.transaction()) return;
     int rows = 0;
-    for (const QString &t : {QString("users"), QString("products"), QString("store_config"), QString("customers"), QString("promotions")}) {
+    for (const QString &t : {QString("roles"), QString("users"), QString("products"), QString("custom_fields"), QString("product_components"), QString("store_config"), QString("customers"), QString("promotions")}) {
         QSqlQuery del(m_cache);
         const QString error = del.exec("DELETE FROM " + t) ? copyTable(m_db, m_cache, t, &rows) : del.lastError().text();
         if (!error.isEmpty()) {
@@ -682,7 +684,38 @@ void DatabaseManager::createSchema(QSqlDatabase db) {
     QSqlQuery(db).exec("ALTER TABLE sales ADD COLUMN voucher_code TEXT;");
     QSqlQuery(db).exec(ddl(db, "ALTER TABLE sales ADD COLUMN vale_amount REAL NOT NULL DEFAULT 0;")); // vales externos
     QSqlQuery(db).exec(ddl(db, "ALTER TABLE cash_cuts ADD COLUMN vale_total REAL NOT NULL DEFAULT 0;"));
+    // Fondo, entradas y salidas: lo esperado en la caja es fondo + ventas en efectivo + entradas - salidas.
+    QSqlQuery(db).exec(ddl(db, "ALTER TABLE cash_cuts ADD COLUMN opening_total REAL NOT NULL DEFAULT 0;"));
+    QSqlQuery(db).exec(ddl(db, "ALTER TABLE cash_cuts ADD COLUMN cash_in REAL NOT NULL DEFAULT 0;"));
+    QSqlQuery(db).exec(ddl(db, "ALTER TABLE cash_cuts ADD COLUMN cash_out REAL NOT NULL DEFAULT 0;"));
+    QSqlQuery(db).exec(ddl(db, R"(
+        CREATE TABLE IF NOT EXISTS cash_movements (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            seller_name TEXT NOT NULL,
+            timestamp TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            amount REAL NOT NULL,
+            reason TEXT,
+            FOREIGN KEY(user_id) REFERENCES users(id)
+        );
+    )"));
     QSqlQuery(db).exec("ALTER TABLE sale_items ADD COLUMN promotion_id INTEGER;"); // NxM en que entró: se devuelve completa
+    // Productos compuestos: se venden como uno, descuentan sus componentes del inventario y su precio es la suma de
+    // ellos más composite_extra. Un componente no puede ser a su vez compuesto (ver ProductRepository::setComposite).
+    QSqlQuery(db).exec(ddl(db, "ALTER TABLE products ADD COLUMN composite_extra REAL NOT NULL DEFAULT 0;"));
+    // Mínimo crítico de existencias: con track_stock, la venta que lo alcanza avisa al cajero y por Telegram al admin.
+    QSqlQuery(db).exec(ddl(db, "ALTER TABLE products ADD COLUMN min_stock REAL NOT NULL DEFAULT 0;"));
+    // Tipo de cada campo personalizado (ProductCsv::CustomTypes); el valor sigue en products.custom_fields, como texto.
+    QSqlQuery(db).exec(ddl(db, "CREATE TABLE IF NOT EXISTS custom_fields (name TEXT PRIMARY KEY, type TEXT NOT NULL DEFAULT 'texto');"));
+    QSqlQuery(db).exec(ddl(db, R"(
+        CREATE TABLE IF NOT EXISTS product_components (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            product_id INTEGER NOT NULL REFERENCES products(id),
+            component_id INTEGER NOT NULL REFERENCES products(id),
+            quantity REAL NOT NULL CHECK(quantity > 0)
+        );
+    )"));
     // Promociones automáticas: a un producto (product_id) o a una categoría; vigentes entre las dos fechas (AAAA-MM-DD).
     QSqlQuery(db).exec(ddl(db, R"(
         CREATE TABLE IF NOT EXISTS promotions (
@@ -756,6 +789,7 @@ void DatabaseManager::createSchema(QSqlDatabase db) {
     QSqlQuery(db).exec("ALTER TABLE table_sessions ADD COLUMN merged_into INTEGER;"); // mesa juntada a la visita de otra
     QSqlQuery(db).exec("ALTER TABLE table_items ADD COLUMN paid_sale_id INTEGER;");   // cuentas separadas: ya cobrado en esa venta
     QSqlQuery(db).exec("ALTER TABLE table_items ADD COLUMN diner TEXT;");            // quién lo pidió desde su teléfono: separa la cuenta
+    QSqlQuery(db).exec("ALTER TABLE table_items ADD COLUMN done_at TEXT;");          // cocina lo terminó (pantalla del cocinero)
     QSqlQuery(db).exec("ALTER TABLE table_sessions ADD COLUMN customer_id INTEGER;"); // cliente que se identificó desde el menú web
     QSqlQuery(db).exec("ALTER TABLE table_sessions ADD COLUMN customer_diner TEXT;"); // desde qué teléfono: cobrando aparte, su descuento es solo para lo suyo
     QSqlQuery(db).exec("ALTER TABLE table_sessions ADD COLUMN bill_at TEXT;");       // cuándo pidieron la cuenta: desde ahí corren los 15 min para calificar
@@ -764,7 +798,18 @@ void DatabaseManager::createSchema(QSqlDatabase db) {
     QSqlQuery(db).exec("ALTER TABLE dining_tables ADD COLUMN qr_key TEXT;");   // va en el QR de la mesa
     QSqlQuery(db).exec("ALTER TABLE dining_tables ADD COLUMN waiting_since TEXT;"); // cliente con pedido listo, sin mesero (azul)
     QSqlQuery(db).exec("ALTER TABLE dining_tables ADD COLUMN waiting_order TEXT;"); // ese pedido (JSON); al abrir la mesa pasa a preorden
+    QSqlQuery(db).exec("ALTER TABLE table_sessions ADD COLUMN pending_customer TEXT;"); // ese cliente al abrir la mesa (JSON id, diner): lo confirma el mesero
+    QSqlQuery(db).exec("ALTER TABLE dining_tables ADD COLUMN waiting_customer TEXT;"); // cliente que se identificó sin mesero (JSON id, diner, at); al abrir pasa a la visita
     QSqlQuery(db).exec(ddl(db, "ALTER TABLE users ADD COLUMN photo BLOB;"));  // la ve el cliente de la mesa que atiende
+    // Roles personalizados: los crea el administrador y elige sus permisos (ver Perm en User.h).
+    q.exec(ddl(db, R"(
+        CREATE TABLE IF NOT EXISTS roles (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT UNIQUE NOT NULL,
+            permissions TEXT NOT NULL DEFAULT ''
+        );
+    )"));
+    QSqlQuery(db).exec("ALTER TABLE users ADD COLUMN role_id INTEGER;"); // NULL: administrador, o usuario de antes (RoleRepository::seedDefaults)
     QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN wifi_ssid TEXT;");
     QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN wifi_password TEXT;"); // se imprime en la mesa: no es secreto
     // Lo que pide el cliente desde su teléfono; el mesero lo atiende (resolved_at). payload: preorden en JSON, o nota.
@@ -822,6 +867,7 @@ void DatabaseManager::createSchema(QSqlDatabase db) {
     QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN menu_design TEXT NOT NULL DEFAULT 'clasico';");
     QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN game_truth BOOLEAN NOT NULL DEFAULT FALSE;"); // verdad o reto
     QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN game_guess BOOLEAN NOT NULL DEFAULT FALSE;"); // adivina el personaje
+    QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN blind_cut BOOLEAN NOT NULL DEFAULT FALSE;"); // corte a ciegas
 
     // Bitácora de borrados: qué se borró, quién y cuándo. Sin llave foránea a users: debe sobrevivir a lo que anota.
     q.exec(ddl(db, R"(

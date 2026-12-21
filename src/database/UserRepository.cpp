@@ -5,6 +5,15 @@
 #include <QSqlError>
 #include <QDateTime>
 
+// El rol: nombre y permisos de la tabla roles.
+static const QString Select = "SELECT u.*, r.name AS role_name, r.permissions AS role_perms FROM users u LEFT JOIN roles r ON r.id = u.role_id";
+
+// users.role (para versiones anteriores) y role_id; el admin no lleva rol personalizado.
+static void bindRole(QSqlQuery &q, const User &user) {
+    q.bindValue(":r", roleToString(user.isAdmin() || user.roleId < 0 ? user.role : legacyRole(user.perms)));
+    q.bindValue(":rid", user.isAdmin() || user.roleId < 0 ? QVariant(QMetaType(QMetaType::Int)) : QVariant(user.roleId));
+}
+
 static User fromQuery(QSqlQuery &q) {
     User u;
     u.id = q.value("id").toInt();
@@ -13,6 +22,10 @@ static User fromQuery(QSqlQuery &q) {
     u.salt = q.value("salt").toString();
     u.fullName = q.value("full_name").toString();
     u.role = roleFromString(q.value("role").toString());
+    u.roleId = q.value("role_id").isNull() || u.isAdmin() ? -1 : q.value("role_id").toInt();
+    u.roleName = q.value("role_name").toString();
+    // Sin rol asignado (usuario creado por una caja con versión anterior): los permisos de su rol fijo.
+    u.perms = q.value("role_perms").isNull() ? defaultPerms(u.role) : Perm::fromText(q.value("role_perms").toString());
     u.active = q.value("active").toBool();
     u.createdAt = QDateTime::fromString(q.value("created_at").toString(), Qt::ISODate);
     return u;
@@ -20,7 +33,7 @@ static User fromQuery(QSqlQuery &q) {
 
 std::optional<User> UserRepository::findByUsername(const QString &username) {
     QSqlQuery q(DatabaseManager::instance().readDb());
-    q.prepare("SELECT * FROM users WHERE username = :u");
+    q.prepare(Select + " WHERE u.username = :u");
     q.bindValue(":u", username);
     if (q.exec() && q.next()) {
         return fromQuery(q);
@@ -41,7 +54,7 @@ std::optional<User> UserRepository::authenticate(const QString &username, const 
 
 QVector<User> UserRepository::all() {
     QVector<User> result;
-    QSqlQuery q("SELECT * FROM users ORDER BY role, full_name", DatabaseManager::instance().readDb());
+    QSqlQuery q(Select + " ORDER BY u.role, u.full_name", DatabaseManager::instance().readDb());
     while (q.next()) result.append(fromQuery(q));
     return result;
 }
@@ -53,14 +66,14 @@ bool UserRepository::create(User &user, const QString &plainPassword) {
 
     QSqlQuery q(DatabaseManager::instance().db());
     q.prepare(R"(
-        INSERT INTO users (username, password_hash, salt, full_name, role, active, created_at)
-        VALUES (:u, :h, :s, :f, :r, :a, :c) RETURNING id
+        INSERT INTO users (username, password_hash, salt, full_name, role, role_id, active, created_at)
+        VALUES (:u, :h, :s, :f, :r, :rid, :a, :c) RETURNING id
     )");
     q.bindValue(":u", user.username);
     q.bindValue(":h", user.passwordHash);
     q.bindValue(":s", user.salt);
     q.bindValue(":f", user.fullName);
-    q.bindValue(":r", roleToString(user.role));
+    bindRole(q, user);
     q.bindValue(":a", user.active);
     q.bindValue(":c", user.createdAt.toString(Qt::ISODate));
 
@@ -73,10 +86,10 @@ bool UserRepository::create(User &user, const QString &plainPassword) {
 bool UserRepository::update(const User &user) {
     QSqlQuery q(DatabaseManager::instance().db());
     q.prepare(R"(
-        UPDATE users SET full_name = :f, role = :r, active = :a WHERE id = :id
+        UPDATE users SET full_name = :f, role = :r, role_id = :rid, active = :a WHERE id = :id
     )");
     q.bindValue(":f", user.fullName);
-    q.bindValue(":r", roleToString(user.role));
+    bindRole(q, user);
     q.bindValue(":a", user.active);
     q.bindValue(":id", user.id);
     return q.exec();

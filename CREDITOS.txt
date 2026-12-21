@@ -69,6 +69,9 @@ Floyd–Steinberg: algoritmo de tramado del logo (dominio público)
 
 == Herramientas de desarrollo (no van dentro del programa) ==
 
+JSON-java (org.json) 20250517: solo en las pruebas de OpenPOS-App (la app usa el org.json de Android)
+  Sean Leary, dominio público · https://github.com/stleary/JSON-java
+
 Pillow y la fuente Noto Color Emoji: generan las imágenes de ejemplo (scripts/seed_restaurant.sh)
   Pillow: HPND · https://python-pillow.org
   Noto Color Emoji: Google, SIL Open Font License 1.1 · https://github.com/googlefonts/noto-emoji

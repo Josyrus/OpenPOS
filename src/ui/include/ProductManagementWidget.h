@@ -28,7 +28,9 @@ private slots:
     void onNewCategory();
     void onManageCategories();
     void onAddCustomField();
-    void onRemoveCustomField();
+    void removeCustomField(const QString &name);   // con confirmación: lo borra de todos los productos
+    void changeCustomFieldType(const QString &name, const QString &type); // convierte los valores guardados
+    void renameCustomField(const QString &name, const QString &to); // to viene de editar la etiqueta del campo
     void onImport();
     void onExport();
     void onToggleActive();
@@ -40,18 +42,35 @@ private:
     void updateMode(); // ajusta textos según se cree o edite
     void showImage();  // vista previa de m_image
     void setCategory(const QString &name); // la agrega a la lista si es nueva
-    void ensureCustomField(const QString &name);
+    void ensureCustomField(const QString &name, int at = -1); // at: renglón del formulario; -1 = al final
+    // Compuestos: una fila = producto, precio, cantidad (kg si es a granel), subtotal y ×; el precio se calcula.
+    void addComponentRow(int productId, double quantity);
+    void addSearchedComponent(); // Enter en el buscador: código exacto o el único nombre que coincide
+    QVector<ProductComponent> formComponents() const;
+    const Product *componentChoice(int id) const;
+    void updateCompositePrice();
 
     QLineEdit *m_barcodeEdit;
     QLineEdit *m_titleEdit;
     QTextEdit *m_descriptionEdit;
     QComboBox *m_categoryCombo;
     QFormLayout *m_customForm;
-    QMap<QString, QLineEdit *> m_customEdits; // campos personalizados por nombre
+    QMap<QString, QWidget *> m_customEdits;  // campos personalizados por nombre; el control depende del tipo
+    QMap<QString, QString> m_customTypes;    // nombre -> tipo (ProductCsv::CustomTypes); sin tipo = texto
+    QMap<QString, QWidget *> m_customRows;   // renglón de cada campo: control, botón de tipo y ×
     QDoubleSpinBox *m_priceSpin;
     QCheckBox *m_soldByWeightCheck;
     QCheckBox *m_trackStockCheck;
     QDoubleSpinBox *m_stockSpin;
+    QDoubleSpinBox *m_minStockSpin;
+    QCheckBox *m_compositeSwitch;
+    QWidget *m_compositePanel;          // buscador, tabla y suma; solo con el switch encendido
+    QLineEdit *m_componentSearch;
+    QLabel *m_componentSumLabel;
+    QLabel *m_compositePriceLabel;
+    QTableWidget *m_componentTable;
+    QDoubleSpinBox *m_extraSpin;
+    QVector<Product> m_componentChoices; // activos que pueden ser componente (sin imagen)
     QLabel *m_imagePreview;
     QByteArray m_image; // copia de la imagen que se guarda en la BD
 

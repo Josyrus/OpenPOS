@@ -20,6 +20,7 @@ struct StoreConfig {
     QString menuDesign = "clasico"; // diseño del menú web de clientes: uno de StoreConfig::MenuDesigns
     bool gameTruth = false;   // juegos del menú web: verdad o reto
     bool gameGuess = false;   //                      adivina el personaje
+    bool blindCut = false;    // corte a ciegas: el vendedor cuenta sin ver el efectivo esperado ni la diferencia
 
     // Telegram (solo configurable por administrador)
     bool telegramEnabled = false;

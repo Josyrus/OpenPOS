@@ -1,8 +1,11 @@
 #include "../services/include/BarcodeGenerator.h"
 #include "include/Theme.h"
 #include "include/SalesWidget.h"
+#include "include/CashCutWidget.h"
 #include "../database/include/RestaurantRepository.h"
 #include "../database/include/ProductRepository.h"
+#include "../services/include/TelegramService.h"
+#include <QHash>
 #include "../database/include/SaleRepository.h"
 #include "../database/include/CustomerRepository.h"
 #include "../database/include/StoreConfigRepository.h"
@@ -12,6 +15,8 @@
 #include "../services/include/TicketPrinter.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
+#include <QScrollBar>
+#include <QScrollArea>
 #include <QGridLayout>
 #include <QLineEdit>
 #include <QTableWidget>
@@ -28,8 +33,12 @@
 #include <QGuiApplication>
 #include <QKeyEvent>
 #include <QScopeGuard>
+#include <QSignalBlocker>
+#include <QDialogButtonBox>
+#include <QDialog>
 #include <QRegularExpression>
 #include <QShortcut>
+#include <QTimer>
 #include <QJsonObject>
 #include <QJsonDocument>
 #include <QJsonArray>
@@ -41,6 +50,49 @@
 
 namespace {
 constexpr int CardW = 168, ImageH = 112; // tarjeta de producto: foto arriba, nombre y precio abajo
+
+// Encabezado de la ventana de cantidad: foto del producto (o el color del tema) con degradado, nombre y precio centrados.
+QPixmap productBanner(const QString &title, const QString &price, const QByteArray &imageBytes, const QFont &base, qreal dpr) {
+    const QSize size(360, 110);
+    const QRectF r(QPointF(0, 0), size);
+    QPixmap pm(size * dpr);
+    pm.setDevicePixelRatio(dpr);
+    pm.fill(Qt::transparent);
+    QPainter p(&pm);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setRenderHint(QPainter::SmoothPixmapTransform);
+    QPainterPath clip;
+    clip.addRoundedRect(r, 8, 8);
+    p.setClipPath(clip);
+    const QImage img = QImage::fromData(imageBytes);
+    if (img.isNull()) {
+        const QColor accent = Theme::color("accent");
+        QLinearGradient g(r.topLeft(), r.bottomRight());
+        g.setColorAt(0, accent.lighter(120));
+        g.setColorAt(1, accent.darker(150));
+        p.fillRect(r, g);
+    } else {
+        const QImage cover = img.scaled(size * dpr, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+        const QSize px = size * dpr; // recorte centrado: llena el encabezado sin deformar la foto
+        p.drawImage(r, cover, QRect((cover.width() - px.width()) / 2, (cover.height() - px.height()) / 2, px.width(), px.height()));
+        QLinearGradient g(r.topLeft(), r.bottomLeft()); // oscurece hacia abajo: el texto blanco se lee sobre cualquier foto
+        g.setColorAt(0, QColor(0, 0, 0, 50));
+        g.setColorAt(1, QColor(0, 0, 0, 185));
+        p.fillRect(r, g);
+    }
+    QFont big = base;
+    big.setBold(true);
+    big.setPointSizeF(base.pointSizeF() * 1.6);
+    QFont small = base;
+    small.setPointSizeF(base.pointSizeF() * 1.1);
+    p.setPen(Qt::white);
+    p.setFont(big);
+    const QString shown = QFontMetrics(big).elidedText(title, Qt::ElideRight, size.width() - 24);
+    p.drawText(QRectF(12, 0, size.width() - 24, size.height() * 0.62), Qt::AlignHCenter | Qt::AlignBottom, shown);
+    p.setFont(small);
+    p.drawText(QRectF(12, size.height() * 0.64, size.width() - 24, size.height() * 0.3), Qt::AlignHCenter | Qt::AlignTop, price);
+    return pm;
+}
 
 // Dibuja cada producto como tarjeta (foto a todo lo ancho, nombre en negritas y precio en verde), como en la referencia.
 class ProductCardDelegate : public QStyledItemDelegate {
@@ -99,10 +151,20 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     inputRow->addWidget(m_pendingLabel);
     left->addLayout(inputRow);
     // Categorías como en la referencia: "Todos" y una por cada categoría con productos (se rehacen al entrar).
-    m_categoryRow = new QHBoxLayout();
+    // En su propia franja desplazable: con muchas categorías, una fila fija hacía la ventana más ancha que la pantalla.
+    auto *chips = new QWidget();
+    chips->setAutoFillBackground(false);
+    m_categoryRow = new QHBoxLayout(chips);
+    m_categoryRow->setContentsMargins(0, 0, 0, 0);
     m_categoryRow->setSpacing(8);
     m_categories = new QButtonGroup(this);
-    left->addLayout(m_categoryRow);
+    m_categoryScroll = new QScrollArea();
+    m_categoryScroll->setWidget(chips);
+    m_categoryScroll->setWidgetResizable(true);
+    m_categoryScroll->setFrameShape(QFrame::NoFrame);
+    m_categoryScroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_categoryScroll->viewport()->setAutoFillBackground(false);
+    left->addWidget(m_categoryScroll);
 
     m_productGrid = new QListWidget();
     m_productGrid->setObjectName("productGrid");
@@ -166,6 +228,17 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     m_cartTable->setSelectionMode(QAbstractItemView::SingleSelection);
     m_cartTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     right->addWidget(m_cartTable, 1);
+    // Doble clic en una línea: cambiar su cantidad o peso (lo mismo que F4).
+    connect(m_cartTable, &QTableWidget::cellDoubleClicked, this, [this](int row) {
+        m_cartTable->selectRow(row);
+        onChangeQuantity();
+    });
+    // ← → sostenidas: un paso al presionar, y tras 3 s uno cada 100 ms hasta soltar.
+    m_holdTimer = new QTimer(this);
+    connect(m_holdTimer, &QTimer::timeout, this, [this] {
+        m_holdTimer->setInterval(100);
+        stepLine(m_holdSign);
+    });
 
     auto *btnRow = new QGridLayout(); // 2 x 2: con el atajo escrito, tres en fila no caben en 400 px
     btnRow->setContentsMargins(16, 10, 16, 6);
@@ -403,13 +476,15 @@ void SalesWidget::addProductToCart(const Product &product, bool askQuantity, int
         return; // cancelar = no agregar
     }
     if (product.trackStock) {
-        double inCart = item.quantity;
+        double before = 0; // lo que ya estaba en el ticket
         for (const SaleItem &line : std::as_const(m_cart))
-            if (line.productId == product.id) inCart += line.quantity;
-        if (inCart > product.stock) // solo avisa: la venta sigue y las existencias quedan en negativo
-            QMessageBox::warning(this, QObject::tr("Producto agotado"),
-                QObject::tr("\"%1\" está marcado como agotado (existencias: %2).\nSe agrega a la venta de todos modos.")
-                    .arg(product.title).arg(qMax(0.0, product.stock)));
+            if (line.productId == product.id) before += line.quantity;
+        const double left = product.stock - before - item.quantity;
+        // Solo al cruzar el mínimo, no en cada pieza: ya bajo el mínimo no vuelve a interrumpir. Solo avisa: la venta sigue.
+        if (left <= product.minStock && product.stock - before > product.minStock)
+            QMessageBox::warning(this, QObject::tr("Inventario en mínimo crítico"),
+                QObject::tr("\"%1\" está llegando a su mínimo crítico: con esta venta quedan %2 (mínimo: %3).\nSe agrega a la venta de todos modos.")
+                    .arg(product.title).arg(left, 0, 'g', 6).arg(product.minStock, 0, 'g', 6));
     }
     // Mismo producto por pieza: se suma a su línea. No se juntan los pesados (cada pesada es una línea), los de la cuenta
     // de una mesa, ni una línea con descuento puesto a mano (F6), que se perdería al recalcularlo.
@@ -433,24 +508,71 @@ void SalesWidget::addProductToCart(const Product &product, bool askQuantity, int
 
 bool SalesWidget::askLineQuantity(SaleItem &item, double initial) {
     // En pantalla todo es kg; por dentro la cantidad y el precio siguen en gramos.
-    QInputDialog dlg(this);
-    dlg.setInputMode(QInputDialog::DoubleInput);
+    // QDialog armado aquí (no QInputDialog): así la fila del importe no depende de cómo arma Qt su ventana.
+    QDialog dlg(this);
     dlg.setWindowTitle(item.byWeight ? QObject::tr("Peso") : QObject::tr("Cantidad"));
-    dlg.setDoubleRange(item.byWeight ? 0.001 : 1, item.byWeight ? 100 : 9999); // 1 g a 100 kg
-    dlg.setDoubleDecimals(item.byWeight ? 3 : 0);
+    auto *box = new QVBoxLayout(&dlg);
+    auto *banner = new QLabel(&dlg);
+    auto *qty = new QDoubleSpinBox(&dlg);
+    qty->setRange(item.byWeight ? 0.001 : 1, item.byWeight ? 100 : 9999); // 1 g a 100 kg
+    qty->setDecimals(item.byWeight ? 3 : 0);
+    qty->setAccessibleName(item.byWeight ? QObject::tr("Kg a vender") : QObject::tr("Piezas a vender"));
     const double scale = item.byWeight ? 1000 : 1;
-    auto text = [&](double shown) {
-        return QObject::tr("%1  ($%2%3)\n\nTotal: $%4\n\n%5 (Enter para aceptar, Esc para cancelar):")
-            .arg(item.title).arg(item.unitPrice * scale, 0, 'f', 2).arg(item.byWeight ? QObject::tr(" /kg") : QObject::tr(" c/u"))
-            .arg(shown * scale * item.unitPrice, 0, 'f', 2).arg(item.byWeight ? QObject::tr("Kg a vender") : QObject::tr("Piezas a vender"));
-    };
-    connect(&dlg, &QInputDialog::doubleValueChanged, &dlg, [&](double v) { dlg.setLabelText(text(v)); });
-    dlg.setOkButtonText(QObject::tr("Aceptar (Enter)"));
-    dlg.setCancelButtonText(QObject::tr("Cancelar (Esc)"));
-    dlg.setDoubleValue(initial / scale);
-    dlg.setLabelText(text(dlg.doubleValue()));
+    const auto product = ProductRepository::findById(item.productId);
+    banner->setPixmap(productBanner(item.title,
+                                    "$" + QString::number(item.unitPrice * scale, 'f', 2) + (item.byWeight ? QObject::tr(" /kg") : QObject::tr(" c/u")),
+                                    product ? product->image : QByteArray(), dlg.font(), dlg.devicePixelRatioF()));
+    banner->setAccessibleName(item.title);
+    box->addWidget(banner, 0, Qt::AlignHCenter);
+    auto *grid = new QGridLayout(); // etiquetas en una columna, campos en otra
+    grid->addWidget(new QLabel(item.byWeight ? QObject::tr("Kg a vender:") : QObject::tr("Piezas a vender:"), &dlg), 0, 0);
+    grid->addWidget(qty, 0, 1);
+    grid->setColumnStretch(1, 1);
+    box->addLayout(grid);
+
+    // A granel: "Importe $" para cuando piden "$5 de…"; el campo de kg muestra cuánto servir.
+    QDoubleSpinBox *money = nullptr;
+    bool fromMoney = false, syncing = false;
+    if (item.byWeight && item.unitPrice > 0) {
+        money = new QDoubleSpinBox(&dlg);
+        money->setPrefix("$ ");
+        money->setDecimals(2);
+        money->setRange(0.01, 100000 * item.unitPrice); // hasta 100 kg, como el campo de kg
+        money->setAccessibleName(QObject::tr("Importe a cobrar"));
+        grid->addWidget(new QLabel(QObject::tr("o Importe $:"), &dlg), 1, 0);
+        grid->addWidget(money, 1, 1);
+    }
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
+    buttons->button(QDialogButtonBox::Ok)->setText(QObject::tr("Aceptar (Enter)"));
+    buttons->button(QDialogButtonBox::Cancel)->setText(QObject::tr("Cancelar (Esc)"));
+    box->addWidget(buttons);
+    connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+
+    connect(qty, &QDoubleSpinBox::valueChanged, &dlg, [&](double v) {
+        if (!money || syncing) return;
+        fromMoney = false;
+        const QSignalBlocker block(money);
+        money->setValue(v * 1000 * item.unitPrice);
+    });
+    if (money) connect(money, &QDoubleSpinBox::valueChanged, &dlg, [&](double m) {
+        fromMoney = true;
+        const double grams = m / item.unitPrice;
+        syncing = true;
+        qty->setValue(grams / 1000);
+        syncing = false;
+    });
+    qty->setValue(initial / scale);
+    if (money) {
+        const QSignalBlocker block(money);
+        money->setValue(initial * item.unitPrice);
+    }
+    qty->selectAll(); // como antes: se escribe encima del valor
+    qty->setFocus();
     if (dlg.exec() != QDialog::Accepted) return false;
-    item.quantity = item.byWeight ? qRound(dlg.doubleValue() * 1000) : qRound(dlg.doubleValue());
+    // Desde el importe: gramos con decimales, para cobrar exactamente lo que pidió ($5.00, no $4.95).
+    item.quantity = fromMoney ? money->value() / item.unitPrice
+                  : item.byWeight ? qRound(qty->value() * 1000) : qRound(qty->value());
     return true;
 }
 
@@ -479,6 +601,15 @@ bool SalesWidget::eventFilter(QObject *watched, QEvent *event) {
             m_cartTable->selectRow(row);
             return true;
         }
+        // ← →: con el buscador vacío (si no, mueven el cursor del texto) suben o bajan la línea elegida.
+        if ((key->key() == Qt::Key_Left || key->key() == Qt::Key_Right) && m_barcodeEdit->text().isEmpty() && !m_cart.isEmpty()) {
+            if (!key->isAutoRepeat()) { // la repetición del teclado se ignora: el ritmo lo pone m_holdTimer
+                m_holdSign = key->key() == Qt::Key_Right ? 1 : -1;
+                stepLine(m_holdSign);
+                m_holdTimer->start(3000);
+            }
+            return true;
+        }
         if (key->key() == Qt::Key_Delete && m_barcodeEdit->text().isEmpty()) {
             onRemoveSelected();
             return true;
@@ -488,7 +619,22 @@ bool SalesWidget::eventFilter(QObject *watched, QEvent *event) {
             return true;
         }
     }
+    if (watched == m_barcodeEdit && ((event->type() == QEvent::KeyRelease && !static_cast<QKeyEvent *>(event)->isAutoRepeat()
+                                      && (static_cast<QKeyEvent *>(event)->key() == Qt::Key_Left || static_cast<QKeyEvent *>(event)->key() == Qt::Key_Right))
+                                     || event->type() == QEvent::FocusOut)) // al abrir un diálogo no llega el soltar
+        m_holdTimer->stop();
     return QWidget::eventFilter(watched, event);
+}
+
+void SalesWidget::stepLine(int sign) {
+    const int row = currentLine();
+    if (row < 0 || m_cart[row].tableItemId >= 0) return m_holdTimer->stop(); // lo de una mesa viene de su cuenta
+    SaleItem &item = m_cart[row];
+    const double next = item.quantity + sign * (item.byWeight ? 100 : 1); // gramos o piezas
+    if (next <= 0 || next > (item.byWeight ? 100000 : 9999)) return m_holdTimer->stop(); // mismos límites que F4; quitar es con Supr
+    item.quantity = next;
+    refreshCartTable();
+    m_cartTable->selectRow(row);
 }
 
 void SalesWidget::refreshCartTable() {
@@ -497,14 +643,30 @@ void SalesWidget::refreshCartTable() {
     for (int i = 0; i < m_cart.size(); ++i) {
         const auto &item = m_cart[i];
         const QString qty = item.byWeight ? QString::number(item.quantity / 1000, 'f', 3) + QObject::tr(" kg") : QString::number(item.quantity, 'g', 6);
-        // − cantidad +: piezas agregadas aquí. A granel se pesa (F4) y lo de una mesa viene de su cuenta: solo se muestra.
+        // − cantidad +: piezas agregadas aquí. A granel se cambia con doble clic, F4 o ← →; lo de una mesa viene de su cuenta: solo se muestra.
         auto *stepper = new QWidget();
         auto *row = new QHBoxLayout(stepper);
         row->setContentsMargins(8, 0, 4, 0);
         row->setSpacing(2);
-        auto *qtyLabel = new QLabel(qty);
-        qtyLabel->setAlignment(Qt::AlignCenter);
-        qtyLabel->setMinimumWidth(item.byWeight ? 64 : 26);
+        QWidget *qtyLabel;
+        if (item.tableItemId >= 0) {
+            auto *label = new QLabel(qty);
+            label->setAlignment(Qt::AlignCenter);
+            qtyLabel = label;
+        } else { // se ve como un campo de texto: al hacer clic se cambia (lo mismo que doble clic o F4)
+            auto *field = new QPushButton(qty);
+            field->setObjectName("qtyField");
+            field->setFocusPolicy(Qt::NoFocus);
+            field->setCursor(Qt::IBeamCursor);
+            field->setToolTip(item.byWeight ? QObject::tr("Clic para cambiar el peso · ← → 100 g") : QObject::tr("Clic para cambiar la cantidad · ← → una pieza"));
+            field->setAccessibleName(item.byWeight ? QObject::tr("Peso de la línea") : QObject::tr("Cantidad de la línea"));
+            connect(field, &QPushButton::clicked, this, [this, i] {
+                m_cartTable->selectRow(i);
+                onChangeQuantity();
+            });
+            qtyLabel = field;
+        }
+        qtyLabel->setMinimumWidth(item.byWeight ? 72 : 34);
         if (item.byWeight || item.tableItemId >= 0) {
             row->addWidget(qtyLabel);
         } else {
@@ -553,6 +715,7 @@ void SalesWidget::loadCategories() {
     }
     const QStringList categories = ProductRepository::categories();
     if (!categories.contains(m_category)) m_category.clear(); // la renombraron o ya no tiene productos
+    int chipHeight = 0;
     for (const QString &name : QStringList{QString()} + categories) {
         auto *chip = new QPushButton(name.isEmpty() ? QObject::tr("Todos") : name);
         chip->setObjectName("chip");
@@ -567,8 +730,11 @@ void SalesWidget::loadCategories() {
             m_barcodeEdit->setFocus();
         });
         m_categoryRow->addWidget(chip);
+        chipHeight = qMax(chipHeight, chip->sizeHint().height()); // el layout aún no cuenta los chips nuevos: no son visibles todavía
     }
     m_categoryRow->addStretch();
+    // Alto de los chips más el de la barra, por si aparece: así no tapa la mitad de los chips.
+    m_categoryScroll->setFixedHeight(chipHeight + m_categoryScroll->horizontalScrollBar()->sizeHint().height());
 }
 
 QByteArray SalesWidget::ticketJson() const {
@@ -676,6 +842,8 @@ void SalesWidget::onFinishSale() {
         QMessageBox::information(this, QObject::tr("Carrito vacío"), QObject::tr("Agrega al menos un producto antes de cobrar."));
         return;
     }
+    // Después de un corte la caja queda cerrada: para cobrar hay que abrirla contando el dinero.
+    if (!SaleRepository::isDrawerOpen(SessionManager::instance().currentUser().id) && !CashCutWidget::openDrawer(this)) return;
     if (StoreConfigRepository::load().restaurant && m_tableSession < 0) {
         QMessageBox::information(this, QObject::tr("Mesa"), QObject::tr("Elige la mesa de este ticket antes de cobrar."));
         return m_tableCombo->setFocus();
@@ -832,6 +1000,13 @@ void SalesWidget::onFinishSale() {
                                                     : QObject::tr("No se pudo registrar la venta."));
         return;
     }
+
+    // Avisa al admin de lo que esta venta dejó en su mínimo crítico (una vez por producto, al cruzarlo).
+    QHash<int, double> sold;
+    for (const SaleItem &it : sale.items) if (it.productId > 0) sold[it.productId] += it.quantity;
+    for (auto it = sold.cbegin(); it != sold.cend(); ++it)
+        if (const auto p = ProductRepository::findById(it.key()); p && p->trackStock && p->stock <= p->minStock && p->stock + it.value() > p->minStock)
+            TelegramService::notifyLowStock(*p);
 
     setCustomer({}); // el siguiente cobro empieza sin cliente
     if (m_tableSession >= 0) {

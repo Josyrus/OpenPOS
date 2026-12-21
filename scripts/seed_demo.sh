@@ -32,6 +32,7 @@ sqlite3 "$DB" "SELECT image FROM products LIMIT 0; SELECT 1 FROM customers LIMIT
 # Productos: código | nombre | descripción | categoría | precio | unidad (pz o kg) | existencias | controlar inventario | emoji | color
 # Agotados de muestra: dos con existencias 0 y uno en negativo (se vendió hoy sin existencias, como permite la app).
 # Con unidad kg el precio y las existencias van por kg, como se ven en la app (la BD guarda gramos).
+TYPES="" # tipos de campos personalizados del giro: "nombre|tipo" (sin tipo = texto)
 case "$GIRO" in
 abarrotes)
     STORE="Abarrotes La Esquina"
@@ -60,9 +61,10 @@ abarrotes)
 2000000000053 | Jitomate                 | Saladet             | Frutas y verduras  |  32   | kg | 12 | 0 | 🍅 | #e57373"
     # Campos personalizados (JSON) y un producto dado de baja, para ver esas partes de la app con datos.
     CUSTOM='
-7501000000011 | {"Proveedor":"Embotelladora del Valle","Caducidad":"6 meses"}
-7501000000042 | {"Proveedor":"Lácteos San Juan","Caducidad":"10 días"}
+7501000000011 | {"Proveedor":"Embotelladora del Valle","Caducidad":"{{+6 months}}"}
+7501000000042 | {"Proveedor":"Lácteos San Juan","Caducidad":"{{+10 days}}"}
 2000000000022 | {"Proveedor":"Quesería La Vaquita","Refrigerar":"Sí"}'
+    TYPES='Caducidad|fecha Refrigerar|sino'
     INACTIVE=7501000000035
     ;;
 ropa)
@@ -165,7 +167,8 @@ farmacia)
     CUSTOM='
 7505000000013 | {"Sustancia activa":"Paracetamol","Laboratorio":"Genéricos del Centro","Receta":"No"}
 7505000000037 | {"Sustancia activa":"Amoxicilina","Laboratorio":"Farma Norte","Receta":"Sí, retener"}
-7505000000051 | {"Sustancia activa":"Dextrometorfano","Caducidad":"2027-08"}'
+7505000000051 | {"Sustancia activa":"Dextrometorfano","Caducidad":"{{+8 months}}"}'
+    TYPES='Caducidad|fecha'
     INACTIVE=7505000000068
     ;;
 panaderia)
@@ -189,7 +192,8 @@ panaderia)
 2003000000025 | Polvorones                | A granel             | Galletas           |  150 | kg |   0 | 1 | 🍪 | #f06292"
     CUSTOM='
 7506000000061 | {"Sabor":"Tres leches","Porciones":"10","Refrigerar":"Sí"}
-7506000000054 | {"Contiene":"Nuez, huevo, gluten","Caducidad":"5 días"}'
+7506000000054 | {"Contiene":"Nuez, huevo, gluten","Caducidad":"{{+5 days}}"}'
+    TYPES='Caducidad|fecha Porciones|numero Refrigerar|sino'
     INACTIVE=7506000000108
     ;;
 papeleria)
@@ -214,6 +218,7 @@ papeleria)
     CUSTOM='
 7507000000019 | {"Marca":"Escribe","Hojas":"100","Tipo":"Raya"}
 7507000000125 | {"Marca":"CalcuMax","Garantía":"6 meses"}'
+    TYPES='Hojas|numero'
     INACTIVE=7507000000088
     ;;
 *)
@@ -248,10 +253,11 @@ VALUES=$(printf '%s\n' "$PRODUCTS" | awk -F'|' -v q="'" '
 sqlite3 "$DB" <<SQL
 BEGIN;
 -- Empieza de cero: hijos antes que padres. Los admin se quedan para poder entrar.
-DELETE FROM sale_items; DELETE FROM returns; DELETE FROM stock_entries; DELETE FROM cash_cuts;
+DELETE FROM sale_items; DELETE FROM returns; DELETE FROM stock_entries; DELETE FROM cash_cuts; DELETE FROM cash_movements;
 DELETE FROM sales; DELETE FROM customers; DELETE FROM products;
 DELETE FROM users WHERE role <> 'admin';
-DELETE FROM sqlite_sequence WHERE name IN ('sale_items','returns','stock_entries','cash_cuts','sales','customers','products');
+DELETE FROM custom_fields; -- tipos de campos personalizados: los de otro giro no deben aparecer
+DELETE FROM sqlite_sequence WHERE name IN ('sale_items','returns','stock_entries','cash_cuts','cash_movements','sales','customers','products');
 
 UPDATE store_config SET
     store_name = $(sqlq "$STORE"),
@@ -267,7 +273,10 @@ UPDATE users SET active = 0 WHERE username = 'pedro'; -- ya no trabaja aquí: se
 
 INSERT OR IGNORE INTO products (barcode,title,description,category,price,sold_by_weight,stock,track_stock) VALUES
 $VALUES;
+$(for t in $TYPES; do echo "INSERT INTO custom_fields (name, type) VALUES ($(sqlq "${t%|*}"), '${t#*|}');"; done)
 $(printf '%s\n' "$CUSTOM" | sed '/^$/d' | while IFS='|' read -r code json; do
+    # {{+6 months}} -> fecha relativa a hoy en aaaa-mm-dd, el formato del tipo "fecha": el demo no caduca
+    while [[ "$json" =~ \{\{([^}]*)\}\} ]]; do json=${json/"${BASH_REMATCH[0]}"/$(date -d "${BASH_REMATCH[1]}" +%F)}; done
     echo "UPDATE products SET custom_fields = $(sqlq "${json# }") WHERE barcode = '${code// /}' AND COALESCE(custom_fields,'') IN ('','{}');"
 done)
 UPDATE products SET active = 0 WHERE barcode = '$INACTIVE';

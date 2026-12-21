@@ -13,6 +13,7 @@ public:
 private:
     void refresh();
     QTableWidget *m_cutsTable;
+    QTableWidget *m_movementsTable; // aperturas, entradas y salidas de efectivo, con motivo
     QTableWidget *m_returnsTable;
     QTableWidget *m_stockTable;
     QTableWidget *m_deletionsTable;

@@ -1,3 +1,4 @@
+#include <QDate>
 #include "include/ProductCsv.h"
 #include <QStringDecoder>
 #include <QRegularExpression>
@@ -95,7 +96,8 @@ static bool parseBool(const QString &v) {
 QStringList fields(const Product &p) {
     return {p.barcode, p.title, p.description, p.category,
             QString::number(p.soldByWeight ? p.price * 1000 : p.price, 'f', 2),
-            yesNo(p.soldByWeight), QString::number(p.stock, 'g', 15), yesNo(p.trackStock), yesNo(p.active)};
+            yesNo(p.soldByWeight), QString::number(p.stock, 'g', 15), yesNo(p.trackStock),
+            QString::number(p.minStock, 'g', 15), yesNo(p.active)};
 }
 
 double parseNumber(QString v, bool *ok) {
@@ -106,7 +108,49 @@ double parseNumber(QString v, bool *ok) {
     return v.toDouble(ok);
 }
 
-QString applyRow(Product &p, const QStringList &row, const QVector<QVariant> &targets) {
+QString normalizeCustom(const QString &type, const QString &value, QString *error) {
+    const QString v = value.trimmed();
+    if (v.isEmpty() || type == "texto" || !CustomTypes.contains(type)) return v;
+    if (type == "numero") {
+        bool ok = false;
+        const double d = parseNumber(v, &ok);
+        if (ok) return QString::number(d, 'g', 15);
+        *error = QString("\"%1\" no es un número").arg(v);
+        return QString();
+    }
+    if (type == "fecha") {
+        const QString day = v.section(' ', 0, 0); // Excel a veces agrega la hora: "31/12/2026 00:00"
+        for (const char *f : {"yyyy-MM-dd", "dd/MM/yyyy", "d/M/yyyy", "dd-MM-yyyy", "d-M-yyyy", "d/M/yy"})
+            if (const QDate d = QDate::fromString(day, QString::fromLatin1(f)); d.isValid())
+                return d.toString("yyyy-MM-dd");
+        *error = QString("\"%1\" no es una fecha (usa dd/mm/aaaa)").arg(v);
+        return QString();
+    }
+    static const QStringList no = {"no", "n", "false", "falso", "0"};
+    if (parseBool(v)) return QStringLiteral("Sí");
+    if (no.contains(v, Qt::CaseInsensitive)) return QStringLiteral("No");
+    *error = QString("\"%1\" no es Sí o No").arg(v);
+    return QString();
+}
+
+QString guessType(const QStringList &values) {
+    bool any = false;
+    for (const QString &v : values) any = any || !v.trimmed().isEmpty();
+    if (!any) return "texto";
+    for (const QString &type : {QString("numero"), QString("fecha"), QString("sino")}) {
+        bool all = true;
+        for (const QString &v : values) {
+            QString error;
+            normalizeCustom(type, v, &error);
+            if (!error.isEmpty()) { all = false; break; }
+        }
+        if (all) return type;
+    }
+    return "texto";
+}
+
+QString applyRow(Product &p, const QStringList &row, const QVector<QVariant> &targets, const QMap<QString, QString> &types,
+                 QStringList *warnings) {
     static const QRegularExpression scientific("^\\d+([.,]\\d+)?E\\+?\\d+$", QRegularExpression::CaseInsensitiveOption);
     std::optional<double> price;
     for (int c = 0; c < targets.size(); ++c) {
@@ -114,7 +158,13 @@ QString applyRow(Product &p, const QStringList &row, const QVector<QVariant> &ta
         if (!t.isValid()) continue;
         const QString v = clean(row.value(c));
         if (t.typeId() == QMetaType::QString) {
-            p.custom[t.toString()] = v;
+            QString error;
+            const QString value = normalizeCustom(types.value(t.toString(), "texto"), v, &error);
+            if (!error.isEmpty()) {
+                if (warnings) warnings->append(t.toString() + ": " + error);
+                continue;
+            }
+            p.custom[t.toString()] = value;
             continue;
         }
         if (v.isEmpty()) continue;
@@ -132,6 +182,7 @@ QString applyRow(Product &p, const QStringList &row, const QVector<QVariant> &ta
         case SoldByWeight: p.soldByWeight = parseBool(v); break;
         case Stock: p.stock = parseNumber(v, &ok); break;
         case TrackStock: p.trackStock = parseBool(v); break;
+        case MinStock: p.minStock = parseNumber(v, &ok); break;
         case Active: p.active = parseBool(v); break;
         }
         if (!ok) return QString("\"%1\" no es un número").arg(v);

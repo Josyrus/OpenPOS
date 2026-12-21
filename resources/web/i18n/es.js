@@ -92,6 +92,7 @@ TEXTS.es = {
   "SERVICE.BILL_ALREADY_ASKED": "Ya pediste la cuenta.",
 
   "CUSTOMER.REGISTERED_AS": "Registrado como {0}: aparecerás en tu ticket.",
+  "CUSTOMER.PENDING_AS": "Registrado como {0}: tu mesero lo confirmará cuando tome tu pedido.",
 
   "RATE.QUESTION": "¿Cómo te atendió {0}?",
   "RATE.YOUR_WAITER": "tu mesero",
@@ -217,4 +218,5 @@ TEXTS.es = {
   "POS.CUSTOMER_MISMATCH": "El número de cliente o los dígitos del teléfono no coinciden. Revísalos o pregunta a tu mesero.",
   "POS.CUSTOMER_REGISTER_FAILED": "No se pudo registrar: intenta de nuevo.",
   "POS.CUSTOMER_REGISTERED": "¡Hola, {0}! Quedaste registrado en esta cuenta.",
+  "POS.CUSTOMER_REGISTERED_PENDING": "¡Hola, {0}! Haz tu pedido: tu mesero confirmará tu registro cuando lo tome.",
 };

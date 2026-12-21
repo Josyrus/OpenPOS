@@ -14,9 +14,17 @@ struct Product {
     double price = 0.0;     // precio de venta por pieza o POR GRAMO (en pantalla se muestra y captura por kg)
     bool soldByWeight = false; // true = se vende por gramos, false = por unidades/piezas
     double stock = 0.0;     // unidades o gramos disponibles (opcional, puede ser ilimitado si <0)
-    bool trackStock = false; // si se lleva control de inventario
+    bool trackStock = false; // si avisa al llegar a minStock
+    double minStock = 0.0;   // mínimo crítico: al bajar a este valor (o menos) se avisa; mismas unidades que stock
     bool active = true;
     QVariantMap custom;     // campos personalizados: nombre -> texto
+    double compositeExtra = 0.0; // compuesto: lo que se suma al costo de sus componentes (ver ProductRepository::setComposite)
+};
+
+// Componente de un producto compuesto: piezas, o gramos si el componente se vende por peso.
+struct ProductComponent {
+    int productId = -1;
+    double quantity = 0.0;
 };
 
 // Registro de existencias agregadas (desde el teléfono): quién, cuánto y cuándo.

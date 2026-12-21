@@ -21,6 +21,7 @@ StoreConfig StoreConfigRepository::load() {
         if (StoreConfig::MenuDesigns.contains(design)) cfg.menuDesign = design; // otro valor: el predeterminado
         cfg.gameTruth = q.value("game_truth").toBool();
         cfg.gameGuess = q.value("game_guess").toBool();
+        cfg.blindCut = q.value("blind_cut").toBool();
         cfg.telegramEnabled = q.value("telegram_enabled").toBool();
         // El token va en el llavero de cada caja, no en la base compartida (ni en sus respaldos). Uno que quedó en la
         // base de una versión anterior se copia al llavero; la columna se vacía cuando el admin guarda la configuración.
@@ -50,6 +51,7 @@ bool StoreConfigRepository::save(const StoreConfig &config) {
             menu_design = :md,
             game_truth = :gt,
             game_guess = :gg,
+            blind_cut = :bc,
             telegram_enabled = :te,
             telegram_bot_token = :tt,
             telegram_chat_id = :tc
@@ -69,6 +71,7 @@ bool StoreConfigRepository::save(const StoreConfig &config) {
     q.bindValue(":md", StoreConfig::MenuDesigns.contains(config.menuDesign) ? config.menuDesign : StoreConfig::MenuDesigns.first());
     q.bindValue(":gt", config.gameTruth);
     q.bindValue(":gg", config.gameGuess);
+    q.bindValue(":bc", config.blindCut);
     q.bindValue(":te", config.telegramEnabled);
     q.bindValue(":tt", QVariant(QMetaType(QMetaType::QString))); // va al llavero (ver load)
     q.bindValue(":tc", config.telegramChatId);

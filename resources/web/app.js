@@ -242,11 +242,13 @@ function renderTable() {
     (table.status === 'cuenta' ? t('SERVICE.BILL_ALREADY_ASKED') : '');
 
   // Un solo nombre por teléfono: el cliente frecuente queda a nombre de su cliente, sin otro campo de nombre.
-  const isCustomer = !!table.customer && table.customer === diner;
-  $('customer-form').hidden = !!table.customer || !table.open; // sin mesero aún no hay cuenta donde registrarlo
+  // Registrado sin mesero: queda pendiente hasta que el mesero lo confirme al tomar su pedido.
+  const who = table.customer || table.customerPending;
+  const isCustomer = !!who && who === diner;
+  $('customer-form').hidden = !!who;
   $('diner-form').hidden = isCustomer;
   $('customer-done').hidden = !isCustomer;
-  $('customer-done').textContent = t('CUSTOMER.REGISTERED_AS', diner);
+  $('customer-done').textContent = t(table.customer ? 'CUSTOMER.REGISTERED_AS' : 'CUSTOMER.PENDING_AS', diner);
 
   $('rate-tab').hidden = !table.rateWaiter; // también un rato después de cobrar (tiempo de gracia)
   $('games-tab').hidden = !(table.games.truth || table.games.guess);
@@ -345,7 +347,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (await post('/api/cliente?numero=' + encodeURIComponent(n) + '&tel=' + encodeURIComponent(tel) + '&diner=' + encodeURIComponent(diner))) {
       $('customer-number').value = ''; $('customer-phone').value = '';
       await refreshTable();
-      if (table && table.customer) await setDiner(table.customer); // su nombre de cliente reemplaza al que escribió
+      const who = table && (table.customer || table.customerPending);
+      if (who) await setDiner(who); // su nombre de cliente reemplaza al que escribió
     }
   });
   for (const b of document.querySelectorAll('[data-service]')) {

@@ -1,0 +1,20 @@
+{
+  "openpos_tema": 1,
+  "nombre": "Terracota",
+  "acento": "#bf360c",
+  "claro": {
+    "fondo": "#fbf5f2",
+    "superficie": "#ffffff",
+    "texto": "#2b1a12",
+    "texto_secundario": "#6d5a50",
+    "borde": "#ecd9cf"
+  },
+  "oscuro": {
+    "acento": "#ff7043",
+    "fondo": "#16100d",
+    "superficie": "#211814",
+    "texto": "#f6ece7",
+    "texto_secundario": "#c4b0a6",
+    "borde": "#47362e"
+  }
+}

@@ -92,6 +92,7 @@ TEXTS.zh = {
   "SERVICE.BILL_ALREADY_ASKED": "您已请求结账。",
 
   "CUSTOMER.REGISTERED_AS": "已登记为 {0}：会显示在小票上。",
+  "CUSTOMER.PENDING_AS": "已登记为 {0}：服务员接单时会确认。",
 
   "RATE.QUESTION": "{0} 的服务如何？",
   "RATE.YOUR_WAITER": "你的服务员",
@@ -217,4 +218,5 @@ TEXTS.zh = {
   "POS.CUSTOMER_MISMATCH": "顾客编号或手机号后几位不匹配。请检查或询问服务员。",
   "POS.CUSTOMER_REGISTER_FAILED": "无法登记：请重试。",
   "POS.CUSTOMER_REGISTERED": "你好，{0}！你已登记到这份账单。",
+  "POS.CUSTOMER_REGISTERED_PENDING": "你好，{0}！请下单：服务员接单时会确认你的登记。",
 };

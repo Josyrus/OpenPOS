@@ -37,8 +37,12 @@ ReturnsWidget::ReturnsWidget(QWidget *parent) : QWidget(parent) {
     m_reasonEdit->setMaximumHeight(80);
 
     m_productLabel = new QLabel();
-    form->addRow(QObject::tr("Código de barras:"), m_barcodeEdit);
-    form->addRow("", m_productLabel);
+    // El producto encontrado va junto al código: en su propio renglón dejaba un hueco mientras está vacío.
+    auto *barcodeRow = new QHBoxLayout();
+    barcodeRow->addWidget(m_barcodeEdit, 1);
+    barcodeRow->addWidget(m_productLabel);
+    m_productLabel->hide(); // vacío no ocupa lugar: el campo llega al borde como los demás
+    form->addRow(QObject::tr("Código de barras:"), barcodeRow);
     form->addRow(QObject::tr("No. de venta:"), m_saleIdEdit);
     form->addRow(QObject::tr("Cantidad:"), m_quantitySpin);
     form->addRow(QObject::tr("Motivo:"), m_reasonEdit);
@@ -47,11 +51,10 @@ ReturnsWidget::ReturnsWidget(QWidget *parent) : QWidget(parent) {
     auto *registerBtn = new QPushButton(Theme::icon("receipt-refund-w"), QObject::tr("Registrar devolución y notificar al administrador (Ctrl+Enter)"));
     registerBtn->setObjectName("primary");
     registerBtn->setShortcut(QKeySequence("Ctrl+Return"));
-    layout->addWidget(new QLabel(QObject::tr("Rápido: escanea → Enter → cantidad → Enter → motivo (opcional) → Ctrl+Enter. "
-                                 "La cantidad empieza en 1.")));
     // Enter avanza al siguiente campo en vez de obligar a usar el mouse.
     connect(m_barcodeEdit, &QLineEdit::returnPressed, this, [this] {
         const auto product = ProductRepository::findByBarcode(m_barcodeEdit->text().trimmed());
+        m_productLabel->show();
         m_productLabel->setText(product ? "✔ " + product->title : QObject::tr("✘ No existe un producto con ese código"));
         m_productLabel->setStyleSheet(QString("color: %1; font-weight: bold;").arg(Theme::color(product ? "accent-text" : "danger").name()));
         if (!product) { m_barcodeEdit->selectAll(); return; }
@@ -66,7 +69,7 @@ ReturnsWidget::ReturnsWidget(QWidget *parent) : QWidget(parent) {
     layout->addWidget(new QLabel(QObject::tr("Historial de devoluciones:")));
     m_historyTable = new QTableWidget(0, 5);
     m_historyTable->setHorizontalHeaderLabels({QObject::tr("Fecha"), QObject::tr("Producto"), QObject::tr("Cantidad"), QObject::tr("Vendedor"), QObject::tr("Notificado")});
-    m_historyTable->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+    // Ancho al contenido medido una vez al llenarla: ResizeToContents volvía a medir la tabla con cada celda.
     m_historyTable->horizontalHeader()->setStretchLastSection(true);
     m_historyTable->verticalHeader()->hide();
     m_historyTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -125,6 +128,7 @@ void ReturnsWidget::onRegisterReturn() {
     m_reasonEdit->clear();
     m_quantitySpin->setValue(1.0);
     m_productLabel->clear();
+    m_productLabel->hide();
     refreshHistory();
     m_barcodeEdit->setFocus();
 }
@@ -156,4 +160,5 @@ void ReturnsWidget::refreshHistory() {
         m_historyTable->setItem(i, 3, new QTableWidgetItem(r.sellerName));
         m_historyTable->setItem(i, 4, new QTableWidgetItem(r.adminNotified ? QObject::tr("Sí") : QObject::tr("No")));
     }
+    m_historyTable->resizeColumnsToContents();
 }

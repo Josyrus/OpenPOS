@@ -102,7 +102,7 @@ BEGIN;
 -- Empieza de cero: hijos antes que padres. Los admin se quedan para poder entrar.
 DELETE FROM table_requests; DELETE FROM waiter_ratings; DELETE FROM table_items; DELETE FROM table_sessions; DELETE FROM dining_tables;
 DELETE FROM product_models; DELETE FROM game_characters;
-DELETE FROM sale_items; DELETE FROM returns; DELETE FROM stock_entries; DELETE FROM cash_cuts;
+DELETE FROM sale_items; DELETE FROM returns; DELETE FROM stock_entries; DELETE FROM cash_cuts; DELETE FROM cash_movements;
 DELETE FROM sales; DELETE FROM customers; DELETE FROM products;
 DELETE FROM users WHERE role <> 'admin';
 DELETE FROM sqlite_sequence WHERE name IN ('table_requests','waiter_ratings','table_items','table_sessions','dining_tables',

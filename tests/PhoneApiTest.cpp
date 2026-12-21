@@ -14,6 +14,7 @@
 #include "../src/database/include/RestaurantRepository.h"
 #include "../src/database/include/StoreConfigRepository.h"
 #include "../src/database/include/SaleRepository.h"
+#include "../src/database/include/CustomerRepository.h"
 
 // Seguridad del teléfono: nadie actúa a nombre de otro.
 class PhoneApiTest : public QObject {
@@ -446,6 +447,63 @@ private slots:
     }
 
     // Una sola calificación de 5 no le gana a muchas de 4.8 con el mismo trabajo.
+    // Cliente frecuente sin mesero: solo llega a la cuenta si ese teléfono dejó pedido y el mesero lo confirma.
+    void customerRegistersBeforeWaiter() {
+        StoreConfig cfg = StoreConfigRepository::load();
+        cfg.restaurant = true;
+        QVERIFY(StoreConfigRepository::save(cfg));
+        QVERIFY(RestaurantRepository::addTable("Mesa 11", 4));
+        int id = -1;
+        for (const DiningTable &x : RestaurantRepository::tables())
+            if (x.name == "Mesa 11") id = x.id;
+        const QString auth = QString("mesa=%1&k=%2").arg(id).arg(RestaurantRepository::qrKey(id));
+        auto client = [&](const QString &method, const QString &path, const QString &extra = {}, const QByteArray &body = {}) {
+            return CustomerApi::handle(method, path, QUrlQuery(auth + extra), body);
+        };
+        auto mesa = [&] { return QJsonDocument::fromJson(client("GET", "/api/mesa").body).object(); };
+        Customer luis;
+        luis.number = "9001";
+        luis.name = "Luis Pérez";
+        luis.phone = "5512345678";
+        QVERIFY(CustomerRepository::save(luis));
+        const QString ana = login("ana", "clave+ 1");
+        const QString waiter = QString("t=%1&id=%2").arg(ana).arg(id);
+
+        QCOMPARE(client("POST", "/api/cliente", "&numero=9001&tel=0000&diner=Lu").status, 404);
+        QVERIFY(client("POST", "/api/cliente", "&numero=9001&tel=5678&diner=Lu").headers.contains("CUSTOMER_REGISTERED_PENDING"));
+        QCOMPARE(mesa().value("customer").toString(), QString()); // aún no está en ninguna cuenta
+        QCOMPARE(mesa().value("customerPending").toString(), QString("Luis"));
+        QCOMPARE(client("POST", "/api/nombre", "&de=Lu&a=Luis").status, 200); // cambia su nombre: el registro lo sigue
+        QCOMPARE(RestaurantRepository::table(id)->customerDiner, QString("Luis"));
+
+        // Registro suelto (sin pedido de ese teléfono): no pasa a la visita del siguiente grupo.
+        QCOMPARE(call("POST", "/mesa/abrir", waiter + "&guests=2").status, 200);
+        QCOMPARE(RestaurantRepository::table(id)->customerId, -1);
+        QCOMPARE(RestaurantRepository::table(id)->pendingRequests, 0);
+        QVERIFY(RestaurantRepository::close(RestaurantRepository::table(id)->sessionId, -1));
+        QCOMPARE(mesa().value("customerPending").toString(), QString()); // se borró al abrir la mesa
+
+        // Con pedido suyo: le llega al mesero, que lo confirma; hasta entonces no hay descuento.
+        QCOMPARE(client("POST", "/api/cliente", "&numero=9001&tel=5678&diner=Luis").status, 200);
+        QCOMPARE(client("POST", "/api/preorden", {}, R"([{"code":"750222","qty":1,"diner":"Luis"}])").status, 200);
+        QCOMPARE(call("POST", "/mesa/abrir", waiter + "&guests=2").status, 200);
+        QCOMPARE(RestaurantRepository::table(id)->customerId, -1);
+        QCOMPARE(mesa().value("customerPending").toString(), QString("Luis"));
+        int request = -1;
+        for (const QJsonValue &r : QJsonDocument::fromJson(call("GET", "/mesa", waiter).body).object().value("requests").toArray())
+            if (r.toObject().value("kind") == "cliente") {
+                request = r.toObject().value("id").toInt();
+                QCOMPARE(r.toObject().value("note").toString(), QString("Luis Pérez (9001)"));
+            }
+        QCOMPARE(request, 0); // el cliente por confirmar no es un renglón de table_requests: id 0
+        QCOMPARE(client("POST", "/api/nombre", "&de=Luis&a=Luis%20P").status, 200);
+        QVERIFY(call("POST", "/mesa/atender", waiter + QString("&req=%1&ok=1").arg(request)).headers.contains("CUSTOMER_CONFIRMED"));
+        QCOMPARE(RestaurantRepository::table(id)->customerId, luis.id);
+        QCOMPARE(RestaurantRepository::table(id)->customerDiner, QString("Luis P"));
+        QCOMPARE(mesa().value("customer").toString(), QString("Luis"));
+        QCOMPARE(mesa().value("customerPending").toString(), QString());
+    }
+
     void waiterScoreIsFair() {
         WaiterStat one, many, idle;
         one.name = "Una";
@@ -477,6 +535,46 @@ private slots:
             if (u.name == "Mesa 1") mesa1 = u.visits;
         QCOMPARE(mesa1, 2); // la primera visita, y la segunda en la que se le juntaron Mesa 2 y Mesa 3
         QVERIFY(RestaurantRepository::topDishes(today.addDays(-10), today.addDays(-1)).isEmpty()); // otro periodo: nada
+    }
+
+    void cookSeesOrdersAndMarksThemDone() {
+        StoreConfig cfg = StoreConfigRepository::load();
+        cfg.restaurant = false;
+        QVERIFY(StoreConfigRepository::save(cfg));
+        User chef;
+        chef.username = "chef";
+        chef.fullName = "Chef";
+        chef.role = Role::Cocinero;
+        QVERIFY(UserRepository::create(chef, "cocina 1"));
+        int status = 0;
+        login("chef", "cocina 1", &status);
+        QCOMPARE(status, 403); // en un comercio no hay cocina
+        cfg.restaurant = true;
+        QVERIFY(StoreConfigRepository::save(cfg));
+        const QString cook = login("chef", "cocina 1"), ana = login("ana", "clave+ 1");
+        QVERIFY(QJsonDocument::fromJson(call("GET", "/session", "t=" + cook).body).object().value("cook").toBool());
+
+        QVERIFY(RestaurantRepository::addTable("Cocina 1", 4));
+        int id = -1;
+        for (const DiningTable &t : RestaurantRepository::tables()) if (t.name == "Cocina 1") id = t.id;
+        const QString mesa = QString("&id=%1").arg(id);
+        QCOMPARE(call("GET", "/cocina", "t=" + cook + mesa).status, 409); // libre: nada que cocinar
+        QCOMPARE(call("POST", "/mesa/abrir", "t=" + cook + mesa + "&guests=2").status, 403); // el cocinero no atiende mesas
+        QCOMPARE(call("POST", "/mesa/abrir", "t=" + ana + mesa + "&guests=2").status, 200);
+        QCOMPARE(call("POST", "/mesa/pedido", "t=" + ana + mesa, R"([{"code":"750111","qty":2,"note":"tostado"},{"code":"750111","qty":1}])").status, 200);
+        QCOMPARE(RestaurantRepository::table(id)->kitchenPending, 2);
+
+        const QJsonArray items = QJsonDocument::fromJson(call("GET", "/cocina", "t=" + cook + mesa).body).object().value("items").toArray();
+        QCOMPARE(items.size(), 2);
+        QCOMPARE(items[0].toObject().value("note").toString(), QString("tostado"));
+        const QString first = QString("&item=%1").arg(items[0].toObject().value("id").toInt());
+        QCOMPARE(call("POST", "/cocina/listo", "t=" + ana + mesa + first).status, 403); // el mesero no marca cocina
+        QCOMPARE(call("POST", "/cocina/listo", "t=" + cook + mesa + first).status, 200);
+        QCOMPARE(call("POST", "/cocina/listo", "t=" + cook + mesa + first).status, 409); // ya estaba listo
+        QCOMPARE(call("POST", "/cocina/listo", "t=" + cook + mesa + "&item=999999").status, 409);
+        QCOMPARE(RestaurantRepository::table(id)->kitchenPending, 1);
+        // Lo listo se queda en el ticket del cocinero, marcado.
+        QVERIFY(QJsonDocument::fromJson(call("GET", "/cocina", "t=" + cook + mesa).body).object().value("items").toArray()[0].toObject().value("done").toBool());
     }
 
     void locksAfterFiveWrongPasswords() {

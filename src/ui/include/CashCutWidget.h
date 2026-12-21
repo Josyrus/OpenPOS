@@ -1,34 +1,58 @@
 #pragma once
 #include <QWidget>
+#include <QMap>
 
 class QLabel;
 class QDoubleSpinBox;
-class QTextEdit;
+class QLineEdit;
+class QPushButton;
 class QTableWidget;
 
 class CashCutWidget : public QWidget {
     Q_OBJECT
 public:
     explicit CashCutWidget(QWidget *parent = nullptr);
+    // Pide contar el dinero de la caja y registra la apertura (avisa al administrador). false si se canceló o falló.
+    static bool openDrawer(QWidget *parent);
 
 private slots:
     void onDoCut();
     void refreshHistory();
 
 private:
-    void loadTotals(); // ventas desde el último corte de este vendedor
+    void loadTotals(); // ventas y movimientos desde el último corte de este vendedor; estado de la caja
+    void registerMovement(const QString &kind); // "entrada" o "salida": monto y motivo obligatorios
+    void fitHistoryColumns();
+    bool blind() const; // corte a ciegas y no es el administrador: no ve lo esperado ni la diferencia
+    void showEvent(QShowEvent *event) override; // el admin pudo cambiar el corte a ciegas
+    void resizeEvent(QResizeEvent *event) override;
+    QLabel *m_stateLabel;
+    QPushButton *m_openBtn;
+    QPushButton *m_inBtn;
+    QPushButton *m_outBtn;
+    QPushButton *m_cutBtn;
+    QLabel *m_sinceLabel;
+    QLabel *m_openingLabel;
     QLabel *m_systemTotalLabel;
+    QLabel *m_cashInLabel;
+    QLabel *m_cashOutLabel;
+    QLabel *m_expectedLabel;
     QLabel *m_cardTotalLabel;
     QLabel *m_transferTotalLabel;
     QLabel *m_valeTotalLabel;
     QLabel *m_grandTotalLabel;
-    QLabel *m_sinceLabel;
     QDoubleSpinBox *m_countedSpin;
     QLabel *m_differenceLabel;
-    QTextEdit *m_notesEdit;
+    class QGroupBox *m_totalBox;
+    QLineEdit *m_notesEdit;
     QTableWidget *m_historyTable;
+    QMap<QWidget *, QLabel *> m_captions; // etiqueta de cada valor, para ocultarlas juntas
 
-    double m_systemTotal = 0.0; // efectivo
+    double m_systemTotal = 0.0; // ventas en efectivo
+    double m_openingTotal = 0.0;
+    double m_cashIn = 0.0;
+    double m_cashOut = 0.0;
+    double m_expectedCash = 0.0;
     double m_cardTotal = 0.0;
     double m_transferTotal = 0.0;
     double m_valeTotal = 0.0;

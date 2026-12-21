@@ -17,6 +17,8 @@
 #include <QMessageBox>
 #include <QLabel>
 #include <QInputDialog>
+#include "include/RolesDialog.h"
+#include "../database/include/RoleRepository.h"
 
 UserManagementWidget::UserManagementWidget(QWidget *parent) : QWidget(parent) {
     auto *layout = new QVBoxLayout(this);
@@ -33,18 +35,7 @@ UserManagementWidget::UserManagementWidget(QWidget *parent) : QWidget(parent) {
     m_roleCombo = new QComboBox();
 
     const User &current = SessionManager::instance().currentUser();
-    // Solo los roles del tipo de negocio; el gerente solo crea personal de piso.
-    if (StoreConfigRepository::load().restaurant) {
-        m_roleCombo->addItem(QObject::tr("Mesero"), "mesero");
-        m_roleCombo->addItem(QObject::tr("Recepcionista (asigna mesas y cobra)"), "recepcionista");
-        m_roleCombo->addItem(QObject::tr("Cocinero (todavía sin pantalla)"), "cocinero");
-    } else {
-        m_roleCombo->addItem(QObject::tr("Vendedor"), "vendedor");
-    }
-    if (current.isAdmin()) {
-        m_roleCombo->addItem(QObject::tr("Gerente"), "gerente");
-        m_roleCombo->addItem(QObject::tr("Administrador"), "admin");
-    }
+    fillRoles(m_roleCombo);
 
     form->addRow(QObject::tr("Usuario (login):"), m_usernameEdit);
     form->addRow(QObject::tr("Nombre completo:"), m_fullNameEdit);
@@ -75,7 +66,17 @@ UserManagementWidget::UserManagementWidget(QWidget *parent) : QWidget(parent) {
         actionsRow->addWidget(photoBtn);
         connect(photoBtn, &QPushButton::clicked, this, &UserManagementWidget::onPhoto);
     }
+    auto *roleBtn = new QPushButton(QObject::tr("Cambiar rol…"));
+    actionsRow->addWidget(roleBtn);
+    connect(roleBtn, &QPushButton::clicked, this, &UserManagementWidget::onChangeRole);
     if (current.isAdmin()) {
+        auto *rolesBtn = new QPushButton(QObject::tr("Roles…"));
+        actionsRow->addWidget(rolesBtn);
+        connect(rolesBtn, &QPushButton::clicked, this, [this] {
+            RolesDialog(this).exec();
+            fillRoles(m_roleCombo);
+            refreshTable();
+        });
         auto *deleteBtn = new QPushButton(Theme::icon("trash"), QObject::tr("Eliminar usuario"));
         actionsRow->addWidget(deleteBtn);
         connect(deleteBtn, &QPushButton::clicked, this, &UserManagementWidget::onDelete);
@@ -91,7 +92,6 @@ void UserManagementWidget::onCreate() {
     QString username = m_usernameEdit->text().trimmed();
     QString fullName = m_fullNameEdit->text().trimmed();
     QString password = m_passwordEdit->text();
-    QString roleStr = m_roleCombo->currentData().toString();
 
     if (username.isEmpty() || fullName.isEmpty() || password.isEmpty()) {
         QMessageBox::warning(this, QObject::tr("Falta información"), QObject::tr("Completa usuario, nombre y contraseña."));
@@ -102,12 +102,8 @@ void UserManagementWidget::onCreate() {
         return;
     }
 
-    const User &current = SessionManager::instance().currentUser();
-    Role newRole = roleFromString(roleStr);
-    User candidate;
-    candidate.role = newRole;
-    if (!candidate.isStaff() && !current.isAdmin()) {
-        QMessageBox::warning(this, QObject::tr("Sin permiso"), QObject::tr("Solo un administrador puede crear gerentes u otros administradores."));
+    if (m_roleCombo->currentIndex() < 0) {
+        QMessageBox::warning(this, QObject::tr("Falta información"), QObject::tr("Primero crea un rol (botón Roles…)."));
         return;
     }
 
@@ -119,7 +115,7 @@ void UserManagementWidget::onCreate() {
     User u;
     u.username = username;
     u.fullName = fullName;
-    u.role = newRole;
+    if (!applyRole(u, m_roleCombo->currentData().toInt())) return;
     u.active = true;
 
     if (!UserRepository::create(u, password)) {
@@ -230,7 +226,65 @@ void UserManagementWidget::refreshTable() {
         const auto &u = users[i];
         m_table->setItem(i, 0, new QTableWidgetItem(u.username));
         m_table->setItem(i, 1, new QTableWidgetItem(u.fullName));
-        m_table->setItem(i, 2, new QTableWidgetItem(roleLabel(u.role)));
+        m_table->setItem(i, 2, new QTableWidgetItem(u.roleTitle()));
         m_table->setItem(i, 3, new QTableWidgetItem(u.active ? QObject::tr("Sí") : QObject::tr("No")));
     }
+}
+
+// Los roles que el usuario actual puede dar; el valor es el id del rol, o AdminRole.
+void UserManagementWidget::fillRoles(QComboBox *combo) {
+    const User &current = SessionManager::instance().currentUser();
+    combo->clear();
+    for (const UserRole &r : RoleRepository::all())
+        if (current.canAssign(r.perms)) combo->addItem(r.name, r.id);
+    if (current.canCreateAdmins()) combo->addItem(roleLabel(Role::Admin), AdminRole);
+}
+
+// Le pone al usuario el rol elegido (revisando de nuevo el permiso: la lista pudo cambiar en otra caja).
+bool UserManagementWidget::applyRole(User &u, int roleId) {
+    const User &current = SessionManager::instance().currentUser();
+    if (roleId == AdminRole) {
+        if (!current.canCreateAdmins()) return false;
+        u.role = Role::Admin;
+        u.roleId = -1;
+        u.roleName.clear();
+        u.perms = Perm::All;
+        return true;
+    }
+    for (const UserRole &r : RoleRepository::all())
+        if (r.id == roleId && current.canAssign(r.perms)) {
+            u.role = legacyRole(r.perms);
+            u.roleId = r.id;
+            u.roleName = r.name;
+            u.perms = r.perms;
+            return true;
+        }
+    QMessageBox::warning(this, QObject::tr("Sin permiso"), QObject::tr("No puedes dar ese rol."));
+    return false;
+}
+
+void UserManagementWidget::onChangeRole() {
+    const int row = m_table->currentRow();
+    if (row < 0) return;
+    auto user = UserRepository::findByUsername(m_table->item(row, 0)->text());
+    if (!user) return;
+    const User &current = SessionManager::instance().currentUser();
+    if (user->id == current.id) // así el administrador nunca se queda sin sus permisos
+        return void(QMessageBox::warning(this, QObject::tr("No permitido"), QObject::tr("No puedes cambiar tu propio rol.")));
+    if (!current.canManageUser(*user))
+        return void(QMessageBox::warning(this, QObject::tr("Sin permiso"), QObject::tr("No puedes cambiar el rol de este usuario.")));
+
+    QComboBox combo;
+    fillRoles(&combo);
+    QStringList names;
+    for (int i = 0; i < combo.count(); ++i) names << combo.itemText(i);
+    const int at = combo.findData(user->isAdmin() ? AdminRole : user->roleId);
+    bool ok = false;
+    const QString chosen = QInputDialog::getItem(this, QObject::tr("Cambiar rol"), QObject::tr("Rol de %1:").arg(user->fullName),
+                                                 names, qMax(0, at), false, &ok);
+    if (!ok || names.isEmpty()) return;
+    if (!applyRole(*user, combo.itemData(names.indexOf(chosen)).toInt())) return;
+    if (!UserRepository::update(*user))
+        return void(QMessageBox::critical(this, QObject::tr("Error"), QObject::tr("No se pudo cambiar el rol.")));
+    refreshTable();
 }

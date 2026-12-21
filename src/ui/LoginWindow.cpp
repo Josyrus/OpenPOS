@@ -67,7 +67,7 @@ void LoginWindow::onLoginClicked() {
         return;
     }
     if (!userOpt->canLogIn()) {
-        m_errorLabel->setText(QObject::tr("El rol Cocinero todavía no tiene pantalla en el POS."));
+        m_errorLabel->setText(QObject::tr("Tu rol solo usa la app del teléfono (cocina), no el POS."));
         return;
     }
     SessionManager::instance().login(userOpt.value());

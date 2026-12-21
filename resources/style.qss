@@ -49,13 +49,19 @@ QPushButton#chip:checked { background: @accent@; color: white; border-color: @ac
 QToolButton#stepper { background: @surface@; border: 1px solid @field-border@; border-radius: 13px; min-width: 24px; min-height: 24px; max-width: 24px; max-height: 24px; font-weight: bold; color: @accent-text@; }
 QToolButton#stepper:hover { background: @accent-soft@; border-color: @accent@; }
 QToolButton#stepper:pressed { background: @accent-pressed-bg@; }
+/* Cantidad de una línea de la venta: parece campo de texto para que se note que se puede cambiar. */
+QPushButton#qtyField { background: @surface@; color: @text@; border: 1px solid @field-border@; border-radius: 6px; padding: 3px 6px; font-weight: normal; min-height: 0; }
+QPushButton#qtyField:hover { border-color: @accent@; }
+QPushButton#qtyField:pressed { background: @accent-softer@; }
 
 /* ---- Campos ---- */
-QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QTextEdit, QPlainTextEdit {
+QLineEdit, QSpinBox, QDoubleSpinBox, QDateEdit, QComboBox, QTextEdit, QPlainTextEdit {
     background: @surface@; border: 1px solid @field-border@; border-radius: 6px; padding: 6px 8px;
     selection-background-color: @selection@; selection-color: @selection-text@;
 }
-QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus, QTextEdit:focus, QPlainTextEdit:focus {
+/* Campos de una línea, todos del mismo alto que un botón (36 px), para que formularios y filas se vean parejos. */
+QLineEdit, QAbstractSpinBox, QComboBox { min-height: 22px; max-height: 22px; }
+QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QDateEdit:focus, QComboBox:focus, QTextEdit:focus, QPlainTextEdit:focus {
     border: 1px solid @accent@;
 }
 /* Incrementadores: flechas visibles arriba/abajo, para que se entienda que suben o bajan el número. */

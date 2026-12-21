@@ -27,4 +27,9 @@ public:
     static QVector<CashCut> allCashCuts();
     // Última fecha/hora de corte de un vendedor (para calcular ventas desde el último corte)
     static QDateTime lastCutTimestamp(int userId);
+    static bool addCashMovement(CashMovement &m);
+    static QVector<CashMovement> cashMovementsSince(int userId, const QDateTime &since);
+    static QVector<CashMovement> allCashMovements(); // de todos los vendedores, el más reciente primero
+    // Cerrada desde que el vendedor hace un corte hasta que la abre contando el fondo. Sin cortes aún: abierta.
+    static bool isDrawerOpen(int userId);
 };

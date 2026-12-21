@@ -100,15 +100,19 @@ Reply handle(const QString &method, const QString &path, const QUrlQuery &query,
             for (const QJsonValue &v : waiting) waitingItems += v.toObject().value("qty").toInt();
             if (!waiting.isEmpty()) preorders.append(QJsonObject{{"id", 0}, {"lines", titled(waiting)}});
         }
-        for (const TableRequest &r : RestaurantRepository::requests(table->sessionId))
+        // Cliente por confirmar: se identificó sin mesero (está en la mesa o ya le llegó al mesero).
+        int pendingCustomer = open ? -1 : table->customerId;
+        for (const TableRequest &r : RestaurantRepository::requests(table->sessionId)) {
             if (r.kind == "preorden") preorders.append(QJsonObject{{"id", r.id}, {"lines", titled(r.raw)}});
+            if (r.kind == "cliente") pendingCustomer = r.raw.first().toObject().value("id").toInt(-1);
+        }
         return json(QJsonDocument(QJsonObject{
             {"store", cfg.storeName}, {"table", seat->name}, {"status", table->status}, {"open", open},
             {"waiter", open ? table->waiterName : QString()},
             {"waiterPhoto", open && !UserRepository::photo(table->waiterId).isEmpty()},
             {"items", items}, {"total", table->total}, {"pendingTotal", table->pendingTotal}, {"pending", pending},
             {"waitingItems", waitingItems}, {"preorders", preorders},
-            {"customer", firstName(table->customerId)},
+            {"customer", firstName(open ? table->customerId : -1)}, {"customerPending", firstName(pendingCustomer)},
             {"rateWaiter", open ? table->waiterName : grace ? grace->waiterName : QString()},
             {"visitKey", open ? RestaurantRepository::rateKey(table->sessionId) : QString()},
             {"rated", open ? RestaurantRepository::rated(table->sessionId) : grace && RestaurantRepository::rated(grace->sessionId)},
@@ -197,6 +201,19 @@ Reply handle(const QString &method, const QString &path, const QUrlQuery &query,
         if (!ok) return text(409, "ALREADY_RATED", "Ya calificaste esta visita. ¡Gracias!");
         return text(200, "THANKS_FOR_RATING", "¡Gracias por tu calificación!");
     }
+    if (path == "/api/cliente") { // número de cliente (no el id): al cobrar la mesa, su nombre y descuento van al ticket
+        const auto c = CustomerRepository::findByNumber(query.queryItemValue("numero", QUrl::FullyDecoded).left(20));
+        // Mismo mensaje si falla el número o el teléfono: no dice cuál números existen.
+        if (!c || !CustomerRepository::phoneEndsWith(*c, query.queryItemValue("tel")))
+            return text(404, "CUSTOMER_MISMATCH", "El número de cliente o los dígitos del teléfono no coinciden. Revísalos o pregunta a tu mesero.");
+        const QString diner = query.queryItemValue("diner", QUrl::FullyDecoded).simplified().left(20); // como en parseOrder
+        const bool ok = table->sessionId < 0 ? RestaurantRepository::setWaitingCustomer(table->id, c->id, diner) // sin mesero: pasa a la visita al abrirla
+                                             : RestaurantRepository::setCustomer(table->sessionId, c->id, diner);
+        if (!ok) return text(409, "CUSTOMER_REGISTER_FAILED", "No se pudo registrar: intenta de nuevo.");
+        if (table->sessionId < 0)
+            return text(200, "CUSTOMER_REGISTERED_PENDING", "¡Hola, %1! Haz tu pedido: tu mesero confirmará tu registro cuando lo tome.", {firstName(c->id)});
+        return text(200, "CUSTOMER_REGISTERED", "¡Hola, %1! Quedaste registrado en esta cuenta.", {firstName(c->id)});
+    }
     if (table->sessionId < 0) return text(409, "WAIT_FOR_WAITER", "Espera a que te asignen mesero.");
     if (path == "/api/servicio") {
         const QString kind = query.queryItemValue("tipo");
@@ -209,15 +226,6 @@ Reply handle(const QString &method, const QString &path, const QUrlQuery &query,
         if (note.size() > 100) return text(400, "NOTE_TOO_LONG", "La nota es muy larga (máximo 100 letras)");
         RestaurantRepository::addRequest(table->sessionId, kind, note); // repetido: el aviso ya está
         return text(200, "WAITER_NOTIFIED", "Avisamos a tu mesero.");
-    }
-    if (path == "/api/cliente") { // número de cliente (no el id): al cobrar la mesa, su nombre y descuento van al ticket
-        const auto c = CustomerRepository::findByNumber(query.queryItemValue("numero", QUrl::FullyDecoded).left(20));
-        // Mismo mensaje si falla el número o el teléfono: no dice cuál números existen.
-        if (!c || !CustomerRepository::phoneEndsWith(*c, query.queryItemValue("tel")))
-            return text(404, "CUSTOMER_MISMATCH", "El número de cliente o los dígitos del teléfono no coinciden. Revísalos o pregunta a tu mesero.");
-        const QString diner = query.queryItemValue("diner", QUrl::FullyDecoded).simplified().left(20); // como en parseOrder
-        if (!RestaurantRepository::setCustomer(table->sessionId, c->id, diner)) return text(409, "CUSTOMER_REGISTER_FAILED", "No se pudo registrar: intenta de nuevo.");
-        return text(200, "CUSTOMER_REGISTERED", "¡Hola, %1! Quedaste registrado en esta cuenta.", {firstName(c->id)});
     }
     return text(404, "UNKNOWN_ROUTE", "Ruta desconocida");
 }

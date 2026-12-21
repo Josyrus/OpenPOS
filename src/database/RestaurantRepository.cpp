@@ -1,9 +1,12 @@
 #include "include/RestaurantRepository.h"
 #include "include/DatabaseManager.h"
+#include "include/UserRepository.h"
+#include <QSet>
 #include <QDate>
 #include <QDateTime>
 #include <algorithm>
 #include "include/ProductRepository.h"
+#include "include/CustomerRepository.h"
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -16,10 +19,12 @@ static const char *TablesSql = R"(
            (SELECT COALESCE(SUM(i.quantity * i.unit_price), 0) FROM table_items i
             WHERE i.session_id = s.id AND i.paid_sale_id IS NULL),
            rt.id, rt.name,
-           (SELECT COUNT(*) FROM table_requests q WHERE q.session_id = s.id AND q.resolved_at IS NULL),
+           (SELECT COUNT(*) FROM table_requests q WHERE q.session_id = s.id AND q.resolved_at IS NULL)
+             + CASE WHEN s.pending_customer IS NULL THEN 0 ELSE 1 END,
            t.waiting_since,
            (SELECT COALESCE(SUM(LENGTH(q.payload)), 0) FROM table_requests q WHERE q.session_id = s.id AND q.resolved_at IS NULL),
-           s.customer_id, s.customer_diner
+           s.customer_id, s.customer_diner, t.waiting_customer,
+           (SELECT COUNT(*) FROM table_items k WHERE k.session_id = s.id AND k.done_at IS NULL)
     FROM dining_tables t
     LEFT JOIN table_sessions s ON s.table_id = t.id AND s.status <> 'cerrada'
     LEFT JOIN table_sessions r ON r.id = s.merged_into
@@ -60,6 +65,7 @@ static DiningTable fromRow(const QSqlQuery &q) {
         t.requestsVersion = t.pendingRequests * 100000 + q.value(13).toInt();
         if (!q.isNull(14)) t.customerId = q.value(14).toInt();
         t.customerDiner = q.value(15).toString();
+        t.kitchenPending = q.value(17).toInt();
         if (t.pendingRequests > 0) {
             QSqlQuery p(DatabaseManager::instance().db());
             p.prepare("SELECT payload FROM table_requests WHERE session_id = ? AND kind = 'preorden' AND resolved_at IS NULL");
@@ -70,6 +76,12 @@ static DiningTable fromRow(const QSqlQuery &q) {
     } else {
         t.waiting = waitingFresh(q.value(12));
         if (t.waiting) t.pendingTotal = amount(RestaurantRepository::waitingOrder(t.id));
+        // Cliente que se identificó antes de tener mesero: se ve como si ya estuviera en la visita.
+        const QJsonObject c = QJsonDocument::fromJson(q.value(16).toString().toUtf8()).object();
+        if (!c.isEmpty() && waitingFresh(c.value("at").toString())) {
+            t.customerId = c.value("id").toInt(-1);
+            t.customerDiner = c.value("diner").toString();
+        }
     }
     return t;
 }
@@ -130,8 +142,15 @@ int RestaurantRepository::open(int tableId, const User &waiter, int guests) {
     if (id < 0) return id;
     // Lo que el cliente pidió antes de tener mesero llega como preorden: el mesero la confirma con él.
     if (!waiting.isEmpty()) addRequest(id, "preorden", waiting);
+    // Se identificó antes de tener mesero: solo si ese teléfono dejó pedido, y llega al mesero para que lo confirme
+    // (un registro suelto puede ser de quien ya se fue, o hecho desde fuera con un QR viejo).
+    const QJsonArray lines = QJsonDocument::fromJson(waiting.toUtf8()).array();
+    const bool ordered = std::any_of(lines.begin(), lines.end(), [&](const QJsonValue &v) {
+        return v.toObject().value("diner").toString() == t->customerDiner;
+    });
+    if (t->customerId >= 0 && ordered) setPendingCustomer(id, QJsonObject{{"id", t->customerId}, {"diner", t->customerDiner}});
     QSqlQuery clear(DatabaseManager::instance().db());
-    clear.prepare("UPDATE dining_tables SET waiting_since = NULL, waiting_order = NULL WHERE id = ?");
+    clear.prepare("UPDATE dining_tables SET waiting_since = NULL, waiting_order = NULL, waiting_customer = NULL WHERE id = ?");
     clear.addBindValue(tableId);
     clear.exec();
     return id;
@@ -187,6 +206,33 @@ bool RestaurantRepository::addItems(int sessionId, const QVector<TableItem> &ite
     return mgr.commit();
 }
 
+QVector<TableItem> RestaurantRepository::kitchenItems(int sessionId) {
+    QVector<TableItem> result;
+    QSqlQuery q(DatabaseManager::instance().db());
+    q.prepare("SELECT id, title, quantity, note, done_at IS NOT NULL FROM table_items WHERE session_id = ? ORDER BY id");
+    q.addBindValue(sessionId);
+    q.exec();
+    while (q.next()) {
+        TableItem it;
+        it.id = q.value(0).toInt();
+        it.title = q.value(1).toString();
+        it.quantity = q.value(2).toDouble();
+        it.note = q.value(3).toString();
+        it.done = q.value(4).toBool();
+        result.append(it);
+    }
+    return result;
+}
+
+bool RestaurantRepository::markDone(int sessionId, int itemId) {
+    QSqlQuery q(DatabaseManager::instance().db());
+    q.prepare("UPDATE table_items SET done_at = ? WHERE id = ? AND session_id = ? AND done_at IS NULL");
+    q.addBindValue(QDateTime::currentDateTime().toString(Qt::ISODate));
+    q.addBindValue(itemId);
+    q.addBindValue(sessionId);
+    return q.exec() && q.numRowsAffected() == 1;
+}
+
 QVector<TableItem> RestaurantRepository::items(int sessionId) {
     QVector<TableItem> result;
     QSqlQuery q(DatabaseManager::instance().db());
@@ -221,6 +267,17 @@ bool RestaurantRepository::setCustomer(int sessionId, int customerId, const QStr
     q.bindValue(":c", customerId);
     q.bindValue(":d", diner.isEmpty() ? QVariant(QMetaType::fromType<QString>()) : QVariant(diner));
     q.bindValue(":s", sessionId);
+    return q.exec() && q.numRowsAffected() == 1;
+}
+
+bool RestaurantRepository::setWaitingCustomer(int tableId, int customerId, const QString &diner) {
+    QSqlQuery q(DatabaseManager::instance().db());
+    q.prepare("UPDATE dining_tables SET waiting_customer = :c WHERE id = :id AND NOT EXISTS "
+              "(SELECT 1 FROM table_sessions WHERE table_id = :id2 AND status <> 'cerrada')");
+    const QJsonObject c{{"id", customerId}, {"diner", diner}, {"at", QDateTime::currentDateTime().toString(Qt::ISODate)}};
+    q.bindValue(":c", QString::fromUtf8(QJsonDocument(c).toJson(QJsonDocument::Compact)));
+    q.bindValue(":id", tableId);
+    q.bindValue(":id2", tableId);
     return q.exec() && q.numRowsAffected() == 1;
 }
 
@@ -259,13 +316,16 @@ bool RestaurantRepository::renameDiner(int tableId, int sessionId, const QString
     if (sessionId < 0) {
         const QJsonArray lines = renamed(QJsonDocument::fromJson(waitingOrder(tableId).toUtf8()).array(), from, to, &changed);
         if (changed) ok = setWaitingOrder(tableId, lines);
+        if (const auto t = table(tableId); ok && t && t->customerId >= 0 && t->customerDiner == from)
+            ok = setWaitingCustomer(tableId, t->customerId, to);
     } else {
         ok = run("UPDATE table_items SET diner = ? WHERE session_id = ? AND diner = ? AND paid_sale_id IS NULL", {to, sessionId, from})
              && run("UPDATE table_sessions SET customer_diner = ? WHERE id = ? AND customer_diner = ?", {to, sessionId, from});
         for (const TableRequest &r : requests(sessionId)) {
             bool mine = false;
-            const QJsonArray lines = r.kind == "preorden" ? renamed(r.raw, from, to, &mine) : QJsonArray();
-            if (mine) ok = ok && setPreorder(sessionId, r.id, lines);
+            const QJsonArray lines = r.kind == "preorden" || r.kind == "cliente" ? renamed(r.raw, from, to, &mine) : QJsonArray();
+            if (mine && r.kind == "cliente") ok = ok && setPendingCustomer(sessionId, lines.first().toObject()); // sin confirmar: sigue a su nombre
+            else if (mine) ok = ok && setPreorder(sessionId, r.id, lines);
         }
     }
     if (!ok) {
@@ -411,10 +471,34 @@ QVector<TableRequest> RestaurantRepository::requests(int sessionId) {
     q.addBindValue(sessionId);
     q.exec();
     while (q.next()) result.append(requestFromRow(q));
+    // Cliente que se identificó sin mesero: hasta que el mesero lo confirme, al final de la lista.
+    QSqlQuery c(DatabaseManager::instance().db());
+    c.prepare("SELECT pending_customer FROM table_sessions WHERE id = ? AND pending_customer IS NOT NULL");
+    c.addBindValue(sessionId);
+    if (c.exec() && c.next()) {
+        TableRequest r;
+        r.id = 0;
+        r.kind = "cliente";
+        const QJsonObject o = QJsonDocument::fromJson(c.value(0).toString().toUtf8()).object();
+        r.raw = QJsonArray{o};
+        if (const auto found = CustomerRepository::find(o.value("id").toInt(-1))) r.note = found->name + " (" + found->number + ")";
+        result.append(r);
+    }
     return result;
 }
 
+bool RestaurantRepository::setPendingCustomer(int sessionId, const QJsonObject &customer) {
+    QSqlQuery q(DatabaseManager::instance().db());
+    q.prepare("UPDATE table_sessions SET pending_customer = ? WHERE id = ? AND status <> 'cerrada'");
+    q.addBindValue(customer.isEmpty() ? QVariant(QMetaType::fromType<QString>()) : QString::fromUtf8(QJsonDocument(customer).toJson(QJsonDocument::Compact)));
+    q.addBindValue(sessionId);
+    return q.exec() && q.numRowsAffected() == 1;
+}
+
 std::optional<TableRequest> RestaurantRepository::request(int sessionId, int requestId) {
+    if (requestId == 0) // el cliente por confirmar
+        for (const TableRequest &r : requests(sessionId))
+            if (r.kind == "cliente") return r;
     QSqlQuery q(DatabaseManager::instance().db());
     q.prepare("SELECT id, kind, payload FROM table_requests WHERE id = ? AND session_id = ? AND resolved_at IS NULL");
     q.addBindValue(requestId);
@@ -450,6 +534,7 @@ bool RestaurantRepository::setPreorder(int sessionId, int requestId, const QJson
 }
 
 bool RestaurantRepository::resolveRequest(int sessionId, int requestId, int userId) {
+    if (requestId == 0) return setPendingCustomer(sessionId, {}); // el cliente por confirmar: confirmado o descartado
     QSqlQuery q(DatabaseManager::instance().db());
     q.prepare("UPDATE table_requests SET resolved_at = ?, resolved_by = ? WHERE id = ? AND session_id = ? AND resolved_at IS NULL");
     q.addBindValue(QDateTime::currentDateTime().toString(Qt::ISODate));
@@ -524,8 +609,10 @@ QVector<WaiterStat> RestaurantRepository::waiterStats(const QDate &from, const Q
         " (SELECT COALESCE(SUM(s.guests), 0) FROM table_sessions s WHERE s.waiter_id = u.id AND s.opened_at >= ? AND s.opened_at < ?), "
         " (SELECT COUNT(*) FROM waiter_ratings r WHERE r.waiter_id = u.id AND r.created_at >= ? AND r.created_at < ?), "
         " (SELECT COALESCE(SUM(r.stars), 0) FROM waiter_ratings r WHERE r.waiter_id = u.id AND r.created_at >= ? AND r.created_at < ?), "
-        " u.role, u.active "
+        " u.active "
         "FROM users u", range(from, to) + range(from, to) + range(from, to) + range(from, to));
+    QSet<int> waiters; // los que atienden mesas, según su rol
+    for (const User &u : UserRepository::all()) if (u.servesTables()) waiters.insert(u.id);
     while (q.next()) {
         WaiterStat w;
         w.id = q.value(0).toInt();
@@ -534,7 +621,7 @@ QVector<WaiterStat> RestaurantRepository::waiterStats(const QDate &from, const Q
         w.guests = q.value(3).toInt();
         w.ratings = q.value(4).toInt();
         w.avgStars = w.ratings ? q.value(5).toDouble() / w.ratings : 0.0;
-        const bool activeWaiter = q.value(6).toString() == "mesero" && q.value(7).toBool();
+        const bool activeWaiter = waiters.contains(w.id) && q.value(6).toBool();
         if (w.tables || w.ratings || activeWaiter) result.append(w);
     }
     scoreWaiters(result);

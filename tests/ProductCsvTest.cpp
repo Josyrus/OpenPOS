@@ -25,6 +25,7 @@ private slots:
         p.price = 0.0125; // por gramo = 12.50 /kg
         p.soldByWeight = true;
         p.stock = -3;
+        p.minStock = 4;
         p.custom["Marca"] = "Lala";
         const QString csv = toCsv({FieldNames + QStringList{"Marca"}, fields(p) + QStringList{"Lala"}});
         QVERIFY(csv.contains("\"=\"\"7501234567890\"\"\""));
@@ -43,8 +44,41 @@ private slots:
         QCOMPARE(q.category, p.category);
         QCOMPARE(q.price, p.price);
         QCOMPARE(q.stock, p.stock);
+        QCOMPARE(q.minStock, p.minStock);
         QVERIFY(q.soldByWeight && q.active && !q.trackStock);
         QCOMPARE(q.custom.value("Marca").toString(), QString("Lala"));
+    }
+
+    void customTypes() {
+        QString e;
+        QCOMPARE(normalizeCustom("numero", "1,5", &e), QString("1.5"));
+        QCOMPARE(normalizeCustom("fecha", "31/12/2026 00:00", &e), QString("2026-12-31"));
+        QCOMPARE(normalizeCustom("sino", "si", &e), QString("Sí"));
+        QCOMPARE(normalizeCustom("sino", "0", &e), QString("No"));
+        QCOMPARE(normalizeCustom("numero", "", &e), QString()); // vacío es válido
+        QVERIFY(e.isEmpty());
+        normalizeCustom("numero", "abc", &e);
+        QVERIFY(e.contains("no es un número"));
+
+        QCOMPARE(guessType({"1", "2,5", ""}), QString("numero"));
+        QCOMPARE(guessType({"01/02/2026", "2026-03-04"}), QString("fecha"));
+        QCOMPARE(guessType({"Sí", "no"}), QString("sino"));
+        QCOMPARE(guessType({"Lala", "1"}), QString("texto"));
+        QCOMPARE(guessType({"", ""}), QString("texto"));
+
+        const QVector<QVariant> targets{int(Title), int(Price), QString("Peso")};
+        Product p;
+        QCOMPARE(applyRow(p, {"Pan", "5", "1,25"}, targets, {{"Peso", "numero"}}), QString());
+        QCOMPARE(p.custom.value("Peso").toString(), QString("1.25"));
+        // valor que no es del tipo: la fila sí entra, el valor no se toca y queda el aviso
+        QStringList warnings;
+        QCOMPARE(applyRow(p, {"Pan", "5", "mucho"}, targets, {{"Peso", "numero"}}, &warnings), QString());
+        QCOMPARE(p.custom.value("Peso").toString(), QString("1.25"));
+        QCOMPARE(warnings.size(), 1);
+        QVERIFY(warnings.first().startsWith("Peso: "));
+        Product fresh;
+        QCOMPARE(applyRow(fresh, {"Pan", "5", "mucho"}, targets, {{"Peso", "numero"}}), QString());
+        QVERIFY(!fresh.custom.contains("Peso"));
     }
 
     void rowErrorsAndEmptyCells() {

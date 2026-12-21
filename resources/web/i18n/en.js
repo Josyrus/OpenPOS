@@ -92,6 +92,7 @@ TEXTS.en = {
   "SERVICE.BILL_ALREADY_ASKED": "You already asked for the bill.",
 
   "CUSTOMER.REGISTERED_AS": "Registered as {0}: you will appear on your receipt.",
+  "CUSTOMER.PENDING_AS": "Registered as {0}: your waiter will confirm it when taking your order.",
 
   "RATE.QUESTION": "How did {0} serve you?",
   "RATE.YOUR_WAITER": "your waiter",
@@ -217,4 +218,5 @@ TEXTS.en = {
   "POS.CUSTOMER_MISMATCH": "The customer number or the phone digits do not match. Check them or ask your waiter.",
   "POS.CUSTOMER_REGISTER_FAILED": "Could not register: try again.",
   "POS.CUSTOMER_REGISTERED": "Hi, {0}! You are registered on this bill.",
+  "POS.CUSTOMER_REGISTERED_PENDING": "Hi, {0}! Place your order: your waiter will confirm your registration when taking it.",
 };

@@ -3,6 +3,7 @@
 #include "../models/User.h"
 #include <optional>
 #include <QJsonArray>
+#include <QJsonObject>
 
 // Mesas del modo restaurante. Necesita la base (o la central): sin conexión no hay mesas.
 class RestaurantRepository {
@@ -23,9 +24,13 @@ public:
     static bool setPreorder(int sessionId, int requestId, const QJsonArray &lines); // vacío = cancelada (sin atender)
     static bool addItems(int sessionId, const QVector<TableItem> &items);
     static QVector<TableItem> items(int sessionId); // lo que falta cobrar
+    // Pantalla del cocinero: todo lo pedido en la visita (cobrado o no), con lo ya terminado marcado.
+    static QVector<TableItem> kitchenItems(int sessionId);
+    static bool markDone(int sessionId, int itemId); // false si no es de esa visita o ya estaba listo
     static bool requestBill(int sessionId);
     // El cliente se identificó con su número en el menú web, desde el teléfono diner (vacío = toda la mesa).
     static bool setCustomer(int sessionId, int customerId, const QString &diner = {});
+    static bool setWaitingCustomer(int tableId, int customerId, const QString &diner); // sin mesero: queda en la mesa y pasa a la visita al abrirla
     static bool anyPaid(int sessionId); // ya se cobró parte de la cuenta (cuentas separadas)
     // El teléfono cambió su nombre para la cuenta: lo que pidió con el anterior y falta cobrar pasa al nuevo
     // (platillos, preórdenes, pedido en espera y su registro de cliente). sessionId -1 = mesa sin mesero.
@@ -54,7 +59,8 @@ public:
     // false si es otro tipo, o si ya hay demasiadas sin atender (no se puede llenar la pantalla del mesero).
     static bool addRequest(int sessionId, const QString &kind, const QString &payload);
     static std::optional<TableRequest> request(int sessionId, int requestId); // sin atender
-    static bool resolveRequest(int sessionId, int requestId, int userId);
+    static bool resolveRequest(int sessionId, int requestId, int userId); // requestId 0 = el cliente por confirmar
+    static bool setPendingCustomer(int sessionId, const QJsonObject &customer); // {id, diner}; vacío = ya no hay
     // Una calificación por visita, para el mesero de la mesa; comentario de menos de 255 letras. false si ya calificaron.
     static bool rate(int sessionId, int waiterId, int stars, const QString &comment);
     static bool rated(int sessionId);

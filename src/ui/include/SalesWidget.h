@@ -18,6 +18,7 @@ class QPushButton;
 class QComboBox;
 class QButtonGroup;
 class QHBoxLayout;
+class QScrollArea;
 
 class SalesWidget : public QWidget {
     Q_OBJECT
@@ -59,12 +60,15 @@ private:
     void applyDiscounts();                     // cliente, F6, promociones vigentes y vale, en ese orden; lo llama refreshCartTable
     void applyVoucher(const QString &code);    // escaneado: lo valida contra la central y lo pone (o lo quita si ya estaba)
     void stepQuantity(int row, int delta); // botones − / + de la línea; − en la última pieza la quita
+    void stepLine(int sign);               // ← →: una pieza o 100 g a la línea elegida; nunca la quita
     void loadCategories();                  // botones de categoría ("Todos" + las que tienen productos)
     void refreshTables(); // restaurante: mesas con cuenta abierta en el selector del ticket
     void setTableLines(const DiningTable &table, const QVector<TableItem> &items); // cambia las líneas de mesa; deja las agregadas aquí
 
     QLineEdit *m_barcodeEdit;
     QTableWidget *m_cartTable;
+    class QTimer *m_holdTimer; // ← → sostenidas: tras 3 s sube sola a ritmo fijo
+    int m_holdSign = 0;
     QLabel *m_totalLabel;
     QListWidget *m_productGrid;
     QPushButton *m_chargeBtn;
@@ -75,6 +79,7 @@ private:
     QLabel *m_ticketTitle;   // "Ticket", o el nombre de la mesa que se cobra
     QLabel *m_subtotalLabel;
     QHBoxLayout *m_categoryRow;
+    QScrollArea *m_categoryScroll;
     QButtonGroup *m_categories;
     QString m_category;      // vacía = todas
     QString m_tableName;
