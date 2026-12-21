@@ -176,6 +176,22 @@ private slots:
         QCOMPARE(SaleRepository::totalSalesSince(admin.id, today, "tarjeta"), 7.0);
         QVERIFY(ProductRepository::adjustStock(p.id, 250));
 
+        Sale multi = card; // mixto con varios medios: $1 tarjeta, $2 transferencia, $1 vales y $1 efectivo
+        multi.id = -1;
+        multi.uuid.clear();
+        multi.paymentMethod = "mixto";
+        multi.cardAmount = 1;
+        multi.transferAmount = 2;
+        multi.valeAmount = 3; // entre todos, más que el total: se rechaza
+        QVERIFY(!SaleRepository::create(multi));
+        multi.valeAmount = 1;
+        QVERIFY(SaleRepository::create(multi));
+        QCOMPARE(SaleRepository::totalSalesSince(admin.id, today), 11.0);
+        QCOMPARE(SaleRepository::totalSalesSince(admin.id, today, "tarjeta"), 8.0);
+        QCOMPARE(SaleRepository::totalSalesSince(admin.id, today, "transferencia"), 7.0);
+        QCOMPARE(SaleRepository::totalSalesSince(admin.id, today, "vales"), 4.0);
+        QVERIFY(ProductRepository::adjustStock(p.id, 250));
+
         ReturnRecord r;
         r.saleId = s.id;
         r.productId = p.id;

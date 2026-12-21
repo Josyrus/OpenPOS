@@ -44,6 +44,7 @@
 #include <QMenu>
 #include <QRegularExpressionValidator>
 #include <QScrollBar>
+#include <qnamespace.h>
 
 namespace {
 QString typeLabel(const QString &type) {
@@ -64,6 +65,7 @@ QWidget *makeCustomEditor(const QString &type) {
     if (type == "fecha") {
         auto *d = new QDateEdit();
         d->setCalendarPopup(true);
+        d->setCursor(Qt::PointingHandCursor);
         d->setDisplayFormat("dd/MM/yyyy");
         d->setMinimumDate(QDate(1900, 1, 1));
         d->setSpecialValueText(QObject::tr("Sin fecha")); // la fecha mínima se muestra así y se guarda vacía
@@ -75,6 +77,7 @@ QWidget *makeCustomEditor(const QString &type) {
         c->addItem(QObject::tr("—"), QString());
         c->addItem(QObject::tr("Sí"), QStringLiteral("Sí"));
         c->addItem(QObject::tr("No"), QStringLiteral("No"));
+        c->setCursor(Qt::PointingHandCursor);
         return c;
     }
     return new QLineEdit();
@@ -223,30 +226,38 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     m_descriptionEdit->setFixedHeight(60); // fijo: con muchos campos no se aplasta, aparece la barra
     // Categoría como enum: solo de la lista o creando una nueva con "+", nunca texto libre.
     m_categoryCombo = new QComboBox();
+    m_categoryCombo->setCursor(Qt::PointingHandCursor);
     m_categoryCombo->addItem(QObject::tr("(Sin categoría)"), QString());
     auto *newCategoryBtn = new QPushButton(Theme::icon("plus"), QString());
     newCategoryBtn->setToolTip(QObject::tr("Nueva categoría"));
+    newCategoryBtn->setCursor(Qt::PointingHandCursor);
     newCategoryBtn->setAccessibleName(QObject::tr("Nueva categoría"));
     auto *categoryRow = new QHBoxLayout();
     categoryRow->addWidget(m_categoryCombo, 1);
     categoryRow->addWidget(newCategoryBtn);
     auto *manageCategoriesBtn = new QPushButton(Theme::icon("settings"), QString());
     manageCategoriesBtn->setToolTip(QObject::tr("Renombrar o borrar categorías"));
+    manageCategoriesBtn->setCursor(Qt::PointingHandCursor);
     manageCategoriesBtn->setAccessibleName(QObject::tr("Administrar categorías"));
     categoryRow->addWidget(manageCategoriesBtn);
     m_priceSpin = new QDoubleSpinBox();
+    m_priceSpin->setCursor(Qt::PointingHandCursor);
     m_priceSpin->setRange(0, 999999);
     m_priceSpin->setDecimals(2);
     m_priceSpin->setPrefix("$ ");
     m_soldByWeightCheck = new QCheckBox(QObject::tr("Se vende por gramos (peso)"));
+    m_soldByWeightCheck->setCursor(Qt::PointingHandCursor);
     m_trackStockCheck = new QCheckBox(QObject::tr("Controlar inventario"));
+    m_trackStockCheck->setCursor(Qt::PointingHandCursor);
     m_trackStockCheck->setToolTip(QObject::tr("Avisa cuando una venta deja las existencias en el mínimo crítico o por debajo"));
     m_minStockSpin = new QDoubleSpinBox();
+    m_minStockSpin->setCursor(Qt::PointingHandCursor);
     m_minStockSpin->setRange(0, 9999999);
     m_minStockSpin->setDecimals(3);
     m_minStockSpin->setAccessibleName(QObject::tr("Existencias mínimas"));
     m_minStockSpin->setToolTip(QObject::tr("Al llegar a esta cantidad se avisa al cajero y, si está activado, al administrador por Telegram"));
     m_stockSpin = new QDoubleSpinBox();
+    m_stockSpin->setCursor(Qt::PointingHandCursor);
     m_stockSpin->setRange(0, 9999999);
     m_stockSpin->setDecimals(3);
 
@@ -257,6 +268,7 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
 
     // Compuesto: primero se buscan los productos que lo forman; el precio es su suma más un extra opcional.
     m_compositeSwitch = new ToggleSwitch(QObject::tr("Producto compuesto"));
+    m_compositeSwitch->setCursor(Qt::PointingHandCursor);
     m_compositeSwitch->setToolTip(QObject::tr("Hecho de otros productos: al venderlo descuenta las existencias de cada uno"));
     m_compositePanel = new QWidget();
     m_compositePanel->setToolTip(m_compositeSwitch->toolTip());
@@ -285,6 +297,7 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     m_componentTable->setAccessibleName(QObject::tr("Productos que forman el compuesto"));
     m_componentSumLabel = new QLabel();
     m_extraSpin = new QDoubleSpinBox();
+    m_extraSpin->setCursor(Qt::PointingHandCursor);
     m_extraSpin->setRange(0, 999999);
     m_extraSpin->setPrefix("$ ");
     m_extraSpin->setAccessibleName(QObject::tr("Extra sobre la suma"));
@@ -773,6 +786,7 @@ void ProductManagementWidget::addComponentRow(int productId, double quantity) {
     price->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
     m_componentTable->setItem(row, 1, price);
     auto *qty = new QDoubleSpinBox();
+    qty->setCursor(Qt::PointingHandCursor);
     qty->setAccessibleName(QObject::tr("Cantidad de %1").arg(c->title));
     qty->setDecimals(c->soldByWeight ? 3 : 0);
     qty->setRange(c->soldByWeight ? 0.001 : 1, 9999);
@@ -883,9 +897,11 @@ void ProductManagementWidget::ensureCustomField(const QString &name, int at) {
     }
     typeBtn->setText(typeLabel(type));
     typeBtn->setFixedWidth(widest);
+    typeBtn->setCursor(Qt::PointingHandCursor);
     auto *removeBtn = new QPushButton(QStringLiteral("×"));
     removeBtn->setToolTip(QObject::tr("Eliminar el campo \"%1\"").arg(name));
     removeBtn->setAccessibleName(QObject::tr("Eliminar campo %1").arg(name));
+    removeBtn->setCursor(Qt::PointingHandCursor);
     removeBtn->setFixedWidth(removeBtn->sizeHint().height()); // cuadrado
     connect(removeBtn, &QPushButton::clicked, this, [this, name] { removeCustomField(name); });
     lay->addWidget(typeBtn);
@@ -1063,6 +1079,7 @@ void ProductManagementWidget::onImport() {
         const QString h = headers[c].trimmed();
         headerLabels << (h.isEmpty() ? QObject::tr("Columna %1").arg(c + 1) : h);
         auto *cb = new QComboBox(hh->viewport());
+        cb->setCursor(Qt::PointingHandCursor);
         cb->setAccessibleName(QObject::tr("Campo para la columna %1").arg(headerLabels.last()));
         cb->addItem(QObject::tr("(Ignorar)"));
         for (int i = 0; i < ProductCsv::FieldNames.size(); ++i) cb->addItem(ProductCsv::FieldNames[i], i);
@@ -1200,8 +1217,11 @@ void ProductManagementWidget::onManageCategories() {
     lay->addWidget(list);
     auto *row = new QHBoxLayout();
     auto *renameBtn = new QPushButton(QObject::tr("Renombrar"));
+    renameBtn->setCursor(Qt::PointingHandCursor);
     auto *deleteBtn = new QPushButton(Theme::icon("trash"), QObject::tr("Borrar"));
+    deleteBtn->setCursor(Qt::PointingHandCursor);
     auto *closeBtn = new QPushButton(QObject::tr("Cerrar"));
+    closeBtn->setCursor(Qt::PointingHandCursor);
     row->addWidget(renameBtn);
     row->addWidget(deleteBtn);
     row->addStretch();

@@ -683,6 +683,7 @@ void DatabaseManager::createSchema(QSqlDatabase db) {
     QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN codi_payload TEXT;"); // en la base: todas las cajas lo ven
     QSqlQuery(db).exec("ALTER TABLE sales ADD COLUMN voucher_code TEXT;");
     QSqlQuery(db).exec(ddl(db, "ALTER TABLE sales ADD COLUMN vale_amount REAL NOT NULL DEFAULT 0;")); // vales externos
+    QSqlQuery(db).exec(ddl(db, "ALTER TABLE sales ADD COLUMN transfer_amount REAL NOT NULL DEFAULT 0;")); // parte por transferencia
     QSqlQuery(db).exec(ddl(db, "ALTER TABLE cash_cuts ADD COLUMN vale_total REAL NOT NULL DEFAULT 0;"));
     // Fondo, entradas y salidas: lo esperado en la caja es fondo + ventas en efectivo + entradas - salidas.
     QSqlQuery(db).exec(ddl(db, "ALTER TABLE cash_cuts ADD COLUMN opening_total REAL NOT NULL DEFAULT 0;"));

@@ -38,6 +38,9 @@
 #include <QDialog>
 #include <QRegularExpression>
 #include <QShortcut>
+#include <QGroupBox>
+#include <QFormLayout>
+#include <QCheckBox>
 #include <QTimer>
 #include <QJsonObject>
 #include <QJsonDocument>
@@ -201,6 +204,7 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     // Restaurante: el ticket es la cuenta de una mesa; lo que se agregue aquí se suma a esa cuenta al cobrar.
     m_tableRow = new QWidget();
     m_tableCombo = new QComboBox();
+    m_tableCombo->setCursor(Qt::PointingHandCursor);
     m_tableCombo->setAccessibleName(QObject::tr("Mesa del ticket"));
     auto *tableRow = new QHBoxLayout(m_tableRow);
     tableRow->setContentsMargins(16, 0, 16, 8);
@@ -514,6 +518,7 @@ bool SalesWidget::askLineQuantity(SaleItem &item, double initial) {
     auto *box = new QVBoxLayout(&dlg);
     auto *banner = new QLabel(&dlg);
     auto *qty = new QDoubleSpinBox(&dlg);
+    qty->setCursor(Qt::PointingHandCursor);
     qty->setRange(item.byWeight ? 0.001 : 1, item.byWeight ? 100 : 9999); // 1 g a 100 kg
     qty->setDecimals(item.byWeight ? 3 : 0);
     qty->setAccessibleName(item.byWeight ? QObject::tr("Kg a vender") : QObject::tr("Piezas a vender"));
@@ -535,6 +540,7 @@ bool SalesWidget::askLineQuantity(SaleItem &item, double initial) {
     bool fromMoney = false, syncing = false;
     if (item.byWeight && item.unitPrice > 0) {
         money = new QDoubleSpinBox(&dlg);
+        money->setCursor(Qt::PointingHandCursor);
         money->setPrefix("$ ");
         money->setDecimals(2);
         money->setRange(0.01, 100000 * item.unitPrice); // hasta 100 kg, como el campo de kg
@@ -851,48 +857,120 @@ void SalesWidget::onFinishSale() {
 
     double due = 0;
     for (const auto &it : m_cart) due += it.subtotal();
-    QMessageBox ask(QMessageBox::Question, QObject::tr("Cobrar"), QObject::tr("Total a cobrar: $%1\n\n¿Cómo paga el cliente?").arg(due, 0, 'f', 2),
-                    QMessageBox::Cancel, this);
-    QPushButton *cashBtn = ask.addButton(QObject::tr("Efectivo (E / Enter)"), QMessageBox::AcceptRole);
-    QPushButton *cardBtn = ask.addButton(QObject::tr("Tarjeta (T)"), QMessageBox::AcceptRole);
-    QPushButton *mixedBtn = ask.addButton(QObject::tr("Mixto (M)"), QMessageBox::AcceptRole);
-    QPushButton *transferBtn = ask.addButton(QObject::tr("Transferencia / QR (Q)"), QMessageBox::AcceptRole);
-    transferBtn->setShortcut(Qt::Key_Q);
-    QPushButton *valeBtn = ask.addButton(QObject::tr("Vales (V)"), QMessageBox::AcceptRole);
-    valeBtn->setShortcut(Qt::Key_V);
-    cashBtn->setShortcut(Qt::Key_E);
-    cardBtn->setShortcut(Qt::Key_T);
-    mixedBtn->setShortcut(Qt::Key_M);
-    ask.button(QMessageBox::Cancel)->setText(QObject::tr("Cancelar (Esc)"));
+    // Ventana de cobro: un botón por medio, en dos columnas. "Mixto" abre aquí mismo cuánto va con cada medio.
+    QDialog ask(this);
+    ask.setWindowTitle(QObject::tr("Cobrar"));
+    auto *askLayout = new QVBoxLayout(&ask);
+    auto *totalLabel = new QLabel(QObject::tr("Total a cobrar: $%1").arg(due, 0, 'f', 2));
+    QFont totalFont = totalLabel->font();
+    totalFont.setPointSizeF(totalFont.pointSizeF() * 1.6);
+    totalFont.setBold(true);
+    totalLabel->setFont(totalFont);
+    totalLabel->setAlignment(Qt::AlignCenter);
+    askLayout->addWidget(totalLabel);
+    askLayout->addWidget(new QLabel(QObject::tr("¿Cómo paga el cliente?")));
+    QString method; // vacío = canceló
+    auto *grid = new QGridLayout();
+    auto methodButton = [&](const QString &key, const QString &text, Qt::Key shortcut, int row, int col) {
+        auto *b = new QPushButton(text);
+        b->setMinimumHeight(48);
+        b->setShortcut(shortcut);
+        b->setAutoDefault(false);
+        grid->addWidget(b, row, col);
+        connect(b, &QPushButton::clicked, &ask, [&ask, &method, key] { method = key; ask.accept(); });
+        return b;
+    };
+    QPushButton *cashBtn = methodButton("efectivo", QObject::tr("Efectivo (E / Enter)"), Qt::Key_E, 0, 0);
     cashBtn->setIcon(Theme::icon("cash-register"));
-    ask.setDefaultButton(cashBtn);
-    ask.exec();
-    double cardPart = 0, valePart = 0;
-    if (ask.clickedButton() == mixedBtn) {
-        if (due < 0.02) {
-            QMessageBox::information(this, QObject::tr("Pago mixto"), QObject::tr("El total es muy chico para dividirlo; cóbralo en efectivo o con tarjeta."));
+    cashBtn->setDefault(true);
+    methodButton("tarjeta", QObject::tr("Tarjeta (T)"), Qt::Key_T, 0, 1);
+    methodButton("transferencia", QObject::tr("Transferencia / QR (Q)"), Qt::Key_Q, 1, 0);
+    methodButton("vales", QObject::tr("Vales (V)"), Qt::Key_V, 1, 1);
+    auto *mixedBtn = new QPushButton(QObject::tr("Mixto (M)"));
+    mixedBtn->setMinimumHeight(48);
+    mixedBtn->setShortcut(Qt::Key_M);
+    mixedBtn->setAutoDefault(false);
+    mixedBtn->setCheckable(true);
+    grid->addWidget(mixedBtn, 2, 0, 1, 2);
+    askLayout->addLayout(grid);
+
+    // Pago mixto: se marca cada medio que usa el cliente y cuánto; lo que falte es efectivo.
+    auto *mixedBox = new QGroupBox(QObject::tr("Pago mixto: ¿cuánto paga con cada medio?"));
+    auto *mixedForm = new QFormLayout(mixedBox);
+    struct Part { QCheckBox *check; QDoubleSpinBox *spin; };
+    QVector<Part> parts;
+    for (const QString &name : {QObject::tr("Tarjeta"), QObject::tr("Transferencia"), QObject::tr("Vales")}) {
+        auto *check = new QCheckBox(name);
+        auto *spin = new QDoubleSpinBox();
+        spin->setCursor(Qt::PointingHandCursor);
+        spin->setRange(0, due);
+        spin->setDecimals(2);
+        spin->setPrefix("$ ");
+        spin->setEnabled(false);
+        spin->setAccessibleName(QObject::tr("Monto con %1").arg(name));
+        mixedForm->addRow(check, spin);
+        parts.append({check, spin});
+    }
+    auto *restLabel = new QLabel();
+    mixedForm->addRow(restLabel);
+    auto *mixedOk = new QPushButton(QObject::tr("Continuar (Enter)"));
+    mixedOk->setAutoDefault(false);
+    mixedForm->addRow(mixedOk);
+    mixedBox->setVisible(false);
+    askLayout->addWidget(mixedBox);
+    auto partsSum = [&parts] {
+        double sum = 0;
+        for (const Part &p : parts) sum += p.spin->value();
+        return sum;
+    };
+    auto updateRest = [&] {
+        const double rest = due - partsSum();
+        restLabel->setText(rest > -0.005 ? QObject::tr("En efectivo (el resto): $%1").arg(qMax(0.0, rest), 0, 'f', 2)
+                                         : QObject::tr("Se pasa del total por $%1").arg(-rest, 0, 'f', 2));
+        mixedOk->setEnabled(rest > -0.005 && partsSum() >= 0.005);
+    };
+    for (const Part &part : parts) {
+        connect(part.check, &QCheckBox::toggled, &ask, [&, part](bool on) {
+            part.spin->setEnabled(on);
+            part.spin->setValue(on ? qMax(0.0, due - partsSum()) : 0); // al marcarlo propone lo que falta
+            if (on) part.spin->setFocus(), part.spin->selectAll();
+        });
+        connect(part.spin, &QDoubleSpinBox::valueChanged, &ask, updateRest);
+    }
+    updateRest();
+    connect(mixedBtn, &QPushButton::toggled, &ask, [&](bool on) {
+        if (on && due < 0.02) {
+            mixedBtn->setChecked(false);
+            QMessageBox::information(&ask, QObject::tr("Pago mixto"), QObject::tr("El total es muy chico para dividirlo; cóbralo con un solo medio."));
             return;
         }
-        bool ok = false;
-        QInputDialog dlg(this);
-        dlg.setWindowTitle(QObject::tr("Pago mixto"));
-        dlg.setInputMode(QInputDialog::DoubleInput);
-        dlg.setDoubleRange(0.01, due - 0.01);
-        dlg.setDoubleDecimals(2);
-        dlg.setDoubleValue(qRound(due * 50) / 100.0); // mitad, a centavos
-        dlg.setOkButtonText(QObject::tr("Aceptar (Enter)"));
-        dlg.setCancelButtonText(QObject::tr("Cancelar (Esc)"));
-        auto text = [due](double card) {
-            return QObject::tr("Total: $%1\n\nEn efectivo: $%2\n\n¿Cuánto se paga con tarjeta?")
-                .arg(due, 0, 'f', 2).arg(due - card, 0, 'f', 2);
-        };
-        dlg.setLabelText(text(dlg.doubleValue()));
-        connect(&dlg, &QInputDialog::doubleValueChanged, &dlg, [&](double card) { dlg.setLabelText(text(card)); });
-        ok = dlg.exec() == QDialog::Accepted;
-        if (!ok) return;
-        cardPart = dlg.doubleValue();
-    } else if (ask.clickedButton() == transferBtn) {
-        // CLABE y/o QR estático de CoDi: el cliente teclea el monto en su app; aquí solo se confirma que llegó.
+        mixedBox->setVisible(on);
+        cashBtn->setDefault(!on); // Enter: efectivo, o continuar con el mixto
+        mixedOk->setDefault(on);
+        if (on) parts[0].check->setFocus();
+        ask.adjustSize();
+    });
+    connect(mixedOk, &QPushButton::clicked, &ask, [&] { method = "mixto"; ask.accept(); });
+    auto *cancelBtn = new QPushButton(QObject::tr("Cancelar (Esc)"));
+    cancelBtn->setAutoDefault(false);
+    connect(cancelBtn, &QPushButton::clicked, &ask, &QDialog::reject);
+    auto *cancelRow = new QHBoxLayout();
+    cancelRow->addStretch();
+    cancelRow->addWidget(cancelBtn);
+    askLayout->addLayout(cancelRow);
+    askLayout->setSizeConstraint(QLayout::SetFixedSize); // se encoge al cerrar el mixto
+    if (ask.exec() != QDialog::Accepted || method.isEmpty()) return;
+
+    double cardPart = 0, valePart = 0, transferPart = 0;
+    if (method == "mixto") {
+        cardPart = parts[0].spin->value();
+        transferPart = parts[1].spin->value();
+        valePart = parts[2].spin->value();
+    }
+
+    // CLABE y/o QR estático de CoDi: el cliente teclea el monto en su app; aquí solo se confirma que llegó.
+    const double toTransfer = method == "transferencia" ? due : transferPart;
+    if (toTransfer > 0) {
         const StoreConfig cfg = StoreConfigRepository::load();
         const QImage codi = cfg.codiPayload.isEmpty() ? QImage() : BarcodeGenerator::qrCode(cfg.codiPayload);
         QStringList how;
@@ -900,7 +978,7 @@ void SalesWidget::onFinishSale() {
         if (!cfg.transferInfo.isEmpty()) how << QObject::tr("Transfiere a:\n%1").arg(cfg.transferInfo);
         if (how.isEmpty()) how << QObject::tr("No hay CLABE ni QR de CoDi configurados (Configuración > Cobro por transferencia).");
         QMessageBox show(QMessageBox::NoIcon, QObject::tr("Pago por transferencia"),
-                         QObject::tr("Total: $%1\n\n%2\n\nConfirma en tu banco que la transferencia llegó.").arg(due, 0, 'f', 2).arg(how.join("\n\n")),
+                         QObject::tr("Monto a transferir: $%1\n\n%2\n\nConfirma en tu banco que la transferencia llegó.").arg(toTransfer, 0, 'f', 2).arg(how.join("\n\n")),
                          QMessageBox::Cancel, this);
         if (!codi.isNull()) show.setIconPixmap(QPixmap::fromImage(codi).scaled(260, 260, Qt::KeepAspectRatio, Qt::FastTransformation));
         QPushButton *okBtn = show.addButton(QObject::tr("Transferencia recibida (Enter)"), QMessageBox::AcceptRole);
@@ -908,7 +986,8 @@ void SalesWidget::onFinishSale() {
         show.setDefaultButton(okBtn);
         show.exec();
         if (show.clickedButton() != okBtn) return;
-    } else if (ask.clickedButton() == valeBtn) {
+    }
+    if (method == "vales") {
         // Vales externos (despensa, gobierno, otras tiendas): no dan cambio; si no alcanzan, el resto va en efectivo.
         QInputDialog dlg(this);
         dlg.setWindowTitle(QObject::tr("Pago con vales"));
@@ -934,12 +1013,10 @@ void SalesWidget::onFinishSale() {
                                          .arg(given, 0, 'f', 2).arg(given - due, 0, 'f', 2)) != QMessageBox::Yes)
             return;
         valePart = qMin(given, due);
-    } else if (ask.clickedButton() != cashBtn && ask.clickedButton() != cardBtn) {
-        return;
     }
 
     // Efectivo (o su parte en un mixto): con cuánto paga el cliente y cuánto cambio se le da.
-    const double cashDue = ask.clickedButton() == cardBtn || ask.clickedButton() == transferBtn ? 0 : qRound((due - cardPart - valePart) * 100) / 100.0;
+    const double cashDue = method == "tarjeta" || method == "transferencia" ? 0 : qRound((due - cardPart - valePart - transferPart) * 100) / 100.0;
     double received = cashDue;
     if (cashDue > 0) {
         QInputDialog dlg(this);
@@ -969,13 +1046,10 @@ void SalesWidget::onFinishSale() {
     double totalDiscount = 0;
     for (const auto &it : m_cart) totalDiscount += it.discount;
     sale.totalDiscount = totalDiscount;
-    sale.paymentMethod = ask.clickedButton() == cardBtn       ? "tarjeta"
-                         : ask.clickedButton() == mixedBtn    ? "mixto"
-                         : ask.clickedButton() == transferBtn ? "transferencia"
-                         : ask.clickedButton() == valeBtn     ? "vales"
-                                                              : "efectivo";
-    sale.cardAmount = cardPart; // tarjeta: el repositorio pone el total
+    sale.paymentMethod = method;
+    sale.cardAmount = cardPart; // tarjeta o transferencia completas: el repositorio pone el total
     sale.valeAmount = valePart;
+    sale.transferAmount = transferPart;
     sale.cashReceived = received;
     if (m_voucher) sale.voucherCode = m_voucher->code;
     const auto voucher = m_voucher; // vaciar el carrito lo quita

@@ -153,6 +153,7 @@ void TablesWidget::assign(const DiningTable &table) {
     dlg.setWindowTitle(table.name);
     auto *form = new QFormLayout(&dlg);
     auto *waiter = new QComboBox();
+    waiter->setCursor(Qt::PointingHandCursor);
     QVector<User> waiters;
     for (const User &u : UserRepository::all())
         if (u.active && u.servesTables()) { // el admin es el dueño: no atiende mesas
@@ -160,6 +161,7 @@ void TablesWidget::assign(const DiningTable &table) {
             waiter->addItem(u.fullName);
         }
     auto *guests = new QSpinBox();
+    guests->setCursor(Qt::PointingHandCursor);
     guests->setRange(1, table.seats);
     guests->setValue(qMin(2, table.seats));
     form->addRow(QObject::tr("Mesero:"), waiter);

@@ -34,6 +34,7 @@ RolesDialog::RolesDialog(QWidget *parent) : QDialog(parent) {
     right->addWidget(new QLabel(QObject::tr("Permisos:")));
     for (const auto &[bit, key] : Perm::keys()) {
         auto *box = new QCheckBox(Perm::label(bit));
+        box->setCursor(Qt::PointingHandCursor);
         m_perms.append({bit, box});
         right->addWidget(box);
     }

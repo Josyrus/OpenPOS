@@ -73,6 +73,7 @@ CashCutWidget::CashCutWidget(QWidget *parent) : QWidget(parent) {
     m_cashOutLabel = money();
     m_expectedLabel = money(true);
     m_countedSpin = new QDoubleSpinBox();
+    m_countedSpin->setCursor(Qt::PointingHandCursor);
     m_countedSpin->setRange(0, 99999999);
     m_countedSpin->setDecimals(2);
     m_countedSpin->setPrefix("$ ");
@@ -170,6 +171,7 @@ void CashCutWidget::registerMovement(const QString &kind) {
     dlg.setWindowTitle(in ? QObject::tr("Entrada de efectivo") : QObject::tr("Salida de efectivo"));
     auto *form = new QFormLayout(&dlg);
     auto *amount = new QDoubleSpinBox();
+    amount->setCursor(Qt::PointingHandCursor);
     amount->setRange(0, 99999999);
     amount->setDecimals(2);
     amount->setPrefix("$ ");

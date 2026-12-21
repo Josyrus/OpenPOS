@@ -8,6 +8,7 @@
 #include <QPageSize>
 #include "include/BarcodeGenerator.h"
 #include <QDateTime>
+#include <utility>
 
 namespace {
 
@@ -123,11 +124,15 @@ void drawTicket(QPainter &painter, QPrinter *printer, const Sale &sale, const St
         painter.drawText(QRect(0, y, width, 16), Qt::AlignRight, QObject::tr("Vale aplicado: %1").arg(sale.voucherCode));
         y += 16;
     }
+    const double cashPart = sale.total() - sale.cardAmount - sale.valeAmount - sale.transferAmount;
     if (sale.paymentMethod == "mixto") {
-        painter.drawText(QRect(0, y, width, 16), Qt::AlignRight,
-                          QObject::tr("Efectivo: $%1").arg(sale.total() - sale.cardAmount, 0, 'f', 2));
-        y += 16;
-        painter.drawText(QRect(0, y, width, 16), Qt::AlignRight, QObject::tr("Tarjeta: $%1").arg(sale.cardAmount, 0, 'f', 2));
+        bool first = true;
+        for (const auto &[text, amount] : {std::pair{QObject::tr("Efectivo: $%1"), cashPart}, {QObject::tr("Tarjeta: $%1"), sale.cardAmount},
+                                           {QObject::tr("Transferencia: $%1"), sale.transferAmount}, {QObject::tr("Vales: $%1"), sale.valeAmount}}) {
+            if (amount < 0.005) continue;
+            if (!std::exchange(first, false)) y += 16;
+            painter.drawText(QRect(0, y, width, 16), Qt::AlignRight, text.arg(amount, 0, 'f', 2));
+        }
     } else if (sale.paymentMethod == "vales") {
         painter.drawText(QRect(0, y, width, 16), Qt::AlignRight, QObject::tr("Vales: $%1").arg(sale.valeAmount, 0, 'f', 2));
         if (sale.total() - sale.valeAmount >= 0.005) {
@@ -141,7 +146,6 @@ void drawTicket(QPainter &painter, QPrinter *printer, const Sale &sale, const St
                           : sale.paymentMethod == "transferencia" ? QObject::tr("Pagado por transferencia")
                                                                   : QObject::tr("Pagado en efectivo"));
     }
-    const double cashPart = sale.total() - sale.cardAmount - sale.valeAmount;
     if (sale.cashReceived - cashPart >= 0.005) {
         y += 16;
         painter.drawText(QRect(0, y, width, 16), Qt::AlignRight, QObject::tr("Recibido: $%1").arg(sale.cashReceived, 0, 'f', 2));
@@ -185,7 +189,7 @@ void drawCardReceipt(QPainter &painter, QPrinter *printer, const Sale &sale, con
     y += 4;
     line(bold, QObject::tr("PAGADO CON TARJETA: $%1").arg(sale.cardAmount, 0, 'f', 2), 22);
     if (sale.paymentMethod == "mixto")
-        line(small, QObject::tr("Total de la venta $%1 (efectivo $%2)").arg(sale.total(), 0, 'f', 2).arg(sale.total() - sale.cardAmount, 0, 'f', 2));
+        line(small, QObject::tr("Total de la venta $%1 (otros medios $%2)").arg(sale.total(), 0, 'f', 2).arg(sale.total() - sale.cardAmount, 0, 'f', 2));
     painter.restore();
 }
 

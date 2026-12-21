@@ -66,7 +66,9 @@ StatsWidget::StatsWidget(QWidget *parent) : QWidget(parent) {
     top->addWidget(title);
     top->addStretch();
     m_from = new QDateEdit(QDate::currentDate().addDays(-30));
+    m_from->setCursor(Qt::PointingHandCursor);
     m_to = new QDateEdit(QDate::currentDate());
+    m_to->setCursor(Qt::PointingHandCursor);
     // Atajos de periodo: lo que más se consulta, a un clic.
     for (const auto &[label, days] : {std::pair{QObject::tr("Hoy"), 0}, std::pair{QObject::tr("7 días"), 7}, std::pair{QObject::tr("30 días"), 30}}) {
         auto *b = new QPushButton(label);

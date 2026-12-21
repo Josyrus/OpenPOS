@@ -22,11 +22,13 @@ bool editDatabaseConnection(QWidget *parent) {
     auto *lay = new QVBoxLayout(&dlg);
 
     auto *mode = new QComboBox();
+    mode->setCursor(Qt::PointingHandCursor);
     mode->addItem(QObject::tr("Solo esta computadora"));
     mode->addItem(QObject::tr("Base central (varias cajas)"));
     auto *host = new QLineEdit(current.host);
     host->setPlaceholderText(QObject::tr("IP del servidor, ej. 192.168.1.10"));
     auto *port = new QSpinBox();
+    port->setCursor(Qt::PointingHandCursor);
     port->setRange(1, 65535);
     port->setValue(current.port);
     auto *name = new QLineEdit(current.name);

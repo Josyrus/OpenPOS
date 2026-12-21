@@ -33,6 +33,7 @@ UserManagementWidget::UserManagementWidget(QWidget *parent) : QWidget(parent) {
     m_passwordEdit = new QLineEdit();
     m_passwordEdit->setEchoMode(QLineEdit::Password);
     m_roleCombo = new QComboBox();
+    m_roleCombo->setCursor(Qt::PointingHandCursor);
 
     const User &current = SessionManager::instance().currentUser();
     fillRoles(m_roleCombo);

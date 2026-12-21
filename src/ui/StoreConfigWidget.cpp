@@ -53,6 +53,7 @@ static QHBoxLayout *maskedRow(QLineEdit *edit) {
     edit->setEchoMode(QLineEdit::Password);
     auto *btn = new QPushButton(Theme::icon("eye"), QObject::tr("Mostrar"));
     btn->setCheckable(true);
+    btn->setCursor(Qt::PointingHandCursor);
     QObject::connect(btn, &QPushButton::toggled, edit, [edit, btn](bool shown) {
         edit->setEchoMode(shown ? QLineEdit::Normal : QLineEdit::Password);
         btn->setText(shown ? QObject::tr("Ocultar") : QObject::tr("Mostrar"));
@@ -121,6 +122,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     form->addRow(QObject::tr("Información de contacto:"), m_contactEdit);
     form->addRow(QObject::tr("Descripción del ticket:"), m_ticketDescEdit);
     m_typeCombo = new QComboBox();
+    m_typeCombo->setCursor(Qt::PointingHandCursor);
     m_typeCombo->addItem(Theme::icon("building-store"), QObject::tr("Tienda"), false);
     m_typeCombo->addItem(Theme::icon("tools-kitchen"), QObject::tr("Restaurante: mesas, meseros y comandas a cocina"), true);
     m_typeCombo->setToolTip(QObject::tr("Se aplica al volver a iniciar sesión"));
@@ -128,6 +130,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
 
     // Tema de toda la app: por computadora, se ve al momento sin guardar.
     auto *themeCombo = new QComboBox();
+    themeCombo->setCursor(Qt::PointingHandCursor);
     for (const QString &name : Theme::names()) {
         QPixmap swatch(16, 16);
         swatch.fill(Theme::color("accent", name));
@@ -136,6 +139,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     themeCombo->setCurrentText(Theme::current());
     connect(themeCombo, &QComboBox::currentTextChanged, this, &Theme::apply);
     auto *darkCheck = new QCheckBox(QObject::tr("Modo oscuro"));
+    darkCheck->setCursor(Qt::PointingHandCursor);
     darkCheck->setChecked(Theme::dark());
     connect(darkCheck, &QCheckBox::toggled, this, &Theme::setDark);
     // Tema personalizado: un archivo .opostema que solo cambia colores (ver ThemeFile).
@@ -167,9 +171,13 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     form->addRow(QObject::tr("Wifi de clientes:"), m_wifiSsidEdit);
     form->addRow(QObject::tr("Contraseña del wifi:"), maskedRow(m_wifiPasswordEdit));
     m_menu3dCheck = new QCheckBox(QObject::tr("Platillos en 3D (los que tengan modelo, en Productos)"));
+    m_menu3dCheck->setCursor(Qt::PointingHandCursor);
     m_gameTruthCheck = new QCheckBox(QObject::tr("Verdad o reto"));
+    m_gameTruthCheck->setCursor(Qt::PointingHandCursor);
     m_gameGuessCheck = new QCheckBox(QObject::tr("Adivina el personaje (cada quien en su teléfono)"));
+    m_gameGuessCheck->setCursor(Qt::PointingHandCursor);
     m_menuDesignCombo = new QComboBox();
+    m_menuDesignCombo->setCursor(Qt::PointingHandCursor);
     m_menuDesignCombo->setAccessibleName(QObject::tr("Diseño del menú de clientes"));
     const QStringList designNames{QObject::tr("Clásico (verde, como el POS)"), QObject::tr("Elegante (azul marino y dorado)"), QObject::tr("Dibujado (crema y azul, a mano)"),
                                   QObject::tr("Barra oscura (carbón y rojo)"), QObject::tr("Naranja y negro")};
@@ -179,6 +187,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     form->addRow(QObject::tr("Juegos:"), m_gameTruthCheck);
     form->addRow("", m_gameGuessCheck);
     m_blindCutCheck = new QCheckBox(QObject::tr("Corte a ciegas"));
+    m_blindCutCheck->setCursor(Qt::PointingHandCursor);
     m_blindCutCheck->setToolTip(QObject::tr("El vendedor captura lo que contó sin ver cuánto debería haber; al guardar el corte se le muestra lo registrado y la diferencia"));
     form->addRow(QObject::tr("Corte de caja:"), m_blindCutCheck);
     layout->addWidget(storeBox);
@@ -191,6 +200,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     m_logoPreview->setAlignment(Qt::AlignCenter);
     auto *chooseLogoBtn = new QPushButton(Theme::icon("photo"), QObject::tr("Elegir logo (se mostrará en blanco y negro)"));
     m_logoPlaceCombo = new QComboBox();
+    m_logoPlaceCombo->setCursor(Qt::PointingHandCursor);
     m_logoPlaceCombo->setAccessibleName(QObject::tr("Lugar del logo en el ticket"));
     m_logoPlaceCombo->addItem(QObject::tr("Arriba, centrado"), false);
     m_logoPlaceCombo->addItem(QObject::tr("En la esquina, junto al nombre (más chico)"), true);
@@ -246,6 +256,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     auto *languageBox = new QGroupBox(QObject::tr("Idioma de esta computadora"));
     auto *languageForm = spaced(new QFormLayout(languageBox));
     auto *languageCombo = new QComboBox();
+    languageCombo->setCursor(Qt::PointingHandCursor);
     languageCombo->setAccessibleName(QObject::tr("Idioma"));
     // Cada idioma con su propio nombre, para encontrarlo aunque la app esté en otro.
     for (const auto &[code, name] : {std::pair{"es", "Español"}, std::pair{"en", "English"}, std::pair{"pt", "Português"},
@@ -267,6 +278,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     auto *telegramBox = new QGroupBox(QObject::tr("Notificaciones por Telegram (solo administrador)"));
     auto *telegramLayout = spaced(new QFormLayout(telegramBox));
     m_telegramEnabledCheck = new QCheckBox(QObject::tr("Habilitar notificaciones por Telegram"));
+    m_telegramEnabledCheck->setCursor(Qt::PointingHandCursor);
     m_telegramTokenEdit = new QLineEdit();
     m_telegramTokenEdit->setPlaceholderText(QObject::tr("Token del bot (BotFather); se guarda solo en esta computadora"));
     m_telegramChatIdEdit = new QLineEdit();
@@ -331,6 +343,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     qrLabel->setVisible(false);
     auto *qrBtn = new QPushButton(QObject::tr("Mostrar código QR"));
     qrBtn->setCheckable(true);
+    qrBtn->setCursor(Qt::PointingHandCursor);
     qrBtn->setEnabled(!fp.isEmpty());
     connect(qrBtn, &QPushButton::toggled, qrLabel, [qrLabel, qrBtn](bool shown) {
         qrLabel->setVisible(shown);

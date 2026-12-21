@@ -29,6 +29,7 @@ ReturnsWidget::ReturnsWidget(QWidget *parent) : QWidget(parent) {
     m_saleIdEdit = new QLineEdit();
     m_saleIdEdit->setPlaceholderText(QObject::tr("Número de venta del ticket original"));
     m_quantitySpin = new QDoubleSpinBox();
+    m_quantitySpin->setCursor(Qt::PointingHandCursor);
     m_quantitySpin->setRange(0.001, 100000);
     m_quantitySpin->setDecimals(3);
     m_quantitySpin->setValue(1.0);

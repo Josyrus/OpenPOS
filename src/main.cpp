@@ -15,6 +15,18 @@
 #include <QDir>
 #include <QDateTime>
 #include <cstdio>
+#include <QAbstractButton>
+
+// Manita en todos los botones, incluidos los de QMessageBox y QDialogButtonBox. Respeta un cursor puesto a mano.
+class ButtonCursor : public QObject {
+protected:
+    bool eventFilter(QObject *obj, QEvent *event) override {
+        if (event->type() == QEvent::Polish)
+            if (auto *b = qobject_cast<QAbstractButton *>(obj); b && !b->testAttribute(Qt::WA_SetCursor))
+                b->setCursor(Qt::PointingHandCursor);
+        return false;
+    }
+};
 
 // OpenPOS --backup <carpeta>: respalda la base en uso sin abrir ventanas y escribe la ruta del respaldo.
 // Lo usa scripts/update.cmake antes de actualizar.
@@ -46,6 +58,8 @@ int main(int argc, char *argv[]) {
     QApplication app(argc, argv);
     app.setApplicationName("OpenPOS");
     app.setOrganizationName("OpenPOS");
+    static ButtonCursor buttonCursor;
+    app.installEventFilter(&buttonCursor);
 
     // Idioma (Configuración → Idioma, por computadora). Los textos del código están en español.
     const QString language = QSettings().value("ui/language", "es").toString();

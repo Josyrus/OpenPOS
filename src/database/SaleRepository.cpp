@@ -12,25 +12,26 @@ static Sale fromSaleQuery(QSqlQuery &q);
 // Inserta la venta con sus renglones y descuenta existencias, dentro de la transacción del que llama.
 // 1 = insertada, 0 = ya estaba (mismo uuid: se subió antes), -1 = error.
 static int insertSale(QSqlDatabase &db, Sale &sale, QString *error) {
-    // La parte con tarjeta manda: todo, nada o una parte (mixto). Nunca más que el total. Igual la de vales.
-    if (sale.paymentMethod != "vales") sale.valeAmount = 0;
-    if (sale.paymentMethod == "tarjeta") sale.cardAmount = sale.total();
-    else if (sale.paymentMethod == "efectivo" || sale.paymentMethod == "transferencia") sale.cardAmount = 0;
-    else if (sale.paymentMethod == "vales") {
-        sale.cardAmount = 0;
-        if (sale.valeAmount <= 0 || sale.valeAmount > sale.total() + 0.005) {
-            *error = "El pago con vales necesita un monto entre $0 y el total.";
-            return -1;
-        }
-    } else if (sale.cardAmount <= 0 || sale.cardAmount > sale.total()) {
-        *error = "El pago mixto necesita una parte con tarjeta entre $0 y el total.";
+    // Cada medio paga todo, nada o una parte (mixto); el resto es efectivo. Entre todos, nunca más que el total.
+    const QString &pm = sale.paymentMethod;
+    const double total = sale.total();
+    if (pm != "mixto" && pm != "vales") sale.valeAmount = 0;
+    if (pm != "mixto") sale.cardAmount = pm == "tarjeta" ? total : 0;
+    if (pm != "mixto") sale.transferAmount = pm == "transferencia" ? total : 0;
+    if (pm == "vales" && (sale.valeAmount <= 0 || sale.valeAmount > total + 0.005)) {
+        *error = "El pago con vales necesita un monto entre $0 y el total.";
+        return -1;
+    }
+    const double parts = sale.cardAmount + sale.valeAmount + sale.transferAmount;
+    if (pm == "mixto" && (sale.cardAmount < 0 || sale.valeAmount < 0 || sale.transferAmount < 0 || parts <= 0 || parts > total + 0.005)) {
+        *error = "El pago mixto necesita montos con tarjeta, transferencia o vales entre $0 y el total.";
         return -1;
     }
     QSqlQuery q(db);
     q.prepare(R"(
         INSERT INTO sales (timestamp, user_id, seller_name, store_description, total_discount, total, uuid,
-                           customer_name, payment_method, card_amount, voucher_code, vale_amount)
-        VALUES (:ts, :uid, :sn, :sd, :td, :total, :uuid, :cn, :pm, :card, :vc, :vale) ON CONFLICT (uuid) DO NOTHING RETURNING id
+                           customer_name, payment_method, card_amount, voucher_code, vale_amount, transfer_amount)
+        VALUES (:ts, :uid, :sn, :sd, :td, :total, :uuid, :cn, :pm, :card, :vc, :vale, :transfer) ON CONFLICT (uuid) DO NOTHING RETURNING id
     )");
     q.bindValue(":ts", sale.timestamp.toString(Qt::ISODate));
     q.bindValue(":uid", sale.userId);
@@ -44,6 +45,7 @@ static int insertSale(QSqlDatabase &db, Sale &sale, QString *error) {
     q.bindValue(":card", sale.cardAmount);
     q.bindValue(":vc", sale.voucherCode.isEmpty() ? QVariant() : QVariant(sale.voucherCode));
     q.bindValue(":vale", sale.valeAmount);
+    q.bindValue(":transfer", sale.transferAmount);
     if (!q.exec()) {
         *error = q.lastError().text();
         return -1;
@@ -185,6 +187,7 @@ static Sale fromSaleQuery(QSqlQuery &q) {
     s.paymentMethod = q.value("payment_method").toString();
     s.cardAmount = q.value("card_amount").toDouble();
     s.valeAmount = q.value("vale_amount").toDouble();
+    s.transferAmount = q.value("transfer_amount").toDouble();
     return s;
 }
 
@@ -204,11 +207,12 @@ QVector<Sale> SaleRepository::salesForDay(const QDate &day, int userId) {
 
 double SaleRepository::totalSalesSince(int userId, const QDateTime &since, const QString &paymentMethod) {
     QSqlQuery q(DatabaseManager::instance().db());
-    // Un pago mixto suma su parte en efectivo a uno y su parte con tarjeta (o vales) al otro; una transferencia no toca la caja.
+    // Un pago mixto suma cada parte a su medio; lo que no es tarjeta, vales ni transferencia es efectivo.
+    // Las transferencias completas se cuentan por payment_method: las de versiones viejas tienen transfer_amount en 0.
     const QString sum = paymentMethod == "tarjeta"         ? "card_amount"
                         : paymentMethod == "vales"         ? "vale_amount"
-                        : paymentMethod == "transferencia" ? "CASE WHEN payment_method = 'transferencia' THEN total ELSE 0 END"
-                                                           : "CASE WHEN payment_method = 'transferencia' THEN 0 ELSE total - card_amount - vale_amount END";
+                        : paymentMethod == "transferencia" ? "CASE WHEN payment_method = 'transferencia' THEN total ELSE transfer_amount END"
+                                                           : "CASE WHEN payment_method = 'transferencia' THEN 0 ELSE total - card_amount - vale_amount - transfer_amount END";
     q.prepare(QString("SELECT COALESCE(SUM(%1),0) FROM sales WHERE user_id = :uid AND timestamp >= :since").arg(sum));
     q.bindValue(":uid", userId);
     q.bindValue(":since", since.toString(Qt::ISODate));

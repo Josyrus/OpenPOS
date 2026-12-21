@@ -30,10 +30,11 @@ struct Sale {
     QString customerName;    // snapshot; vacío = público en general
     QString customerRfc;     // solo para el ticket impreso: no se guarda
     QString customerNumber;  // solo para el ticket impreso: no se guarda
-    QString paymentMethod = "efectivo"; // "efectivo", "tarjeta", "mixto" (parte y parte), "transferencia" (QR o SPEI) o "vales"
+    QString paymentMethod = "efectivo"; // "efectivo", "tarjeta", "mixto" (varios medios), "transferencia" (QR o SPEI) o "vales"
     double cardAmount = 0.0;  // lo pagado con tarjeta
     double valeAmount = 0.0;  // lo pagado con vales externos (despensa, gobierno, otras tiendas); no dan cambio
-                              // el resto (total - cardAmount - valeAmount) fue en efectivo y va a la caja
+    double transferAmount = 0.0; // lo pagado por transferencia
+                              // el resto (total - tarjeta - vales - transferencia) fue en efectivo y va a la caja
     double cashReceived = 0.0; // solo para el ticket: con cuánto pagó en efectivo (el cambio no se guarda)
     QString voucherCode;     // vale de un solo uso aplicado (ya repartido en los descuentos de las líneas); se marca usado al guardar
 

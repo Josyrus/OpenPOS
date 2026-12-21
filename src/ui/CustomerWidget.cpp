@@ -39,6 +39,7 @@ CustomerWidget::CustomerWidget(QWidget *parent) : QWidget(parent) {
     m_rfcEdit->setPlaceholderText(QObject::tr("Opcional, para facturar"));
     m_rfcEdit->setMaxLength(13);
     m_discountSpin = new QDoubleSpinBox();
+    m_discountSpin->setCursor(Qt::PointingHandCursor);
     m_discountSpin->setRange(0, 100);
     m_discountSpin->setDecimals(1);
     m_discountSpin->setSuffix(" %");
