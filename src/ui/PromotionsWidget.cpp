@@ -245,6 +245,8 @@ void PromotionsWidget::updateKind() {
 void PromotionsWidget::clearForm() {
     m_editingId = -1;
     m_nameEdit->clear();
+    m_productSearch->clear();
+    m_categoryCombo->setCurrentIndex(-1); // sin categoría elegida: hay que escogerla
     m_percentSpin->setValue(10);
     m_buySpin->setValue(2);
     m_paySpin->setValue(1);
