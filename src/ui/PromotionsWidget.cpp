@@ -18,6 +18,7 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSpinBox>
+#include <QStandardItemModel>
 #include <QTabWidget>
 #include <QTableWidget>
 #include <QVBoxLayout>
@@ -57,13 +58,17 @@ QWidget *PromotionsWidget::buildPromotionsPage() {
     m_targetCombo = new QComboBox();
     m_targetCombo->setCursor(Qt::PointingHandCursor);
     m_targetCombo->addItems({QObject::tr("Un producto"), QObject::tr("Una categoría")});
-    m_productCombo = new QComboBox();
-    m_productCombo->setCursor(Qt::PointingHandCursor);
-    m_productCombo->setEditable(true); // se escribe para buscar entre muchos productos
-    m_productCombo->setInsertPolicy(QComboBox::NoInsert);
-    m_productCombo->lineEdit()->setPlaceholderText(QObject::tr("Buscar por nombre o código de barras…"));
-    m_productCombo->completer()->setFilterMode(Qt::MatchContains); // el texto lleva el código: también encuentra por código
-    m_productCombo->completer()->setCompletionMode(QCompleter::PopupCompletion);
+    // Igual que la búsqueda de productos compuestos: se escribe o se escanea y se elige de las sugerencias.
+    m_productSearch = new QLineEdit();
+    m_productSearch->setPlaceholderText(QObject::tr("Buscar por nombre o código de barras…"));
+    m_productSearch->addAction(Theme::icon("search"), QLineEdit::LeadingPosition);
+    m_productSearch->setClearButtonEnabled(true);
+    m_productSearch->setAccessibleName(QObject::tr("Buscar producto de la promoción"));
+    auto *completer = new QCompleter(new QStandardItemModel(this), this);
+    completer->setCaseSensitivity(Qt::CaseInsensitive);
+    completer->setFilterMode(Qt::MatchContains); // el texto lleva el código: también encuentra por código
+    completer->setMaxVisibleItems(10);
+    m_productSearch->setCompleter(completer);
     m_categoryCombo = new QComboBox();
     m_categoryCombo->setCursor(Qt::PointingHandCursor);
     m_kindCombo = new QComboBox();
@@ -100,7 +105,7 @@ QWidget *PromotionsWidget::buildPromotionsPage() {
     dates->addWidget(m_endEdit);
     form->addRow(QObject::tr("Nombre:"), m_nameEdit);
     form->addRow(QObject::tr("Aplica a:"), m_targetCombo);
-    form->addRow(QObject::tr("Producto:"), m_productCombo);
+    form->addRow(QObject::tr("Producto:"), m_productSearch);
     form->addRow(QObject::tr("Categoría:"), m_categoryCombo);
     form->addRow(QObject::tr("Tipo:"), m_kindCombo);
     form->addRow(QObject::tr("Descuento:"), m_percentSpin);
@@ -129,6 +134,10 @@ QWidget *PromotionsWidget::buildPromotionsPage() {
 
     connect(m_targetCombo, &QComboBox::currentIndexChanged, this, &PromotionsWidget::updateKind);
     connect(m_kindCombo, &QComboBox::currentIndexChanged, this, &PromotionsWidget::updateKind);
+    // Enter (o el escáner) con un solo producto que coincida: queda escrito completo, como si se hubiera elegido.
+    connect(m_productSearch, &QLineEdit::returnPressed, this, [this] {
+        if (const int id = typedProduct(); id > 0) m_productSearch->setText(productText(id));
+    });
     connect(newBtn, &QPushButton::clicked, this, &PromotionsWidget::clearForm);
     connect(saveBtn, &QPushButton::clicked, this, &PromotionsWidget::onSave);
     connect(deleteBtn, &QPushButton::clicked, this, &PromotionsWidget::onDelete);
@@ -139,7 +148,7 @@ QWidget *PromotionsWidget::buildPromotionsPage() {
         m_editingId = p.id;
         m_nameEdit->setText(p.name);
         m_targetCombo->setCurrentIndex(p.productId > 0 ? 0 : 1);
-        m_productCombo->setCurrentIndex(m_productCombo->findData(p.productId));
+        m_productSearch->setText(p.productId > 0 ? productText(p.productId) : QString());
         m_categoryCombo->setCurrentText(p.category);
         m_kindCombo->setCurrentIndex(m_kindCombo->findData(p.kind));
         if (p.kind == "porcentaje") m_percentSpin->setValue(p.percent);
@@ -207,12 +216,14 @@ QWidget *PromotionsWidget::buildVouchersPage() {
 
 void PromotionsWidget::showEvent(QShowEvent *event) {
     QWidget::showEvent(event);
-    const int product = m_productCombo->currentData().toInt();
     const QString category = m_categoryCombo->currentText();
-    m_productCombo->clear();
-    for (const Product &p : ProductRepository::all())
-        m_productCombo->addItem(p.barcode.isEmpty() ? p.title : p.title + "  —  " + p.barcode, p.id);
-    m_productCombo->setCurrentIndex(m_productCombo->findData(product));
+    auto *model = static_cast<QStandardItemModel *>(m_productSearch->completer()->model());
+    model->clear();
+    for (const Product &p : ProductRepository::all()) {
+        auto *item = new QStandardItem(p.barcode.isEmpty() ? p.title : p.title + "  —  " + p.barcode);
+        item->setData(p.id, Qt::UserRole);
+        model->appendRow(item);
+    }
     m_categoryCombo->clear();
     m_categoryCombo->addItems(ProductRepository::categories());
     m_categoryCombo->setCurrentText(category);
@@ -224,7 +235,7 @@ void PromotionsWidget::showEvent(QShowEvent *event) {
 void PromotionsWidget::updateKind() {
     // Solo se ve la fila que aplica: con las dos a la vista no queda claro cuál cuenta.
     const bool product = m_targetCombo->currentIndex() == 0;
-    m_promoForm->setRowVisible(m_productCombo, product);
+    m_promoForm->setRowVisible(m_productSearch, product);
     m_promoForm->setRowVisible(m_categoryCombo, !product);
     const bool percent = m_kindCombo->currentData() == "porcentaje";
     m_promoForm->setRowVisible(m_percentSpin, percent);
@@ -246,16 +257,26 @@ void PromotionsWidget::clearForm() {
 
 // Escrito a mano o escaneado sin elegir de la lista: código exacto, texto exacto o el único que lo contenga.
 int PromotionsWidget::typedProduct() const {
-    const QString term = m_productCombo->currentText().trimmed();
+    const QString term = m_productSearch->text().trimmed();
     if (term.isEmpty()) return -1;
     if (const auto byCode = ProductRepository::findByBarcode(term)) return byCode->id;
+    const QAbstractItemModel *model = m_productSearch->completer()->model();
     int found = -1, matches = 0;
-    for (int i = 0; i < m_productCombo->count(); ++i) {
-        const QString text = m_productCombo->itemText(i);
-        if (text.compare(term, Qt::CaseInsensitive) == 0) return m_productCombo->itemData(i).toInt();
-        if (text.contains(term, Qt::CaseInsensitive)) { found = m_productCombo->itemData(i).toInt(); ++matches; }
+    for (int i = 0; i < model->rowCount(); ++i) {
+        const QString text = model->index(i, 0).data().toString();
+        const int id = model->index(i, 0).data(Qt::UserRole).toInt();
+        if (text.compare(term, Qt::CaseInsensitive) == 0) return id;
+        if (text.contains(term, Qt::CaseInsensitive)) { found = id; ++matches; }
     }
     return matches == 1 ? found : -1;
+}
+
+// El texto con que sale el producto en las sugerencias (nombre y código).
+QString PromotionsWidget::productText(int id) const {
+    const QAbstractItemModel *model = m_productSearch->completer()->model();
+    for (int i = 0; i < model->rowCount(); ++i)
+        if (model->index(i, 0).data(Qt::UserRole).toInt() == id) return model->index(i, 0).data().toString();
+    return QString();
 }
 
 void PromotionsWidget::onSave() {

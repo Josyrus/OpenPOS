@@ -32,6 +32,7 @@ private:
     void refreshPromotions();
     void refreshVouchers();
     int typedProduct() const; // id del producto escrito o escaneado, -1 si no hay uno solo
+    QString productText(int id) const;
     void onSave();
     void onDelete();
     void onCreateVouchers();
@@ -42,7 +43,7 @@ private:
     QHBoxLayout *m_nxmRow;
     QLineEdit *m_nameEdit;
     QComboBox *m_targetCombo;   // producto o categoría
-    QComboBox *m_productCombo;
+    QLineEdit *m_productSearch; // busca el producto por nombre o código
     QComboBox *m_categoryCombo;
     QComboBox *m_kindCombo;
     QDoubleSpinBox *m_percentSpin;

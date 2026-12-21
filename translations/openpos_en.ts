@@ -762,9 +762,9 @@ Afterwards you cannot sell until the register is opened again by counting the mo
         <location filename="../src/ui/ProductManagementWidget.cpp" line="1038"/>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="1240"/>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="1254"/>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="279"/>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="290"/>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="316"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="300"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="311"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="337"/>
         <location filename="../src/ui/SalesWidget.cpp" line="1071"/>
         <location filename="../src/ui/TablesWidget.cpp" line="42"/>
         <location filename="../src/ui/UserManagementWidget.cpp" line="123"/>
@@ -923,7 +923,7 @@ Difference: $%1</translation>
         <location filename="../src/ui/CharactersWidget.cpp" line="58"/>
         <location filename="../src/ui/CharactersWidget.cpp" line="60"/>
         <location filename="../src/ui/CustomerWidget.cpp" line="59"/>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="117"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="122"/>
         <location filename="../src/ui/PromptsWidget.cpp" line="30"/>
         <location filename="../src/ui/PromptsWidget.cpp" line="45"/>
         <location filename="../src/ui/PromptsWidget.cpp" line="46"/>
@@ -988,7 +988,7 @@ Difference: $%1</translation>
     <message>
         <location filename="../src/ui/CharactersWidget.cpp" line="102"/>
         <location filename="../src/ui/CustomerWidget.cpp" line="48"/>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="101"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="106"/>
         <location filename="../src/ui/RolesDialog.cpp" line="33"/>
         <source>Nombre:</source>
         <translation>Name:</translation>
@@ -1056,7 +1056,7 @@ Difference: $%1</translation>
     </message>
     <message>
         <location filename="../src/ui/CustomerWidget.cpp" line="52"/>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="106"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="111"/>
         <source>Descuento:</source>
         <translation>Discount:</translation>
     </message>
@@ -1072,7 +1072,7 @@ Difference: $%1</translation>
     </message>
     <message>
         <location filename="../src/ui/CustomerWidget.cpp" line="68"/>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="126"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="131"/>
         <location filename="../src/ui/UserManagementWidget.cpp" line="54"/>
         <source>Nombre</source>
         <translation>Name</translation>
@@ -1100,7 +1100,7 @@ Difference: $%1</translation>
     </message>
     <message>
         <location filename="../src/ui/CustomerWidget.cpp" line="91"/>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="152"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="161"/>
         <source>Editando: </source>
         <translation>Editing: </translation>
     </message>
@@ -1111,7 +1111,7 @@ Difference: $%1</translation>
     </message>
     <message>
         <location filename="../src/ui/CustomerWidget.cpp" line="118"/>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="277"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="298"/>
         <source>Revisa los datos</source>
         <translation>Check the data</translation>
     </message>
@@ -1542,7 +1542,7 @@ Switch user</translation>
     </message>
     <message>
         <location filename="../src/ui/MainWindow.cpp" line="228"/>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="38"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="39"/>
         <source>Promociones</source>
         <translation>Promotions</translation>
     </message>
@@ -1636,7 +1636,7 @@ Continue?</translation>
     </message>
     <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="267"/>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="104"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="109"/>
         <source>Categoría:</source>
         <translation>Category:</translation>
     </message>
@@ -1768,7 +1768,7 @@ Continue?</translation>
         <translation>ID</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="193"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="202"/>
         <source>Código</source>
         <translation>Code</translation>
     </message>
@@ -2192,7 +2192,7 @@ Preview: %1 of %2 rows.</translation>
     </message>
     <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="78"/>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="337"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="358"/>
         <location filename="../src/ui/ReturnsWidget.cpp" line="162"/>
         <location filename="../src/ui/UserManagementWidget.cpp" line="231"/>
         <source>Sí</source>
@@ -2200,7 +2200,7 @@ Preview: %1 of %2 rows.</translation>
     </message>
     <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="79"/>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="337"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="358"/>
         <location filename="../src/ui/ReturnsWidget.cpp" line="162"/>
         <location filename="../src/ui/UserManagementWidget.cpp" line="231"/>
         <source>No</source>
@@ -2532,252 +2532,257 @@ They were imported, but %1 values were not of their field&apos;s type and were l
         <translation>Add</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="42"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="43"/>
         <source>Promociones automáticas</source>
         <translation>Automatic promotions</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="43"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="44"/>
         <source>Vales de despensa</source>
         <translation>Grocery vouchers</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="56"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="57"/>
         <source>Ej. 2x1 en lácteos</source>
         <translation>E.g. 2-for-1 on dairy</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="59"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="60"/>
         <source>Un producto</source>
         <translation>A product</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="59"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="60"/>
         <source>Una categoría</source>
         <translation>A category</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="64"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="63"/>
         <source>Buscar por nombre o código de barras…</source>
         <translation>Search by name or barcode…</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="71"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="66"/>
+        <source>Buscar producto de la promoción</source>
+        <translation>Search the promotion's product</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="76"/>
         <source>% de descuento</source>
         <translation>% off</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="72"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="77"/>
         <source>NxM (2x1, 3x2…)</source>
         <translation>Buy N pay M (2-for-1, 3-for-2…)</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="81"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="86"/>
         <source>Lleva </source>
         <translation>Buy </translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="85"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="90"/>
         <source>paga </source>
         <translation>pay </translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="99"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="104"/>
         <source>al</source>
         <translation>to</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="102"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="107"/>
         <source>Aplica a:</source>
         <translation>Applies to:</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="103"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="108"/>
         <source>Producto:</source>
         <translation>Product:</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="105"/>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="175"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="110"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="184"/>
         <source>Tipo:</source>
         <translation>Type:</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="107"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="112"/>
         <source>NxM:</source>
         <translation>Buy N pay M:</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="108"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="113"/>
         <source>Vigencia:</source>
         <translation>Valid:</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="110"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="115"/>
         <source>Se aplican solas en Ventas mientras estén vigentes. Si un producto tiene varias ofertas (otra promoción o el descuento del cliente), gana la mayor; no se suman. En NxM se regalan las piezas más baratas.</source>
         <translation>Applied automatically in Sales while active. If a product has several offers (another promotion or the customer discount), the biggest one wins; they don&apos;t add up. In buy-N-pay-M, the cheapest pieces are the free ones.</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="116"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="121"/>
         <source>Nueva</source>
         <translation>New</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="118"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="123"/>
         <source>Guardar promoción</source>
         <translation>Save promotion</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="126"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="131"/>
         <source>Aplica a</source>
         <translation>Applies to</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="126"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="131"/>
         <source>Promoción</source>
         <translation>Promotion</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="126"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="131"/>
         <source>Vigencia</source>
         <translation>Valid</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="126"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="131"/>
         <source>Estado</source>
         <translation>Status</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="166"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="175"/>
         <source>Monto en pesos</source>
         <translation>Amount in pesos</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="166"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="175"/>
         <source>% del ticket</source>
         <translation>% of the receipt</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="172"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="181"/>
         <source>Acumulable con otras ofertas (si no, solo en productos sin oferta)</source>
         <translation>Stackable with other offers (otherwise, only on items without an offer)</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="174"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="183"/>
         <source>Cantidad de vales:</source>
         <translation>Number of vouchers:</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="176"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="185"/>
         <source>Valor:</source>
         <translation>Value:</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="179"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="188"/>
         <source>Cada vale lleva un código al azar de un solo uso: se escanea en Ventas como un producto. Una fotocopia ya no pasa después del primer uso. Sin conexión con la base central no se aceptan.</source>
         <translation>Each voucher has a random single-use code: it is scanned in Sales like a product. A photocopy won&apos;t work after the first use. They are not accepted without a connection to the central database.</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="185"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="194"/>
         <source>Reimprimir seleccionados</source>
         <translation>Reprint selected</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="186"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="195"/>
         <source>Generar e imprimir</source>
         <translation>Generate and print</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="193"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="202"/>
         <source>Valor</source>
         <translation>Value</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="193"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="202"/>
         <source>Acumulable</source>
         <translation>Stackable</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="193"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="202"/>
         <source>Creado</source>
         <translation>Created</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="193"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="202"/>
         <source>Usado</source>
         <translation>Used</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="242"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="253"/>
         <source>Nueva promoción</source>
         <translation>New promotion</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="279"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="300"/>
         <source>No se pudo guardar la promoción.</source>
         <translation>Could not save the promotion.</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="288"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="309"/>
         <location filename="../src/ui/PromptsWidget.cpp" line="45"/>
         <source>¿Eliminar &quot;%1&quot;?</source>
         <translation>Delete &quot;%1&quot;?</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="288"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="309"/>
         <source>Eliminar promoción</source>
         <translation>Delete promotion</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="290"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="311"/>
         <source>No se pudo eliminar la promoción.</source>
         <translation>Could not delete the promotion.</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="302"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="323"/>
         <source>(producto borrado)</source>
         <translation>(deleted product)</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="302"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="323"/>
         <source>Categoría: </source>
         <translation>Category: </translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="308"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="329"/>
         <source>Programada</source>
         <translation>Scheduled</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="308"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="329"/>
         <source>Terminada</source>
         <translation>Ended</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="308"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="329"/>
         <source>Vigente</source>
         <translation>Active</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="316"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="337"/>
         <source>No se pudieron crear los vales. Revisa la conexión con la base de datos.</source>
         <translation>Could not create the vouchers. Check the database connection.</translation>
     </message>
     <message>
         <location filename="../src/ui/AdminLogsWidget.cpp" line="22"/>
         <location filename="../src/ui/CashCutWidget.cpp" line="139"/>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="326"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="347"/>
         <location filename="../src/ui/SalesWidget.cpp" line="902"/>
         <source>Vales</source>
         <translation>Vouchers</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="326"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="347"/>
         <source>Elige en la lista los vales sin usar que quieras reimprimir.</source>
         <translation>Select the unused vouchers you want to reprint from the list.</translation>
     </message>
     <message>
-        <location filename="../src/ui/PromotionsWidget.cpp" line="339"/>
+        <location filename="../src/ui/PromotionsWidget.cpp" line="360"/>
         <source>Sin usar</source>
         <translation>Unused</translation>
     </message>
