@@ -105,6 +105,7 @@ RolesDialog::RolesDialog(QWidget *parent) : QDialog(parent) {
     m_status->setWordWrap(true);
     auto *removeBtn = m_removeBtn = new QPushButton(Theme::icon("trash"), QObject::tr("Eliminar rol"));
     buttons->addWidget(m_status, 1);
+    Theme::makeDelete(removeBtn, m_list); // en la lista de roles; en el nombre, Supr borra letras
     buttons->addWidget(removeBtn);
     right->addLayout(buttons);
     auto *close = new QDialogButtonBox(QDialogButtonBox::Close);
@@ -227,7 +228,7 @@ void RolesDialog::remove() {
     if (users != 0)
         return void(QMessageBox::warning(this, QObject::tr("Roles"),
             QObject::tr("%1 usuario(s) tienen este rol. Cámbiales el rol antes de eliminarlo.").arg(users)));
-    if (QMessageBox::question(this, QObject::tr("Eliminar rol"), QObject::tr("¿Eliminar el rol %1?").arg(item->text())) != QMessageBox::Yes) return;
+    if (!Theme::confirmDelete(this, QObject::tr("Eliminar rol"), QObject::tr("¿Eliminar el rol %1?").arg(item->text()))) return;
     if (!RoleRepository::remove(id, SessionManager::instance().currentUser()))
         QMessageBox::warning(this, QObject::tr("Roles"), QObject::tr("No se pudo eliminar el rol."));
     reload();

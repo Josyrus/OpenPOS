@@ -130,6 +130,7 @@ QWidget *PromotionsWidget::buildPromotionsPage() {
     layout->addLayout(btnRow);
 
     m_promoTable = makeTable({QObject::tr("Nombre"), QObject::tr("Aplica a"), QObject::tr("Promoción"), QObject::tr("Vigencia"), QObject::tr("Estado")});
+    Theme::makeDelete(deleteBtn, m_promoTable); // Supr con la lista de promociones (no en la de vales)
     m_promoTable->setSelectionMode(QAbstractItemView::SingleSelection);
     layout->addWidget(m_promoTable, 1);
 
@@ -310,7 +311,7 @@ void PromotionsWidget::onDelete() {
     const int row = m_promoTable->currentRow();
     if (row < 0 || row >= m_promotions.size() || m_promoTable->selectedItems().isEmpty()) return;
     const Promotion p = m_promotions[row];
-    if (QMessageBox::question(this, QObject::tr("Eliminar promoción"), QObject::tr("¿Eliminar \"%1\"?").arg(p.name)) != QMessageBox::Yes) return;
+    if (!Theme::confirmDelete(this, QObject::tr("Eliminar promoción"), QObject::tr("¿Eliminar \"%1\"?").arg(p.name))) return;
     if (!Authorization::request(this, Perm::Promociones, QObject::tr("Eliminar una promoción"))) return;
     if (!PromotionRepository::remove(p.id, SessionManager::instance().currentUser()))
         QMessageBox::critical(this, QObject::tr("Error"), QObject::tr("No se pudo eliminar la promoción."));

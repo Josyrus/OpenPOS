@@ -34,6 +34,19 @@ private slots:
         QVERIFY(!ok(QByteArray(ThemeFile::MaxBytes + 1, ' ')));
     }
 
+    void buttonColors() {
+        error.clear();
+        const auto t = ThemeFile::parse(QByteArray("{'openpos_tema': 1, 'acento': '#1e5aa8', 'cantidad': '#00695c', 'oscuro': {'descuento': '#ffd54f'}}").replace('\'', '"'), light, dark, &error);
+        QVERIFY2(t, qPrintable(error));
+        QCOMPARE(t->light.success, QColor("#00695c")); // la raíz vale para los dos modos
+        QCOMPARE(t->dark.success, QColor("#00695c"));
+        QCOMPARE(t->dark.warning, QColor("#ffd54f"));
+        QVERIFY(!t->light.warning.isValid());           // no lo trae: el de fábrica
+        QVERIFY(!ok("{'openpos_tema': 1, 'acento': '#1e5aa8', 'cantidad': '#a5d6a7'}"));  // blanco sobre verde claro
+        QVERIFY(!ok("{'openpos_tema': 1, 'acento': '#1e5aa8', 'descuento': '#5d4037'}")); // texto oscuro sobre café
+        QVERIFY(!ok("{'openpos_tema': 1, 'acento': '#1e5aa8', 'eliminar': 'red'}"));
+    }
+
     void mustBeReadable() {
         QVERIFY(!ok("{'openpos_tema': 1, 'acento': '#1e5aa8', 'claro': {'texto': '#f0f0f0'}}")); // texto claro sobre blanco
         QVERIFY(!ok("{'openpos_tema': 1, 'acento': '#ffeb3b'}"));                               // blanco sobre amarillo

@@ -201,7 +201,8 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     m_wifiPasswordEdit = new QLineEdit();
     m_wifiPasswordEdit->setPlaceholderText(QObject::tr("Contraseña WPA del hotspot (se imprime en el QR de cada mesa)"));
     form->addRow(QObject::tr("Wifi de clientes:"), m_wifiSsidEdit);
-    form->addRow(QObject::tr("Contraseña del wifi:"), maskedRow(m_wifiPasswordEdit));
+    QHBoxLayout *wifiPassRow = maskedRow(m_wifiPasswordEdit);
+    form->addRow(QObject::tr("Contraseña del wifi:"), wifiPassRow);
     m_menu3dCheck = new QCheckBox(QObject::tr("Platillos en 3D (los que tengan modelo, en Productos)"));
     m_menu3dCheck->setCursor(Qt::PointingHandCursor);
     m_gameTruthCheck = new QCheckBox(QObject::tr("Verdad o reto"));
@@ -211,7 +212,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     m_menuDesignCombo = new QComboBox();
     m_menuDesignCombo->setCursor(Qt::PointingHandCursor);
     m_menuDesignCombo->setAccessibleName(QObject::tr("Diseño del menú de clientes"));
-    const QStringList designNames{QObject::tr("Clásico (verde, como el POS)"), QObject::tr("Elegante (azul marino y dorado)"), QObject::tr("Dibujado (crema y azul, a mano)"),
+    const QStringList designNames{QObject::tr("Clásico (naranja y blanco)"), QObject::tr("Elegante (azul marino y dorado)"), QObject::tr("Dibujado (crema y azul, a mano)"),
                                   QObject::tr("Barra oscura (carbón y rojo)"), QObject::tr("Naranja y negro")};
     for (int i = 0; i < StoreConfig::MenuDesigns.size(); ++i) m_menuDesignCombo->addItem(designNames[i], StoreConfig::MenuDesigns[i]);
     form->addRow(QObject::tr("Diseño del menú:"), m_menuDesignCombo);
@@ -223,6 +224,21 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     m_blindCutCheck->setToolTip(QObject::tr("El vendedor captura lo que contó sin ver cuánto debería haber; al guardar el corte se le muestra lo registrado y la diferencia"));
     form->addRow(QObject::tr("Corte de caja:"), m_blindCutCheck);
     layout->addWidget(storeBox);
+
+    // Lo que la tienda no usa no estorba en la barra: no sale para nadie. Mismo orden que StoreConfig::Sections.
+    auto *sectionsBox = new QGroupBox(QObject::tr("Secciones"));
+    sectionsBox->setToolTip(QObject::tr("Se aplica al volver a iniciar sesión"));
+    auto *sectionsLayout = new QVBoxLayout(sectionsBox);
+    sectionsLayout->addWidget(new QLabel(QObject::tr("Desmarca las que tu negocio no usa; se ocultan para todos al volver a iniciar sesión.")));
+    const QStringList sectionNames{QObject::tr("Devoluciones"), QObject::tr("Corte de caja"), QObject::tr("Estadísticas (restaurante)"),
+                                   QObject::tr("Clientes"), QObject::tr("Promociones"), QObject::tr("Registros")};
+    for (int i = 0; i < StoreConfig::Sections.size(); ++i) {
+        auto *check = new QCheckBox(sectionNames[i]);
+        check->setCursor(Qt::PointingHandCursor);
+        m_sectionChecks.insert(StoreConfig::Sections[i], check);
+        sectionsLayout->addWidget(check);
+    }
+    layout->addWidget(sectionsBox);
 
     auto *logoBox = new QGroupBox(QObject::tr("Logo del ticket"));
     auto *logoRow = new QVBoxLayout(logoBox);
@@ -492,6 +508,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     m_gameTruthCheck->setChecked(cfg.gameTruth);
     m_gameGuessCheck->setChecked(cfg.gameGuess);
     m_blindCutCheck->setChecked(cfg.blindCut);
+    for (auto it = m_sectionChecks.cbegin(); it != m_sectionChecks.cend(); ++it) it.value()->setChecked(!cfg.hiddenSections.contains(it.key()));
     if (const QImage bw = TicketPrinter::logo(cfg.logoPath); !bw.isNull()) {
         m_logoPreview->setPixmap(QPixmap::fromImage(bw).scaled(150, 150, Qt::KeepAspectRatio, Qt::SmoothTransformation));
     }
@@ -506,8 +523,20 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     connect(m_ticketDescEdit, &QTextEdit::textChanged, this, schedule);
     for (QCheckBox *c : {m_menu3dCheck, m_gameTruthCheck, m_gameGuessCheck, m_blindCutCheck, m_telegramEnabledCheck})
         connect(c, &QCheckBox::toggled, this, schedule);
+    for (QCheckBox *c : m_sectionChecks) connect(c, &QCheckBox::toggled, this, schedule);
     for (QComboBox *c : {m_typeCombo, m_menuDesignCombo, m_logoPlaceCombo})
         connect(c, &QComboBox::currentIndexChanged, this, schedule);
+
+    // Lo del menú de clientes solo sirve en restaurante: en tienda no se ve (lo guardado se conserva).
+    const auto showRestaurant = [this, form, wifiPassRow] {
+        const bool restaurant = m_typeCombo->currentData().toBool();
+        for (QWidget *w : std::initializer_list<QWidget *>{m_wifiSsidEdit, m_menuDesignCombo, m_menu3dCheck, m_gameTruthCheck, m_gameGuessCheck})
+            form->setRowVisible(w, restaurant);
+        form->setRowVisible(wifiPassRow, restaurant);
+        m_sectionChecks.value("estadisticas")->setVisible(restaurant);       // Estadísticas solo existe en restaurante
+    };
+    connect(m_typeCombo, &QComboBox::currentIndexChanged, this, showRestaurant);
+    showRestaurant();
 }
 
 void StoreConfigWidget::hideEvent(QHideEvent *event) {
@@ -548,6 +577,7 @@ void StoreConfigWidget::onSave() {
     cfg.gameTruth = m_gameTruthCheck->isChecked();
     cfg.gameGuess = m_gameGuessCheck->isChecked();
     cfg.blindCut = m_blindCutCheck->isChecked();
+    for (const QString &s : StoreConfig::Sections) if (!m_sectionChecks.value(s)->isChecked()) cfg.hiddenSections << s;
     cfg.telegramEnabled = m_telegramEnabledCheck->isChecked();
     cfg.telegramBotToken = m_telegramTokenEdit->text().trimmed();
     cfg.telegramChatId = m_telegramChatIdEdit->text().trimmed();

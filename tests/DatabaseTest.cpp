@@ -1,4 +1,6 @@
 #include <QTest>
+#include "../src/services/include/PasswordUtil.h"
+#include <QCryptographicHash>
 #include <QTemporaryDir>
 #include <QSettings>
 #include "../src/database/include/DatabaseManager.h"
@@ -42,16 +44,32 @@ private slots:
         DatabaseManager::saveCentral(c);
         QVERIFY2(DatabaseManager::instance().open(m_dir.filePath("pos.db")), qPrintable(DatabaseManager::instance().lastError()));
         QCOMPARE(DatabaseManager::instance().isCentral(), pg.size() == 4);
+        { // ya no hay administrador de fábrica: se crea como en la pantalla de bienvenida
+            User admin;
+            admin.username = "admin";
+            admin.fullName = "Administrador";
+            admin.role = Role::Admin;
+            QVERIFY(!UserRepository::hasAdmin() || UserRepository::findByUsername("admin"));
+            if (!UserRepository::findByUsername("admin")) QVERIFY(UserRepository::create(admin, "admin123"));
+            QVERIFY(UserRepository::hasAdmin());
+        }
     }
 
     void cleanupTestCase() { DatabaseManager::saveCentral({}); }
 
     void seededAdminAndConfig() {
         QVERIFY(UserRepository::authenticate("admin", "admin123").has_value());
+        QCOMPARE(UserRepository::findByUsername("admin")->perms, qint64(Perm::All));
         StoreConfig cfg = StoreConfigRepository::load();
         QCOMPARE(cfg.storeName, QString("Mi Tienda"));
         QVERIFY(!cfg.logoCorner); // por omisión, arriba
         QVERIFY(!cfg.blindCut);   // por omisión, el corte muestra lo esperado
+        QVERIFY(cfg.hiddenSections.isEmpty()); // por omisión, todas las secciones
+        cfg.hiddenSections = {"clientes", "ventas", "registros"}; // "ventas" no se apaga: se descarta
+        QVERIFY(StoreConfigRepository::save(cfg));
+        QCOMPARE(StoreConfigRepository::load().hiddenSections, QStringList({"clientes", "registros"}));
+        cfg.hiddenSections.clear();
+        QVERIFY(StoreConfigRepository::save(cfg));
         cfg.telegramEnabled = true;
         cfg.logoCorner = true;
         cfg.blindCut = true;
@@ -100,6 +118,10 @@ private slots:
     }
 
     void stockSaleReturnCut() {
+        SaleItem weighed; // por peso: a centavos, como sale en el ticket
+        weighed.quantity = 0.347;
+        weighed.unitPrice = 23.5;
+        QCOMPARE(weighed.subtotal(), 8.15);
         const User admin = *UserRepository::findByUsername("admin");
         Product p = *ProductRepository::findByBarcode("750111");
         QVERIFY(ProductRepository::addStock(p, 1000, admin));
@@ -202,6 +224,21 @@ private slots:
         r.timestamp = QDateTime::currentDateTime();
         QVERIFY(SaleRepository::createReturn(r));
         QCOMPARE(r.refund, 1.0); // 50 de 250 a $0.02
+        // El reembolso en efectivo sale de la caja: el corte lo resta como salida.
+        const auto cashOut = [&] {
+            double out = 0;
+            for (const CashMovement &m : SaleRepository::cashMovementsSince(admin.id, today)) if (m.kind == "salida") out += m.amount;
+            return out;
+        };
+        QCOMPARE(cashOut(), 1.0);
+        ReturnRecord byCard = r; // con tarjeta: se reembolsa a la tarjeta, no de la caja
+        byCard.saleId = card.id;
+        QVERIFY(SaleRepository::createReturn(byCard));
+        QCOMPARE(cashOut(), 1.0);
+        ReturnRecord byMixed = r; // $2 tarjeta y $3 efectivo: de $1 reembolsado, $0.60 salen de la caja
+        byMixed.saleId = mixed.id;
+        QVERIFY(SaleRepository::createReturn(byMixed));
+        QCOMPARE(cashOut(), 1.6);
         QString error;
         ReturnRecord tooMany = r;
         tooMany.quantity = 201; // quedan 200
@@ -209,8 +246,8 @@ private slots:
         QVERIFY(error.contains("200"));
         tooMany.saleId = -1; // sin venta no hay devolución
         QVERIFY(!SaleRepository::createReturn(tooMany));
-        QCOMPARE(SaleRepository::allReturns(true).size(), 1);
-        QVERIFY(SaleRepository::markReturnNotified(r.id));
+        QCOMPARE(SaleRepository::allReturns(true).size(), 3);
+        for (const ReturnRecord &n : SaleRepository::allReturns(true)) QVERIFY(SaleRepository::markReturnNotified(n.id));
         QCOMPARE(SaleRepository::allReturns(true).size(), 0);
 
         CashCut c;
@@ -351,6 +388,24 @@ private slots:
     }
 
     void users() {
+        { // PBKDF2; el SHA-256 de antes se acepta y se cambia al entrar
+            QVERIFY(PasswordUtil::hashPassword("1234", "sal").startsWith("pbkdf2$"));
+            QVERIFY(PasswordUtil::verifyPassword("1234", "sal", PasswordUtil::hashPassword("1234", "sal")));
+            QVERIFY(!PasswordUtil::verifyPassword("1235", "sal", PasswordUtil::hashPassword("1234", "sal")));
+            User legacy;
+            legacy.username = "legado";
+            legacy.fullName = "Legado";
+            legacy.role = Role::Vendedor;
+            QVERIFY(UserRepository::create(legacy, "x"));
+            QSqlQuery old(DatabaseManager::instance().db());
+            old.prepare("UPDATE users SET password_hash = ?, salt = 's' WHERE username = 'legado'");
+            old.addBindValue(QString(QCryptographicHash::hash("viejas", QCryptographicHash::Sha256).toHex())); // "vieja" + "s"
+            QVERIFY(old.exec());
+            QVERIFY(UserRepository::authenticate("legado", "vieja"));
+            QVERIFY(!PasswordUtil::isLegacy(UserRepository::findByUsername("legado")->passwordHash));
+            QVERIFY(UserRepository::authenticate("legado", "vieja"));
+            QVERIFY(old.exec("DELETE FROM users WHERE username = 'legado'")); // sin dejar rastro en la bitácora de borrados
+        }
         const User admin = *UserRepository::findByUsername("admin");
         QVERIFY(!UserRepository::remove(admin.id, admin)); // tiene ventas: el historial se protege
         QVERIFY(DatabaseManager::deletions().isEmpty());   // y el intento fallido no deja rastro a medias

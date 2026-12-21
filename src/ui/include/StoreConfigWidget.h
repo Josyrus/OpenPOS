@@ -1,4 +1,5 @@
 #pragma once
+#include <QHash>
 #include <QWidget>
 
 class QLineEdit;
@@ -38,6 +39,7 @@ private:
     QCheckBox *m_gameTruthCheck;
     QCheckBox *m_gameGuessCheck;
     QCheckBox *m_blindCutCheck;
+    QHash<QString, QCheckBox *> m_sectionChecks; // por clave de StoreConfig::Sections; marcada = se muestra
     QString m_logoPath;
     QComboBox *m_logoPlaceCombo;
 

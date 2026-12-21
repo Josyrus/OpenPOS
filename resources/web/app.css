@@ -1,6 +1,6 @@
-/* Variables: cada diseño (body[data-design], al final) las cambia; el clásico es el verde del POS. */
+/* Variables: cada diseño (body[data-design], al final) las cambia; el clásico es el naranja de fábrica del POS. */
 :root {
-  --accent: #43a047; --on-accent: #fff; --dark: #1f2a24; --muted: #5b6a62; --line: #e3e8e5; --bg: #f4f6f5;
+  --accent: #ef6c00; --on-accent: #fff; --dark: #1f2a24; --muted: #5b6a62; --line: #e3e8e5; --bg: #f4f6f5;
   --card: #fff; --head-bg: var(--accent); --head-text: #fff; --price: var(--dark);
   --font: system-ui, sans-serif; --font-title: var(--font); --radius: 12px;
 }

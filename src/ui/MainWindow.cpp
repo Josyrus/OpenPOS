@@ -199,14 +199,16 @@ void MainWindow::addTables() {
 
 void MainWindow::buildNavigationForRole() {
     const User &user = SessionManager::instance().currentUser();
-    const bool restaurant = StoreConfigRepository::load().restaurant;
+    const StoreConfig cfg = StoreConfigRepository::load();
+    const bool restaurant = cfg.restaurant;
+    const auto on = [&cfg](const char *section) { return !cfg.hiddenSections.contains(section); }; // el admin la apagó
     PhoneApi::setKitchenPrinter(restaurant ? &TicketPrinter::printKitchenOrder : nullptr);
     if (restaurant) QTimer::singleShot(0, this, &TicketPrinter::prepareKitchenPrinter); // tras mostrar la ventana
 
     // Ventas va primero: Mesas cobra pasando la cuenta a la sección 0. Sin permiso de vender (mesero), no hay ventas.
     if (user.canSell()) addSection("shopping-cart", QObject::tr("Ventas"), new SalesWidget());
-    if (!restaurant && user.has(Perm::Devoluciones)) addSection("receipt-refund", QObject::tr("Devoluciones"), new ReturnsWidget()); // un platillo servido no se devuelve
-    if (user.canSell() || user.has(Perm::Corte) || user.has(Perm::Retiros)) addSection("cash-register", QObject::tr("Corte de caja"), new CashCutWidget());
+    if (!restaurant && on("devoluciones") && user.has(Perm::Devoluciones)) addSection("receipt-refund", QObject::tr("Devoluciones"), new ReturnsWidget()); // un platillo servido no se devuelve
+    if (on("corte") && (user.canSell() || user.has(Perm::Corte) || user.has(Perm::Retiros))) addSection("cash-register", QObject::tr("Corte de caja"), new CashCutWidget());
     // Las de todos los días, a una tecla: el atajo va escrito junto al nombre.
     for (int i = 0; i < m_nav->count(); ++i) {
         const QKeySequence key(Qt::Key_F1 + i);
@@ -217,21 +219,21 @@ void MainWindow::buildNavigationForRole() {
     // El recepcionista asigna y cobra; el mesero atiende.
     if (restaurant && (user.canSell() || user.has(Perm::Mesas) || user.has(Perm::MesasAdmin))) addTables();
 
-    if (restaurant && user.has(Perm::Estadisticas)) addSection("file-text", QObject::tr("Estadísticas"),
+    if (restaurant && on("estadisticas") && user.has(Perm::Estadisticas)) addSection("file-text", QObject::tr("Estadísticas"),
                    Authorization::gate(Perm::Estadisticas, QObject::tr("Ver las estadísticas"), [] { return new StatsWidget(); }));
 
     // Cada sección sale con cualquiera de sus permisos; adentro solo están los botones que le tocan.
     const auto any = [&user](qint64 perms) { return user.isAdmin() || (user.perms & perms); };
     if (any(Perm::Productos | Perm::ProductosBaja | Perm::ProductosCsv))
         addSection("package", QObject::tr("Productos"), new ProductManagementWidget());
-    if (any(Perm::Clientes | Perm::ClientesBorrar)) addSection("address-book", QObject::tr("Clientes"), new CustomerWidget());
-    if (user.has(Perm::Promociones)) addSection("discount", QObject::tr("Promociones"), new PromotionsWidget());
+    if (on("clientes") && any(Perm::Clientes | Perm::ClientesBorrar)) addSection("address-book", QObject::tr("Clientes"), new CustomerWidget());
+    if (on("promociones") && user.has(Perm::Promociones)) addSection("discount", QObject::tr("Promociones"), new PromotionsWidget());
     if (any(Perm::Usuarios | Perm::UsuariosBorrar | Perm::Roles)) addSection("users", QObject::tr("Usuarios"), new UserManagementWidget());
     // Solo las subsecciones que puede ver; las de solo lectura, sin poder cambiarlas.
     const qint64 configViews = Perm::CfgTiendaVer | Perm::CfgIdiomaVer | Perm::CfgTelegramVer | Perm::CfgEscanerVer | Perm::CfgActualizar
                                | (restaurant ? Perm::CfgJuegosVer : 0);
     if (any(configViews)) addSection("settings", QObject::tr("Configuración"), new StoreConfigWidget());
-    if (user.has(Perm::Registros)) addSection("file-text", QObject::tr("Registros"),
+    if (on("registros") && user.has(Perm::Registros)) addSection("file-text", QObject::tr("Registros"),
                    Authorization::gate(Perm::Registros, QObject::tr("Ver los registros"), [] { return new AdminLogsWidget(); }));
 
     // Todas las pestañas al ancho de la más larga: parejas, sin recortar ni achicar ningún nombre.

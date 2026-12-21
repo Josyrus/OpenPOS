@@ -53,9 +53,15 @@ std::optional<User> UserRepository::authenticate(const QString &username, const 
     User u = userOpt.value();
     if (!u.active) return std::nullopt;
     if (PasswordUtil::verifyPassword(password, u.salt, u.passwordHash)) {
+        if (PasswordUtil::isLegacy(u.passwordHash)) changePassword(u.id, password); // sin conexión falla y se reintenta la próxima vez
         return u;
     }
     return std::nullopt;
+}
+
+bool UserRepository::hasAdmin() {
+    QSqlQuery q("SELECT COUNT(*) FROM users WHERE role = 'admin'", DatabaseManager::instance().readDb());
+    return !q.next() || q.value(0).toInt() > 0; // si no se pudo leer, no ofrecer crear otro
 }
 
 QVector<User> UserRepository::all() {

@@ -38,6 +38,15 @@ private slots:
         QCoreApplication::setApplicationName("PhoneApiTest");
         DatabaseManager::saveCentral({});
         QVERIFY(DatabaseManager::instance().open(m_dir.filePath("pos.db")));
+        { // ya no hay administrador de fábrica: se crea como en la pantalla de bienvenida
+            User admin;
+            admin.username = "admin";
+            admin.fullName = "Administrador";
+            admin.role = Role::Admin;
+            QVERIFY(!UserRepository::hasAdmin() || UserRepository::findByUsername("admin"));
+            if (!UserRepository::findByUsername("admin")) QVERIFY(UserRepository::create(admin, "admin123"));
+            QVERIFY(UserRepository::hasAdmin());
+        }
         User ana;
         ana.username = "ana";
         ana.fullName = "Ana";

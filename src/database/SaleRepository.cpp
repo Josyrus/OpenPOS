@@ -320,11 +320,16 @@ bool SaleRepository::createReturn(ReturnRecord &ret, QString *error, QVector<Ret
     if (!error) error = &ignored;
     auto &mgr = DatabaseManager::instance();
     QVector<ReturnRecord> rows;
-    if (!planReturn(mgr.db(), ret, rows, error)) return false;
     if (!mgr.begin()) {
         *error = "No se pudo guardar la devolución.";
         return false;
     }
+    // Dentro de la transacción: otra caja que devuelva lo mismo a la vez ya ve esta devolución.
+    if (!planReturn(mgr.db(), ret, rows, error)) {
+        mgr.rollback();
+        return false;
+    }
+    double refund = 0;
     for (ReturnRecord &r : rows) {
         QSqlQuery q(mgr.db());
         q.prepare(R"(
@@ -342,6 +347,23 @@ bool SaleRepository::createReturn(ReturnRecord &ret, QString *error, QVector<Ret
         r.id = DatabaseManager::insertReturningId(q);
         if (r.id < 0 || !ProductRepository::adjustStock(r.productId, r.quantity) // vuelve al inventario
             || !ProductRepository::adjustComponentStock(mgr.db(), r.productId, r.quantity)) {
+            mgr.rollback();
+            *error = "No se pudo guardar la devolución.";
+            return false;
+        }
+        refund += r.refund;
+    }
+    // Lo que se pagó en efectivo sale de la caja: el corte lo resta como salida. Lo de tarjeta, vales o transferencia, no.
+    QSqlQuery paid(mgr.db());
+    paid.prepare("SELECT total, CASE WHEN payment_method = 'transferencia' THEN total ELSE card_amount + vale_amount + transfer_amount END "
+                 "FROM sales WHERE id = :id");
+    paid.bindValue(":id", ret.saleId);
+    const double total = paid.exec() && paid.next() ? paid.value(0).toDouble() : 0;
+    const double cash = total > 0 ? qRound(refund * (total - paid.value(1).toDouble()) / total * 100) / 100.0 : 0;
+    paid.finish();
+    if (cash > 0) {
+        CashMovement out{-1, ret.userId, ret.sellerName, ret.timestamp, "salida", cash, QString("Devolución de la venta #%1").arg(ret.saleId)};
+        if (!addCashMovement(out)) {
             mgr.rollback();
             *error = "No se pudo guardar la devolución.";
             return false;

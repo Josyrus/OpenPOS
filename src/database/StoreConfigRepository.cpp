@@ -1,6 +1,8 @@
 #include "include/StoreConfigRepository.h"
 #include "include/DatabaseManager.h"
 #include <QSqlQuery>
+#include <QDebug>
+#include <QSqlError>
 
 StoreConfig StoreConfigRepository::load() {
     StoreConfig cfg;
@@ -22,6 +24,8 @@ StoreConfig StoreConfigRepository::load() {
         cfg.gameTruth = q.value("game_truth").toBool();
         cfg.gameGuess = q.value("game_guess").toBool();
         cfg.blindCut = q.value("blind_cut").toBool();
+        for (const QString &s : q.value("hidden_sections").toString().split(',', Qt::SkipEmptyParts))
+            if (StoreConfig::Sections.contains(s)) cfg.hiddenSections << s;
         cfg.telegramEnabled = q.value("telegram_enabled").toBool();
         // El token va en el llavero de cada caja, no en la base compartida (ni en sus respaldos). Uno que quedó en la
         // base de una versión anterior se copia al llavero; la columna se vacía cuando el admin guarda la configuración.
@@ -52,6 +56,7 @@ bool StoreConfigRepository::save(const StoreConfig &config) {
             game_truth = :gt,
             game_guess = :gg,
             blind_cut = :bc,
+            hidden_sections = :hs,
             telegram_enabled = :te,
             telegram_bot_token = :tt,
             telegram_chat_id = :tc
@@ -72,10 +77,16 @@ bool StoreConfigRepository::save(const StoreConfig &config) {
     q.bindValue(":gt", config.gameTruth);
     q.bindValue(":gg", config.gameGuess);
     q.bindValue(":bc", config.blindCut);
+    QStringList hidden;
+    for (const QString &s : config.hiddenSections) if (StoreConfig::Sections.contains(s)) hidden << s;
+    q.bindValue(":hs", hidden.isEmpty() ? QStringLiteral("") : hidden.join(',')); // vacío, no NULL
     q.bindValue(":te", config.telegramEnabled);
     q.bindValue(":tt", QVariant(QMetaType(QMetaType::QString))); // va al llavero (ver load)
     q.bindValue(":tc", config.telegramChatId);
-    if (!q.exec()) return false;
+    if (!q.exec()) {
+        qWarning() << "No se pudo guardar la configuración:" << q.lastError().text();
+        return false;
+    }
     DatabaseManager::setSecret("telegram/token", config.telegramBotToken);
     return true;
 }

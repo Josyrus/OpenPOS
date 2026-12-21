@@ -1,6 +1,5 @@
 #include "include/DatabaseManager.h"
 #include "include/RoleRepository.h"
-#include "../services/include/PasswordUtil.h"
 #include "include/SaleRepository.h"
 #include <QSqlQuery>
 #include <QSqlError>
@@ -367,7 +366,6 @@ bool DatabaseManager::open(const QString &path) {
     if (!m_central) QSqlQuery(m_db).exec("PRAGMA foreign_keys = ON;"); // PostgreSQL siempre las revisa
 
     createSchema(m_db);
-    seedDefaultAdmin();
     RoleRepository::seedDefaults(m_db);
 
     m_opened = true;
@@ -888,6 +886,7 @@ void DatabaseManager::createSchema(QSqlDatabase db) {
     QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN game_truth BOOLEAN NOT NULL DEFAULT FALSE;"); // verdad o reto
     QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN game_guess BOOLEAN NOT NULL DEFAULT FALSE;"); // adivina el personaje
     QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN blind_cut BOOLEAN NOT NULL DEFAULT FALSE;"); // corte a ciegas
+    QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN hidden_sections TEXT NOT NULL DEFAULT '';"); // "clientes,registros"
 
     // Bitácora de borrados: qué se borró, quién y cuándo. Sin llave foránea a users: debe sobrevivir a lo que anota.
     q.exec(ddl(db, R"(
@@ -980,32 +979,5 @@ void DatabaseManager::migrateProductImages(QSqlDatabase db) {
         upd.bindValue(":img", f.readAll());
         upd.bindValue(":id", sel.value(0));
         upd.exec();
-    }
-}
-
-void DatabaseManager::seedDefaultAdmin() {
-    QSqlQuery check(m_db);
-    check.exec("SELECT COUNT(*) FROM users WHERE role = 'admin';");
-    if (check.next() && check.value(0).toInt() > 0) return;
-
-    // Crea un administrador por defecto: admin / admin123
-    // IMPORTANTE: cambiar la contraseña en el primer inicio de sesión.
-    QString salt = PasswordUtil::generateSalt();
-    QString hash = PasswordUtil::hashPassword("admin123", salt);
-
-    QSqlQuery ins(m_db);
-    ins.prepare(R"(
-        INSERT INTO users (username, password_hash, salt, full_name, role, active, created_at)
-        VALUES (:u, :h, :s, :f, 'admin', TRUE, :c)
-    )");
-    ins.bindValue(":u", "admin");
-    ins.bindValue(":h", hash);
-    ins.bindValue(":s", salt);
-    ins.bindValue(":f", "Administrador");
-    ins.bindValue(":c", QDateTime::currentDateTime().toString(Qt::ISODate));
-    if (!ins.exec()) {
-        qWarning() << "Error creando admin por defecto:" << ins.lastError().text();
-    } else {
-        qInfo() << "Usuario admin por defecto creado (admin / admin123). Cámbialo cuanto antes.";
     }
 }

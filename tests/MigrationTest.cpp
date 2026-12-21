@@ -35,6 +35,15 @@ private slots:
         QCoreApplication::setApplicationName("MigrationTest");
         DatabaseManager::saveCentral({}); // la app abre el pos.db local
         QVERIFY(DatabaseManager::instance().open(m_dir.filePath("pos.db")));
+        { // ya no hay administrador de fábrica: se crea como en la pantalla de bienvenida
+            User admin;
+            admin.username = "admin";
+            admin.fullName = "Administrador";
+            admin.role = Role::Admin;
+            QVERIFY(!UserRepository::hasAdmin() || UserRepository::findByUsername("admin"));
+            if (!UserRepository::findByUsername("admin")) QVERIFY(UserRepository::create(admin, "admin123"));
+            QVERIFY(UserRepository::hasAdmin());
+        }
 
         const User admin = *UserRepository::findByUsername("admin");
         Product p;

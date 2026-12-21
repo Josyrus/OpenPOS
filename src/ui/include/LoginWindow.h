@@ -13,6 +13,10 @@ private slots:
     void onLoginClicked();
 
 private:
+    bool createAdmin();
+    bool m_firstRun = false;
+    QLineEdit *m_fullNameEdit = nullptr;
+    QLineEdit *m_confirmEdit = nullptr;
     QLineEdit *m_userEdit;
     QLineEdit *m_passEdit;
     QLabel *m_errorLabel;

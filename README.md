@@ -37,12 +37,10 @@ Las versiones listas para instalar están en
 
 ## Primer inicio
 
-Al abrir OpenPOS por primera vez se crea la tienda con un usuario administrador:
-
-- **Usuario:** `admin`
-- **Contraseña:** `admin123`
-
-Cámbiala en cuanto entres (Usuarios → Restablecer contraseña).
+Al abrir OpenPOS por primera vez aparece una pantalla de bienvenida: escribe tu usuario,
+nombre y contraseña, y ese será el administrador. No hay usuario ni contraseña de fábrica.
+Si la caja se une a una base central que ya tiene administrador, elígela en esa misma
+pantalla y entra con los usuarios de siempre.
 
 Tus datos (productos, ventas, usuarios, configuración) se guardan en la
 computadora, fuera de la carpeta del programa: actualizar o reinstalar no los
@@ -110,8 +108,8 @@ y cortes, usa una base central **PostgreSQL** en una computadora de la red:
    computadora** → **Base central**, escribe IP, base, usuario y contraseña y
    toca **Probar conexión**. OpenPOS muestra la huella del certificado del
    servidor: compárala con la que anotaste y, si coincide, confirma. Toca
-   **Guardar** y vuelve a abrir OpenPOS. La primera caja crea las tablas y el
-   usuario `admin / admin123` (cámbialo).
+   **Guardar** y vuelve a abrir OpenPOS. La primera caja crea las tablas y te pide
+   crear el administrador.
 
 Todo lo que viaja entre cajas y servidor va cifrado, y cada caja solo habla
 con el servidor cuya huella confirmó: otro equipo en la red no puede hacerse
@@ -270,12 +268,7 @@ usuario administrador por defecto. Ahí vive todo (configuración, usuarios,
 productos con sus imágenes, ventas), así que borrar `build/` o recompilar no
 pierde datos. Si venías de la versión anterior, que se llamaba QtPOS, la
 primera vez copia tu base de `~/.local/share/QtPOS/` y la clave del escáner
-(lo viejo no se borra). Usuario inicial:
-
-- **Usuario:** `admin`
-- **Contraseña:** `admin123`
-
-Cámbiala en cuanto entres (Usuarios → Restablecer contraseña).
+(lo viejo no se borra). La primera vez, la pantalla de bienvenida pide crear el administrador.
 
 ## Publicar una versión
 

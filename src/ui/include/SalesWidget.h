@@ -73,6 +73,7 @@ private:
     QLabel *m_totalLabel;
     QListWidget *m_productGrid;
     QPushButton *m_chargeBtn;
+    QPushButton *m_cancelBtn;
     QPushButton *m_customerBtn;
     QLabel *m_pendingLabel;
     QWidget *m_tableRow;     // solo en modo restaurante: cada ticket va a una mesa

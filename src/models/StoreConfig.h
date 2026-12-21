@@ -21,6 +21,10 @@ struct StoreConfig {
     bool gameTruth = false;   // juegos del menú web: verdad o reto
     bool gameGuess = false;   //                      adivina el personaje
     bool blindCut = false;    // corte a ciegas: el vendedor cuenta sin ver el efectivo esperado ni la diferencia
+    // Secciones que el admin apagó porque la tienda no las usa (no salen para nadie, ni para él). Ventas, Mesas,
+    // Productos, Usuarios y Configuración no se apagan: sin ellas no se vende o no se puede volver a encender nada.
+    static inline const QStringList Sections{"devoluciones", "corte", "estadisticas", "clientes", "promociones", "registros"};
+    QStringList hiddenSections;
 
     // Telegram (solo configurable por administrador)
     bool telegramEnabled = false;

@@ -1009,9 +1009,8 @@ void ProductManagementWidget::onAddCustomField() {
 }
 
 void ProductManagementWidget::removeCustomField(const QString &name) {
-    if (QMessageBox::question(this, QObject::tr("Eliminar campo"),
-                              QObject::tr("¿Eliminar el campo \"%1\" y su valor en TODOS los productos? No se puede deshacer.").arg(name))
-        != QMessageBox::Yes)
+    if (!Theme::confirmDelete(this, QObject::tr("Eliminar campo"),
+                              QObject::tr("¿Eliminar el campo \"%1\" y su valor en TODOS los productos? No se puede deshacer.").arg(name)))
         return;
     if (!ProductRepository::removeCustomField(name))
         return void(QMessageBox::critical(this, QObject::tr("Eliminar campo"), QObject::tr("No se pudo eliminar; no se cambió ningún producto.")));
@@ -1236,6 +1235,7 @@ void ProductManagementWidget::onManageCategories() {
     auto *closeBtn = new QPushButton(QObject::tr("Cerrar"));
     closeBtn->setCursor(Qt::PointingHandCursor);
     row->addWidget(renameBtn);
+    Theme::makeDelete(deleteBtn, &dlg);
     row->addWidget(deleteBtn);
     row->addStretch();
     row->addWidget(closeBtn);
@@ -1260,8 +1260,8 @@ void ProductManagementWidget::onManageCategories() {
     connect(deleteBtn, &QPushButton::clicked, &dlg, [&] {
         if (!list->currentItem()) return;
         const QString old = list->currentItem()->text();
-        if (QMessageBox::question(&dlg, QObject::tr("Borrar categoría"),
-                                  QObject::tr("¿Borrar \"%1\"? Sus productos quedan sin categoría.").arg(old)) != QMessageBox::Yes)
+        if (!Theme::confirmDelete(&dlg, QObject::tr("Borrar categoría"),
+                                  QObject::tr("¿Borrar \"%1\"? Sus productos quedan sin categoría.").arg(old)))
             return;
         if (!ProductRepository::renameCategory(old, QString())) {
             QMessageBox::critical(&dlg, QObject::tr("Error"), QObject::tr("No se pudo borrar la categoría."));

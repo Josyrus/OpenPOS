@@ -60,6 +60,7 @@ CustomerWidget::CustomerWidget(QWidget *parent) : QWidget(parent) {
     auto *deleteBtn = new QPushButton(Theme::icon("trash"), QObject::tr("Eliminar"));
     btnRow->addWidget(newBtn);
     btnRow->addStretch();
+    Theme::makeDelete(deleteBtn, this);
     btnRow->addWidget(deleteBtn);
     btnRow->addWidget(saveBtn);
     const User &me = SessionManager::instance().currentUser();
@@ -136,8 +137,7 @@ void CustomerWidget::onDelete() {
     const int row = m_table->currentRow();
     if (row < 0 || row >= m_customers.size() || m_table->selectedItems().isEmpty()) return;
     const Customer c = m_customers[row];
-    if (QMessageBox::question(this, QObject::tr("Eliminar cliente"), QObject::tr("¿Eliminar a %1? No se puede deshacer.").arg(c.name))
-        != QMessageBox::Yes)
+    if (!Theme::confirmDelete(this, QObject::tr("Eliminar cliente"), QObject::tr("¿Eliminar a %1? No se puede deshacer.").arg(c.name)))
         return;
     if (!CustomerRepository::remove(c.id, SessionManager::instance().currentUser())) QMessageBox::critical(this, QObject::tr("Error"), QObject::tr("No se pudo eliminar el cliente."));
     refreshTable();

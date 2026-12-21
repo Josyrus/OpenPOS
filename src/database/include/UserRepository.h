@@ -8,6 +8,7 @@ public:
     static std::optional<User> authenticate(const QString &username, const QString &password);
     static std::optional<User> findByUsername(const QString &username);
     static QVector<User> all();
+    static bool hasAdmin(); // false la primera vez: la ventana de inicio pide crearlo
     static bool create(User &user, const QString &plainPassword);
     static bool update(const User &user);
     static bool setActive(int userId, bool active);

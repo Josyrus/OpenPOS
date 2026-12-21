@@ -43,6 +43,7 @@ CharactersWidget::CharactersWidget(QWidget *parent) : QWidget(parent) {
     auto *remove = new QPushButton(Theme::icon("trash"), QObject::tr("Eliminar"));
     row->addWidget(add);
     row->addWidget(editBtn);
+    Theme::makeDelete(remove, this);
     row->addWidget(remove);
     row->addStretch();
     layout->addLayout(row);
@@ -55,7 +56,7 @@ CharactersWidget::CharactersWidget(QWidget *parent) : QWidget(parent) {
     connect(m_list, &QListWidget::itemDoubleClicked, this, editSelected);
     connect(remove, &QPushButton::clicked, this, [this] {
         QListWidgetItem *item = m_list->currentItem();
-        if (!item || QMessageBox::question(this, QObject::tr("Eliminar"), QObject::tr("¿Eliminar a %1 del juego?").arg(item->text())) != QMessageBox::Yes) return;
+        if (!item || !Theme::confirmDelete(this, QObject::tr("Eliminar"), QObject::tr("¿Eliminar a %1 del juego?").arg(item->text()))) return;
         if (!RestaurantRepository::removeCharacter(item->data(Qt::UserRole).toInt(), SessionManager::instance().currentUser()))
             QMessageBox::critical(this, QObject::tr("Eliminar"), QObject::tr("No se pudo eliminar."));
         refresh();

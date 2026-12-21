@@ -248,10 +248,15 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     auto *btnRow = new QGridLayout(); // 2 x 2: con el atajo escrito, tres en fila no caben en 400 px
     btnRow->setContentsMargins(16, 10, 16, 6);
     // Cada atajo va escrito en su botón; funcionan solo mientras Ventas está a la vista.
-    auto *quantityBtn = new QPushButton(Theme::icon("plus"), QObject::tr("Cantidad F4"));
-    auto *removeBtn = new QPushButton(Theme::icon("trash"), QObject::tr("Quitar Supr"));
-    auto *discountBtn = new QPushButton(Theme::icon("discount"), QObject::tr("Desc. F6"));
+    auto *quantityBtn = new QPushButton(Theme::icon("plus"), QObject::tr("Cantidad (F4)"));
+    auto *removeBtn = new QPushButton(Theme::icon("trash"), QObject::tr("Quitar (Supr)"));
+    auto *discountBtn = new QPushButton(Theme::icon("discount"), QObject::tr("Desc. (F6)"));
     for (QPushButton *b : {quantityBtn, removeBtn, discountBtn}) b->setObjectName("small");
+    Theme::makeDanger(removeBtn);
+    Theme::tint(quantityBtn, "success");
+    quantityBtn->setIcon(Theme::icon("plus-w"));
+    Theme::tint(discountBtn, "warning");
+    discountBtn->setIcon(Theme::icon("discount-k")); // oscuro fijo: sobre amarillo, también en modo oscuro
     const User &me = SessionManager::instance().currentUser();
     discountBtn->setVisible(me.has(Perm::Descuentos)); // sin el permiso, ni el botón (el atajo avisa que no puede)
     removeBtn->setVisible(me.has(Perm::Cancelar));
@@ -286,8 +291,9 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
 
     auto *payRow = new QHBoxLayout();
     payRow->setContentsMargins(16, 0, 16, 16);
-    auto *cancelBtn = new QPushButton(Theme::icon("trash"), QObject::tr("Cancelar"));
+    auto *cancelBtn = m_cancelBtn = new QPushButton(QObject::tr("Cancelar (Esc)"));
     cancelBtn->setObjectName("cancel");
+    Theme::makeDanger(cancelBtn);
     cancelBtn->setToolTip(QObject::tr("Vaciar el ticket"));
     cancelBtn->setVisible(me.has(Perm::Cancelar));
     m_chargeBtn = new QPushButton(Theme::icon("cash-w"), QObject::tr("Cobrar"));
@@ -299,7 +305,8 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     connect(cancelBtn, &QPushButton::clicked, this, [this] {
         if (m_cart.isEmpty()) return;
         const QString note = m_tableSession >= 0 ? QObject::tr("\n\nLa cuenta de la mesa no se borra: sigue abierta en Mesas.") : QString();
-        if (QMessageBox::question(this, QObject::tr("Cancelar"), QObject::tr("¿Vaciar el ticket?") + note) != QMessageBox::Yes) return m_barcodeEdit->setFocus();
+        if (!Theme::confirmDelete(this, QObject::tr("Cancelar el ticket"), QObject::tr("¿Vaciar el ticket?") + note, QObject::tr("Vaciar ticket")))
+            return m_barcodeEdit->setFocus();
         if (!Authorization::request(this, Perm::Cancelar, QObject::tr("Cancelar el ticket"))) return m_barcodeEdit->setFocus();
         m_cart.clear();
         m_tableSession = -1;
@@ -629,8 +636,9 @@ bool SalesWidget::eventFilter(QObject *watched, QEvent *event) {
             onRemoveSelected();
             return true;
         }
-        if (key->key() == Qt::Key_Escape) {
-            m_barcodeEdit->clear();
+        if (key->key() == Qt::Key_Escape) { // con algo escrito, lo borra; ya vacío, cancela el ticket
+            if (!m_barcodeEdit->text().isEmpty()) m_barcodeEdit->clear();
+            else if (m_cancelBtn->isVisible()) m_cancelBtn->click();
             return true;
         }
     }

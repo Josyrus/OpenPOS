@@ -30,6 +30,7 @@ PromptsWidget::PromptsWidget(QWidget *parent) : QWidget(parent) {
         auto *remove = new QPushButton(Theme::icon("trash"), QObject::tr("Eliminar"));
         row->addWidget(add);
         row->addWidget(editBtn);
+        Theme::makeDelete(remove, list); // dos listas a la vista: Supr borra en la que tiene el foco
         row->addWidget(remove);
         row->addStretch();
         col->addWidget(label);
@@ -42,7 +43,7 @@ PromptsWidget::PromptsWidget(QWidget *parent) : QWidget(parent) {
         connect(list, &QListWidget::itemDoubleClicked, this, [this, k, list] { edit(k, list, false); });
         connect(remove, &QPushButton::clicked, this, [this, list] {
             QListWidgetItem *item = list->currentItem();
-            if (!item || QMessageBox::question(this, QObject::tr("Eliminar"), QObject::tr("¿Eliminar \"%1\"?").arg(item->text())) != QMessageBox::Yes) return;
+            if (!item || !Theme::confirmDelete(this, QObject::tr("Eliminar"), QObject::tr("¿Eliminar \"%1\"?").arg(item->text()))) return;
             if (!RestaurantRepository::removePrompt(item->data(Qt::UserRole).toInt(), SessionManager::instance().currentUser())) QMessageBox::critical(this, QObject::tr("Eliminar"), QObject::tr("No se pudo eliminar."));
             refresh();
         });

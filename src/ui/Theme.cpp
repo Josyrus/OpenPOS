@@ -15,25 +15,38 @@
 #include <QRegularExpression>
 #include <QSettings>
 #include <QWidget>
+#include <QDialog>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QPushButton>
+#include <QShortcut>
+#include <QStyle>
+#include <QVBoxLayout>
 
 namespace {
 // Neutros (fondos, bordes, texto) y rojo de error.
 struct Base {
     bool dark;
     QColor window, surface, header, alt, border, fieldBorder, divider, text, muted, disabled, scroll, scrollHover, danger;
+    QColor success, warning; // botones de cantidad y descuento: salen de la paleta del tema (palette())
 };
 const Base Light{false, "#f4f6f5", "#ffffff", "#f7f9f8", "#fafcfb", "#e3e8e5", "#d3dbd6", "#eef1ef",
-                 "#1f2a24", "#5b6a62", "#9aa59f", "#c9d2cc", "#a9b5ad", "#c62828"};
+                 "#1f2a24", "#5b6a62", "#9aa59f", "#c9d2cc", "#a9b5ad", "#c62828", {}, {}};
 const Base Dark{true, "#0f1311", "#181d1b", "#1f2522", "#1c2220", "#36403b", "#4a5650", "#262d29",
-                "#f1f5f2", "#b4c2ba", "#6b7871", "#46514b", "#5d6a63", "#ef6f6f"};
+                "#f1f5f2", "#b4c2ba", "#6b7871", "#46514b", "#5d6a63", "#ef6f6f", {}, {}};
 
 // El color va aparte de claro/oscuro: cualquiera sirve en los dos.
+// quantity/discount: a cuántos grados del acento están los colores de Cantidad y Descuento.
+// Tríada: 120 y 240. Tétrada (cuadrado): dos de 90, 180 y 270; se evita el que cae en rojo (se confunde con Quitar).
 struct Entry {
     const char *name;
     const char *accent;
+    int quantity, discount;
 };
-const Entry Themes[] = {{"Verde", "#43a047"}, {"Verde azulado", "#0f766e"}, {"Azul", "#1e5aa8"},
-                        {"Morado", "#5e35b1"}, {"Vino", "#8e2443"},          {"Grafito", "#37474f"}};
+// El primero es el de fábrica.
+const Entry Themes[] = {{"Naranja", "#ef6c00", 90, 180},        {"Rojo", "#d32f2f", 120, 240},  {"Verde", "#43a047", 90, 270},
+                        {"Verde azulado", "#0f766e", 120, 240}, {"Azul", "#1e5aa8", 90, 180},   {"Morado", "#5e35b1", 120, 240},
+                        {"Vino", "#8e2443", 120, 240},          {"Grafito", "#37474f", 90, 180}};
 
 QColor mix(const QColor &a, const QColor &b, double t) { // t de a sobre b
     return QColor::fromRgbF(a.redF() * t + b.redF() * (1 - t), a.greenF() * t + b.greenF() * (1 - t),
@@ -54,13 +67,21 @@ QColor tone(const QColor &c, double target) {
     return QColor::fromHslF(h, s, (lo + hi) / 2);
 }
 
+// El acento girado deg grados en el círculo de color, con la luminancia target (ver tone).
+QColor turn(const QColor &c, int deg, double target) {
+    const double h = std::fmod(qMax(0.0f, c.hslHueF()) + deg / 360.0, 1.0);
+    return tone(QColor::fromHslF(h, c.hslSaturationF(), 0.5), target);
+}
+
 const Entry &find(const QString &name) {
     for (const Entry &e : Themes)
         if (name == e.name) return e;
     return Themes[0];
 }
 
-ThemeColors colorsOf(const Base &b, const QColor &accent) { return {accent, b.window, b.surface, b.text, b.muted, b.border}; }
+ThemeColors colorsOf(const Base &b, const QColor &accent) {
+    return {accent, b.window, b.surface, b.text, b.muted, b.border, b.success, b.warning, b.danger};
+}
 
 // El tema personalizado guardado (ya revisado al cargarlo; se vuelve a revisar por si alguien editó la configuración).
 std::optional<ThemeFile> &customFile() {
@@ -76,12 +97,23 @@ std::optional<ThemeFile> &customFile() {
 
 QHash<QString, QColor> tokens(const QString &name) {
     Base b = Theme::dark() ? Dark : Light;
-    QColor base = QColor(find(name).accent);
-    if (name == Theme::Custom && customFile()) {
+    const bool custom = name == Theme::Custom && customFile();
+    QColor base = custom ? (b.dark ? customFile()->dark : customFile()->light).accent : QColor(find(name).accent);
+    // Paleta: cantidad y descuento son los otros colores de la tríada o tétrada del acento. Cantidad lleva texto
+    // blanco (luminancia 0.16: 5:1); descuento, texto oscuro (0.40: 6:1). El personalizado es tríada.
+    const Entry &e = find(name);
+    b.success = turn(base, custom ? 120 : e.quantity, 0.16);
+    b.warning = turn(base, custom ? 240 : e.discount, 0.40);
+    // Con un acento rojo, Cobrar y Eliminar se confundirían: Eliminar pasa a gris oscuro.
+    const int gap = qAbs(base.hslHue() - b.danger.hslHue()) % 360;
+    QColor remove = base.hslSaturation() > 100 && qMin(gap, 360 - gap) < 20 ? QColor("#4f5b62") : b.danger;
+    if (custom) {
         // Lo que trae el archivo reemplaza a los neutros; los demás tonos salen de esos, como los de siempre.
         const ThemeColors c = ThemeFile::resolve(b.dark ? customFile()->dark : customFile()->light, colorsOf(b, base));
         const bool given = c.window != b.window || c.surface != b.surface || c.text != b.text || c.border != b.border;
         b.window = c.window; b.surface = c.surface; b.text = c.text; b.muted = c.muted; b.border = c.border;
+        b.success = c.success; b.warning = c.warning;
+        if (c.danger != b.danger) remove = b.danger = c.danger; // "eliminar" del archivo manda
         b.dark = b.window.lightness() < 128;
         if (given) {
             b.header = mix(b.surface, b.window, 0.6);
@@ -108,6 +140,16 @@ QHash<QString, QColor> tokens(const QString &name) {
             {"selection", mix(accent, b.surface, b.dark ? 0.40 : 0.30)},
             {"selection-text", b.dark ? b.text : accent.darker(200)},
             {"danger", b.danger},
+            {"delete", remove},
+            {"delete-hover", remove.darker(112)},
+            {"delete-pressed", remove.darker(125)},
+            {"success", b.success},
+            {"success-hover", b.success.darker(112)},
+            {"success-pressed", b.success.darker(125)},
+            {"warning", b.warning},
+            {"warning-hover", b.warning.darker(108)},
+            {"warning-pressed", b.warning.darker(118)},
+            {"warning-text", QColor(ThemeFile::WarningText)},
             {"window", b.window},
             {"surface", b.surface},
             {"header", b.header},
@@ -152,6 +194,67 @@ private:
 
 QIcon Theme::icon(const QString &name) { return QIcon(new ThemedIconEngine(name)); }
 
+void Theme::tint(QPushButton *button, const char *kind) {
+    button->setProperty("kind", kind); // propiedad y no objectName: el botón conserva su tamaño ("small", "cancel")
+    button->setCursor(Qt::PointingHandCursor);
+}
+
+void Theme::makeDanger(QPushButton *button) {
+    tint(button, "danger");
+    button->setIcon(icon("trash-w"));
+}
+
+void Theme::makeDelete(QPushButton *button, QWidget *scope) {
+    makeDanger(button);
+    button->setToolTip(button->text() + " (" + QKeySequence(Qt::Key_Delete).toString(QKeySequence::NativeText) + ")");
+    // Supr con el foco dentro de scope; un campo de texto se queda con su Supr (borrar letras).
+    auto *shortcut = new QShortcut(QKeySequence(Qt::Key_Delete), scope);
+    shortcut->setContext(Qt::WidgetWithChildrenShortcut);
+    QObject::connect(shortcut, &QShortcut::activated, button, [button] { if (button->isVisible() && button->isEnabled()) button->click(); });
+}
+
+bool Theme::confirmDelete(QWidget *parent, const QString &title, const QString &text, const QString &action) {
+    QDialog dlg(parent);
+    dlg.setWindowTitle(title);
+    dlg.setFixedWidth(460); // todas las advertencias del mismo tamaño
+    auto *layout = new QVBoxLayout(&dlg);
+    layout->setContentsMargins(22, 20, 22, 18);
+    layout->setSpacing(16);
+    auto *body = new QHBoxLayout();
+    body->setSpacing(16);
+    auto *warn = new QLabel();
+    warn->setPixmap(dlg.style()->standardIcon(QStyle::SP_MessageBoxWarning).pixmap(40, 40));
+    warn->setAlignment(Qt::AlignTop);
+    auto *texts = new QVBoxLayout();
+    auto *heading = new QLabel(title);
+    QFont f = heading->font();
+    f.setBold(true);
+    f.setPointSizeF(f.pointSizeF() * 1.15);
+    heading->setFont(f);
+    auto *message = new QLabel(text);
+    message->setWordWrap(true);
+    texts->addWidget(heading);
+    texts->addWidget(message);
+    texts->addStretch();
+    body->addWidget(warn);
+    body->addLayout(texts, 1);
+    layout->addLayout(body);
+    auto *buttons = new QHBoxLayout();
+    auto *cancel = new QPushButton(QObject::tr("Cancelar (Esc)"));
+    auto *remove = new QPushButton(action.isEmpty() ? QObject::tr("Eliminar") : action);
+    makeDanger(remove);
+    for (QPushButton *b : {cancel, remove}) b->setCursor(Qt::PointingHandCursor);
+    cancel->setDefault(true); // Enter por descuido no borra; Esc cierra el diálogo y también cancela
+    cancel->setFocus();
+    buttons->addStretch();
+    buttons->addWidget(cancel);
+    buttons->addWidget(remove);
+    layout->addLayout(buttons);
+    QObject::connect(cancel, &QPushButton::clicked, &dlg, &QDialog::reject);
+    QObject::connect(remove, &QPushButton::clicked, &dlg, &QDialog::accept);
+    return dlg.exec() == QDialog::Accepted;
+}
+
 const char *const Theme::Custom = "Personalizado";
 
 QStringList Theme::names() {
@@ -190,7 +293,7 @@ QByteArray Theme::posHeader() {
     return h;
 }
 
-// Antes "Oscuro" era un tema más (verde oscuro): sin "ui/dark" guardado se respeta. find() lo lee como Verde.
+// Antes "Oscuro" era un tema más (verde oscuro): sin "ui/dark" guardado se respeta. find() lo lee como el de fábrica.
 bool Theme::dark() { QSettings s; return s.value("ui/dark", s.value("ui/theme").toString() == "Oscuro").toBool(); }
 
 void Theme::setDark(bool on) {

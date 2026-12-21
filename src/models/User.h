@@ -252,7 +252,6 @@ struct User {
     // Sale en la lista de meseros; el admin es el dueño: no atiende mesas.
     bool servesTables() const { return !isAdmin() && (perms & Perm::Mesas); }
     bool canSell() const { return has(Perm::Ventas); }
-    bool canManageProducts() const { return has(Perm::Productos); }
     bool canCreateAdmins() const { return isAdmin(); }
     // Lo que él tiene con candado, el rol también: no se da sin candado lo que uno mismo debe pedir autorizado.
     bool locksCovered(qint64 rolePerms, qint64 roleLocked) const {

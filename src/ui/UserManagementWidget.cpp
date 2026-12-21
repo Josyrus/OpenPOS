@@ -89,6 +89,7 @@ UserManagementWidget::UserManagementWidget(QWidget *parent) : QWidget(parent) {
     }
     if (current.has(Perm::UsuariosBorrar)) {
         auto *deleteBtn = new QPushButton(Theme::icon("trash"), QObject::tr("Eliminar usuario"));
+        Theme::makeDelete(deleteBtn, this);
         actionsRow->addWidget(deleteBtn);
         connect(deleteBtn, &QPushButton::clicked, this, &UserManagementWidget::onDelete);
     }
@@ -222,9 +223,8 @@ void UserManagementWidget::onDelete() {
         QMessageBox::warning(this, QObject::tr("No permitido"), QObject::tr("No puedes eliminar tu propia cuenta."));
         return;
     }
-    if (QMessageBox::question(this, QObject::tr("Eliminar usuario"),
-                              QObject::tr("¿Eliminar a %1 (%2)? No se puede deshacer.").arg(userOpt->fullName, userOpt->username))
-        != QMessageBox::Yes)
+    if (!Theme::confirmDelete(this, QObject::tr("Eliminar usuario"),
+                              QObject::tr("¿Eliminar a %1 (%2)? No se puede deshacer.").arg(userOpt->fullName, userOpt->username)))
         return;
 
     // Quien ya vendió queda en ventas, devoluciones y cortes: borrarlo rompería ese historial.

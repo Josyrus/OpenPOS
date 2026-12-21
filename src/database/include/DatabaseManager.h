@@ -98,7 +98,6 @@ private:
     static void migrateUserRoles(QSqlDatabase db);
     // Copia las filas de table de src a dst (columnas en común), sin manejar la transacción. Error, o vacío.
     static QString copyTable(QSqlDatabase src, QSqlDatabase dst, const QString &table, int *rows);
-    void seedDefaultAdmin();
     void goOffline();
     void probe();      // en otro hilo, para no congelar la caja mientras el servidor no responde
     void reconnect();

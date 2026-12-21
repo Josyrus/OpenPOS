@@ -90,7 +90,7 @@ if(Qt6Test_FOUND)
     file(GLOB DATABASE_SOURCES src/database/*.cpp)
     qt_add_executable(DatabaseTest tests/DatabaseTest.cpp ${DATABASE_SOURCES})
     target_include_directories(DatabaseTest PRIVATE src/database)
-    target_link_libraries(DatabaseTest PRIVATE Qt6::Sql Qt6::Gui Qt6::Network Qt6::Test Qt6Keychain::Qt6Keychain)
+    target_link_libraries(DatabaseTest PRIVATE Qt6::Sql Qt6::Gui Qt6::Network Qt6::Test OpenSSL::Crypto Qt6Keychain::Qt6Keychain)
     add_test(NAME DatabaseTest COMMAND DatabaseTest)
     qt_add_executable(MigrationTest tests/MigrationTest.cpp ${DATABASE_SOURCES} src/services/TlsIdentity.cpp) # se salta sin OPENPOS_TEST_PG
     target_include_directories(MigrationTest PRIVATE src/database)

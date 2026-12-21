@@ -1,4 +1,5 @@
 #pragma once
+#include <cmath>
 #include <QString>
 #include <QDateTime>
 #include <QVector>
@@ -15,7 +16,8 @@ struct SaleItem {
     QString category;       // solo en memoria: para las promociones por categoría
     double manualDiscount = -1; // solo en memoria: descuento puesto a mano (F6); -1 = no hay, se calcula solo
     int promotionId = -1;   // promoción NxM en la que entró (se guarda): en una devolución se regresa completa
-    double subtotal() const { return (quantity * unitPrice) - discount; }
+    // A centavos: por peso (0.347 kg × $23.50) daría 8.1545 y el corte no cuadraría con los tickets.
+    double subtotal() const { return std::round((quantity * unitPrice - discount) * 100) / 100; }
 };
 
 struct Sale {
