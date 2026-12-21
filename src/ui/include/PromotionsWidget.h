@@ -11,6 +11,8 @@ class QDateEdit;
 class QCheckBox;
 class QTableWidget;
 class QLabel;
+class QFormLayout;
+class QHBoxLayout;
 
 // Promociones automáticas (por producto o categoría, % o NxM, con vigencia) y vales de despensa de un solo uso.
 // Gerente y admin.
@@ -29,12 +31,15 @@ private:
     void updateKind();
     void refreshPromotions();
     void refreshVouchers();
+    int typedProduct() const; // id del producto escrito o escaneado, -1 si no hay uno solo
     void onSave();
     void onDelete();
     void onCreateVouchers();
     void onReprint();
 
     QLabel *m_modeLabel;
+    QFormLayout *m_promoForm;
+    QHBoxLayout *m_nxmRow;
     QLineEdit *m_nameEdit;
     QComboBox *m_targetCombo;   // producto o categoría
     QComboBox *m_productCombo;

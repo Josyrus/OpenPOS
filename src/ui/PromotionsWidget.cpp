@@ -7,6 +7,7 @@
 #include "../services/include/TicketPrinter.h"
 #include <QCheckBox>
 #include <QComboBox>
+#include <QCompleter>
 #include <QDateEdit>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
@@ -50,7 +51,7 @@ QWidget *PromotionsWidget::buildPromotionsPage() {
     m_modeLabel->setObjectName("panelTitle");
     layout->addWidget(m_modeLabel);
 
-    auto *form = new QFormLayout();
+    auto *form = m_promoForm = new QFormLayout();
     m_nameEdit = new QLineEdit();
     m_nameEdit->setPlaceholderText(QObject::tr("Ej. 2x1 en lácteos"));
     m_targetCombo = new QComboBox();
@@ -60,6 +61,9 @@ QWidget *PromotionsWidget::buildPromotionsPage() {
     m_productCombo->setCursor(Qt::PointingHandCursor);
     m_productCombo->setEditable(true); // se escribe para buscar entre muchos productos
     m_productCombo->setInsertPolicy(QComboBox::NoInsert);
+    m_productCombo->lineEdit()->setPlaceholderText(QObject::tr("Buscar por nombre o código de barras…"));
+    m_productCombo->completer()->setFilterMode(Qt::MatchContains); // el texto lleva el código: también encuentra por código
+    m_productCombo->completer()->setCompletionMode(QCompleter::PopupCompletion);
     m_categoryCombo = new QComboBox();
     m_categoryCombo->setCursor(Qt::PointingHandCursor);
     m_kindCombo = new QComboBox();
@@ -79,9 +83,9 @@ QWidget *PromotionsWidget::buildPromotionsPage() {
     m_paySpin->setCursor(Qt::PointingHandCursor);
     m_paySpin->setRange(1, 98);
     m_paySpin->setPrefix(QObject::tr("paga "));
-    auto *nxmRow = new QHBoxLayout();
-    nxmRow->addWidget(m_buySpin);
-    nxmRow->addWidget(m_paySpin);
+    m_nxmRow = new QHBoxLayout();
+    m_nxmRow->addWidget(m_buySpin);
+    m_nxmRow->addWidget(m_paySpin);
     m_startEdit = new QDateEdit();
     m_startEdit->setCursor(Qt::PointingHandCursor);
     m_endEdit = new QDateEdit();
@@ -100,7 +104,7 @@ QWidget *PromotionsWidget::buildPromotionsPage() {
     form->addRow(QObject::tr("Categoría:"), m_categoryCombo);
     form->addRow(QObject::tr("Tipo:"), m_kindCombo);
     form->addRow(QObject::tr("Descuento:"), m_percentSpin);
-    form->addRow(QObject::tr("NxM:"), nxmRow);
+    form->addRow(QObject::tr("NxM:"), m_nxmRow);
     form->addRow(QObject::tr("Vigencia:"), dates);
     layout->addLayout(form);
     auto *hint = new QLabel(QObject::tr("Se aplican solas en Ventas mientras estén vigentes. Si un producto tiene varias ofertas "
@@ -206,7 +210,8 @@ void PromotionsWidget::showEvent(QShowEvent *event) {
     const int product = m_productCombo->currentData().toInt();
     const QString category = m_categoryCombo->currentText();
     m_productCombo->clear();
-    for (const Product &p : ProductRepository::all()) m_productCombo->addItem(p.title, p.id);
+    for (const Product &p : ProductRepository::all())
+        m_productCombo->addItem(p.barcode.isEmpty() ? p.title : p.title + "  —  " + p.barcode, p.id);
     m_productCombo->setCurrentIndex(m_productCombo->findData(product));
     m_categoryCombo->clear();
     m_categoryCombo->addItems(ProductRepository::categories());
@@ -217,13 +222,13 @@ void PromotionsWidget::showEvent(QShowEvent *event) {
 }
 
 void PromotionsWidget::updateKind() {
+    // Solo se ve la fila que aplica: con las dos a la vista no queda claro cuál cuenta.
     const bool product = m_targetCombo->currentIndex() == 0;
-    m_productCombo->setEnabled(product);
-    m_categoryCombo->setEnabled(!product);
+    m_promoForm->setRowVisible(m_productCombo, product);
+    m_promoForm->setRowVisible(m_categoryCombo, !product);
     const bool percent = m_kindCombo->currentData() == "porcentaje";
-    m_percentSpin->setEnabled(percent);
-    m_buySpin->setEnabled(!percent);
-    m_paySpin->setEnabled(!percent);
+    m_promoForm->setRowVisible(m_percentSpin, percent);
+    m_promoForm->setRowVisible(m_nxmRow, !percent);
 }
 
 void PromotionsWidget::clearForm() {
@@ -239,14 +244,26 @@ void PromotionsWidget::clearForm() {
     updateKind();
 }
 
+// Escrito a mano o escaneado sin elegir de la lista: código exacto, texto exacto o el único que lo contenga.
+int PromotionsWidget::typedProduct() const {
+    const QString term = m_productCombo->currentText().trimmed();
+    if (term.isEmpty()) return -1;
+    if (const auto byCode = ProductRepository::findByBarcode(term)) return byCode->id;
+    int found = -1, matches = 0;
+    for (int i = 0; i < m_productCombo->count(); ++i) {
+        const QString text = m_productCombo->itemText(i);
+        if (text.compare(term, Qt::CaseInsensitive) == 0) return m_productCombo->itemData(i).toInt();
+        if (text.contains(term, Qt::CaseInsensitive)) { found = m_productCombo->itemData(i).toInt(); ++matches; }
+    }
+    return matches == 1 ? found : -1;
+}
+
 void PromotionsWidget::onSave() {
     Promotion p;
     p.id = m_editingId;
     p.name = m_nameEdit->text();
     if (m_targetCombo->currentIndex() == 0) {
-        // Escrito a mano y sin elegir de la lista: se busca por nombre exacto.
-        const int i = m_productCombo->findText(m_productCombo->currentText());
-        p.productId = i >= 0 ? m_productCombo->itemData(i).toInt() : -1;
+        p.productId = typedProduct();
     } else {
         p.category = m_categoryCombo->currentText();
     }
