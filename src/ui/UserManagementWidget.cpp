@@ -1,4 +1,5 @@
 #include "include/Theme.h"
+#include "include/Authorization.h"
 #include "include/UserManagementWidget.h"
 #include "../database/include/ProductRepository.h"
 #include <QFileDialog>
@@ -43,10 +44,15 @@ UserManagementWidget::UserManagementWidget(QWidget *parent) : QWidget(parent) {
     form->addRow(QObject::tr("Contraseña:"), m_passwordEdit);
     form->addRow(QObject::tr("Rol:"), m_roleCombo);
     layout->addLayout(form);
+    const bool edits = current.has(Perm::Usuarios); // sin él solo están los roles o el borrar
+    for (QWidget *w : {static_cast<QWidget *>(m_usernameEdit), static_cast<QWidget *>(m_fullNameEdit), static_cast<QWidget *>(m_passwordEdit),
+                       static_cast<QWidget *>(m_roleCombo)})
+        form->setRowVisible(w, edits);
 
     auto *createBtn = new QPushButton(Theme::icon("user-plus-w"), QObject::tr("Crear usuario"));
     createBtn->setObjectName("primary");
     layout->addWidget(createBtn);
+    createBtn->setVisible(edits);
     connect(createBtn, &QPushButton::clicked, this, &UserManagementWidget::onCreate);
 
     layout->addWidget(new QLabel(QObject::tr("Usuarios existentes:")));
@@ -70,14 +76,18 @@ UserManagementWidget::UserManagementWidget(QWidget *parent) : QWidget(parent) {
     auto *roleBtn = new QPushButton(QObject::tr("Cambiar rol…"));
     actionsRow->addWidget(roleBtn);
     connect(roleBtn, &QPushButton::clicked, this, &UserManagementWidget::onChangeRole);
-    if (current.isAdmin()) {
+    for (int i = 0; i < actionsRow->count(); ++i) actionsRow->itemAt(i)->widget()->setVisible(edits);
+    if (current.has(Perm::Roles)) {
         auto *rolesBtn = new QPushButton(QObject::tr("Roles…"));
         actionsRow->addWidget(rolesBtn);
         connect(rolesBtn, &QPushButton::clicked, this, [this] {
+            if (!Authorization::request(this, Perm::Roles, QObject::tr("Editar los roles"))) return;
             RolesDialog(this).exec();
             fillRoles(m_roleCombo);
             refreshTable();
         });
+    }
+    if (current.has(Perm::UsuariosBorrar)) {
         auto *deleteBtn = new QPushButton(Theme::icon("trash"), QObject::tr("Eliminar usuario"));
         actionsRow->addWidget(deleteBtn);
         connect(deleteBtn, &QPushButton::clicked, this, &UserManagementWidget::onDelete);
@@ -90,6 +100,7 @@ UserManagementWidget::UserManagementWidget(QWidget *parent) : QWidget(parent) {
 }
 
 void UserManagementWidget::onCreate() {
+    if (!Authorization::request(this, Perm::Usuarios, QObject::tr("Crear un usuario"))) return;
     QString username = m_usernameEdit->text().trimmed();
     QString fullName = m_fullNameEdit->text().trimmed();
     QString password = m_passwordEdit->text();
@@ -133,7 +144,7 @@ void UserManagementWidget::onCreate() {
 
 void UserManagementWidget::onToggleActive() {
     int row = m_table->currentRow();
-    if (row < 0) return;
+    if (row < 0 || !Authorization::request(this, Perm::Usuarios, QObject::tr("Activar o desactivar un usuario"))) return;
     QString username = m_table->item(row, 0)->text();
     auto userOpt = UserRepository::findByUsername(username);
     if (!userOpt.has_value()) return;
@@ -164,6 +175,7 @@ void UserManagementWidget::onResetPassword() {
         QMessageBox::warning(this, QObject::tr("Sin permiso"), QObject::tr("Solo un administrador puede cambiar la contraseña de gerentes y administradores."));
         return;
     }
+    if (userOpt->id != current.id && !Authorization::request(this, Perm::Usuarios, QObject::tr("Cambiar una contraseña"))) return;
 
     bool ok;
     QString newPass = QInputDialog::getText(this, QObject::tr("Restablecer contraseña"),
@@ -178,7 +190,7 @@ void UserManagementWidget::onResetPassword() {
 
 void UserManagementWidget::onPhoto() {
     const int row = m_table->currentRow();
-    if (row < 0) return;
+    if (row < 0 || !Authorization::request(this, Perm::Usuarios, QObject::tr("Cambiar la foto de un usuario"))) return;
     const auto user = UserRepository::findByUsername(m_table->item(row, 0)->text());
     if (!user) return;
     const User &current = SessionManager::instance().currentUser();
@@ -200,7 +212,12 @@ void UserManagementWidget::onDelete() {
     if (!userOpt.has_value()) return;
 
     const User &current = SessionManager::instance().currentUser();
-    if (!current.isAdmin()) return; // el botón solo existe para el admin
+    if (!current.has(Perm::UsuariosBorrar)) return; // sin el permiso no hay botón
+    if (!current.canManageUser(*userOpt)) {
+        QMessageBox::warning(this, QObject::tr("Sin permiso"), QObject::tr("No puedes eliminar a este usuario."));
+        return;
+    }
+    if (!Authorization::request(this, Perm::UsuariosBorrar, QObject::tr("Eliminar un usuario"))) return;
     if (userOpt->id == current.id) {
         QMessageBox::warning(this, QObject::tr("No permitido"), QObject::tr("No puedes eliminar tu propia cuenta."));
         return;
@@ -237,7 +254,7 @@ void UserManagementWidget::fillRoles(QComboBox *combo) {
     const User &current = SessionManager::instance().currentUser();
     combo->clear();
     for (const UserRole &r : RoleRepository::forStore(StoreConfigRepository::load().restaurant))
-        if (current.canAssign(r.perms)) combo->addItem(r.name, r.id);
+        if (current.canAssign(r.perms, r.locked)) combo->addItem(r.name, r.id);
     if (current.canCreateAdmins()) combo->addItem(roleLabel(Role::Admin), AdminRole);
 }
 
@@ -250,14 +267,16 @@ bool UserManagementWidget::applyRole(User &u, int roleId) {
         u.roleId = -1;
         u.roleName.clear();
         u.perms = Perm::All;
+        u.locked = 0;
         return true;
     }
     for (const UserRole &r : RoleRepository::all())
-        if (r.id == roleId && current.canAssign(r.perms)) {
+        if (r.id == roleId && current.canAssign(r.perms, r.locked)) {
             u.role = legacyRole(r.perms);
             u.roleId = r.id;
             u.roleName = r.name;
             u.perms = r.perms;
+            u.locked = r.locked;
             return true;
         }
     QMessageBox::warning(this, QObject::tr("Sin permiso"), QObject::tr("No puedes dar ese rol."));
@@ -266,7 +285,7 @@ bool UserManagementWidget::applyRole(User &u, int roleId) {
 
 void UserManagementWidget::onChangeRole() {
     const int row = m_table->currentRow();
-    if (row < 0) return;
+    if (row < 0 || !Authorization::request(this, Perm::Usuarios, QObject::tr("Cambiar el rol de un usuario"))) return;
     auto user = UserRepository::findByUsername(m_table->item(row, 0)->text());
     if (!user) return;
     const User &current = SessionManager::instance().currentUser();

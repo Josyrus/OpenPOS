@@ -8,7 +8,11 @@
 QVector<UserRole> RoleRepository::all() {
     QVector<UserRole> result;
     QSqlQuery q("SELECT id, name, permissions FROM roles ORDER BY name", DatabaseManager::instance().readDb());
-    while (q.next()) result.append({q.value(0).toInt(), q.value(1).toString(), Perm::fromText(q.value(2).toString())});
+    while (q.next()) {
+        UserRole r{q.value(0).toInt(), q.value(1).toString()};
+        r.perms = Perm::fromText(q.value(2).toString(), &r.locked);
+        result.append(r);
+    }
     return result;
 }
 
@@ -36,14 +40,14 @@ QString RoleRepository::save(UserRole &role) {
     if (role.id < 0) {
         q.prepare("INSERT INTO roles (name, permissions) VALUES (?, ?) RETURNING id");
         q.addBindValue(role.name);
-        q.addBindValue(Perm::toText(role.perms));
+        q.addBindValue(Perm::toText(role.perms, role.locked));
         const int id = DatabaseManager::insertReturningId(q);
         if (id < 0) { const QString e = q.lastError().text(); dm.rollback(); return e; }
         role.id = id;
     } else {
         q.prepare("UPDATE roles SET name = ?, permissions = ? WHERE id = ?");
         q.addBindValue(role.name);
-        q.addBindValue(Perm::toText(role.perms));
+        q.addBindValue(Perm::toText(role.perms, role.locked));
         q.addBindValue(role.id);
         QSqlQuery users(dm.db()); // cajas con una versión anterior leen users.role
         users.prepare("UPDATE users SET role = ? WHERE role_id = ? AND role <> 'admin'");
@@ -95,7 +99,7 @@ void RoleRepository::seedDefaults(QSqlDatabase db) {
             QSqlQuery ins(db);
             ins.prepare("INSERT INTO roles (name, permissions) VALUES (?, ?) RETURNING id");
             ins.addBindValue(names.value(key));
-            ins.addBindValue(Perm::toText(defaultPerms(r)));
+            ins.addBindValue(Perm::toText(defaultPerms(r), defaultPerms(r) & Perm::Requieren));
             id = DatabaseManager::insertReturningId(ins);
             if (id < 0) { qWarning() << "No se pudo crear el rol" << key << ins.lastError().text(); continue; }
         }

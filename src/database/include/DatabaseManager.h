@@ -9,6 +9,14 @@
 
 class QTimer;
 
+// Una fila de la bitácora de autorizaciones (authorization_log): qué aprobó un supervisor y a quién.
+struct AuthorizationEntry {
+    QDateTime timestamp;
+    QString action;         // como se mostró en la caja ("Hacer devoluciones", "Bajar la cantidad"...)
+    QString userName;       // quién hizo la acción
+    QString authorizerName; // quién la autorizó
+};
+
 // Una fila de la bitácora de borrados (deletion_log).
 struct Deletion {
     QDateTime timestamp;
@@ -75,6 +83,9 @@ public:
     // labelSql es la columna (o NULL) que se anota como "qué era". false si no existía o no se pudo (p. ej. llave foránea).
     bool removeLogged(const QString &table, const QString &labelSql, int id, const User &by);
     static QVector<Deletion> deletions(); // la más reciente primero
+    // Deja constancia de que authorizer aprobó action de by. false si no se pudo escribir (p. ej. sin conexión).
+    static bool logAuthorization(const QString &action, const User &by, const User &authorizer);
+    static QVector<AuthorizationEntry> authorizations(); // la más reciente primero
 
     // Ejecuta un INSERT ... RETURNING id ya preparado; -1 si falla. (lastInsertId no sirve en PostgreSQL.)
     static int insertReturningId(QSqlQuery &q);

@@ -191,7 +191,7 @@ QString DatabaseManager::localPath() {
 // Padres antes que hijos, por las llaves foráneas.
 static const QStringList tables = {"roles", "users", "products", "custom_fields", "product_components", "product_models", "store_config", "sales", "sale_items",
                                    "returns", "cash_cuts", "cash_movements", "stock_entries", "customers",
-                                   "dining_tables", "table_sessions", "table_items", "table_requests", "waiter_ratings", "game_characters", "game_prompts", "promotions", "vouchers", "deletion_log"};
+                                   "dining_tables", "table_sessions", "table_items", "table_requests", "waiter_ratings", "game_characters", "game_prompts", "promotions", "vouchers", "deletion_log", "authorization_log"};
 
 QString DatabaseManager::migrateToCentral(const QString &sqlitePath, const DbConnection &c, int *rows) {
     *rows = 0;
@@ -411,6 +411,25 @@ QVector<Deletion> DatabaseManager::deletions() {
     while (q.next())
         result.append({QDateTime::fromString(q.value(0).toString(), Qt::ISODate), q.value(1).toString(), q.value(2).toInt(),
                        q.value(3).toString(), q.value(4).toString()});
+    return result;
+}
+
+bool DatabaseManager::logAuthorization(const QString &action, const User &by, const User &authorizer) {
+    QSqlQuery q(instance().db());
+    q.prepare("INSERT INTO authorization_log (action, user_id, user_name, authorizer_id, authorizer_name, timestamp) VALUES (?, ?, ?, ?, ?, ?)");
+    for (const QVariant &v : {QVariant(action), QVariant(by.id), QVariant(by.fullName), QVariant(authorizer.id), QVariant(authorizer.fullName),
+                              QVariant(QDateTime::currentDateTime().toString(Qt::ISODate))})
+        q.addBindValue(v);
+    if (q.exec()) return true;
+    qWarning() << "No se pudo anotar la autorización:" << q.lastError().text();
+    return false;
+}
+
+QVector<AuthorizationEntry> DatabaseManager::authorizations() {
+    QVector<AuthorizationEntry> result;
+    QSqlQuery q("SELECT timestamp, action, user_name, authorizer_name FROM authorization_log ORDER BY id DESC", instance().db());
+    while (q.next())
+        result.append({QDateTime::fromString(q.value(0).toString(), Qt::ISODate), q.value(1).toString(), q.value(2).toString(), q.value(3).toString()});
     return result;
 }
 
@@ -879,6 +898,19 @@ void DatabaseManager::createSchema(QSqlDatabase db) {
             label TEXT,
             user_id INTEGER NOT NULL,
             user_name TEXT NOT NULL,
+            timestamp TEXT NOT NULL
+        );
+    )"));
+
+    // Bitácora de autorizaciones: qué aprobó un supervisor, a quién y cuándo. Sin llaves foráneas, como la de borrados.
+    q.exec(ddl(db, R"(
+        CREATE TABLE IF NOT EXISTS authorization_log (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            action TEXT NOT NULL,
+            user_id INTEGER NOT NULL,
+            user_name TEXT NOT NULL,
+            authorizer_id INTEGER NOT NULL,
+            authorizer_name TEXT NOT NULL,
             timestamp TEXT NOT NULL
         );
     )"));

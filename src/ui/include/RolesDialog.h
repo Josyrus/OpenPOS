@@ -1,13 +1,16 @@
 #pragma once
 #include <QDialog>
+#include <QHash>
 
 class QListWidget;
 class QLineEdit;
 class QCheckBox;
 class QLabel;
+class QPushButton;
+class QToolButton;
 class QTimer;
 
-// Roles personalizados (solo el administrador): nombre y permisos de cada uno.
+// Roles personalizados: nombre y permisos de cada uno. El administrador, o quien tenga Perm::Roles (con menos permisos que él).
 class RolesDialog : public QDialog {
 public:
     explicit RolesDialog(QWidget *parent = nullptr);
@@ -22,7 +25,11 @@ private:
 
     QListWidget *m_list;
     QLineEdit *m_name;
-    QList<QPair<int, QCheckBox *>> m_perms;
+    QList<QPair<qint64, QCheckBox *>> m_perms;
+    QHash<qint64, QToolButton *> m_locks; // candado de cada permiso que lo admite
+    QHash<qint64, bool> m_grantable; // casillas que el usuario actual puede marcar
+    qint64 m_hidden = 0;             // permisos sin casilla (solo restaurante): se conservan al guardar
+    QPushButton *m_removeBtn;
     bool m_restaurant = false;
     QLabel *m_status;
     QTimer *m_autoSave;

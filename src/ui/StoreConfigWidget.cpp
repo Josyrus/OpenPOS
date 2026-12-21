@@ -1,5 +1,7 @@
 #include "../services/include/BarcodeGenerator.h"
+#include "include/Authorization.h"
 #include "include/StoreConfigWidget.h"
+#include "../services/include/SessionManager.h"
 #include "../services/include/TicketPrinter.h"
 #include "include/CharactersWidget.h"
 #include "include/PromptsWidget.h"
@@ -90,8 +92,12 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     connect(sections, &QListWidget::currentRowChanged, pages, &QStackedWidget::setCurrentIndex);
 
     // Cada sección desplazable: si la ventana es baja, las filas conservan su alto y aparece la barra.
-    auto addPage = [&](const QString &icon, const QString &name) {
+    // Cada sección con su permiso de ver y de editar: sin ver, no sale en la lista; sin editar, se ve sin poder cambiarla.
+    // Se arman todas igual: onSave lee todos los campos, y los que no se tocan guardan lo que ya tenían.
+    const User &me = SessionManager::instance().currentUser();
+    auto addPage = [&](const QString &icon, const QString &name, qint64 view, qint64 edit) {
         auto *item = new QListWidgetItem(Theme::icon(icon), name);
+        item->setHidden(!me.has(view));
         // Alto fijo: si la lista se mide antes de aplicar el estilo, las filas salen encimadas.
         item->setSizeHint(QSize(0, 46));
         sections->addItem(item);
@@ -99,16 +105,42 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
         scroll->setWidgetResizable(true);
         scroll->setFrameShape(QFrame::NoFrame);
         scroll->viewport()->setAutoFillBackground(false); // mismo fondo que el resto de la ventana
+        auto *holder = new QWidget();
+        holder->setAutoFillBackground(false);
+        auto *holderLayout = new QVBoxLayout(holder);
+        holderLayout->setContentsMargins(0, 0, 0, 0);
         auto *content = new QWidget();
         content->setAutoFillBackground(false);
-        scroll->setWidget(content);
+        content->setEnabled(me.has(edit) && !me.needsAuthorization(edit));
+        content->setVisible(!me.needsAuthorization(view));
+        // Candado: una vez por página (se guarda sola; pedirlo en cada cambio estorbaría).
+        if (me.needsAuthorization(view) || (me.has(edit) && me.needsAuthorization(edit))) {
+            auto *unlock = new QPushButton(Theme::icon("lock"), content->isVisible() ? QObject::tr("Autorizar para editar") : QObject::tr("Autorizar para ver"));
+            unlock->setCursor(Qt::PointingHandCursor);
+            holderLayout->addWidget(unlock, 0, Qt::AlignLeft);
+            connect(unlock, &QPushButton::clicked, this, [this, unlock, content, name, view, edit] {
+                const User &me = SessionManager::instance().currentUser();
+                if (!content->isVisible()) {
+                    if (!Authorization::request(this, view, QObject::tr("Ver la configuración: %1").arg(name))) return;
+                    content->setVisible(true);
+                    if (edit == view) content->setEnabled(true);
+                    if (edit == view || !me.has(edit) || !me.needsAuthorization(edit)) return unlock->hide();
+                    return unlock->setText(QObject::tr("Autorizar para editar"));
+                }
+                if (!Authorization::request(this, edit, QObject::tr("Editar la configuración: %1").arg(name))) return;
+                content->setEnabled(true);
+                unlock->hide();
+            });
+        }
+        holderLayout->addWidget(content, 1);
+        scroll->setWidget(holder);
         pages->addWidget(scroll);
         auto *page = new QVBoxLayout(content);
         page->setContentsMargins(0, 6, 14, 0); // aire para el título del grupo y la barra de desplazamiento
         page->setSpacing(14);
         return page;
     };
-    QVBoxLayout *layout = addPage("building-store", QObject::tr("Tienda y ticket"));
+    QVBoxLayout *layout = addPage("building-store", QObject::tr("Tienda y ticket"), Perm::CfgTiendaVer, Perm::CfgTienda);
 
     auto *storeBox = new QGroupBox(QObject::tr("Datos de la tienda"));
     auto *form = spaced(new QFormLayout(storeBox));
@@ -250,7 +282,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     connect(removeCodiBtn, &QPushButton::clicked, this, [this] { setCodiPayload({}); m_autoSave->start(); });
 
     layout->addStretch();
-    layout = addPage("language", QObject::tr("Idioma"));
+    layout = addPage("language", QObject::tr("Idioma"), Perm::CfgIdiomaVer, Perm::CfgIdioma);
 
     // Idioma de la app: por computadora, como el tema. main.cpp lo carga al arrancar.
     auto *languageBox = new QGroupBox(QObject::tr("Idioma de esta computadora"));
@@ -272,10 +304,10 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
                                                 "(productos, categorías, nombre de la tienda) no se traduce.")));
     layout->addWidget(languageBox);
     layout->addStretch();
-    layout = addPage("send", QObject::tr("Telegram"));
+    layout = addPage("send", QObject::tr("Telegram"), Perm::CfgTelegramVer, Perm::CfgTelegram);
 
-    // --- Telegram (solo admin) ---
-    auto *telegramBox = new QGroupBox(QObject::tr("Notificaciones por Telegram (solo administrador)"));
+    // --- Telegram ---
+    auto *telegramBox = new QGroupBox(QObject::tr("Notificaciones por Telegram"));
     auto *telegramLayout = spaced(new QFormLayout(telegramBox));
     m_telegramEnabledCheck = new QCheckBox(QObject::tr("Habilitar notificaciones por Telegram"));
     m_telegramEnabledCheck->setCursor(Qt::PointingHandCursor);
@@ -293,7 +325,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     connect(testBtn, &QPushButton::clicked, this, &StoreConfigWidget::onTestTelegram);
 
     layout->addStretch();
-    layout = addPage("device-mobile", QObject::tr("Escáner de teléfono"));
+    layout = addPage("device-mobile", QObject::tr("Escáner de teléfono"), Perm::CfgEscanerVer, Perm::CfgEscanerVer); // solo se consulta
 
     // --- Escáner de teléfono: datos para la app EscanerPOS. El código va oculto hasta pedir verlo. ---
     auto *scannerBox = new QGroupBox(QObject::tr("Escáner de teléfono (app EscanerPOS)"));
@@ -361,13 +393,13 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
 
     // --- Actualizar: corre scripts/update.cmake (respalda la base, baja la versión nueva y recompila). ---
     if (StoreConfigRepository::load().restaurant) { // se aplica al volver a iniciar sesión, como el resto del modo
-        layout = addPage("users", QObject::tr("Personajes del juego"));
+        layout = addPage("users", QObject::tr("Personajes del juego"), Perm::CfgJuegosVer, Perm::CfgJuegos);
         layout->addWidget(new CharactersWidget(), 1);
-        layout = addPage("file-text", QObject::tr("Verdad o reto"));
+        layout = addPage("file-text", QObject::tr("Verdad o reto"), Perm::CfgJuegosVer, Perm::CfgJuegos);
         layout->addWidget(new PromptsWidget(), 1);
     }
 
-    layout = addPage("refresh", QObject::tr("Actualizar"));
+    layout = addPage("refresh", QObject::tr("Actualizar"), Perm::CfgActualizar, Perm::CfgActualizar);
     auto *updateBox = new QGroupBox(QObject::tr("Actualizar OpenPOS"));
     auto *updateLayout = new QVBoxLayout(updateBox);
     const QString script = QStringLiteral(OPENPOS_SOURCE_DIR "/scripts/update.cmake");
@@ -433,7 +465,8 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
         proc->start(QStringLiteral(OPENPOS_CMAKE), {"-P", script});
     });
 
-    sections->setCurrentRow(0);
+    for (int i = 0; i < sections->count(); ++i)
+        if (!sections->item(i)->isHidden()) { sections->setCurrentRow(i); break; } // la primera que puede ver
 
     // Fuera de las secciones: estado del autoguardado.
     m_saveStatus = new QLabel(QObject::tr("Los cambios se guardan solos."));

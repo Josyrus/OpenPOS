@@ -7,7 +7,8 @@
 struct UserRole {
     int id = -1;
     QString name;
-    int perms = 0;
+    qint64 perms = 0;
+    qint64 locked = 0; // permisos con candado (piden autorización)
 };
 
 class RoleRepository {

@@ -1,4 +1,6 @@
 #include "include/Theme.h"
+#include "include/Authorization.h"
+#include "../services/include/SessionManager.h"
 #include "include/ProductManagementWidget.h"
 #include <QFile>
 #include "../database/include/StoreConfigRepository.h"
@@ -416,6 +418,13 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     tableSide->addWidget(m_table);
     mainLayout->addLayout(tableSide, 2);
 
+    // Sin editar productos, el formulario solo consulta: no hay con qué guardar ni tocar categorías.
+    const User &me = SessionManager::instance().currentUser();
+    for (QWidget *w : {static_cast<QWidget *>(m_saveBtn), static_cast<QWidget *>(newCategoryBtn), static_cast<QWidget *>(manageCategoriesBtn),
+                       static_cast<QWidget *>(addFieldBtn)})
+        w->setVisible(me.has(Perm::Productos));
+    importBtn->setVisible(me.has(Perm::ProductosCsv));
+    exportBtn->setVisible(me.has(Perm::ProductosCsv));
     connect(m_newBtn, &QPushButton::clicked, this, &ProductManagementWidget::onNew);
     connect(m_saveBtn, &QPushButton::clicked, this, &ProductManagementWidget::onSave);
     connect(chooseImageBtn, &QPushButton::clicked, this, &ProductManagementWidget::onChooseImage);
@@ -439,7 +448,7 @@ void ProductManagementWidget::updateMode() {
     bool editing = m_editingId > 0;
     m_modeLabel->setText(editing ? QObject::tr("Editando: %1%2").arg(m_titleEdit->text(), m_editingActive ? "" : QObject::tr(" (desactivado)"))
                                  : QObject::tr("Nuevo producto"));
-    m_activeBtn->setVisible(editing);
+    m_activeBtn->setVisible(editing && SessionManager::instance().currentUser().has(Perm::ProductosBaja));
     m_activeBtn->setText(m_editingActive ? QObject::tr("Desactivar") : QObject::tr("Reactivar"));
     m_activeBtn->setToolTip(m_editingActive ? QObject::tr("Ya no aparece en ventas; se conserva en el historial") : QObject::tr("Vuelve a aparecer en ventas"));
     m_saveBtn->setText(editing ? QObject::tr("Guardar cambios") : QObject::tr("Crear producto"));
@@ -514,6 +523,7 @@ Product ProductManagementWidget::formToProduct() const {
 }
 
 void ProductManagementWidget::onSave() {
+    if (!Authorization::request(this, Perm::Productos, QObject::tr("Guardar un producto"))) return;
     Product p = formToProduct();
     for (auto it = p.custom.begin(); it != p.custom.end(); ++it) { // forma canónica: "1,5" se guarda 1.5
         QString error;
@@ -631,7 +641,7 @@ void ProductManagementWidget::onPrintLabel() {
 }
 
 void ProductManagementWidget::onToggleActive() {
-    if (m_editingId <= 0) return;
+    if (m_editingId <= 0 || !Authorization::request(this, Perm::ProductosBaja, QObject::tr("Dar de baja o reactivar un producto"))) return;
     const bool activate = !m_editingActive;
     if (!activate && QMessageBox::question(this, QObject::tr("Desactivar producto"),
             QObject::tr("¿Desactivar \"%1\"? Ya no aparecerá en ventas, pero se conserva en el historial y puedes reactivarlo.")
@@ -1011,6 +1021,7 @@ void ProductManagementWidget::removeCustomField(const QString &name) {
 }
 
 void ProductManagementWidget::onExport() {
+    if (!Authorization::request(this, Perm::ProductosCsv, QObject::tr("Exportar productos"))) return;
     const QString path = QFileDialog::getSaveFileName(this, QObject::tr("Exportar productos"), "productos.csv", QObject::tr("CSV (*.csv)"));
     if (path.isEmpty()) return;
     const QStringList custom = m_customEdits.keys();
@@ -1031,6 +1042,7 @@ void ProductManagementWidget::onExport() {
 }
 
 void ProductManagementWidget::onImport() {
+    if (!Authorization::request(this, Perm::ProductosCsv, QObject::tr("Importar productos"))) return;
     const QString path = QFileDialog::getOpenFileName(this, QObject::tr("Importar productos"), QString(), QObject::tr("CSV (*.csv *.txt)"));
     if (path.isEmpty()) return;
     QFile f(path);
@@ -1208,6 +1220,7 @@ void ProductManagementWidget::onImport() {
 }
 
 void ProductManagementWidget::onManageCategories() {
+    if (!Authorization::request(this, Perm::Productos, QObject::tr("Administrar las categorías"))) return;
     QDialog dlg(this);
     dlg.setWindowTitle(QObject::tr("Categorías"));
     auto *lay = new QVBoxLayout(&dlg);

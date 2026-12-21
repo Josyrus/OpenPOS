@@ -56,6 +56,15 @@ void TelegramService::notifyCashMovement(const CashMovement &m) {
                              .arg(m.reason.isEmpty() ? "-" : m.reason, m.timestamp.toString("dd/MM/yyyy HH:mm")));
 }
 
+void TelegramService::notifyAuthorization(const QString &action, const QString &userName, const QString &authorizerName) {
+    StoreConfig cfg = StoreConfigRepository::load();
+    if (!cfg.telegramEnabled) return;
+    static TelegramService telegram;
+    telegram.sendMessage(cfg.telegramBotToken, cfg.telegramChatId,
+                         QObject::tr("*Acción autorizada*\nAcción: %1\nLa hizo: %2\nAutorizó: %3\nFecha: %4")
+                             .arg(action, userName, authorizerName, QDateTime::currentDateTime().toString("dd/MM/yyyy HH:mm")));
+}
+
 void TelegramService::notifyLowStock(const Product &product) {
     StoreConfig cfg = StoreConfigRepository::load();
     if (!cfg.telegramEnabled) return;

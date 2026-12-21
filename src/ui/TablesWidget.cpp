@@ -1,4 +1,5 @@
 #include "include/Theme.h"
+#include "include/Authorization.h"
 #include <QJsonDocument>
 #include "include/TablesWidget.h"
 #include "../database/include/RestaurantRepository.h"
@@ -31,9 +32,10 @@ TablesWidget::TablesWidget(QWidget *parent) : QWidget(parent) {
     top->addWidget(title);
     top->addStretch();
     top->addWidget(new QLabel(QObject::tr("Gris: libre   ·   Rojo: ocupada   ·   Amarillo: pide servicio   ·   Verde: pide la cuenta")));
-    if (SessionManager::instance().currentUser().canManageProducts()) {
+    if (SessionManager::instance().currentUser().has(Perm::MesasAdmin)) {
         auto *add = new QPushButton(Theme::icon("plus"), QObject::tr("Agregar mesa"));
         connect(add, &QPushButton::clicked, this, [this] {
+            if (!Authorization::request(this, Perm::MesasAdmin, QObject::tr("Agregar una mesa"))) return;
             bool ok;
             const QString name = QInputDialog::getText(this, QObject::tr("Agregar mesa"), QObject::tr("Nombre de la mesa:"), QLineEdit::Normal,
                                                        QObject::tr("Mesa %1").arg(RestaurantRepository::tables().size() + 1), &ok);
@@ -183,7 +185,7 @@ void TablesWidget::assign(const DiningTable &table) {
     if (table.waiting) // también si ya no se puede leer (productos dados de baja): igual se puede descartar
         connect(buttons->addButton(QObject::tr("Descartar pedido en espera"), QDialogButtonBox::ResetRole), &QPushButton::clicked, &dlg,
                 [&dlg] { dlg.done(3); });
-    QPushButton *remove = SessionManager::instance().currentUser().canManageProducts()
+    QPushButton *remove = SessionManager::instance().currentUser().has(Perm::MesasAdmin)
                               ? buttons->addButton(QObject::tr("Quitar mesa"), QDialogButtonBox::DestructiveRole) : nullptr;
     connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
@@ -200,7 +202,7 @@ void TablesWidget::assign(const DiningTable &table) {
     }
     if (result == 2) {
         if (QMessageBox::question(this, QObject::tr("Quitar mesa"), QObject::tr("¿Quitar %1 del plano?").arg(table.name)) == QMessageBox::Yes &&
-            !RestaurantRepository::removeTable(table.id))
+            Authorization::request(this, Perm::MesasAdmin, QObject::tr("Quitar una mesa")) && !RestaurantRepository::removeTable(table.id))
             QMessageBox::warning(this, QObject::tr("Quitar mesa"), QObject::tr("No se pudo quitar: la mesa está ocupada."));
         return;
     }

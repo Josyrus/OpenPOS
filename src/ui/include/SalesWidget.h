@@ -60,6 +60,7 @@ private:
     void applyDiscounts();                     // cliente, F6, promociones vigentes y vale, en ese orden; lo llama refreshCartTable
     void applyVoucher(const QString &code);    // escaneado: lo valida contra la central y lo pone (o lo quita si ya estaba)
     void stepQuantity(int row, int delta); // botones − / + de la línea; − en la última pieza la quita
+    static bool canLowerFreely();
     void stepLine(int sign);               // ← →: una pieza o 100 g a la línea elegida; nunca la quita
     void loadCategories();                  // botones de categoría ("Todos" + las que tienen productos)
     void refreshTables(); // restaurante: mesas con cuenta abierta en el selector del ticket

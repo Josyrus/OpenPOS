@@ -1,4 +1,5 @@
 #include "include/Theme.h"
+#include "include/Authorization.h"
 #include "include/PromotionsWidget.h"
 #include "../database/include/PromotionRepository.h"
 #include "../database/include/ProductRepository.h"
@@ -298,6 +299,7 @@ void PromotionsWidget::onSave() {
     p.end = m_endEdit->date();
     if (const QString error = PromotionRepository::validate(p); !error.isEmpty())
         return void(QMessageBox::warning(this, QObject::tr("Revisa los datos"), error));
+    if (!Authorization::request(this, Perm::Promociones, QObject::tr("Guardar una promoción"))) return;
     if (!PromotionRepository::save(p))
         return void(QMessageBox::critical(this, QObject::tr("Error"), QObject::tr("No se pudo guardar la promoción.")));
     refreshPromotions();
@@ -309,6 +311,7 @@ void PromotionsWidget::onDelete() {
     if (row < 0 || row >= m_promotions.size() || m_promoTable->selectedItems().isEmpty()) return;
     const Promotion p = m_promotions[row];
     if (QMessageBox::question(this, QObject::tr("Eliminar promoción"), QObject::tr("¿Eliminar \"%1\"?").arg(p.name)) != QMessageBox::Yes) return;
+    if (!Authorization::request(this, Perm::Promociones, QObject::tr("Eliminar una promoción"))) return;
     if (!PromotionRepository::remove(p.id, SessionManager::instance().currentUser()))
         QMessageBox::critical(this, QObject::tr("Error"), QObject::tr("No se pudo eliminar la promoción."));
     refreshPromotions();
@@ -333,6 +336,7 @@ void PromotionsWidget::refreshPromotions() {
 }
 
 void PromotionsWidget::onCreateVouchers() {
+    if (!Authorization::request(this, Perm::Promociones, QObject::tr("Crear vales"))) return;
     const bool percent = m_voucherKindCombo->currentIndex() == 1;
     const QVector<Voucher> created = PromotionRepository::createVouchers(m_countSpin->value(), percent, m_valueSpin->value(), m_stackableCheck->isChecked());
     if (created.isEmpty())

@@ -1,4 +1,5 @@
 #include "include/Theme.h"
+#include "include/Authorization.h"
 #include "include/ReturnsWidget.h"
 #include "../database/include/ProductRepository.h"
 #include "../database/include/SaleRepository.h"
@@ -114,6 +115,7 @@ void ReturnsWidget::onRegisterReturn() {
                                       .arg(list.join("\n"))) != QMessageBox::Yes)
             return;
     }
+    if (!Authorization::request(this, Perm::Devoluciones, QObject::tr("Registrar una devolución"))) return;
     if (!SaleRepository::createReturn(ret, &error, &rows))
         return void(QMessageBox::warning(this, QObject::tr("Devolución"), QObject::tr("No se registró la devolución: %1").arg(error)));
 

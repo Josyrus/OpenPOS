@@ -404,6 +404,12 @@ private slots:
         QCOMPARE(viejo->roleName, QString("Barra"));
         QVERIFY(viejo->isCocinero() && viejo->canSell()); // en el teléfono: cocina; en el POS: vende
         QCOMPARE(viejo->role, Role::Vendedor); // lo que ve una caja con versión anterior
+        QCOMPARE(viejo->locked, qint64(0)); // sin candados: vende sin pedir autorización
+
+        barra.locked = Perm::Ventas; // el candado se guarda en el rol y llega a sus usuarios
+        QCOMPARE(RoleRepository::save(barra), QString());
+        QVERIFY(UserRepository::findByUsername("viejo")->needsAuthorization(Perm::Ventas));
+        barra.locked = 0;
 
         barra.perms = Perm::Mesas | Perm::Usuarios; // cambiar el rol cambia a todos los que lo tienen
         QCOMPARE(RoleRepository::save(barra), QString());
@@ -416,6 +422,18 @@ private slots:
         QVERIFY(!RoleRepository::remove(barra.id, admin0)); // alguien lo tiene
         QVERIFY(UserRepository::remove(viejo->id, admin0));
         QVERIFY(RoleRepository::remove(barra.id, admin0));
+    }
+
+    void authorizationLog() {
+        User cajero; cajero.id = 41; cajero.fullName = "Ana Cajera";
+        User jefe; jefe.id = 42; jefe.fullName = "Beto Supervisor";
+        QVERIFY(DatabaseManager::logAuthorization("Hacer devoluciones", cajero, jefe));
+        const auto log = DatabaseManager::authorizations();
+        QVERIFY(!log.isEmpty());
+        QCOMPARE(log.first().action, QString("Hacer devoluciones"));
+        QCOMPARE(log.first().userName, QString("Ana Cajera"));
+        QCOMPARE(log.first().authorizerName, QString("Beto Supervisor"));
+        QVERIFY(log.first().timestamp.isValid());
     }
 
     void customers() {

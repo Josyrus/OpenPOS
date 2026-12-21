@@ -25,7 +25,13 @@ static User fromQuery(QSqlQuery &q) {
     u.roleId = q.value("role_id").isNull() || u.isAdmin() ? -1 : q.value("role_id").toInt();
     u.roleName = q.value("role_name").toString();
     // Sin rol asignado (usuario creado por una caja con versión anterior): los permisos de su rol fijo.
-    u.perms = q.value("role_perms").isNull() ? defaultPerms(u.role) : Perm::fromText(q.value("role_perms").toString());
+    if (q.value("role_perms").isNull()) {
+        u.perms = defaultPerms(u.role);
+        u.locked = u.perms & Perm::Requieren & Perm::Lockable;
+    } else {
+        u.perms = Perm::fromText(q.value("role_perms").toString(), &u.locked);
+    }
+    if (u.isAdmin()) u.locked = 0;
     u.active = q.value("active").toBool();
     u.createdAt = QDateTime::fromString(q.value("created_at").toString(), Qt::ISODate);
     return u;

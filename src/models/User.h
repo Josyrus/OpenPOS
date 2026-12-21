@@ -17,40 +17,156 @@ enum class Role {
     Cocinero
 };
 
-// Permisos que el administrador da a cada rol (tabla roles). El administrador los tiene todos y no se le pueden quitar.
+// Permisos que el administrador da a cada rol (tabla roles): uno por acción del programa.
+// El administrador los tiene todos y no se le pueden quitar.
 namespace Perm {
-enum : int {
-    Ventas = 1,     // Ventas, devoluciones y corte; en restaurante también asigna mesas y cobra
-    Mesas = 2,      // atiende mesas (mesero): sale en la lista para asignarle mesas
-    Cocina = 4,     // pantalla de cocina en el teléfono
-    Productos = 8,  // productos, clientes, promociones, estadísticas; mesas de otros meseros
-    Usuarios = 16,  // crea y administra usuarios con menos permisos que él
-    All = 31
+enum : qint64 {
+    // Ventas y caja
+    Ventas = 1LL << 0,         // cobrar tickets, abrir caja y registrar entradas; en restaurante asigna mesas y cobra
+    Descuentos = 1LL << 1,     // descuento manual en una línea (pide autorización)
+    Cancelar = 1LL << 2,       // vaciar el ticket, quitar productos o bajar cantidades (pide autorización)
+    Devoluciones = 1LL << 3,   // pide autorización
+    Retiros = 1LL << 4,        // salidas de efectivo (pide autorización)
+    Corte = 1LL << 5,          // pide autorización
+    CorteEsperado = 1LL << 6,  // con corte ciego, ver cuánto debería haber
+    Autorizar = 1LL << 7,      // aprueba las acciones con candado de otros con su usuario y contraseña; las suyas no lo piden
+    // Restaurante
+    Mesas = 1LL << 8,          // atiende mesas (mesero): sale en la lista para asignarle mesas
+    Cocina = 1LL << 9,         // pantalla de cocina en el teléfono
+    MesasAdmin = 1LL << 10,    // agregar mesas, QR, mesas de otros meseros, marcar platillos
+    Estadisticas = 1LL << 11,
+    // Catálogo
+    Productos = 1LL << 12,     // crear y editar productos, categorías, existencias y etiquetas
+    ProductosBaja = 1LL << 13,
+    ProductosCsv = 1LL << 14,
+    Clientes = 1LL << 15,
+    ClientesBorrar = 1LL << 16,
+    Promociones = 1LL << 17,   // promociones y vales
+    // Administración
+    Usuarios = 1LL << 18,      // crea y administra usuarios con menos permisos que él
+    UsuariosBorrar = 1LL << 19,
+    Roles = 1LL << 20,         // crea y edita roles con menos permisos que él
+    Registros = 1LL << 21,
+    // Configuración, por sección: ver (solo lectura) y editar
+    CfgTiendaVer = 1LL << 22,
+    CfgTienda = 1LL << 23,
+    CfgIdiomaVer = 1LL << 24,
+    CfgIdioma = 1LL << 25,
+    CfgTelegramVer = 1LL << 26,
+    CfgTelegram = 1LL << 27,
+    CfgEscanerVer = 1LL << 28, // solo se consulta: muestra el código para enlazar teléfonos
+    CfgJuegosVer = 1LL << 29,
+    CfgJuegos = 1LL << 30,
+    CfgActualizar = 1LL << 31,
+    All = (1LL << 32) - 1,
+    // Candado: cada rol marca qué permisos piden que alguien con Autorizar apruebe la acción. Estos van cerrados
+    // al darlos por primera vez y en los roles de antes; los demás, abiertos.
+    Requieren = Descuentos | Cancelar | Devoluciones | Retiros | Corte,
+    // Los que pueden llevar candado. Sin él: Autorizar (no se autoriza a sí mismo), mesas y cocina (se usan desde el
+    // teléfono, donde no hay quién autorice) y ver lo esperado (es un dato dentro del corte, no una acción).
+    Lockable = All & ~(Autorizar | Mesas | Cocina | CorteEsperado),
+    // Solo tienen sentido en un restaurante: fuera de él no se muestran.
+    SoloRestaurante = Mesas | Cocina | MesasAdmin | Estadisticas | CfgJuegosVer | CfgJuegos,
 };
-inline const QList<QPair<int, QString>> &keys() {
-    static const QList<QPair<int, QString>> k{{Ventas, "ventas"}, {Mesas, "mesas"}, {Cocina, "cocina"}, {Productos, "productos"}, {Usuarios, "usuarios"}};
-    return k;
+struct Def {
+    qint64 bit;
+    const char *key;   // se guarda en roles.permissions
+    const char *group;
+    const char *label;
+};
+inline const QList<Def> &defs() {
+    static const QList<Def> d{
+        {Ventas, "venta.cobrar", QT_TRANSLATE_NOOP("QObject", "Ventas y caja"), QT_TRANSLATE_NOOP("QObject", "Vender: cobrar tickets, abrir caja y registrar entradas")},
+        {Descuentos, "venta.descuento", QT_TRANSLATE_NOOP("QObject", "Ventas y caja"), QT_TRANSLATE_NOOP("QObject", "Dar descuentos manuales")},
+        {Cancelar, "venta.cancelar", QT_TRANSLATE_NOOP("QObject", "Ventas y caja"), QT_TRANSLATE_NOOP("QObject", "Cancelar el ticket o quitar productos")},
+        {Devoluciones, "venta.devolucion", QT_TRANSLATE_NOOP("QObject", "Ventas y caja"), QT_TRANSLATE_NOOP("QObject", "Hacer devoluciones")},
+        {Retiros, "caja.salida", QT_TRANSLATE_NOOP("QObject", "Ventas y caja"), QT_TRANSLATE_NOOP("QObject", "Registrar salidas de efectivo")},
+        {Corte, "caja.corte", QT_TRANSLATE_NOOP("QObject", "Ventas y caja"), QT_TRANSLATE_NOOP("QObject", "Hacer el corte de caja")},
+        {CorteEsperado, "caja.esperado", QT_TRANSLATE_NOOP("QObject", "Ventas y caja"), QT_TRANSLATE_NOOP("QObject", "Ver lo esperado en el corte ciego")},
+        {Autorizar, "autorizar", QT_TRANSLATE_NOOP("QObject", "Ventas y caja"), QT_TRANSLATE_NOOP("QObject", "Autorizar las acciones con candado de otros usuarios")},
+        {Mesas, "mesa.atender", QT_TRANSLATE_NOOP("QObject", "Restaurante"), QT_TRANSLATE_NOOP("QObject", "Atender mesas (mesero)")},
+        {Cocina, "cocina.ver", QT_TRANSLATE_NOOP("QObject", "Restaurante"), QT_TRANSLATE_NOOP("QObject", "Cocina: ver pedidos en el teléfono")},
+        {MesasAdmin, "mesa.administrar", QT_TRANSLATE_NOOP("QObject", "Restaurante"), QT_TRANSLATE_NOOP("QObject", "Agregar mesas, imprimir sus QR y atender las de otros meseros")},
+        {Estadisticas, "estadisticas", QT_TRANSLATE_NOOP("QObject", "Restaurante"), QT_TRANSLATE_NOOP("QObject", "Ver estadísticas")},
+        {Productos, "producto.editar", QT_TRANSLATE_NOOP("QObject", "Catálogo"), QT_TRANSLATE_NOOP("QObject", "Crear y editar productos, categorías y existencias")},
+        {ProductosBaja, "producto.baja", QT_TRANSLATE_NOOP("QObject", "Catálogo"), QT_TRANSLATE_NOOP("QObject", "Dar de baja productos")},
+        {ProductosCsv, "producto.csv", QT_TRANSLATE_NOOP("QObject", "Catálogo"), QT_TRANSLATE_NOOP("QObject", "Importar y exportar productos (CSV)")},
+        {Clientes, "cliente.editar", QT_TRANSLATE_NOOP("QObject", "Catálogo"), QT_TRANSLATE_NOOP("QObject", "Crear y editar clientes")},
+        {ClientesBorrar, "cliente.borrar", QT_TRANSLATE_NOOP("QObject", "Catálogo"), QT_TRANSLATE_NOOP("QObject", "Eliminar clientes")},
+        {Promociones, "promocion", QT_TRANSLATE_NOOP("QObject", "Catálogo"), QT_TRANSLATE_NOOP("QObject", "Promociones y vales de despensa")},
+        {Usuarios, "usuario.editar", QT_TRANSLATE_NOOP("QObject", "Administración"), QT_TRANSLATE_NOOP("QObject", "Administrar usuarios (con menos permisos que él)")},
+        {UsuariosBorrar, "usuario.borrar", QT_TRANSLATE_NOOP("QObject", "Administración"), QT_TRANSLATE_NOOP("QObject", "Eliminar usuarios")},
+        {Roles, "rol.editar", QT_TRANSLATE_NOOP("QObject", "Administración"), QT_TRANSLATE_NOOP("QObject", "Crear y editar roles (con menos permisos que él)")},
+        {Registros, "registros", QT_TRANSLATE_NOOP("QObject", "Administración"), QT_TRANSLATE_NOOP("QObject", "Ver los registros")},
+        {CfgTiendaVer, "config.tienda.ver", QT_TRANSLATE_NOOP("QObject", "Configuración"), QT_TRANSLATE_NOOP("QObject", "Ver tienda y ticket")},
+        {CfgTienda, "config.tienda", QT_TRANSLATE_NOOP("QObject", "Configuración"), QT_TRANSLATE_NOOP("QObject", "Editar tienda y ticket")},
+        {CfgIdiomaVer, "config.idioma.ver", QT_TRANSLATE_NOOP("QObject", "Configuración"), QT_TRANSLATE_NOOP("QObject", "Ver idioma")},
+        {CfgIdioma, "config.idioma", QT_TRANSLATE_NOOP("QObject", "Configuración"), QT_TRANSLATE_NOOP("QObject", "Cambiar el idioma")},
+        {CfgTelegramVer, "config.telegram.ver", QT_TRANSLATE_NOOP("QObject", "Configuración"), QT_TRANSLATE_NOOP("QObject", "Ver Telegram")},
+        {CfgTelegram, "config.telegram", QT_TRANSLATE_NOOP("QObject", "Configuración"), QT_TRANSLATE_NOOP("QObject", "Editar Telegram")},
+        {CfgEscanerVer, "config.escaner.ver", QT_TRANSLATE_NOOP("QObject", "Configuración"), QT_TRANSLATE_NOOP("QObject", "Ver los datos del escáner de teléfono (incluye su código)")},
+        {CfgJuegosVer, "config.juegos.ver", QT_TRANSLATE_NOOP("QObject", "Configuración"), QT_TRANSLATE_NOOP("QObject", "Ver personajes y verdad o reto")},
+        {CfgJuegos, "config.juegos", QT_TRANSLATE_NOOP("QObject", "Configuración"), QT_TRANSLATE_NOOP("QObject", "Editar personajes y verdad o reto")},
+        {CfgActualizar, "config.actualizar", QT_TRANSLATE_NOOP("QObject", "Configuración"), QT_TRANSLATE_NOOP("QObject", "Actualizar OpenPOS")},
+    };
+    return d;
 }
-// Se guardan como texto ("ventas,mesas"): agregar un permiso después no cambia la tabla.
-inline QString toText(int perms) {
-    QStringList out;
-    for (const auto &[bit, key] : keys()) if (perms & bit) out << key;
-    return out.join(',');
-}
-inline int fromText(const QString &text) {
-    int perms = 0;
-    for (const QString &key : text.split(',', Qt::SkipEmptyParts))
-        for (const auto &[bit, k] : keys()) if (k == key.trimmed()) perms |= bit;
+// Editar una sección de la configuración incluye verla.
+inline qint64 withImplied(qint64 perms) {
+    if (perms & CfgTienda) perms |= CfgTiendaVer;
+    if (perms & CfgIdioma) perms |= CfgIdiomaVer;
+    if (perms & CfgTelegram) perms |= CfgTelegramVer;
+    if (perms & CfgJuegos) perms |= CfgJuegosVer;
     return perms;
 }
-inline QString label(int bit) {
-    switch (bit) {
-        case Ventas: return QCoreApplication::translate("QObject", "Vender y hacer el corte de caja");
-        case Mesas: return QCoreApplication::translate("QObject", "Atender mesas (mesero)");
-        case Cocina: return QCoreApplication::translate("QObject", "Cocina: ver pedidos en el teléfono");
-        case Productos: return QCoreApplication::translate("QObject", "Productos, clientes, promociones y estadísticas");
-        case Usuarios: return QCoreApplication::translate("QObject", "Administrar usuarios (con menos permisos que él)");
+// Las claves de antes (cinco permisos generales). Al leer un texto sin ninguna clave nueva, cada una se expande a lo que
+// permitía; al guardar se escriben también, para que una caja con una versión anterior siga entendiendo el rol.
+inline const QList<QPair<qint64, QString>> &legacyKeys() {
+    static const QList<QPair<qint64, QString>> k{
+        {Ventas | Descuentos | Cancelar | Devoluciones | Retiros | Corte, "ventas"},
+        {Mesas, "mesas"},
+        {Cocina, "cocina"},
+        {Productos | ProductosBaja | ProductosCsv | Clientes | ClientesBorrar | Promociones | MesasAdmin | Estadisticas | CfgJuegos | CfgJuegosVer, "productos"},
+        {Usuarios | Autorizar, "usuarios"}}; // el gerente de antes autoriza a sus cajeros
+    return k;
+}
+// Se guardan como texto ("venta.cobrar,caja.corte!"): agregar un permiso después no cambia la tabla.
+// "!" al final: con candado. "candados" dice que el texto ya los trae (antes de ellos, los de Requieren lo tenían siempre).
+inline QString toText(qint64 perms, qint64 locked) {
+    QStringList out{"candados"};
+    for (const Def &d : defs()) if (perms & d.bit) out << QString(d.key) + ((locked & d.bit & Lockable) ? "!" : "");
+    // Para las cajas de antes: su permiso general si tiene la acción principal de ese grupo.
+    if (perms & Ventas) out << "ventas";
+    if (perms & Mesas) out << "mesas";
+    if (perms & Cocina) out << "cocina";
+    if (perms & Productos) out << "productos";
+    if (perms & Usuarios) out << "usuarios";
+    return out.join(',');
+}
+// Los permisos del texto; en *locked, los que llevan candado.
+inline qint64 fromText(const QString &text, qint64 *locked = nullptr) {
+    qint64 perms = 0, legacy = 0, marked = 0;
+    bool current = false, withLocks = false;
+    for (const QString &raw : text.split(',', Qt::SkipEmptyParts)) {
+        QString key = raw.trimmed();
+        if (key == "candados") { withLocks = true; continue; }
+        const bool lock = key.endsWith('!');
+        if (lock) key.chop(1);
+        for (const Def &d : defs())
+            if (key == d.key) {
+                perms |= d.bit;
+                if (lock) marked |= d.bit;
+                current = true;
+            }
+        for (const auto &[bits, k] : legacyKeys()) if (key == k) legacy |= bits;
     }
+    const qint64 result = withImplied(current ? perms : legacy);
+    if (locked) *locked = (current && withLocks ? marked : result & Requieren) & result & Lockable;
+    return result;
+}
+inline QString groupLabel(const char *group) { return QCoreApplication::translate("QObject", group); }
+inline QString label(qint64 bit) {
+    for (const Def &d : defs()) if (d.bit == bit) return QCoreApplication::translate("QObject", d.label);
     return QString();
 }
 }
@@ -90,11 +206,11 @@ inline Role roleFromString(const QString &s) {
 }
 
 // Permisos de los roles de antes: con ellos se crean los roles iniciales, y se usan si un usuario aún no tiene rol asignado.
-inline int defaultPerms(Role r) {
+inline qint64 defaultPerms(Role r) {
     switch (r) {
         case Role::Admin: return Perm::All;
-        case Role::Gerente: return Perm::Ventas | Perm::Mesas | Perm::Productos | Perm::Usuarios;
-        case Role::Vendedor: case Role::Recepcionista: return Perm::Ventas;
+        case Role::Gerente: return Perm::fromText("ventas,mesas,productos,usuarios");
+        case Role::Vendedor: case Role::Recepcionista: return Perm::fromText("ventas");
         case Role::Mesero: return Perm::Mesas;
         case Role::Cocinero: return Perm::Cocina;
     }
@@ -102,7 +218,7 @@ inline int defaultPerms(Role r) {
 }
 
 // El rol fijo más parecido a unos permisos (lo que se guarda en users.role, ver Role).
-inline Role legacyRole(int perms) {
+inline Role legacyRole(qint64 perms) {
     if (perms & Perm::Usuarios) return Role::Gerente;
     if (perms & Perm::Ventas) return Role::Vendedor;
     if (perms & Perm::Mesas) return Role::Mesero;
@@ -119,12 +235,15 @@ struct User {
     Role role = Role::Vendedor; // Admin o la clave del rol fijo más parecido (ver Role)
     int roleId = -1;            // rol personalizado (tabla roles); -1 = administrador, o usuario de antes sin rol asignado
     QString roleName;           // nombre del rol personalizado
-    int perms = 0;              // permisos de su rol (UserRepository los llena)
+    qint64 perms = 0;           // permisos de su rol (UserRepository los llena)
+    qint64 locked = 0;          // de esos, los que llevan candado: piden autorización (ver needsAuthorization)
     bool active = true;
     QDateTime createdAt;
 
     bool isAdmin() const { return role == Role::Admin; }
-    bool has(int perm) const { return isAdmin() || (perms & perm) == perm; }
+    bool has(qint64 perm) const { return isAdmin() || (perms & perm) == perm; }
+    // Tiene el permiso, pero con candado: alguien con Autorizar debe aprobar cada vez. Quien tiene Autorizar no lo necesita.
+    bool needsAuthorization(qint64 perm) const { return !isAdmin() && (locked & perm) && !has(Perm::Autorizar); }
     QString roleTitle() const { return isAdmin() || roleName.isEmpty() ? roleLabel(role) : roleName; }
     // En el POS entra quien tiene algo que hacer en él: con solo cocina se usa la app del teléfono.
     bool canLogIn() const { return isAdmin() || (perms & ~Perm::Cocina) != 0; }
@@ -134,13 +253,22 @@ struct User {
     bool servesTables() const { return !isAdmin() && (perms & Perm::Mesas); }
     bool canSell() const { return has(Perm::Ventas); }
     bool canManageProducts() const { return has(Perm::Productos); }
-    bool canCreateSellers() const { return has(Perm::Usuarios); }
     bool canCreateAdmins() const { return isAdmin(); }
-    bool canEditStoreConfig() const { return isAdmin(); }
+    // Lo que él tiene con candado, el rol también: no se da sin candado lo que uno mismo debe pedir autorizado.
+    bool locksCovered(qint64 rolePerms, qint64 roleLocked) const {
+        return isAdmin() || has(Perm::Autorizar) || (rolePerms & locked & ~roleLocked) == 0;
+    }
     // Puede dar un rol con esos permisos: el admin cualquiera; con Usuarios, solo uno con menos que él y sin Usuarios.
-    bool canAssign(int rolePerms) const {
-        return isAdmin() || (has(Perm::Usuarios) && !(rolePerms & Perm::Usuarios) && (rolePerms & ~perms) == 0);
+    bool canAssign(qint64 rolePerms, qint64 roleLocked) const {
+        return isAdmin() || (has(Perm::Usuarios) && !(rolePerms & Perm::Usuarios) && (rolePerms & ~perms) == 0
+                             && locksCovered(rolePerms, roleLocked));
+    }
+    // Crear o cambiar un rol: el admin cualquiera; con Roles, uno que no sea el suyo, con menos permisos que él
+    // y sin Usuarios ni Roles (así nadie se da a sí mismo, ni a otro, más de lo que tiene).
+    bool canEditRole(qint64 rolePerms, qint64 roleLocked, int id) const {
+        return isAdmin() || (has(Perm::Roles) && (id < 0 || id != roleId) && !(rolePerms & (Perm::Usuarios | Perm::Roles))
+                             && (rolePerms & ~perms) == 0 && locksCovered(rolePerms, roleLocked));
     }
     // Activar/desactivar, cambiar contraseña, rol o foto de otro.
-    bool canManageUser(const User &target) const { return isAdmin() || (!target.isAdmin() && canAssign(target.perms)); }
+    bool canManageUser(const User &target) const { return isAdmin() || (!target.isAdmin() && canAssign(target.perms, target.locked)); }
 };

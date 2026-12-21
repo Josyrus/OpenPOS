@@ -58,6 +58,13 @@ AdminLogsWidget::AdminLogsWidget(QWidget *parent) : QWidget(parent) {
     m_deletionsTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     layout->addWidget(m_deletionsTable, 1);
 
+    layout->addWidget(new QLabel(QObject::tr("<b>Log de autorizaciones (devoluciones, salidas, descuentos, cancelaciones y cortes)</b>")));
+    m_authorizationsTable = new QTableWidget(0, 4);
+    m_authorizationsTable->setHorizontalHeaderLabels({QObject::tr("Fecha"), QObject::tr("Acción"), QObject::tr("La hizo"), QObject::tr("Autorizó")});
+    m_authorizationsTable->horizontalHeader()->setStretchLastSection(true);
+    m_authorizationsTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    layout->addWidget(m_authorizationsTable, 1);
+
     auto *refreshBtn = new QPushButton(Theme::icon("refresh"), QObject::tr("Actualizar"));
     layout->addWidget(refreshBtn);
     connect(refreshBtn, &QPushButton::clicked, this, &AdminLogsWidget::refresh);
@@ -131,5 +138,15 @@ void AdminLogsWidget::refresh() {
         m_deletionsTable->setItem(i, 1, new QTableWidgetItem(kinds.value(d.table, d.table)));
         m_deletionsTable->setItem(i, 2, new QTableWidgetItem(d.label.isEmpty() ? QString("#%1").arg(d.rowId) : d.label));
         m_deletionsTable->setItem(i, 3, new QTableWidgetItem(d.userName));
+    }
+
+    const auto authorizations = DatabaseManager::authorizations();
+    m_authorizationsTable->setRowCount(authorizations.size());
+    for (int i = 0; i < authorizations.size(); ++i) {
+        const auto &a = authorizations[i];
+        m_authorizationsTable->setItem(i, 0, new QTableWidgetItem(a.timestamp.toString("dd/MM/yyyy HH:mm")));
+        m_authorizationsTable->setItem(i, 1, new QTableWidgetItem(a.action));
+        m_authorizationsTable->setItem(i, 2, new QTableWidgetItem(a.userName));
+        m_authorizationsTable->setItem(i, 3, new QTableWidgetItem(a.authorizerName));
     }
 }

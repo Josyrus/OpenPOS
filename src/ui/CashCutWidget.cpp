@@ -1,4 +1,5 @@
 #include "include/Theme.h"
+#include "include/Authorization.h"
 #include "include/CashCutWidget.h"
 #include "../database/include/DatabaseManager.h"
 #include "../database/include/SaleRepository.h"
@@ -51,6 +52,9 @@ CashCutWidget::CashCutWidget(QWidget *parent) : QWidget(parent) {
     m_inBtn->setToolTip(QObject::tr("Dinero que entra a la caja sin ser venta (p. ej. cambio que trajo el dueño)"));
     m_outBtn = new QPushButton(QObject::tr("Registrar salida"));
     m_outBtn->setToolTip(QObject::tr("Dinero que sale de la caja sin ser devolución (p. ej. pago a un proveedor)"));
+    const User &me = SessionManager::instance().currentUser();
+    m_inBtn->setVisible(me.canSell());
+    m_outBtn->setVisible(me.has(Perm::Retiros));
     titleRow->addWidget(m_openBtn);
     titleRow->addWidget(m_inBtn);
     titleRow->addWidget(m_outBtn);
@@ -119,6 +123,7 @@ CashCutWidget::CashCutWidget(QWidget *parent) : QWidget(parent) {
     cutRow->addWidget(m_notesEdit, 1);
     m_cutBtn = new QPushButton(Theme::icon("cash-w"), QObject::tr("Realizar corte y enviar al administrador"));
     m_cutBtn->setObjectName("primary");
+    m_cutBtn->setVisible(SessionManager::instance().currentUser().has(Perm::Corte));
     cutRow->addWidget(m_cutBtn);
     layout->addLayout(cutRow);
 
@@ -167,6 +172,7 @@ bool CashCutWidget::openDrawer(QWidget *parent) {
 
 void CashCutWidget::registerMovement(const QString &kind) {
     const bool in = kind == "entrada";
+    if (!in && !Authorization::request(this, Perm::Retiros, QObject::tr("Registrar una salida de efectivo"))) return;
     QDialog dlg(this);
     dlg.setWindowTitle(in ? QObject::tr("Entrada de efectivo") : QObject::tr("Salida de efectivo"));
     auto *form = new QFormLayout(&dlg);
@@ -217,6 +223,8 @@ void CashCutWidget::onDoCut() {
                         "Después no se podrá vender hasta abrir la caja de nuevo contando el dinero.").arg(m_countedSpin->value(), 0, 'f', 2))
         != QMessageBox::Yes)
         return;
+    // Con el supervisor presente: autoriza al ver el conteo.
+    if (!Authorization::request(this, Perm::Corte, QObject::tr("Hacer el corte de caja"))) return;
     CashCut cut;
     cut.userId = SessionManager::instance().currentUser().id;
     cut.sellerName = SessionManager::instance().currentUser().fullName;
@@ -274,7 +282,7 @@ void CashCutWidget::onDoCut() {
 }
 
 bool CashCutWidget::blind() const {
-    return StoreConfigRepository::load().blindCut && !SessionManager::instance().currentUser().isAdmin();
+    return StoreConfigRepository::load().blindCut && !SessionManager::instance().currentUser().has(Perm::CorteEsperado);
 }
 
 void CashCutWidget::showEvent(QShowEvent *event) {
@@ -319,7 +327,7 @@ void CashCutWidget::loadTotals() {
     const bool open = SaleRepository::isDrawerOpen(userId);
     m_stateLabel->setText(open ? QObject::tr("Caja abierta") : QObject::tr("Caja cerrada: ábrela contando el dinero para vender"));
     m_stateLabel->setStyleSheet(QString("color: %1; font-weight: bold;").arg(Theme::color(open ? "accent-text" : "danger").name()));
-    m_openBtn->setVisible(!open);
+    m_openBtn->setVisible(!open && SessionManager::instance().currentUser().canSell());
     for (QWidget *w : {static_cast<QWidget *>(m_inBtn), static_cast<QWidget *>(m_outBtn), static_cast<QWidget *>(m_cutBtn),
                        static_cast<QWidget *>(m_countedSpin), static_cast<QWidget *>(m_notesEdit)})
         w->setEnabled(open);

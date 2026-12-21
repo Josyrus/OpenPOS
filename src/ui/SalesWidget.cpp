@@ -8,6 +8,7 @@
 #include <QHash>
 #include "../database/include/SaleRepository.h"
 #include "../database/include/CustomerRepository.h"
+#include "include/Authorization.h"
 #include "../database/include/StoreConfigRepository.h"
 #include "../database/include/PromotionRepository.h"
 #include "../database/include/DatabaseManager.h"
@@ -251,6 +252,9 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     auto *removeBtn = new QPushButton(Theme::icon("trash"), QObject::tr("Quitar Supr"));
     auto *discountBtn = new QPushButton(Theme::icon("discount"), QObject::tr("Desc. F6"));
     for (QPushButton *b : {quantityBtn, removeBtn, discountBtn}) b->setObjectName("small");
+    const User &me = SessionManager::instance().currentUser();
+    discountBtn->setVisible(me.has(Perm::Descuentos)); // sin el permiso, ni el botón (el atajo avisa que no puede)
+    removeBtn->setVisible(me.has(Perm::Cancelar));
     btnRow->addWidget(quantityBtn, 0, 0);
     btnRow->addWidget(removeBtn, 0, 1);
     btnRow->addWidget(discountBtn, 0, 2);
@@ -285,6 +289,7 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     auto *cancelBtn = new QPushButton(Theme::icon("trash"), QObject::tr("Cancelar"));
     cancelBtn->setObjectName("cancel");
     cancelBtn->setToolTip(QObject::tr("Vaciar el ticket"));
+    cancelBtn->setVisible(me.has(Perm::Cancelar));
     m_chargeBtn = new QPushButton(Theme::icon("cash-w"), QObject::tr("Cobrar"));
     m_chargeBtn->setObjectName("charge");
     m_chargeBtn->setIconSize(QSize(22, 22));
@@ -295,6 +300,7 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
         if (m_cart.isEmpty()) return;
         const QString note = m_tableSession >= 0 ? QObject::tr("\n\nLa cuenta de la mesa no se borra: sigue abierta en Mesas.") : QString();
         if (QMessageBox::question(this, QObject::tr("Cancelar"), QObject::tr("¿Vaciar el ticket?") + note) != QMessageBox::Yes) return m_barcodeEdit->setFocus();
+        if (!Authorization::request(this, Perm::Cancelar, QObject::tr("Cancelar el ticket"))) return m_barcodeEdit->setFocus();
         m_cart.clear();
         m_tableSession = -1;
         setCustomer({}); // también repinta
@@ -591,7 +597,8 @@ void SalesWidget::onChangeQuantity() {
     const int row = currentLine();
     if (row < 0) return;
     SaleItem item = m_cart[row];
-    if (askLineQuantity(item, item.quantity)) {
+    if (askLineQuantity(item, item.quantity)
+        && (item.quantity >= m_cart[row].quantity || Authorization::request(this, Perm::Cancelar, QObject::tr("Bajar la cantidad")))) {
         m_cart[row] = item;
         refreshCartTable();
         m_cartTable->selectRow(row);
@@ -608,7 +615,9 @@ bool SalesWidget::eventFilter(QObject *watched, QEvent *event) {
             return true;
         }
         // ← →: con el buscador vacío (si no, mueven el cursor del texto) suben o bajan la línea elegida.
-        if ((key->key() == Qt::Key_Left || key->key() == Qt::Key_Right) && m_barcodeEdit->text().isEmpty() && !m_cart.isEmpty()) {
+        // Con candado en cancelar (o sin el permiso), ← no hace nada: un diálogo a cada pieza estorbaría; queda el botón −.
+        const bool canLower = canLowerFreely();
+        if ((key->key() == Qt::Key_Right || (key->key() == Qt::Key_Left && canLower)) && m_barcodeEdit->text().isEmpty() && !m_cart.isEmpty()) {
             if (!key->isAutoRepeat()) { // la repetición del teclado se ignora: el ritmo lo pone m_holdTimer
                 m_holdSign = key->key() == Qt::Key_Right ? 1 : -1;
                 stepLine(m_holdSign);
@@ -632,12 +641,19 @@ bool SalesWidget::eventFilter(QObject *watched, QEvent *event) {
     return QWidget::eventFilter(watched, event);
 }
 
+// Bajar cantidad sin pedir autorización: tiene cancelar y sin candado.
+bool SalesWidget::canLowerFreely() {
+    const User &me = SessionManager::instance().currentUser();
+    return me.has(Perm::Cancelar) && !me.needsAuthorization(Perm::Cancelar);
+}
+
 void SalesWidget::stepLine(int sign) {
     const int row = currentLine();
     if (row < 0 || m_cart[row].tableItemId >= 0) return m_holdTimer->stop(); // lo de una mesa viene de su cuenta
     SaleItem &item = m_cart[row];
     const double next = item.quantity + sign * (item.byWeight ? 100 : 1); // gramos o piezas
     if (next <= 0 || next > (item.byWeight ? 100000 : 9999)) return m_holdTimer->stop(); // mismos límites que F4; quitar es con Supr
+    if (sign < 0 && !canLowerFreely()) return m_holdTimer->stop(); // ver eventFilter
     item.quantity = next;
     refreshCartTable();
     m_cartTable->selectRow(row);
@@ -664,7 +680,9 @@ void SalesWidget::refreshCartTable() {
             field->setObjectName("qtyField");
             field->setFocusPolicy(Qt::NoFocus);
             field->setCursor(Qt::IBeamCursor);
-            field->setToolTip(item.byWeight ? QObject::tr("Clic para cambiar el peso · ← → 100 g") : QObject::tr("Clic para cambiar la cantidad · ← → una pieza"));
+            const bool canLower = canLowerFreely(); // si no, ← no baja (ver eventFilter)
+            field->setToolTip(item.byWeight ? (canLower ? QObject::tr("Clic para cambiar el peso · ← → 100 g") : QObject::tr("Clic para cambiar el peso · → 100 g"))
+                                            : (canLower ? QObject::tr("Clic para cambiar la cantidad · ← → una pieza") : QObject::tr("Clic para cambiar la cantidad · → una pieza")));
             field->setAccessibleName(item.byWeight ? QObject::tr("Peso de la línea") : QObject::tr("Cantidad de la línea"));
             connect(field, &QPushButton::clicked, this, [this, i] {
                 m_cartTable->selectRow(i);
@@ -708,6 +726,7 @@ void SalesWidget::stepQuantity(int row, int delta) {
         m_cartTable->selectRow(row);
         return onRemoveSelected(); // − en la última pieza: quita la línea
     }
+    if (delta < 0 && !Authorization::request(this, Perm::Cancelar, QObject::tr("Bajar la cantidad"))) return;
     m_cart[row].quantity += delta;
     refreshCartTable();
     m_cartTable->selectRow(row);
@@ -819,6 +838,7 @@ void SalesWidget::updateTotalLabel() {
 void SalesWidget::onRemoveSelected() {
     const int row = currentLine();
     if (row < 0) return;
+    if (!Authorization::request(this, Perm::Cancelar, QObject::tr("Quitar un producto"))) return m_barcodeEdit->setFocus();
     m_cart.remove(row);
     if (m_cart.isEmpty()) m_tableSession = -1; // ya no se cobra esa mesa
     refreshCartTable();
@@ -830,6 +850,7 @@ void SalesWidget::onRemoveSelected() {
 void SalesWidget::onApplyLineDiscount() {
     const int row = currentLine();
     if (row < 0) return;
+    if (!Authorization::request(this, Perm::Descuentos, QObject::tr("Dar un descuento"))) return m_barcodeEdit->setFocus();
 
     bool ok;
     double discount = QInputDialog::getDouble(this, QObject::tr("Descuento"), QObject::tr("Monto de descuento para esta línea:"),
@@ -850,6 +871,7 @@ void SalesWidget::onFinishSale() {
     }
     // Después de un corte la caja queda cerrada: para cobrar hay que abrirla contando el dinero.
     if (!SaleRepository::isDrawerOpen(SessionManager::instance().currentUser().id) && !CashCutWidget::openDrawer(this)) return;
+    if (!Authorization::request(this, Perm::Ventas, QObject::tr("Cobrar una venta"))) return;
     if (StoreConfigRepository::load().restaurant && m_tableSession < 0) {
         QMessageBox::information(this, QObject::tr("Mesa"), QObject::tr("Elige la mesa de este ticket antes de cobrar."));
         return m_tableCombo->setFocus();

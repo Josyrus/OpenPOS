@@ -19,6 +19,7 @@ public:
     // Avisa al admin que un producto llegó a su mínimo crítico de existencias (si Telegram está habilitado).
     static void notifyLowStock(const Product &product);
     static void notifyCashMovement(const CashMovement &movement); // apertura, entrada o salida de efectivo
+    static void notifyAuthorization(const QString &action, const QString &userName, const QString &authorizerName);
 
 private:
     QNetworkAccessManager m_net;

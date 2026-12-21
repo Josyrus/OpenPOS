@@ -17,4 +17,5 @@ private:
     QTableWidget *m_returnsTable;
     QTableWidget *m_stockTable;
     QTableWidget *m_deletionsTable;
+    QTableWidget *m_authorizationsTable;
 };

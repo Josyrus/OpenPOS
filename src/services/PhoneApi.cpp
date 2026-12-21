@@ -59,6 +59,9 @@ static QHash<QString, int> &sessions() {
 static int failedLogins = 0;
 static QDateTime lockedUntil;
 
+// En el teléfono no hay quién autorice: un permiso con candado cuenta como no tenerlo (se hace en la caja).
+static bool freely(const User &u, qint64 perm) { return u.has(perm) && !u.needsAuthorization(perm); }
+
 static ScannerServer::Reply login(const QByteArray &body) {
     const QDateTime now = QDateTime::currentDateTime();
     if (now < lockedUntil) return text(429, "TOO_MANY_ATTEMPTS", "Demasiados intentos fallidos. Espera 30 segundos.");
@@ -136,7 +139,7 @@ static ScannerServer::Reply tables(const QString &method, const QString &path, c
     auto table = RestaurantRepository::billTable(query.queryItemValue("id").toInt());
     if (!table) return text(404, "TABLE_NOT_FOUND", "No existe esa mesa");
     if (path.startsWith("/cocina")) { // pantalla del cocinero; un gerente o admin también puede marcar
-        if (!me.has(Perm::Cocina) && !me.canManageProducts()) return text(403, "KITCHEN_ONLY", "Solo cocina marca platillos listos");
+        if (!me.has(Perm::Cocina) && !freely(me, Perm::MesasAdmin)) return text(403, "KITCHEN_ONLY", "Solo cocina marca platillos listos");
         if (table->sessionId < 0) return text(409, "TABLE_FREE", "%1 está libre: ábrela primero con sus comensales", {table->name});
         if (path == "/cocina") {
             QJsonObject o = tableJson(*table, me);
@@ -185,7 +188,7 @@ static ScannerServer::Reply tables(const QString &method, const QString &path, c
                        : text(200, "TABLE_ASSIGNED_NOT_PRINTED", "%1 queda a tu cargo. No se imprimió el aviso a cocina", {name});
     }
     if (table->sessionId < 0) return text(409, "TABLE_FREE", "%1 está libre: ábrela primero con sus comensales", {table->name});
-    if (table->waiterId != me.id && !me.canManageProducts())
+    if (table->waiterId != me.id && !freely(me, Perm::MesasAdmin))
         return text(403, "TABLE_OTHER_WAITER", "%1 la atiende %2", {table->name, table->waiterName});
 
     if (path == "/mesa/pedido") {
@@ -262,7 +265,7 @@ ScannerServer::Reply handle(const QString &method, const QString &path, const QU
         if (!me) return text(401, "LOGIN_REQUIRED", "Inicia sesión en la app con tu usuario del POS");
         // La app muestra solo los modos que esta persona puede usar.
         if (path == "/session")
-            return json(QJsonDocument(QJsonObject{{"user", me->fullName}, {"canManageProducts", me->canManageProducts()}, {"cook", me->isCocinero()},
+            return json(QJsonDocument(QJsonObject{{"user", me->fullName}, {"canManageProducts", freely(*me, Perm::Productos)}, {"cook", me->isCocinero()},
                                                   {"restaurant", StoreConfigRepository::load().restaurant}}));
         return tables(method, path, query, body, *me);
     }
@@ -293,7 +296,7 @@ ScannerServer::Reply handle(const QString &method, const QString &path, const QU
                             {"price", product->soldByWeight ? product->price * 1000 : product->price}, // por kg
                             {"category", product->category}, {"active", product->active},
                             {"thumb", thumbnail(product->image, 240)}, // para el editor del teléfono
-                            {"user", user.fullName}, {"canEditPhoto", user.canManageProducts()}};
+                            {"user", user.fullName}, {"canEditPhoto", freely(user, Perm::Productos)}};
         return {200, QJsonDocument(o).toJson(QJsonDocument::Compact), "application/json"};
     }
     if (method != "POST") return text(405, "POST_REQUIRED", "Usa POST para cambiar datos");
@@ -301,7 +304,7 @@ ScannerServer::Reply handle(const QString &method, const QString &path, const QU
     double qty;
     if (path == "/stock") {
         // Como en la PC: el vendedor no ve Productos ni cambia existencias.
-        if (!user.canManageProducts())
+        if (!freely(user, Perm::Productos))
             return text(403, "NO_STOCK_PERMISSION", "%1 no puede sumar inventario: abre sesión en el POS como gerente o administrador", {user.fullName});
         if (!parseQuantity(query, &qty)) return text(400, "INVALID_QUANTITY", "Cantidad no válida");
         if (!ProductRepository::addStock(*product, qty, user)) return text(500, "STOCK_SAVE_FAILED", "No se pudo guardar la entrada");
@@ -311,6 +314,9 @@ ScannerServer::Reply handle(const QString &method, const QString &path, const QU
     }
     if (path == "/return") {
         if (StoreConfigRepository::load().restaurant) return text(403, "NO_RETURNS_IN_RESTAURANT", "En un restaurante no hay devoluciones");
+        // En el teléfono no hay quién autorice: con candado, se hace en la caja.
+        if (!freely(user, Perm::Devoluciones))
+            return text(403, "NO_RETURN_PERMISSION", "%1 no puede registrar devoluciones desde el teléfono: hazla en la caja, con autorización", {user.fullName});
         if (!parseQuantity(query, &qty)) return text(400, "INVALID_QUANTITY", "Cantidad no válida");
         ReturnRecord ret;
         ret.saleId = query.queryItemValue("sale").toInt();
@@ -340,7 +346,7 @@ ScannerServer::Reply handle(const QString &method, const QString &path, const QU
             : text(200, "RETURN_DONE_PIECES", "Devolución: %1 pzs de %2, a nombre de %3. Reembolsa $%4", {QString::number(qty), product->title, user.fullName, QString::number(ret.refund, 'f', 2)});
     }
     if (path == "/edit") { // datos básicos desde el teléfono; los campos personalizados se quedan como están
-        if (!user.canManageProducts())
+        if (!freely(user, Perm::Productos))
             return text(403, "NO_EDIT_PERMISSION", "%1 no puede editar productos: abre sesión en el POS como gerente o administrador", {user.fullName});
         const QUrlQuery form(QString::fromUtf8(body).replace('+', "%20"));
         const QString title = form.queryItemValue("title", QUrl::FullyDecoded).trimmed();
@@ -358,7 +364,7 @@ ScannerServer::Reply handle(const QString &method, const QString &path, const QU
         return text(200, "PRODUCT_UPDATED", "Producto actualizado: %1", {product->title});
     }
     if (path == "/photo") {
-        if (!user.canManageProducts())
+        if (!freely(user, Perm::Productos))
             return text(403, "NO_PHOTO_PERMISSION", "%1 no puede cambiar fotos: abre sesión en el POS como gerente o administrador", {user.fullName});
         QImage img;
         if (!img.loadFromData(body)) return text(400, "INVALID_PHOTO", "La foto no es una imagen válida");

@@ -44,6 +44,8 @@
         <file>icons/tag.svg</file>
         <file>icons/menu-2-w.svg</file>
         <file>icons/trash.svg</file>
+        <file>icons/lock.svg</file>
+        <file>icons/lock-open.svg</file>
         <file>icons/user-off.svg</file>
         <file>icons/user-plus-w.svg</file>
         <file>icons/users.svg</file>

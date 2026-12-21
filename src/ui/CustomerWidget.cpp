@@ -1,4 +1,5 @@
 #include "include/Theme.h"
+#include "include/Authorization.h"
 #include "include/CustomerWidget.h"
 #include "../services/include/SessionManager.h"
 #include "../database/include/CustomerRepository.h"
@@ -61,6 +62,9 @@ CustomerWidget::CustomerWidget(QWidget *parent) : QWidget(parent) {
     btnRow->addStretch();
     btnRow->addWidget(deleteBtn);
     btnRow->addWidget(saveBtn);
+    const User &me = SessionManager::instance().currentUser();
+    saveBtn->setVisible(me.has(Perm::Clientes));
+    deleteBtn->setVisible(me.has(Perm::ClientesBorrar));
     layout->addLayout(btnRow);
     layout->addStretch();
 
@@ -105,6 +109,7 @@ void CustomerWidget::clearForm() {
 }
 
 void CustomerWidget::onSave() {
+    if (!Authorization::request(this, Perm::Clientes, QObject::tr("Guardar un cliente"))) return;
     Customer c;
     c.id = m_editingId;
     c.number = m_numberEdit->text();
@@ -127,6 +132,7 @@ void CustomerWidget::onSave() {
 }
 
 void CustomerWidget::onDelete() {
+    if (!Authorization::request(this, Perm::ClientesBorrar, QObject::tr("Borrar un cliente"))) return;
     const int row = m_table->currentRow();
     if (row < 0 || row >= m_customers.size() || m_table->selectedItems().isEmpty()) return;
     const Customer c = m_customers[row];

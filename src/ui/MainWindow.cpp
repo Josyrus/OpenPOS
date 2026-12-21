@@ -1,6 +1,7 @@
 #include "include/Theme.h"
 #include "include/MainWindow.h"
 #include "include/SalesWidget.h"
+#include "include/Authorization.h"
 #include "include/PromotionsWidget.h"
 #include "include/CustomerWidget.h"
 #include <QShortcut>
@@ -12,9 +13,6 @@
 #include "include/AdminLogsWidget.h"
 #include "include/TablesWidget.h"
 #include "include/StatsWidget.h"
-#include "include/CharactersWidget.h"
-#include "include/PromptsWidget.h"
-#include <QTabWidget>
 #include "../services/include/TicketPrinter.h"
 #include "../services/include/SessionManager.h"
 #include "../services/include/ScannerServer.h"
@@ -206,11 +204,9 @@ void MainWindow::buildNavigationForRole() {
     if (restaurant) QTimer::singleShot(0, this, &TicketPrinter::prepareKitchenPrinter); // tras mostrar la ventana
 
     // Ventas va primero: Mesas cobra pasando la cuenta a la sección 0. Sin permiso de vender (mesero), no hay ventas.
-    if (user.canSell()) {
-        addSection("shopping-cart", QObject::tr("Ventas"), new SalesWidget());
-        if (!restaurant) addSection("receipt-refund", QObject::tr("Devoluciones"), new ReturnsWidget()); // un platillo servido no se devuelve
-        addSection("cash-register", QObject::tr("Corte de caja"), new CashCutWidget());
-    }
+    if (user.canSell()) addSection("shopping-cart", QObject::tr("Ventas"), new SalesWidget());
+    if (!restaurant && user.has(Perm::Devoluciones)) addSection("receipt-refund", QObject::tr("Devoluciones"), new ReturnsWidget()); // un platillo servido no se devuelve
+    if (user.canSell() || user.has(Perm::Corte) || user.has(Perm::Retiros)) addSection("cash-register", QObject::tr("Corte de caja"), new CashCutWidget());
     // Las de todos los días, a una tecla: el atajo va escrito junto al nombre.
     for (int i = 0; i < m_nav->count(); ++i) {
         const QKeySequence key(Qt::Key_F1 + i);
@@ -218,31 +214,25 @@ void MainWindow::buildNavigationForRole() {
         connect(new QShortcut(key, this), &QShortcut::activated, this, [this, i] { m_nav->setCurrentRow(i); });
     }
 
-    if (restaurant && (user.canSell() || user.has(Perm::Mesas))) addTables(); // el recepcionista asigna y cobra; el mesero atiende
+    // El recepcionista asigna y cobra; el mesero atiende.
+    if (restaurant && (user.canSell() || user.has(Perm::Mesas) || user.has(Perm::MesasAdmin))) addTables();
 
-    if (restaurant && user.canManageProducts()) addSection("file-text", QObject::tr("Estadísticas"), new StatsWidget()); // dueño y gerente
+    if (restaurant && user.has(Perm::Estadisticas)) addSection("file-text", QObject::tr("Estadísticas"),
+                   Authorization::gate(Perm::Estadisticas, QObject::tr("Ver las estadísticas"), [] { return new StatsWidget(); }));
 
-    if (user.canManageProducts()) {
+    // Cada sección sale con cualquiera de sus permisos; adentro solo están los botones que le tocan.
+    const auto any = [&user](qint64 perms) { return user.isAdmin() || (user.perms & perms); };
+    if (any(Perm::Productos | Perm::ProductosBaja | Perm::ProductosCsv))
         addSection("package", QObject::tr("Productos"), new ProductManagementWidget());
-        addSection("address-book", QObject::tr("Clientes"), new CustomerWidget());
-        addSection("discount", QObject::tr("Promociones"), new PromotionsWidget());
-    }
-
-    if (user.canCreateSellers()) {
-        addSection("users", QObject::tr("Usuarios"), new UserManagementWidget());
-    }
-
-    // El gerente no ve la configuración del dueño, pero sí administra los juegos: personajes y verdad o reto.
-    if (restaurant && !user.isAdmin() && user.canManageProducts()) {
-        auto *games = new QTabWidget();
-        games->addTab(new CharactersWidget(), QObject::tr("Personajes del juego"));
-        games->addTab(new PromptsWidget(), QObject::tr("Verdad o reto"));
-        addSection("settings", QObject::tr("Configuración"), games);
-    }
-    if (user.isAdmin()) {
-        addSection("settings", QObject::tr("Configuración"), new StoreConfigWidget()); // en restaurante trae los personajes del juego
-        addSection("file-text", QObject::tr("Registros"), new AdminLogsWidget());
-    }
+    if (any(Perm::Clientes | Perm::ClientesBorrar)) addSection("address-book", QObject::tr("Clientes"), new CustomerWidget());
+    if (user.has(Perm::Promociones)) addSection("discount", QObject::tr("Promociones"), new PromotionsWidget());
+    if (any(Perm::Usuarios | Perm::UsuariosBorrar | Perm::Roles)) addSection("users", QObject::tr("Usuarios"), new UserManagementWidget());
+    // Solo las subsecciones que puede ver; las de solo lectura, sin poder cambiarlas.
+    const qint64 configViews = Perm::CfgTiendaVer | Perm::CfgIdiomaVer | Perm::CfgTelegramVer | Perm::CfgEscanerVer | Perm::CfgActualizar
+                               | (restaurant ? Perm::CfgJuegosVer : 0);
+    if (any(configViews)) addSection("settings", QObject::tr("Configuración"), new StoreConfigWidget());
+    if (user.has(Perm::Registros)) addSection("file-text", QObject::tr("Registros"),
+                   Authorization::gate(Perm::Registros, QObject::tr("Ver los registros"), [] { return new AdminLogsWidget(); }));
 
     // Todas las pestañas al ancho de la más larga: parejas, sin recortar ni achicar ningún nombre.
     int widest = 0;
@@ -257,6 +247,8 @@ void MainWindow::switchUser() {
                               QObject::tr("Hay productos en el ticket. Si cambias de usuario se descartarán.\n¿Continuar?"))
             != QMessageBox::Yes)
         return;
+    // Descartar el ticket es cancelarlo: no se libra del permiso cambiando de usuario.
+    if (sales && sales->hasPendingSale() && !Authorization::request(this, Perm::Cancelar, QObject::tr("Descartar el ticket"))) return;
 
     LoginWindow login(this);
     if (login.exec() != QDialog::Accepted) return; // cancelado: sigue la sesión actual
