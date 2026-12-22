@@ -39,6 +39,7 @@
 #include <QSignalBlocker>
 #include <QDialogButtonBox>
 #include <QDialog>
+#include <QPlainTextEdit>
 #include <QRegularExpression>
 #include <QShortcut>
 #include <QGroupBox>
@@ -268,14 +269,16 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     btnRow->addWidget(discountBtn, 0, 2);
     right->addLayout(btnRow);
 
-    m_customerBtn = new QPushButton(Theme::icon("address-book"), QString());
-    m_customerBtn->setObjectName("rowButton");
-    m_customerBtn->setToolTip(QObject::tr("Elegir cliente: su descuento se aplica a cada producto del ticket"));
-    auto *customerRow = new QHBoxLayout();
+    m_customerBtn = new QPushButton(Theme::icon("address-book-w"), QString());
+    m_customerBtn->setObjectName("small");
+    Theme::tint(m_customerBtn, "customer");
+    auto *customerRow = new QVBoxLayout(); // uno sobre otro: juntos no caben en 400 px con el nombre del cliente
     customerRow->setContentsMargins(16, 0, 16, 6);
-    customerRow->addWidget(m_customerBtn, 1);
-    m_orderBtn = new QPushButton(Theme::icon("file-text"), QObject::tr("Crear pedido (F8)"));
-    m_orderBtn->setObjectName("rowButton");
+    customerRow->setSpacing(6);
+    customerRow->addWidget(m_customerBtn);
+    m_orderBtn = new QPushButton(Theme::icon("file-text-w"), QObject::tr("Crear pedido (F8)"));
+    m_orderBtn->setObjectName("small");
+    Theme::tint(m_orderBtn, "order");
     m_orderBtn->setToolTip(QObject::tr("Guardar el ticket como pedido o cotización del cliente; se puede agregar lo que no está registrado"));
     customerRow->addWidget(m_orderBtn);
     right->addLayout(customerRow);
@@ -1149,9 +1152,12 @@ double SalesWidget::customerDiscount(const SaleItem &item) const {
 void SalesWidget::setCustomer(const Customer &customer, const QString &onlyDiner) {
     m_customer = customer;
     m_customerDiner = customer.id < 0 ? QString() : onlyDiner;
-    m_customerBtn->setText(customer.id < 0 ? QObject::tr("Cliente (F7): público en general")
-                                           : QObject::tr("Cliente (F7): %1 (%2 % desc.%3)").arg(customer.name).arg(customer.discount, 0, 'g', 4)
-                                                 .arg(m_customerDiner.isEmpty() ? QString() : QObject::tr(" solo en lo de ") + m_customerDiner));
+    const QString text = customer.id < 0 ? QObject::tr("Cliente (F7): público en general")
+                                         : QObject::tr("Cliente (F7): %1 (%2 % desc.%3)").arg(customer.name).arg(customer.discount, 0, 'g', 4)
+                                               .arg(m_customerDiner.isEmpty() ? QString() : QObject::tr(" solo en lo de ") + m_customerDiner);
+    m_customerBtn->ensurePolished(); // mide con las negritas del estilo
+    m_customerBtn->setText(m_customerBtn->fontMetrics().elidedText(text, Qt::ElideRight, 310).replace('&', "&&"));
+    m_customerBtn->setToolTip(text.toHtmlEscaped() + "<br>" + QObject::tr("Elegir cliente: su descuento se aplica a cada producto del ticket"));
     refreshCartTable();
 }
 
@@ -1195,12 +1201,22 @@ void SalesWidget::onCreateOrder() {
                                               : QObject::tr("Del ticket:\n%1").arg(lines.join('\n')));
     ticket->setObjectName("hint");
     ticket->setWordWrap(true);
-    layout->addWidget(ticket);
+    // El ticket y los personalizados se desplazan: con muchos, los campos conservan su alto y los botones no se salen.
+    auto *scroll = new QScrollArea();
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    auto *content = new QWidget();
+    auto *contentLayout = new QVBoxLayout(content);
+    contentLayout->setContentsMargins(0, 0, 8, 0); // aire para la barra
+    contentLayout->addWidget(ticket);
+    scroll->setWidget(content);
+    layout->addWidget(scroll, 1);
 
     // Productos personalizados: lo que el cliente quiere y no está registrado. Precio 0 = por acordar.
     auto *box = new QGroupBox(QObject::tr("Productos personalizados (lo que no está registrado)"));
     auto *rows = new QVBoxLayout(box);
-    struct Row { QWidget *widget; QLineEdit *name, *details; QSpinBox *qty; QDoubleSpinBox *price; };
+    rows->setSpacing(18);
+    struct Row { QWidget *widget; QLineEdit *name; QPlainTextEdit *details; QSpinBox *qty; QDoubleSpinBox *price; };
     QList<Row> custom;
     auto *summary = new QLabel();
     summary->setWordWrap(true);
@@ -1218,10 +1234,13 @@ void SalesWidget::onCreateOrder() {
         auto *w = new QWidget();
         auto *grid = new QGridLayout(w);
         grid->setContentsMargins(0, 4, 0, 4);
-        Row r{w, new QLineEdit(), new QLineEdit(), new QSpinBox(), new QDoubleSpinBox()};
+        grid->setSpacing(10);
+        Row r{w, new QLineEdit(), new QPlainTextEdit(), new QSpinBox(), new QDoubleSpinBox()};
         r.name->setPlaceholderText(QObject::tr("Qué es (p. ej. pastel de 3 pisos)"));
         r.name->setAccessibleName(QObject::tr("Producto personalizado"));
         r.details->setPlaceholderText(QObject::tr("Requerimientos del cliente: medidas, colores, sabor, fecha de entrega…"));
+        r.details->setFixedHeight(96); // unas 4 líneas
+        r.details->setTabChangesFocus(true);
         r.details->setAccessibleName(QObject::tr("Requerimientos del cliente"));
         r.qty->setRange(1, 9999);
         r.qty->setSuffix(QObject::tr(" pzas"));
@@ -1241,7 +1260,7 @@ void SalesWidget::onCreateOrder() {
         grid->addWidget(r.qty, 0, 1);
         grid->addWidget(r.price, 0, 2);
         grid->addWidget(remove, 0, 3);
-        grid->addWidget(r.details, 1, 0, 1, 3);
+        grid->addWidget(r.details, 1, 0, 1, 4);
         grid->setColumnStretch(0, 1);
         rows->addWidget(w);
         custom.append(r);
@@ -1254,13 +1273,13 @@ void SalesWidget::onCreateOrder() {
         });
         r.name->setFocus();
         update();
+        QTimer::singleShot(50, w, [scroll, w] { scroll->ensureWidgetVisible(w); }); // con pausa: ya con su lugar en la lista
     };
     auto *addBtn = new QPushButton(Theme::icon("plus"), QObject::tr("Agregar producto personalizado"));
     connect(addBtn, &QPushButton::clicked, &dlg, addRow);
-    auto *boxLayout = new QVBoxLayout();
-    boxLayout->addWidget(box);
-    boxLayout->addWidget(addBtn, 0, Qt::AlignLeft);
-    layout->addLayout(boxLayout);
+    contentLayout->addWidget(box);
+    contentLayout->addStretch();
+    layout->addWidget(addBtn, 0, Qt::AlignLeft);
     layout->addWidget(summary);
     if (m_cart.isEmpty()) addRow();
     update();
@@ -1281,7 +1300,8 @@ void SalesWidget::onCreateOrder() {
             return void(QMessageBox::information(&dlg, QObject::tr("Crear pedido"), QObject::tr("Agrega al menos un producto al pedido.")));
         dlg.accept();
     });
-    dlg.resize(qMax(dlg.sizeHint().width(), 560), dlg.sizeHint().height());
+    const QSize app = window()->size();
+    dlg.resize(qBound(640, app.width() * 3 / 4, 1000), qBound(480, app.height() * 3 / 4, 760));
     if (dlg.exec() != QDialog::Accepted) return m_barcodeEdit->setFocus();
 
     const User &me = SessionManager::instance().currentUser();
@@ -1295,7 +1315,7 @@ void SalesWidget::onCreateOrder() {
     for (const SaleItem &it : m_cart)
         order.items.append({-1, it.productId, it.title, QString(), it.quantity, it.unitPrice, it.discount, it.byWeight});
     for (const Row &r : custom)
-        order.items.append({-1, -1, r.name->text().trimmed(), r.details->text().trimmed(), double(r.qty->value()), r.price->value(), 0, false});
+        order.items.append({-1, -1, r.name->text().trimmed(), r.details->toPlainText().simplified(), double(r.qty->value()), r.price->value(), 0, false});
     if (!OrderRepository::create(order)) {
         QMessageBox::critical(this, QObject::tr("Crear pedido"), QObject::tr("No se pudo guardar el pedido. Los pedidos necesitan la conexión con la base central; inténtalo de nuevo."));
         return m_barcodeEdit->setFocus();

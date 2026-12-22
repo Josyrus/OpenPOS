@@ -2,6 +2,8 @@
   "openpos_tema": 1,
   "nombre": "Terracota",
   "acento": "#bf360c",
+  "cliente": "#1565c0",
+  "pedido": "#6a1b9a",
   "claro": {
     "fondo": "#fbf5f2",
     "superficie": "#ffffff",

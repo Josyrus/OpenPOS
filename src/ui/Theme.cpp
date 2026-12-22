@@ -29,11 +29,12 @@ struct Base {
     bool dark;
     QColor window, surface, header, alt, border, fieldBorder, divider, text, muted, disabled, scroll, scrollHover, danger;
     QColor success, warning; // botones de cantidad y descuento: salen de la paleta del tema (palette())
+    QColor customer, order;  // botones de cliente y crear pedido: los tonos más lejanos a los demás (apart())
 };
 const Base Light{false, "#f4f6f5", "#ffffff", "#f7f9f8", "#fafcfb", "#e3e8e5", "#d3dbd6", "#eef1ef",
-                 "#1f2a24", "#5b6a62", "#9aa59f", "#c9d2cc", "#a9b5ad", "#c62828", {}, {}};
+                 "#1f2a24", "#5b6a62", "#9aa59f", "#c9d2cc", "#a9b5ad", "#c62828", {}, {}, {}, {}};
 const Base Dark{true, "#0f1311", "#181d1b", "#1f2522", "#1c2220", "#36403b", "#4a5650", "#262d29",
-                "#f1f5f2", "#b4c2ba", "#6b7871", "#46514b", "#5d6a63", "#ef6f6f", {}, {}};
+                "#f1f5f2", "#b4c2ba", "#6b7871", "#46514b", "#5d6a63", "#ef6f6f", {}, {}, {}, {}};
 
 // El color va aparte de claro/oscuro: cualquiera sirve en los dos.
 // quantity/discount: a cuántos grados del acento están los colores de Cantidad y Descuento.
@@ -73,6 +74,35 @@ QColor turn(const QColor &c, int deg, double target) {
     return tone(QColor::fromHslF(h, c.hslSaturationF(), 0.5), target);
 }
 
+// Qué tan distintos ve el ojo dos colores (distancia en OKLab). Los grados del círculo engañan: dos verdes a 40° se confunden.
+double difference(const QColor &x, const QColor &y) {
+    struct Lab { double l, a, b; };
+    const auto lab = [](const QColor &c) -> Lab {
+        const auto f = [](double v) { return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4); };
+        const double r = f(c.redF()), g = f(c.greenF()), b = f(c.blueF());
+        const double l = std::cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+        const double m = std::cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+        const double s = std::cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+        return {0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+                0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s};
+    };
+    const Lab p = lab(x), q = lab(y);
+    return std::hypot(p.l - q.l, p.a - q.a, p.b - q.b);
+}
+
+// El color más distinto de los que ya se usan, para que el botón no se confunda con ninguno. Lleva texto blanco (5:1).
+QColor apart(const QVector<QColor> &used) {
+    QColor best;
+    double bestGap = -1;
+    for (int h = 0; h < 360; h += 10) {
+        const QColor c = tone(QColor::fromHslF(h / 360.0, 0.6, 0.5), 0.16); // saturación fija: con la de Grafito todos se verían grises
+        double gap = 1;
+        for (const QColor &u : used) gap = qMin(gap, difference(c, u));
+        if (gap > bestGap) best = c, bestGap = gap;
+    }
+    return best;
+}
+
 const Entry &find(const QString &name) {
     for (const Entry &e : Themes)
         if (name == e.name) return e;
@@ -80,7 +110,7 @@ const Entry &find(const QString &name) {
 }
 
 ThemeColors colorsOf(const Base &b, const QColor &accent) {
-    return {accent, b.window, b.surface, b.text, b.muted, b.border, b.success, b.warning, b.danger};
+    return {accent, b.window, b.surface, b.text, b.muted, b.border, b.success, b.warning, b.danger, b.customer, b.order};
 }
 
 // El tema personalizado guardado (ya revisado al cargarlo; se vuelve a revisar por si alguien editó la configuración).
@@ -113,6 +143,7 @@ QHash<QString, QColor> tokens(const QString &name) {
         const bool given = c.window != b.window || c.surface != b.surface || c.text != b.text || c.border != b.border;
         b.window = c.window; b.surface = c.surface; b.text = c.text; b.muted = c.muted; b.border = c.border;
         b.success = c.success; b.warning = c.warning;
+        b.customer = c.customer; b.order = c.order;
         if (c.danger != b.danger) remove = b.danger = c.danger; // "eliminar" del archivo manda
         b.dark = b.window.lightness() < 128;
         if (given) {
@@ -126,6 +157,9 @@ QHash<QString, QColor> tokens(const QString &name) {
         }
         base = c.accent;
     }
+    // Al final: dependen de los demás, también de los que trajo el archivo.
+    if (!b.customer.isValid()) b.customer = apart(QVector<QColor>{base, b.success, b.warning, b.danger} + (b.order.isValid() ? QVector<QColor>{b.order} : QVector<QColor>{}));
+    if (!b.order.isValid()) b.order = apart({base, b.success, b.warning, b.danger, b.customer});
     const QColor accent = b.dark ? tone(base, 0.20) : base;
     // Los tonos del acento salen del propio acento: un tema nuevo es una línea en Themes.
     // Hover y texto del acento se separan del fondo: más oscuros sobre claro, más claros sobre oscuro.
@@ -146,6 +180,12 @@ QHash<QString, QColor> tokens(const QString &name) {
             {"success", b.success},
             {"success-hover", b.success.darker(112)},
             {"success-pressed", b.success.darker(125)},
+            {"customer", b.customer},
+            {"customer-hover", b.customer.darker(112)},
+            {"customer-pressed", b.customer.darker(125)},
+            {"order", b.order},
+            {"order-hover", b.order.darker(112)},
+            {"order-pressed", b.order.darker(125)},
             {"warning", b.warning},
             {"warning-hover", b.warning.darker(108)},
             {"warning-pressed", b.warning.darker(118)},
@@ -179,8 +219,13 @@ public:
         const QString key = QString("%1/%2x%3/%4").arg(m_name).arg(size.width()).arg(size.height()).arg(ink.name());
         if (const auto it = m_cache.constFind(key); it != m_cache.cend()) return *it;
         QFile file(":/icons/" + m_name + ".svg");
+        QColor stroke = ink;
+        if (!file.exists() && m_name.endsWith("-w")) { // sin versión blanca propia: la normal, en blanco
+            file.setFileName(":/icons/" + m_name.chopped(2) + ".svg");
+            stroke = Qt::white;
+        }
         QByteArray svg = file.open(QFile::ReadOnly) ? file.readAll() : QByteArray();
-        svg.replace("#3c4a42", ink.name().toUtf8()); // los "-w" son blancos: no cambian
+        svg.replace("#3c4a42", stroke.name().toUtf8()); // los "-w" son blancos: no cambian
         QBuffer buffer(&svg);
         QImageReader reader(&buffer, "svg");
         reader.setScaledSize(size);

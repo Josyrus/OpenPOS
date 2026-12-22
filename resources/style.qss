@@ -43,15 +43,18 @@ QPushButton[kind="success"]:pressed { background: @success-pressed@; }
 QPushButton[kind="warning"] { background: @warning@; color: @warning-text@; border: none; font-weight: bold; }
 QPushButton[kind="warning"]:hover { background: @warning-hover@; }
 QPushButton[kind="warning"]:pressed { background: @warning-pressed@; }
+QPushButton[kind="customer"] { background: @customer@; color: white; border: none; font-weight: bold; }
+QPushButton[kind="customer"]:hover { background: @customer-hover@; }
+QPushButton[kind="customer"]:pressed { background: @customer-pressed@; }
+QPushButton[kind="order"] { background: @order@; color: white; border: none; font-weight: bold; }
+QPushButton[kind="order"]:hover { background: @order-hover@; }
+QPushButton[kind="order"]:pressed { background: @order-pressed@; }
 QPushButton[kind="danger"]:disabled, QPushButton[kind="success"]:disabled, QPushButton[kind="warning"]:disabled { background: @header@; color: @disabled@; }
 QPushButton#charge { background: @accent@; color: white; border: none; border-radius: 8px; font-size: 13pt; font-weight: bold; padding: 14px; }
 QPushButton#charge:hover { background: @accent-hover@; }
 QPushButton#charge:pressed { background: @accent-pressed@; }
 QPushButton#cancel { border-radius: 8px; padding: 14px 16px; }
 QPushButton#small { padding: 6px 8px; }
-/* Fila de cliente: como un renglón del ticket, no como botón. */
-QPushButton#rowButton { text-align: left; border: none; border-top: 1px solid @divider@; border-bottom: 1px solid @divider@; border-radius: 0; padding: 10px 4px; }
-QPushButton#rowButton:hover { background: @accent-softer@; }
 /* Categorías de Ventas: píldoras; la elegida, en verde. */
 QPushButton#chip { border-radius: 16px; padding: 6px 16px; background: @surface@; }
 QPushButton#chip:checked { background: @accent@; color: white; border-color: @accent@; font-weight: bold; }

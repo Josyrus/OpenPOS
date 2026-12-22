@@ -89,6 +89,10 @@ QWidget *PromotionsWidget::buildPromotionsPage() {
     m_paySpin->setCursor(Qt::PointingHandCursor);
     m_paySpin->setRange(1, 98);
     m_paySpin->setPrefix(QObject::tr("paga "));
+    // Siempre se lleva al menos una más de las que se pagan: al mover un campo, el otro se recorre si hace falta.
+    for (QSpinBox *b : {m_buySpin, m_paySpin}) b->setKeyboardTracking(false); // al terminar de escribir, no en el "2" de "20"
+    connect(m_paySpin, &QSpinBox::valueChanged, this, [this](int pay) { if (m_buySpin->value() <= pay) m_buySpin->setValue(pay + 1); });
+    connect(m_buySpin, &QSpinBox::valueChanged, this, [this](int buy) { if (m_paySpin->value() >= buy) m_paySpin->setValue(buy - 1); });
     m_nxmRow = new QHBoxLayout();
     m_nxmRow->addWidget(m_buySpin);
     m_nxmRow->addWidget(m_paySpin);

@@ -15,7 +15,7 @@ bool dark();                            // modo oscuro, aparte del color; por co
 void setDark(bool on);                  // lo guarda y vuelve a aplicar el tema
 QColor color(const QString &token, const QString &theme = current()); // lo que se dibuja a mano (tarjetas, barras)
 QIcon icon(const QString &name);        // ícono de resources/icons; se vuelve a pintar con el tema vigente al cambiarlo
-// Botón de color: "success" (verde, cantidad), "warning" (amarillo, descuento) o "danger" (rojo). El tema personalizado los cambia.
+// Botón de color: "success" (verde, cantidad), "warning" (amarillo, descuento), "customer" (cliente), "order" (pedido) o "danger" (rojo). El tema personalizado los cambia.
 void tint(QPushButton *button, const char *kind);
 void makeDanger(QPushButton *button);   // rojo con el bote de basura blanco
 void makeDelete(QPushButton *button, QWidget *scope); // rojo, y Supr lo pulsa con el foco dentro de scope

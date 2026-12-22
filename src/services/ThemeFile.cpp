@@ -19,7 +19,8 @@ ThemeColors ThemeFile::resolve(const ThemeColors &given, const ThemeColors &base
     auto pick = [](const QColor &g, const QColor &b) { return g.isValid() ? g : b; };
     return {pick(given.accent, base.accent), pick(given.window, base.window), pick(given.surface, base.surface),
             pick(given.text, base.text), pick(given.muted, base.muted), pick(given.border, base.border),
-            pick(given.success, base.success), pick(given.warning, base.warning), pick(given.danger, base.danger)};
+            pick(given.success, base.success), pick(given.warning, base.warning), pick(given.danger, base.danger),
+            pick(given.customer, base.customer), pick(given.order, base.order)};
 }
 
 // Un color "#rrggbb"; cualquier otra cosa (nombres, rgba(), url(...)) se rechaza.
@@ -39,13 +40,14 @@ static bool readMode(const QJsonObject &root, const QString &key, ThemeColors *o
     if (!root.contains(key)) return true;
     if (!root.value(key).isObject()) return (*error = QObject::tr("«%1» debe llevar colores entre llaves { }.").arg(key)), false;
     const QJsonObject o = root.value(key).toObject();
-    static const QStringList allowed{"acento", "fondo", "superficie", "texto", "texto_secundario", "borde", "cantidad", "descuento", "eliminar"};
+    static const QStringList allowed{"acento", "fondo", "superficie", "texto", "texto_secundario", "borde", "cantidad", "descuento", "cliente", "pedido", "eliminar"};
     for (const QString &k : o.keys())
         if (!allowed.contains(k)) return (*error = QObject::tr("«%1» no es un color de tema. Se permiten: %2.").arg(k, allowed.join(", "))), false;
     return readColor(o, "acento", &out->accent, error) && readColor(o, "fondo", &out->window, error) &&
            readColor(o, "superficie", &out->surface, error) && readColor(o, "texto", &out->text, error) &&
            readColor(o, "texto_secundario", &out->muted, error) && readColor(o, "borde", &out->border, error) &&
            readColor(o, "cantidad", &out->success, error) && readColor(o, "descuento", &out->warning, error) &&
+           readColor(o, "cliente", &out->customer, error) && readColor(o, "pedido", &out->order, error) &&
            readColor(o, "eliminar", &out->danger, error);
 }
 
@@ -68,7 +70,7 @@ std::optional<ThemeFile> ThemeFile::parse(const QByteArray &json, const ThemeCol
     if (pe.error != QJsonParseError::NoError || !doc.isObject()) return (*error = QObject::tr("No es un archivo de tema de OpenPOS.")), std::nullopt;
     const QJsonObject root = doc.object();
     if (root.value("openpos_tema").toInt() != 1) return (*error = QObject::tr("No es un archivo de tema de OpenPOS (falta \"openpos_tema\": 1).")), std::nullopt;
-    static const QStringList allowed{"openpos_tema", "nombre", "acento", "claro", "oscuro", "cantidad", "descuento", "eliminar"};
+    static const QStringList allowed{"openpos_tema", "nombre", "acento", "claro", "oscuro", "cantidad", "descuento", "cliente", "pedido", "eliminar"};
     for (const QString &k : root.keys())
         if (!allowed.contains(k)) return (*error = QObject::tr("«%1» no se permite en un tema: solo cambia colores.").arg(k)), std::nullopt;
 
@@ -79,16 +81,23 @@ std::optional<ThemeFile> ThemeFile::parse(const QByteArray &json, const ThemeCol
     ThemeColors both; // los botones en la raíz valen para claro y oscuro
     if (!readColor(root, "acento", &accent, error) || !readMode(root, "claro", &f.light, error) || !readMode(root, "oscuro", &f.dark, error)
         || !readColor(root, "cantidad", &both.success, error) || !readColor(root, "descuento", &both.warning, error)
+        || !readColor(root, "cliente", &both.customer, error) || !readColor(root, "pedido", &both.order, error)
         || !readColor(root, "eliminar", &both.danger, error))
         return std::nullopt;
     for (ThemeColors *m : {&f.light, &f.dark}) {
         if (!m->success.isValid()) m->success = both.success;
         if (!m->warning.isValid()) m->warning = both.warning;
         if (!m->danger.isValid()) m->danger = both.danger;
+        if (!m->customer.isValid()) m->customer = both.customer;
+        if (!m->order.isValid()) m->order = both.order;
         // Solo los que trae el archivo: los de fábrica ya están probados (en oscuro, el rojo es más claro a propósito).
         const QString mode = m == &f.dark ? QObject::tr("oscuro") : QObject::tr("claro");
         if (m->success.isValid() && ThemeFile::contrast(Qt::white, m->success) < 3)
             return (*error = QObject::tr("En modo %1 el texto blanco no se lee sobre el color de cantidad.").arg(mode)), std::nullopt;
+        if (m->customer.isValid() && ThemeFile::contrast(Qt::white, m->customer) < 3)
+            return (*error = QObject::tr("En modo %1 el texto blanco no se lee sobre el color de cliente.").arg(mode)), std::nullopt;
+        if (m->order.isValid() && ThemeFile::contrast(Qt::white, m->order) < 3)
+            return (*error = QObject::tr("En modo %1 el texto blanco no se lee sobre el color de pedido.").arg(mode)), std::nullopt;
         if (m->danger.isValid() && ThemeFile::contrast(Qt::white, m->danger) < 3)
             return (*error = QObject::tr("En modo %1 el texto blanco no se lee sobre el color de eliminar.").arg(mode)), std::nullopt;
         if (m->warning.isValid() && ThemeFile::contrast(QColor(WarningText), m->warning) < 3)
