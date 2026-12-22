@@ -102,11 +102,14 @@ BEGIN;
 -- Empieza de cero: hijos antes que padres. Los admin se quedan para poder entrar.
 DELETE FROM table_requests; DELETE FROM waiter_ratings; DELETE FROM table_items; DELETE FROM table_sessions; DELETE FROM dining_tables;
 DELETE FROM product_models; DELETE FROM game_characters;
+DELETE FROM order_items; DELETE FROM orders; DELETE FROM vouchers; DELETE FROM promotions; DELETE FROM product_components;
+DELETE FROM authorization_log; DELETE FROM deletion_log;
 DELETE FROM sale_items; DELETE FROM returns; DELETE FROM stock_entries; DELETE FROM cash_cuts; DELETE FROM cash_movements;
 DELETE FROM sales; DELETE FROM customers; DELETE FROM products;
 DELETE FROM users WHERE role <> 'admin';
 DELETE FROM sqlite_sequence WHERE name IN ('table_requests','waiter_ratings','table_items','table_sessions','dining_tables',
-    'game_characters','sale_items','returns','stock_entries','cash_cuts','sales','customers','products');
+    'game_characters','sale_items','returns','stock_entries','cash_cuts','cash_movements','sales','customers','products',
+    'order_items','orders','vouchers','promotions','product_components','authorization_log','deletion_log');
 
 UPDATE store_config SET
     store_name = $(sqlq "$STORE"),
@@ -323,11 +326,12 @@ def charge(items, when):
     n_sales += 1
     total = round(sum(q * p[3] for _, p, q in items), 2)
     r = rnd.random()
-    method = "tarjeta" if r < 0.45 else "mixto" if r < 0.5 else "efectivo"
+    method = "tarjeta" if r < 0.45 else "transferencia" if r < 0.55 else "mixto" if r < 0.6 else "efectivo"
     card = total if method == "tarjeta" else round(total / 2, 2) if method == "mixto" else 0.0
+    transfer = total if method == "transferencia" else 0.0
     sale = db.execute("INSERT INTO sales (timestamp,user_id,seller_name,store_description,total_discount,total,uuid,"
-                      "customer_name,payment_method,card_amount) VALUES (?,?,?,?,0,?,?,NULL,?,?)",
-                      (ts(when), cashier[0], cashier[1], sys.argv[2], total, f"resto-{n_sales}", method, card)).lastrowid
+                      "customer_name,payment_method,card_amount,transfer_amount) VALUES (?,?,?,?,0,?,?,NULL,?,?,?)",
+                      (ts(when), cashier[0], cashier[1], sys.argv[2], total, f"resto-{n_sales}", method, card, transfer)).lastrowid
     for item_id, p, q in items:
         db.execute("INSERT INTO sale_items (sale_id,product_id,title,quantity,unit_price,discount) VALUES (?,?,?,?,?,0)",
                    (sale, p[0], p[2], q, p[3]))

@@ -20,10 +20,15 @@ struct StoreConfig {
     QString menuDesign = "clasico"; // diseño del menú web de clientes: uno de StoreConfig::MenuDesigns
     bool gameTruth = false;   // juegos del menú web: verdad o reto
     bool gameGuess = false;   //                      adivina el personaje
-    bool blindCut = false;    // corte a ciegas: el vendedor cuenta sin ver el efectivo esperado ni la diferencia
+    bool blindCut = false;
+    // Devoluciones: por falla siempre se aceptan hasta DefectReturnDays días naturales después de la venta (lo marca la ley).
+    // Sin falla (cambio de opinión) solo si el dueño ofrece una política: returnDays días naturales; 0 = no la ofrece.
+    static constexpr int DefectReturnDays = 60; // 2 meses
+    int returnDays = 0;
+    bool notifyReturns = true; // avisar al administrador (Telegram) de cada devolución; lo decide él, no el cajero    // corte a ciegas: el vendedor cuenta sin ver el efectivo esperado ni la diferencia
     // Secciones que el admin apagó porque la tienda no las usa (no salen para nadie, ni para él). Ventas, Mesas,
     // Productos, Usuarios y Configuración no se apagan: sin ellas no se vende o no se puede volver a encender nada.
-    static inline const QStringList Sections{"devoluciones", "corte", "estadisticas", "clientes", "promociones", "registros"};
+    static inline const QStringList Sections{"devoluciones", "corte", "estadisticas", "clientes", "promociones", "registros", "pedidos"};
     QStringList hiddenSections;
 
     // Telegram (solo configurable por administrador)

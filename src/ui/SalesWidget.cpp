@@ -11,6 +11,7 @@
 #include "include/Authorization.h"
 #include "../database/include/StoreConfigRepository.h"
 #include "../database/include/PromotionRepository.h"
+#include "../database/include/OrderRepository.h"
 #include "../database/include/DatabaseManager.h"
 #include "../services/include/SessionManager.h"
 #include "../services/include/TicketPrinter.h"
@@ -40,6 +41,7 @@
 #include <QRegularExpression>
 #include <QShortcut>
 #include <QGroupBox>
+#include <QSpinBox>
 #include <QFormLayout>
 #include <QCheckBox>
 #include <QTimer>
@@ -271,6 +273,10 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     auto *customerRow = new QHBoxLayout();
     customerRow->setContentsMargins(16, 0, 16, 6);
     customerRow->addWidget(m_customerBtn, 1);
+    m_orderBtn = new QPushButton(Theme::icon("file-text"), QObject::tr("Crear pedido (F8)"));
+    m_orderBtn->setObjectName("rowButton");
+    m_orderBtn->setToolTip(QObject::tr("Guardar el ticket como pedido o cotización del cliente; se puede agregar lo que no está registrado"));
+    customerRow->addWidget(m_orderBtn);
     right->addLayout(customerRow);
 
     // Subtotal, descuento (si hay) y total; abajo Cancelar y Cobrar, como en la referencia.
@@ -304,12 +310,15 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     right->addLayout(payRow);
     connect(cancelBtn, &QPushButton::clicked, this, [this] {
         if (m_cart.isEmpty()) return;
-        const QString note = m_tableSession >= 0 ? QObject::tr("\n\nLa cuenta de la mesa no se borra: sigue abierta en Mesas.") : QString();
+        const QString note = m_tableSession >= 0 ? QObject::tr("\n\nLa cuenta de la mesa no se borra: sigue abierta en Mesas.")
+                             : m_orderId >= 0    ? QObject::tr("\n\nEl pedido no se borra: sigue pendiente en Pedidos.")
+                                                 : QString();
         if (!Theme::confirmDelete(this, QObject::tr("Cancelar el ticket"), QObject::tr("¿Vaciar el ticket?") + note, QObject::tr("Vaciar ticket")))
             return m_barcodeEdit->setFocus();
         if (!Authorization::request(this, Perm::Cancelar, QObject::tr("Cancelar el ticket"))) return m_barcodeEdit->setFocus();
         m_cart.clear();
         m_tableSession = -1;
+        m_orderId = -1;
         setCustomer({}); // también repinta
         if (m_tableRow->isVisible()) refreshTables();
         m_barcodeEdit->setFocus();
@@ -336,6 +345,7 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     connect(quantityBtn, &QPushButton::clicked, this, &SalesWidget::onChangeQuantity);
     connect(discountBtn, &QPushButton::clicked, this, &SalesWidget::onApplyLineDiscount);
     connect(m_customerBtn, &QPushButton::clicked, this, &SalesWidget::onChooseCustomer);
+    connect(m_orderBtn, &QPushButton::clicked, this, &SalesWidget::onCreateOrder);
     setCustomer({}); // al final: también pinta el total
     connect(m_chargeBtn, &QPushButton::clicked, this, &SalesWidget::onFinishSale);
 
@@ -343,7 +353,7 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     // Cliente cambian de texto. Solo responden mientras Ventas está a la vista (su padre es este widget).
     const std::pair<QKeySequence, QPushButton *> keys[] = {
         {Qt::Key_F4, quantityBtn}, {Qt::Key_Delete, removeBtn}, {Qt::Key_F6, discountBtn},
-        {Qt::Key_F7, m_customerBtn}, {Qt::Key_F12, m_chargeBtn}};
+        {Qt::Key_F7, m_customerBtn}, {Qt::Key_F8, m_orderBtn}, {Qt::Key_F12, m_chargeBtn}};
     for (const auto &[key, button] : keys)
         connect(new QShortcut(key, this), &QShortcut::activated, button, &QPushButton::click);
 }
@@ -840,7 +850,10 @@ void SalesWidget::updateTotalLabel() {
                              + (m_voucher ? QObject::tr("   ·   Vale %1: −$%2").arg(m_voucher->code).arg(m_voucherAmount, 0, 'f', 2) : QString()));
     m_totalLabel->setText(QString("$%1").arg(total, 0, 'f', 2));
     m_chargeBtn->setText(QObject::tr("Cobrar (F12)  $%1").arg(total, 0, 'f', 2));
-    m_ticketTitle->setText(m_tableSession >= 0 && !m_tableName.isEmpty() ? m_tableName : QObject::tr("Ticket"));
+    m_ticketTitle->setText(m_tableSession >= 0 && !m_tableName.isEmpty() ? m_tableName
+                           : m_orderId >= 0                             ? QObject::tr("Pedido %1").arg(m_orderId)
+                                                                        : QObject::tr("Ticket"));
+    m_orderBtn->setVisible(m_customer.id >= 0 && m_tableSession < 0 && m_orderId < 0); // un pedido se crea con un cliente
 }
 
 void SalesWidget::onRemoveSelected() {
@@ -880,6 +893,11 @@ void SalesWidget::onFinishSale() {
     // Después de un corte la caja queda cerrada: para cobrar hay que abrirla contando el dinero.
     if (!SaleRepository::isDrawerOpen(SessionManager::instance().currentUser().id) && !CashCutWidget::openDrawer(this)) return;
     if (!Authorization::request(this, Perm::Ventas, QObject::tr("Cobrar una venta"))) return;
+    // El pedido se marca cobrado en la central: con la venta guardada solo en esta caja quedaría pendiente.
+    if (m_orderId >= 0 && (DatabaseManager::instance().db(), DatabaseManager::instance().isOffline())) {
+        QMessageBox::information(this, QObject::tr("Pedido"), QObject::tr("Sin conexión con la base central: cobra el pedido cuando vuelva la conexión."));
+        return;
+    }
     if (StoreConfigRepository::load().restaurant && m_tableSession < 0) {
         QMessageBox::information(this, QObject::tr("Mesa"), QObject::tr("Elige la mesa de este ticket antes de cobrar."));
         return m_tableCombo->setFocus();
@@ -1112,6 +1130,9 @@ void SalesWidget::onFinishSale() {
         if (const auto p = ProductRepository::findById(it.key()); p && p->trackStock && p->stock <= p->minStock && p->stock + it.value() > p->minStock)
             TelegramService::notifyLowStock(*p);
 
+    if (m_orderId >= 0 && !OrderRepository::complete(std::exchange(m_orderId, -1), sale.id))
+        QMessageBox::warning(this, QObject::tr("Pedido"), QObject::tr("La venta se registró, pero el pedido no se pudo marcar como completado. Revisa en Pedidos."));
+    m_orderId = -1;
     setCustomer({}); // el siguiente cobro empieza sin cliente
     if (m_tableSession >= 0) {
         QVector<int> paid;
@@ -1161,4 +1182,163 @@ void SalesWidget::onChooseCustomer() {
     const int index = names.indexOf(chosen) - 1;
     setCustomer(index >= 0 ? customers[index] : Customer{});
     m_barcodeEdit->setFocus();
+}
+
+void SalesWidget::onCreateOrder() {
+    if (!m_orderBtn->isVisible()) return; // F8 sin cliente, o con una mesa o un pedido en el ticket
+    if (m_voucher) {
+        QMessageBox::information(this, QObject::tr("Crear pedido"), QObject::tr("Quita el vale del ticket antes de crear el pedido: el vale se usa al cobrar."));
+        return;
+    }
+    QDialog dlg(this);
+    dlg.setWindowTitle(QObject::tr("Crear pedido"));
+    auto *layout = new QVBoxLayout(&dlg);
+    auto *who = new QLabel(QObject::tr("Pedido de %1").arg(m_customer.name));
+    who->setObjectName("panelTitle");
+    layout->addWidget(who);
+
+    // Lo que ya está en el ticket.
+    double ticketTotal = 0;
+    QStringList lines;
+    for (const SaleItem &it : m_cart) {
+        ticketTotal += it.subtotal();
+        lines << QObject::tr("%1 × %2 — $%3")
+                     .arg(it.byWeight ? QObject::tr("%1 kg").arg(it.quantity / 1000, 0, 'f', 3) : QString::number(it.quantity, 'g', 6), it.title)
+                     .arg(it.subtotal(), 0, 'f', 2);
+    }
+    auto *ticket = new QLabel(lines.isEmpty() ? QObject::tr("El ticket está vacío: agrega abajo lo que pide el cliente.")
+                                              : QObject::tr("Del ticket:\n%1").arg(lines.join('\n')));
+    ticket->setObjectName("hint");
+    ticket->setWordWrap(true);
+    layout->addWidget(ticket);
+
+    // Productos personalizados: lo que el cliente quiere y no está registrado. Precio 0 = por acordar.
+    auto *box = new QGroupBox(QObject::tr("Productos personalizados (lo que no está registrado)"));
+    auto *rows = new QVBoxLayout(box);
+    struct Row { QWidget *widget; QLineEdit *name, *details; QSpinBox *qty; QDoubleSpinBox *price; };
+    QList<Row> custom;
+    auto *summary = new QLabel();
+    summary->setWordWrap(true);
+    const auto update = [&] {
+        double total = ticketTotal;
+        bool quote = false;
+        for (const Row &r : custom) {
+            total += r.qty->value() * r.price->value();
+            quote = quote || r.price->value() < 0.005;
+        }
+        summary->setText(quote ? QObject::tr("Se guardará e imprimirá como <b>COTIZACIÓN</b>: hay precios por acordar. Total estimado: $%1").arg(total, 0, 'f', 2)
+                               : QObject::tr("Se guardará e imprimirá como <b>PEDIDO</b>. Total: $%1").arg(total, 0, 'f', 2));
+    };
+    const auto addRow = [&] {
+        auto *w = new QWidget();
+        auto *grid = new QGridLayout(w);
+        grid->setContentsMargins(0, 4, 0, 4);
+        Row r{w, new QLineEdit(), new QLineEdit(), new QSpinBox(), new QDoubleSpinBox()};
+        r.name->setPlaceholderText(QObject::tr("Qué es (p. ej. pastel de 3 pisos)"));
+        r.name->setAccessibleName(QObject::tr("Producto personalizado"));
+        r.details->setPlaceholderText(QObject::tr("Requerimientos del cliente: medidas, colores, sabor, fecha de entrega…"));
+        r.details->setAccessibleName(QObject::tr("Requerimientos del cliente"));
+        r.qty->setRange(1, 9999);
+        r.qty->setSuffix(QObject::tr(" pzas"));
+        r.qty->setCursor(Qt::PointingHandCursor);
+        r.qty->setAccessibleName(QObject::tr("Cantidad"));
+        r.price->setRange(0, 999999);
+        r.price->setDecimals(2);
+        r.price->setPrefix("$ ");
+        r.price->setSpecialValueText(QObject::tr("Precio por acordar")); // 0
+        r.price->setCursor(Qt::PointingHandCursor);
+        r.price->setToolTip(QObject::tr("Precio por pieza. Déjalo en 0 si aún no se acuerda: se imprime como cotización"));
+        r.price->setAccessibleName(QObject::tr("Precio por pieza"));
+        auto *remove = new QPushButton();
+        Theme::makeDanger(remove);
+        remove->setToolTip(QObject::tr("Quitar este producto personalizado"));
+        grid->addWidget(r.name, 0, 0);
+        grid->addWidget(r.qty, 0, 1);
+        grid->addWidget(r.price, 0, 2);
+        grid->addWidget(remove, 0, 3);
+        grid->addWidget(r.details, 1, 0, 1, 3);
+        grid->setColumnStretch(0, 1);
+        rows->addWidget(w);
+        custom.append(r);
+        connect(r.qty, &QSpinBox::valueChanged, &dlg, update);
+        connect(r.price, &QDoubleSpinBox::valueChanged, &dlg, update);
+        connect(remove, &QPushButton::clicked, &dlg, [&, w] {
+            custom.removeIf([w](const Row &x) { return x.widget == w; });
+            w->deleteLater();
+            update();
+        });
+        r.name->setFocus();
+        update();
+    };
+    auto *addBtn = new QPushButton(Theme::icon("plus"), QObject::tr("Agregar producto personalizado"));
+    connect(addBtn, &QPushButton::clicked, &dlg, addRow);
+    auto *boxLayout = new QVBoxLayout();
+    boxLayout->addWidget(box);
+    boxLayout->addWidget(addBtn, 0, Qt::AlignLeft);
+    layout->addLayout(boxLayout);
+    layout->addWidget(summary);
+    if (m_cart.isEmpty()) addRow();
+    update();
+
+    auto *buttons = new QDialogButtonBox();
+    auto *saveBtn = buttons->addButton(QObject::tr("Guardar e imprimir"), QDialogButtonBox::AcceptRole);
+    saveBtn->setObjectName("primary");
+    buttons->addButton(QObject::tr("Cancelar (Esc)"), QDialogButtonBox::RejectRole);
+    layout->addWidget(buttons);
+    connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+    connect(buttons, &QDialogButtonBox::accepted, &dlg, [&] {
+        for (const Row &r : custom)
+            if (r.name->text().trimmed().isEmpty()) {
+                QMessageBox::information(&dlg, QObject::tr("Crear pedido"), QObject::tr("Escribe qué es cada producto personalizado, o quítalo."));
+                return r.name->setFocus();
+            }
+        if (m_cart.isEmpty() && custom.isEmpty())
+            return void(QMessageBox::information(&dlg, QObject::tr("Crear pedido"), QObject::tr("Agrega al menos un producto al pedido.")));
+        dlg.accept();
+    });
+    dlg.resize(qMax(dlg.sizeHint().width(), 560), dlg.sizeHint().height());
+    if (dlg.exec() != QDialog::Accepted) return m_barcodeEdit->setFocus();
+
+    const User &me = SessionManager::instance().currentUser();
+    Order order;
+    order.createdAt = QDateTime::currentDateTime();
+    order.userId = me.id;
+    order.sellerName = me.fullName;
+    order.customerId = m_customer.id;
+    order.customerName = m_customer.name;
+    order.customerPhone = m_customer.phone;
+    for (const SaleItem &it : m_cart)
+        order.items.append({-1, it.productId, it.title, QString(), it.quantity, it.unitPrice, it.discount, it.byWeight});
+    for (const Row &r : custom)
+        order.items.append({-1, -1, r.name->text().trimmed(), r.details->text().trimmed(), double(r.qty->value()), r.price->value(), 0, false});
+    if (!OrderRepository::create(order)) {
+        QMessageBox::critical(this, QObject::tr("Crear pedido"), QObject::tr("No se pudo guardar el pedido. Los pedidos necesitan la conexión con la base central; inténtalo de nuevo."));
+        return m_barcodeEdit->setFocus();
+    }
+    m_cart.clear();
+    setCustomer({}); // también repinta
+    TicketPrinter::printOrder(order, StoreConfigRepository::load(), this);
+    QMessageBox::information(this, QObject::tr("Crear pedido"),
+                             (order.isQuote() ? QObject::tr("Cotización guardada con el folio %1.") : QObject::tr("Pedido guardado con el folio %1.")).arg(order.id)
+                                 + QObject::tr("\n\nLo encuentras en Pedidos, donde se cobra cuando el cliente pague."));
+    m_barcodeEdit->setFocus();
+}
+
+bool SalesWidget::loadOrder(const Order &order) {
+    if (!m_cart.isEmpty()) return false;
+    for (const OrderItem &it : order.items) {
+        SaleItem s;
+        s.productId = it.productId;
+        s.title = it.details.isEmpty() ? it.title : QString("%1 (%2)").arg(it.title, it.details); // así sale en el ticket
+        s.quantity = it.quantity;
+        s.unitPrice = it.unitPrice;
+        s.byWeight = it.byWeight;
+        if (const auto p = it.productId > 0 ? ProductRepository::findById(it.productId) : std::nullopt) s.category = p->category;
+        m_cart.append(s);
+    }
+    m_orderId = order.id;
+    const auto customer = order.customerId >= 0 ? CustomerRepository::find(order.customerId) : std::nullopt;
+    setCustomer(customer.value_or(Customer{})); // recalcula descuentos y repinta
+    m_barcodeEdit->setFocus();
+    return true;
 }

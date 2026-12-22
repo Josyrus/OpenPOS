@@ -86,6 +86,12 @@ if(Qt6Test_FOUND)
     target_link_libraries(BarcodeTest PRIVATE Qt6::Gui Qt6::Test ZXing::ZXing)
     add_test(NAME BarcodeTest COMMAND BarcodeTest)
     set_tests_properties(BarcodeTest PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen) # dibuja texto: sin pantalla
+    qt_add_executable(TicketPrinterTest tests/TicketPrinterTest.cpp src/services/TicketPrinter.cpp
+        src/services/BarcodeGenerator.cpp src/third_party/qrcodegen/qrcodegen.cpp)
+    target_include_directories(TicketPrinterTest PRIVATE src/services)
+    target_link_libraries(TicketPrinterTest PRIVATE Qt6::PrintSupport Qt6::Test ZXing::ZXing)
+    add_test(NAME TicketPrinterTest COMMAND TicketPrinterTest)
+    set_tests_properties(TicketPrinterTest PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
     # Con OPENPOS_TEST_PG="host:puerto:base:usuario" corre contra PostgreSQL en vez de SQLite.
     file(GLOB DATABASE_SOURCES src/database/*.cpp)
     qt_add_executable(DatabaseTest tests/DatabaseTest.cpp ${DATABASE_SOURCES})

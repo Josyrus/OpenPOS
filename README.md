@@ -567,12 +567,11 @@ código de barras de fábrica.
 
 ## Pendientes antes de producción
 
-1. **Selector de impresora térmica real**: hoy se usa `QPrintDialog`/
-   `QPrintPreviewDialog` estándar de Qt. Si vas a usar una impresora térmica
-   ESC/POS por USB o red, probablemente quieras mandar comandos ESC/POS
-   directo en vez de depender del subsistema de impresión de Qt, para que
-   corte el papel automáticamente, etc. Puedo ayudarte con eso si me dices
-   el modelo/protocolo de tu impresora.
+1. **Impresora térmica**: se elige en **Configuración de tienda → Tienda y
+   ticket**, con el ancho del rollo (80 o 58 mm), y el ticket sale directo.
+   Se imprime con el controlador del sistema: el corte de papel y el cajón de
+   dinero se activan en las opciones de ese controlador, OpenPOS no manda
+   comandos ESC/POS.
 2. **Validación de permisos "en profundidad"**: ahora mismo la navegación
    oculta las secciones no permitidas, pero si quieres blindarlo más (por si
    alguien manipula la UI), conviene revalidar el rol también dentro de cada

@@ -1,6 +1,7 @@
 #include "include/SaleRepository.h"
 #include "include/DatabaseManager.h"
 #include "include/ProductRepository.h"
+#include "include/StoreConfigRepository.h"
 #include <QSqlQuery>
 #include <QSqlError>
 #include <QVariant>
@@ -227,6 +228,32 @@ static bool planReturn(QSqlDatabase &db, const ReturnRecord &ret, QVector<Return
         *error = "Indica el número de venta, el producto y la cantidad.";
         return false;
     }
+    // Plazo en días naturales desde el día de la venta: por falla el de ley; sin falla, el de la política de la tienda.
+    int days = ret.defect ? StoreConfig::DefectReturnDays : StoreConfigRepository::load().returnDays;
+    if (ret.defect) { // con garantía, por falla hasta sus días si son más
+        QSqlQuery w(db);
+        w.prepare("SELECT warranty_days FROM products WHERE id = :p");
+        w.bindValue(":p", ret.productId);
+        if (w.exec() && w.next()) days = qMax(days, w.value(0).toInt());
+    }
+    if (!ret.defect && days <= 0) {
+        *error = "La tienda no tiene política de devoluciones: solo se aceptan por falla del producto.";
+        return false;
+    }
+    QSqlQuery sold(db);
+    sold.prepare("SELECT timestamp FROM sales WHERE id = :s");
+    sold.bindValue(":s", ret.saleId);
+    if (!sold.exec() || !sold.next()) {
+        *error = QString("No existe la venta #%1.").arg(ret.saleId);
+        return false;
+    }
+    const QDate soldOn = QDateTime::fromString(sold.value(0).toString(), Qt::ISODate).date();
+    if (soldOn.daysTo(ret.timestamp.date()) > days) {
+        *error = QString("La venta #%1 fue el %2: pasaron más de %3 días naturales, el plazo %4.")
+                     .arg(ret.saleId).arg(soldOn.toString("dd/MM/yyyy")).arg(days)
+                     .arg(ret.defect ? "por falla o garantía" : "de la política de la tienda");
+        return false;
+    }
     struct Line { int productId; QString title; double quantity, paid; int promo; };
     QVector<Line> lines;
     QSqlQuery q(db);
@@ -311,6 +338,65 @@ static bool planReturn(QSqlDatabase &db, const ReturnRecord &ret, QVector<Return
     return true;
 }
 
+static SaleItem itemFromQuery(QSqlQuery &q) { // columnas: product_id, title, quantity, unit_price, discount, promotion_id
+    SaleItem it;
+    it.productId = q.value(0).isNull() ? -1 : q.value(0).toInt();
+    it.title = q.value(1).toString();
+    it.quantity = q.value(2).toDouble();
+    it.unitPrice = q.value(3).toDouble();
+    it.discount = q.value(4).toDouble();
+    it.promotionId = q.value(5).isNull() ? -1 : q.value(5).toInt();
+    return it;
+}
+
+std::optional<Sale> SaleRepository::findSale(int saleId) {
+    QSqlDatabase &db = DatabaseManager::instance().db();
+    QSqlQuery q(db);
+    q.prepare("SELECT * FROM sales WHERE id = :id");
+    q.bindValue(":id", saleId);
+    if (!q.exec() || !q.next()) return std::nullopt;
+    Sale s = fromSaleQuery(q);
+    QSqlQuery items(db);
+    items.prepare("SELECT product_id, title, quantity, unit_price, discount, promotion_id FROM sale_items WHERE sale_id = :id");
+    items.bindValue(":id", saleId);
+    if (!items.exec()) return std::nullopt;
+    while (items.next()) s.items << itemFromQuery(items);
+    return s;
+}
+
+QVector<Sale> SaleRepository::salesSince(const QDateTime &since) {
+    QSqlDatabase &db = DatabaseManager::instance().db();
+    QVector<Sale> result;
+    QHash<int, int> at; // id de venta -> posición en result
+    QSqlQuery q(db);
+    // shortcut: tope de 2000 ventas por búsqueda; con más en el periodo, buscar por rango de fechas en SQL.
+    q.prepare("SELECT * FROM sales WHERE timestamp >= :since ORDER BY timestamp DESC LIMIT 2000");
+    q.bindValue(":since", since.toString(Qt::ISODate));
+    if (!q.exec()) return result;
+    while (q.next()) {
+        at.insert(q.value("id").toInt(), result.size());
+        result << fromSaleQuery(q);
+    }
+    QSqlQuery items(db);
+    items.prepare("SELECT si.product_id, si.title, si.quantity, si.unit_price, si.discount, si.promotion_id, si.sale_id "
+                  "FROM sale_items si JOIN sales s ON s.id = si.sale_id WHERE s.timestamp >= :since");
+    items.bindValue(":since", since.toString(Qt::ISODate));
+    if (items.exec())
+        while (items.next())
+            if (const auto it = at.constFind(items.value(6).toInt()); it != at.cend()) result[*it].items << itemFromQuery(items);
+    return result;
+}
+
+QHash<int, double> SaleRepository::returnedQuantities(int saleId) {
+    QHash<int, double> result;
+    QSqlQuery q(DatabaseManager::instance().db());
+    q.prepare("SELECT product_id, SUM(quantity) FROM returns WHERE sale_id = :s GROUP BY product_id");
+    q.bindValue(":s", saleId);
+    if (q.exec())
+        while (q.next()) result.insert(q.value(0).toInt(), q.value(1).toDouble());
+    return result;
+}
+
 bool SaleRepository::previewReturn(const ReturnRecord &ret, QVector<ReturnRecord> *rows, QString *error) {
     return planReturn(DatabaseManager::instance().db(), ret, *rows, error);
 }
@@ -333,20 +419,22 @@ bool SaleRepository::createReturn(ReturnRecord &ret, QString *error, QVector<Ret
     for (ReturnRecord &r : rows) {
         QSqlQuery q(mgr.db());
         q.prepare(R"(
-            INSERT INTO returns (sale_id, product_id, product_title, quantity, reason, user_id, seller_name, timestamp, admin_notified)
-            VALUES (:sid, :pid, :pt, :q, :r, :uid, :sn, :ts, FALSE) RETURNING id
+            INSERT INTO returns (sale_id, product_id, product_title, quantity, reason, user_id, seller_name, timestamp, admin_notified, refund, restock)
+            VALUES (:sid, :pid, :pt, :q, :r, :uid, :sn, :ts, FALSE, :rf, :rs) RETURNING id
         )");
         q.bindValue(":sid", r.saleId);
         q.bindValue(":pid", r.productId);
         q.bindValue(":pt", r.productTitle);
         q.bindValue(":q", r.quantity);
-        q.bindValue(":r", r.reason);
+        q.bindValue(":r", (r.defect ? "Falla: " : "Política de la tienda: ") + r.reason);
         q.bindValue(":uid", r.userId);
         q.bindValue(":sn", r.sellerName);
         q.bindValue(":ts", r.timestamp.toString(Qt::ISODate));
+        q.bindValue(":rf", r.refund);
+        q.bindValue(":rs", r.restock);
         r.id = DatabaseManager::insertReturningId(q);
-        if (r.id < 0 || !ProductRepository::adjustStock(r.productId, r.quantity) // vuelve al inventario
-            || !ProductRepository::adjustComponentStock(mgr.db(), r.productId, r.quantity)) {
+        if (r.id < 0 || (r.restock && (!ProductRepository::adjustStock(r.productId, r.quantity) // vuelve al inventario; la merma no
+                                       || !ProductRepository::adjustComponentStock(mgr.db(), r.productId, r.quantity)))) {
             mgr.rollback();
             *error = "No se pudo guardar la devolución.";
             return false;
@@ -359,7 +447,8 @@ bool SaleRepository::createReturn(ReturnRecord &ret, QString *error, QVector<Ret
                  "FROM sales WHERE id = :id");
     paid.bindValue(":id", ret.saleId);
     const double total = paid.exec() && paid.next() ? paid.value(0).toDouble() : 0;
-    const double cash = total > 0 ? qRound(refund * (total - paid.value(1).toDouble()) / total * 100) / 100.0 : 0;
+    const double cash = !ret.refundMethod.isEmpty() ? (ret.refundMethod == "efectivo" ? refund : 0)
+                        : total > 0 ? qRound(refund * (total - paid.value(1).toDouble()) / total * 100) / 100.0 : 0;
     paid.finish();
     if (cash > 0) {
         CashMovement out{-1, ret.userId, ret.sellerName, ret.timestamp, "salida", cash, QString("Devolución de la venta #%1").arg(ret.saleId)};
@@ -396,6 +485,8 @@ QVector<ReturnRecord> SaleRepository::allReturns(bool onlyUnnotified) {
         r.sellerName = q.value("seller_name").toString();
         r.timestamp = QDateTime::fromString(q.value("timestamp").toString(), Qt::ISODate);
         r.adminNotified = q.value("admin_notified").toBool();
+        r.refund = q.value("refund").toDouble();
+        r.restock = q.value("restock").toBool();
         result.append(r);
     }
     return result;

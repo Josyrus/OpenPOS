@@ -30,7 +30,7 @@ void TelegramService::sendMessage(const QString &botToken, const QString &chatId
 
 void TelegramService::notifyReturn(const ReturnRecord &ret) {
     StoreConfig cfg = StoreConfigRepository::load();
-    if (cfg.telegramEnabled) {
+    if (cfg.telegramEnabled && cfg.notifyReturns) {
         static TelegramService telegram;
         QString msg = QString("*Devolución registrada*\nVenta: #%5\nProducto: %1\nCantidad: %2\nReembolso: $%6\nVendedor: %3\nMotivo: %4")
                           .arg(ret.productTitle)

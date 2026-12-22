@@ -13,6 +13,7 @@
 #include "include/AdminLogsWidget.h"
 #include "include/TablesWidget.h"
 #include "include/StatsWidget.h"
+#include "include/OrdersWidget.h"
 #include "../services/include/TicketPrinter.h"
 #include "../services/include/SessionManager.h"
 #include "../services/include/ScannerServer.h"
@@ -197,6 +198,18 @@ void MainWindow::addTables() {
     addSection("building-store", QObject::tr("Mesas"), tables);
 }
 
+// Pedidos: se crean en Ventas y se cobran pasándolos otra vez al ticket (sección 0).
+void MainWindow::addOrders() {
+    auto *orders = new OrdersWidget();
+    connect(orders, &OrdersWidget::chargeRequested, this, [this](const Order &order) {
+        auto *sales = m_stack->findChild<SalesWidget *>();
+        if (!sales || !sales->loadOrder(order))
+            return void(QMessageBox::warning(this, QObject::tr("Pedidos"), QObject::tr("Hay otra venta en el ticket de Ventas: cóbrala o vacíala primero.")));
+        m_nav->setCurrentRow(0);
+    });
+    addSection("file-text", QObject::tr("Pedidos"), orders);
+}
+
 void MainWindow::buildNavigationForRole() {
     const User &user = SessionManager::instance().currentUser();
     const StoreConfig cfg = StoreConfigRepository::load();
@@ -218,9 +231,13 @@ void MainWindow::buildNavigationForRole() {
 
     // El recepcionista asigna y cobra; el mesero atiende.
     if (restaurant && (user.canSell() || user.has(Perm::Mesas) || user.has(Perm::MesasAdmin))) addTables();
+    if (on("pedidos") && user.canSell()) addOrders();
 
-    if (restaurant && on("estadisticas") && user.has(Perm::Estadisticas)) addSection("file-text", QObject::tr("Estadísticas"),
-                   Authorization::gate(Perm::Estadisticas, QObject::tr("Ver las estadísticas"), [] { return new StatsWidget(); }));
+    if (on("estadisticas") && user.has(Perm::Estadisticas)) addSection("file-text", QObject::tr("Estadísticas"),
+                   Authorization::gate(Perm::Estadisticas, QObject::tr("Ver las estadísticas"), [restaurant]() -> QWidget * {
+                       if (restaurant) return new StatsWidget();
+                       return new ReturnStatsWidget();
+                   }));
 
     // Cada sección sale con cualquiera de sus permisos; adentro solo están los botones que le tocan.
     const auto any = [&user](qint64 perms) { return user.isAdmin() || (user.perms & perms); };
@@ -231,6 +248,7 @@ void MainWindow::buildNavigationForRole() {
     if (any(Perm::Usuarios | Perm::UsuariosBorrar | Perm::Roles)) addSection("users", QObject::tr("Usuarios"), new UserManagementWidget());
     // Solo las subsecciones que puede ver; las de solo lectura, sin poder cambiarlas.
     const qint64 configViews = Perm::CfgTiendaVer | Perm::CfgIdiomaVer | Perm::CfgTelegramVer | Perm::CfgEscanerVer | Perm::CfgActualizar
+                               | (restaurant ? 0 : Perm::CfgDevolucionesVer)
                                | (restaurant ? Perm::CfgJuegosVer : 0);
     if (any(configViews)) addSection("settings", QObject::tr("Configuración"), new StoreConfigWidget());
     if (on("registros") && user.has(Perm::Registros)) addSection("file-text", QObject::tr("Registros"),

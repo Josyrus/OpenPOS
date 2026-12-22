@@ -190,7 +190,7 @@ QString DatabaseManager::localPath() {
 // Padres antes que hijos, por las llaves foráneas.
 static const QStringList tables = {"roles", "users", "products", "custom_fields", "product_components", "product_models", "store_config", "sales", "sale_items",
                                    "returns", "cash_cuts", "cash_movements", "stock_entries", "customers",
-                                   "dining_tables", "table_sessions", "table_items", "table_requests", "waiter_ratings", "game_characters", "game_prompts", "promotions", "vouchers", "deletion_log", "authorization_log"};
+                                   "dining_tables", "table_sessions", "table_items", "table_requests", "waiter_ratings", "game_characters", "game_prompts", "promotions", "vouchers", "orders", "order_items", "deletion_log", "authorization_log"};
 
 QString DatabaseManager::migrateToCentral(const QString &sqlitePath, const DbConnection &c, int *rows) {
     *rows = 0;
@@ -675,6 +675,7 @@ void DatabaseManager::createSchema(QSqlDatabase db) {
     migrateProductImages(db);
     QSqlQuery(db).exec("ALTER TABLE products ADD COLUMN custom_fields TEXT;"); // JSON {nombre: texto}; falla sin daño si ya existe
     QSqlQuery(db).exec("ALTER TABLE products ADD COLUMN category TEXT NOT NULL DEFAULT '';");
+    QSqlQuery(db).exec("ALTER TABLE products ADD COLUMN warranty_days INTEGER NOT NULL DEFAULT 0;"); // garantía; 0 = sin garantía
     QSqlQuery(db).exec("ALTER TABLE sales ADD COLUMN uuid TEXT;"); // identifica la venta: subirla dos veces no la duplica
     QSqlQuery(db).exec("CREATE UNIQUE INDEX IF NOT EXISTS sales_uuid ON sales (uuid);");
     QSqlQuery(db).exec("ALTER TABLE sales ADD COLUMN customer_name TEXT;");
@@ -887,6 +888,10 @@ void DatabaseManager::createSchema(QSqlDatabase db) {
     QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN game_guess BOOLEAN NOT NULL DEFAULT FALSE;"); // adivina el personaje
     QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN blind_cut BOOLEAN NOT NULL DEFAULT FALSE;"); // corte a ciegas
     QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN hidden_sections TEXT NOT NULL DEFAULT '';"); // "clientes,registros"
+    QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN return_days INTEGER NOT NULL DEFAULT 0;"); // política de devoluciones sin falla
+    QSqlQuery(db).exec("ALTER TABLE returns ADD COLUMN refund REAL NOT NULL DEFAULT 0;"); // las de antes: 0, no se guardaba
+    QSqlQuery(db).exec("ALTER TABLE returns ADD COLUMN restock BOOLEAN NOT NULL DEFAULT TRUE;"); // false = merma
+    QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN notify_returns BOOLEAN NOT NULL DEFAULT TRUE;");
 
     // Bitácora de borrados: qué se borró, quién y cuándo. Sin llave foránea a users: debe sobrevivir a lo que anota.
     q.exec(ddl(db, R"(
@@ -911,6 +916,37 @@ void DatabaseManager::createSchema(QSqlDatabase db) {
             authorizer_id INTEGER NOT NULL,
             authorizer_name TEXT NOT NULL,
             timestamp TEXT NOT NULL
+        );
+    )"));
+
+    // Pedidos y cotizaciones de clientes (OrderRepository). Sin llave foránea a clientes ni productos: borrarlos no
+    // debe borrar ni impedir lo que se pidió; nombre y teléfono quedan copiados. product_id NULL = producto personalizado.
+    q.exec(ddl(db, R"(
+        CREATE TABLE IF NOT EXISTS orders (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            created_at TEXT NOT NULL,
+            user_id INTEGER NOT NULL,
+            seller_name TEXT NOT NULL,
+            customer_id INTEGER,
+            customer_name TEXT NOT NULL,
+            customer_phone TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'pendiente' CHECK(status IN ('pendiente','completado','cancelado')),
+            sale_id INTEGER,
+            FOREIGN KEY(user_id) REFERENCES users(id)
+        );
+    )"));
+    q.exec(ddl(db, R"(
+        CREATE TABLE IF NOT EXISTS order_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            order_id INTEGER NOT NULL,
+            product_id INTEGER,
+            title TEXT NOT NULL,
+            details TEXT NOT NULL DEFAULT '',
+            quantity REAL NOT NULL,
+            unit_price REAL NOT NULL DEFAULT 0,
+            discount REAL NOT NULL DEFAULT 0,
+            by_weight BOOLEAN NOT NULL DEFAULT FALSE,
+            FOREIGN KEY(order_id) REFERENCES orders(id) ON DELETE CASCADE
         );
     )"));
 

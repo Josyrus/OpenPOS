@@ -13,6 +13,7 @@ public:
 private:
     void buildNavigationForRole();
     void addTables();
+    void addOrders();
     void switchUser();
     void addSection(const QString &icon, const QString &label, QWidget *widget);
 

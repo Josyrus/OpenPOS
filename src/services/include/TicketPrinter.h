@@ -3,7 +3,10 @@
 #include "../models/StoreConfig.h"
 #include "../models/Restaurant.h"
 #include "../models/Promotion.h"
+#include "../models/Order.h"
 #include <QWidget>
+
+class QPrinter;
 
 // Genera e imprime el ticket de venta en una impresora térmica (o cualquier
 // impresora del sistema/PDF). El logo se dibuja en blanco y negro, igual que
@@ -11,8 +14,13 @@
 namespace TicketPrinter {
     // El logo como sale en el ticket: en grises y lo transparente en blanco (como el papel). Nulo si no se puede leer.
     QImage logo(const QString &path);
-    // Muestra un diálogo de vista previa de impresión y permite imprimir el ticket.
+    // Los tickets, pedidos, vales y comandas salen en rollo de 80 o 58 mm (QSettings ticket/paper), del largo de su contenido.
+    // Directo a la impresora elegida en Configuración (QSettings ticket/printer); sin elegir, con vista previa.
     void printSaleTicket(const Sale &sale, const StoreConfig &config, QWidget *parentWidget = nullptr);
+    // El mismo ticket sobre [printer] ya elegida, sin diálogos. false si no se pudo.
+    bool paintSaleTicket(QPrinter &printer, const Sale &sale, const StoreConfig &config);
+    // Pedido de un cliente: sale como COTIZACIÓN si algún precio sigue por acordar, si no como PEDIDO.
+    void printOrder(const Order &order, const StoreConfig &config, QWidget *parentWidget = nullptr);
     // Comanda para cocina, directo a la impresora predeterminada (sin diálogo: llega desde el teléfono del mesero).
     // Sin productos es el aviso de mesa abierta con sus comensales. false si no hay impresora o falló.
     bool printKitchenOrder(const DiningTable &table, const QVector<TableItem> &items);

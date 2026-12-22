@@ -7,6 +7,7 @@
 #include "../models/Customer.h"
 #include "../models/Restaurant.h"
 #include "../models/Promotion.h"
+#include "../models/Order.h"
 #include <optional>
 
 class QLineEdit;
@@ -29,6 +30,8 @@ public:
     // Pasa esas líneas de la cuenta de la mesa al ticket para cobrarlas aquí (todas, o las de una cuenta separada).
     // Cuando ya no queda nada por cobrar, la mesa queda libre. false si hay otra venta en curso.
     bool loadTable(const DiningTable &table, const QVector<TableItem> &items);
+    // Pasa un pedido de Pedidos al ticket para cobrarlo; al cobrar queda completado. false si hay otra venta en curso.
+    bool loadOrder(const Order &order);
 
 public slots:
     bool addByBarcode(const QString &code); // false si no existe; no muestra diálogos (lo llama el teléfono)
@@ -39,6 +42,7 @@ private slots:
     void onFinishSale();
     void onApplyLineDiscount();
     void onChooseCustomer();
+    void onCreateOrder(); // F8: el ticket, más lo personalizado que pida el cliente, se guarda como pedido y se imprime
     void onChangeQuantity(); // F4: de la línea elegida, o la última
 
 protected:
@@ -75,6 +79,7 @@ private:
     QPushButton *m_chargeBtn;
     QPushButton *m_cancelBtn;
     QPushButton *m_customerBtn;
+    QPushButton *m_orderBtn;  // solo con un cliente elegido
     QLabel *m_pendingLabel;
     QWidget *m_tableRow;     // solo en modo restaurante: cada ticket va a una mesa
     QComboBox *m_tableCombo;
@@ -90,6 +95,7 @@ private:
     Customer m_customer; // id -1 = público en general
     QString m_customerDiner; // no vacío: el descuento del cliente solo aplica a las líneas de ese teléfono
     int m_tableSession = -1; // visita de mesa que se está cobrando
+    int m_orderId = -1;      // pedido que se está cobrando
     std::optional<Voucher> m_voucher; // vale escaneado para este ticket
     double m_voucherAmount = 0.0;     // lo que descuenta ahora
     QHash<QByteArray, QPixmap> m_thumbs; // bytes de la imagen -> miniatura 96x96 (al editarla cambia la clave)

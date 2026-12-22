@@ -58,7 +58,12 @@ struct ReturnRecord {
     QString sellerName;
     QDateTime timestamp;
     bool adminNotified = false;
-    double refund = 0.0; // solo en memoria: lo que se pagó por esas piezas en la venta (con descuentos, 2x1 y vale)
+    bool defect = true;  // solo en memoria: por falla (plazo de ley) o por la política de la tienda; va al inicio del motivo
+    bool restock = true; // vuelve al inventario; false = merma (dañado, caducado)
+    double refund = 0.0; // lo que se pagó por esas piezas en la venta (con descuentos, 2x1 y vale)
+    // Solo en memoria: cómo se reembolsa. "efectivo" sale todo de la caja; "tarjeta", "transferencia" o "vales", nada.
+    // Vacío: en efectivo la parte que se pagó en efectivo (el teléfono, que no pregunta).
+    QString refundMethod;
 };
 
 struct CashCut {

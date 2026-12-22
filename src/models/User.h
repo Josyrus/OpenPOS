@@ -58,7 +58,10 @@ enum : qint64 {
     CfgJuegosVer = 1LL << 29,
     CfgJuegos = 1LL << 30,
     CfgActualizar = 1LL << 31,
-    All = (1LL << 32) - 1,
+    CfgDevolucionesVer = 1LL << 32, // política de devoluciones
+    CfgDevoluciones = 1LL << 33,
+    ValesDevolucion = 1LL << 34,    // reembolsar una devolución con un vale de despensa de la tienda
+    All = (1LL << 35) - 1,
     // Candado: cada rol marca qué permisos piden que alguien con Autorizar apruebe la acción. Estos van cerrados
     // al darlos por primera vez y en los roles de antes; los demás, abiertos.
     Requieren = Descuentos | Cancelar | Devoluciones | Retiros | Corte,
@@ -66,7 +69,7 @@ enum : qint64 {
     // teléfono, donde no hay quién autorice) y ver lo esperado (es un dato dentro del corte, no una acción).
     Lockable = All & ~(Autorizar | Mesas | Cocina | CorteEsperado),
     // Solo tienen sentido en un restaurante: fuera de él no se muestran.
-    SoloRestaurante = Mesas | Cocina | MesasAdmin | Estadisticas | CfgJuegosVer | CfgJuegos,
+    SoloRestaurante = Mesas | Cocina | MesasAdmin | CfgJuegosVer | CfgJuegos,
 };
 struct Def {
     qint64 bit;
@@ -80,6 +83,7 @@ inline const QList<Def> &defs() {
         {Descuentos, "venta.descuento", QT_TRANSLATE_NOOP("QObject", "Ventas y caja"), QT_TRANSLATE_NOOP("QObject", "Dar descuentos manuales")},
         {Cancelar, "venta.cancelar", QT_TRANSLATE_NOOP("QObject", "Ventas y caja"), QT_TRANSLATE_NOOP("QObject", "Cancelar el ticket o quitar productos")},
         {Devoluciones, "venta.devolucion", QT_TRANSLATE_NOOP("QObject", "Ventas y caja"), QT_TRANSLATE_NOOP("QObject", "Hacer devoluciones")},
+        {ValesDevolucion, "venta.devolucion.vale", QT_TRANSLATE_NOOP("QObject", "Ventas y caja"), QT_TRANSLATE_NOOP("QObject", "Reembolsar devoluciones con vale de despensa")},
         {Retiros, "caja.salida", QT_TRANSLATE_NOOP("QObject", "Ventas y caja"), QT_TRANSLATE_NOOP("QObject", "Registrar salidas de efectivo")},
         {Corte, "caja.corte", QT_TRANSLATE_NOOP("QObject", "Ventas y caja"), QT_TRANSLATE_NOOP("QObject", "Hacer el corte de caja")},
         {CorteEsperado, "caja.esperado", QT_TRANSLATE_NOOP("QObject", "Ventas y caja"), QT_TRANSLATE_NOOP("QObject", "Ver lo esperado en el corte ciego")},
@@ -87,13 +91,13 @@ inline const QList<Def> &defs() {
         {Mesas, "mesa.atender", QT_TRANSLATE_NOOP("QObject", "Restaurante"), QT_TRANSLATE_NOOP("QObject", "Atender mesas (mesero)")},
         {Cocina, "cocina.ver", QT_TRANSLATE_NOOP("QObject", "Restaurante"), QT_TRANSLATE_NOOP("QObject", "Cocina: ver pedidos en el teléfono")},
         {MesasAdmin, "mesa.administrar", QT_TRANSLATE_NOOP("QObject", "Restaurante"), QT_TRANSLATE_NOOP("QObject", "Agregar mesas, imprimir sus QR y atender las de otros meseros")},
-        {Estadisticas, "estadisticas", QT_TRANSLATE_NOOP("QObject", "Restaurante"), QT_TRANSLATE_NOOP("QObject", "Ver estadísticas")},
         {Productos, "producto.editar", QT_TRANSLATE_NOOP("QObject", "Catálogo"), QT_TRANSLATE_NOOP("QObject", "Crear y editar productos, categorías y existencias")},
         {ProductosBaja, "producto.baja", QT_TRANSLATE_NOOP("QObject", "Catálogo"), QT_TRANSLATE_NOOP("QObject", "Dar de baja productos")},
         {ProductosCsv, "producto.csv", QT_TRANSLATE_NOOP("QObject", "Catálogo"), QT_TRANSLATE_NOOP("QObject", "Importar y exportar productos (CSV)")},
         {Clientes, "cliente.editar", QT_TRANSLATE_NOOP("QObject", "Catálogo"), QT_TRANSLATE_NOOP("QObject", "Crear y editar clientes")},
         {ClientesBorrar, "cliente.borrar", QT_TRANSLATE_NOOP("QObject", "Catálogo"), QT_TRANSLATE_NOOP("QObject", "Eliminar clientes")},
         {Promociones, "promocion", QT_TRANSLATE_NOOP("QObject", "Catálogo"), QT_TRANSLATE_NOOP("QObject", "Promociones y vales de despensa")},
+        {Estadisticas, "estadisticas", QT_TRANSLATE_NOOP("QObject", "Administración"), QT_TRANSLATE_NOOP("QObject", "Ver estadísticas")},
         {Usuarios, "usuario.editar", QT_TRANSLATE_NOOP("QObject", "Administración"), QT_TRANSLATE_NOOP("QObject", "Administrar usuarios (con menos permisos que él)")},
         {UsuariosBorrar, "usuario.borrar", QT_TRANSLATE_NOOP("QObject", "Administración"), QT_TRANSLATE_NOOP("QObject", "Eliminar usuarios")},
         {Roles, "rol.editar", QT_TRANSLATE_NOOP("QObject", "Administración"), QT_TRANSLATE_NOOP("QObject", "Crear y editar roles (con menos permisos que él)")},
@@ -107,6 +111,8 @@ inline const QList<Def> &defs() {
         {CfgEscanerVer, "config.escaner.ver", QT_TRANSLATE_NOOP("QObject", "Configuración"), QT_TRANSLATE_NOOP("QObject", "Ver los datos del escáner de teléfono (incluye su código)")},
         {CfgJuegosVer, "config.juegos.ver", QT_TRANSLATE_NOOP("QObject", "Configuración"), QT_TRANSLATE_NOOP("QObject", "Ver personajes y verdad o reto")},
         {CfgJuegos, "config.juegos", QT_TRANSLATE_NOOP("QObject", "Configuración"), QT_TRANSLATE_NOOP("QObject", "Editar personajes y verdad o reto")},
+        {CfgDevolucionesVer, "config.devoluciones.ver", QT_TRANSLATE_NOOP("QObject", "Configuración"), QT_TRANSLATE_NOOP("QObject", "Ver la política de devoluciones")},
+        {CfgDevoluciones, "config.devoluciones", QT_TRANSLATE_NOOP("QObject", "Configuración"), QT_TRANSLATE_NOOP("QObject", "Editar la política de devoluciones")},
         {CfgActualizar, "config.actualizar", QT_TRANSLATE_NOOP("QObject", "Configuración"), QT_TRANSLATE_NOOP("QObject", "Actualizar OpenPOS")},
     };
     return d;
@@ -117,6 +123,7 @@ inline qint64 withImplied(qint64 perms) {
     if (perms & CfgIdioma) perms |= CfgIdiomaVer;
     if (perms & CfgTelegram) perms |= CfgTelegramVer;
     if (perms & CfgJuegos) perms |= CfgJuegosVer;
+    if (perms & CfgDevoluciones) perms |= CfgDevolucionesVer;
     return perms;
 }
 // Las claves de antes (cinco permisos generales). Al leer un texto sin ninguna clave nueva, cada una se expande a lo que

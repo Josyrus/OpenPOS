@@ -324,6 +324,7 @@ ScannerServer::Reply handle(const QString &method, const QString &path, const QU
         ret.productTitle = product->title;
         ret.quantity = qty;
         ret.reason = query.queryItemValue("reason", QUrl::FullyDecoded).trimmed().left(500);
+        ret.defect = query.queryItemValue("type") != "politica";
         ret.userId = user.id;
         ret.sellerName = user.fullName;
         ret.timestamp = QDateTime::currentDateTime();

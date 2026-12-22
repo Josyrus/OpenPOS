@@ -9,7 +9,8 @@ namespace BarcodeGenerator {
 
     // Genera una imagen del código de barras (patrón de barras) + texto legible debajo.
     // 'code' debe contener solo [0-9A-Z\-.\ $/+%]; se limpia automáticamente.
-    QImage generateCode39(const QString &code, int barHeight = 80, int narrowWidth = 2);
+    // 'wideRatio': barra ancha entre angosta; 2 en vez de 3 lo hace más corto (rollo de 58 mm).
+    QImage generateCode39(const QString &code, int barHeight = 80, int narrowWidth = 2, int wideRatio = 3);
 
     // QR con un píxel por módulo y 2 de margen: se dibuja escalado sin suavizar (Qt::FastTransformation).
     QImage qrCode(const QString &text);

@@ -7,6 +7,7 @@ class QTextEdit;
 class QLabel;
 class QCheckBox;
 class QComboBox;
+class QSpinBox;
 class QTimer;
 
 class StoreConfigWidget : public QWidget {
@@ -15,6 +16,7 @@ public:
     explicit StoreConfigWidget(QWidget *parent = nullptr);
 
 protected:
+    void showEvent(QShowEvent *event) override;
     void hideEvent(QHideEvent *event) override;
 
 private slots:
@@ -39,9 +41,12 @@ private:
     QCheckBox *m_gameTruthCheck;
     QCheckBox *m_gameGuessCheck;
     QCheckBox *m_blindCutCheck;
+    QSpinBox *m_returnDaysSpin;
+    QCheckBox *m_notifyReturnsCheck;
     QHash<QString, QCheckBox *> m_sectionChecks; // por clave de StoreConfig::Sections; marcada = se muestra
     QString m_logoPath;
     QComboBox *m_logoPlaceCombo;
+    QComboBox *m_printerCombo;
 
     QCheckBox *m_telegramEnabledCheck;
     QLineEdit *m_telegramTokenEdit;

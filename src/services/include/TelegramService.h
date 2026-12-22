@@ -14,7 +14,8 @@ public:
 
     // Envía un mensaje de texto simple de forma asíncrona (no bloquea la UI)
     void sendMessage(const QString &botToken, const QString &chatId, const QString &text);
-    // Avisa al admin de una devolución (si Telegram está habilitado) y la marca como notificada.
+    // Avisa al admin de una devolución (si Telegram está habilitado y él lo pidió en la política de devoluciones)
+    // y la marca como notificada: queda en su log.
     static void notifyReturn(const ReturnRecord &ret);
     // Avisa al admin que un producto llegó a su mínimo crítico de existencias (si Telegram está habilitado).
     static void notifyLowStock(const Product &product);

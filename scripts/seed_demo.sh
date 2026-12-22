@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # BORRA los datos de una base pos.db y la llena con una tienda de ejemplo: config, usuarios (uno desactivado), productos con
 # categoría, imagen y campos personalizados (uno desactivado y uno agotado), clientes con descuento, y con python3 un historial
-# de 14 días de ventas, devoluciones, entradas de inventario y cortes de caja.
+# de 14 días de ventas, devoluciones, entradas de inventario y cortes de caja, y pedidos (cotización, pendiente, cobrado, cancelado).
 # Uso: scripts/seed_demo.sh [-y] [giro] [ruta/pos.db]   (en cualquier orden)
 #   -y: no pregunta antes de borrar
 #   giro: abarrotes | ropa | ferreteria | variados | farmacia | panaderia | papeleria; sin giro pregunta cuál (o abarrotes si no hay terminal)
@@ -27,7 +27,7 @@ if [ -z "$GIRO" ]; then
 fi
 command -v sqlite3 >/dev/null || { echo "Falta sqlite3"; exit 1; }
 [ -f "$DB" ] || { echo "No existe $DB (abre la app una vez para crearla)"; exit 1; }
-sqlite3 "$DB" "SELECT image FROM products LIMIT 0; SELECT 1 FROM customers LIMIT 0; SELECT card_amount FROM sales LIMIT 0; SELECT card_total FROM cash_cuts LIMIT 0" 2>/dev/null || { echo "$DB es de una versión vieja: abre la app nueva una vez para actualizarla"; exit 1; }
+sqlite3 "$DB" "SELECT image FROM products LIMIT 0; SELECT 1 FROM customers LIMIT 0; SELECT card_amount FROM sales LIMIT 0; SELECT card_total FROM cash_cuts LIMIT 0; SELECT transfer_amount FROM sales LIMIT 0; SELECT 1 FROM orders LIMIT 0" 2>/dev/null || { echo "$DB es de una versión vieja: abre la app nueva una vez para actualizarla"; exit 1; }
 
 # Productos: código | nombre | descripción | categoría | precio | unidad (pz o kg) | existencias | controlar inventario | emoji | color
 # Agotados de muestra: dos con existencias 0 y uno en negativo (se vendió hoy sin existencias, como permite la app).
@@ -66,6 +66,10 @@ abarrotes)
 2000000000022 | {"Proveedor":"Quesería La Vaquita","Refrigerar":"Sí"}'
     TYPES='Caducidad|fecha Refrigerar|sino'
     INACTIVE=7501000000035
+    # Pedidos: título | requerimientos del cliente | precio (0 = por acordar, sale como cotización)
+    ORDER_CUSTOM='
+Despensa para regalo|Caja con arroz, frijol, aceite, azúcar y café; envuelta, para recoger el viernes|0
+Pedido semanal de la fonda|20 kg de tortilla y 5 cajas de refresco, entrega a domicilio el lunes 8 am|1150'
     ;;
 ropa)
     STORE="Boutique Valeria"
@@ -91,6 +95,10 @@ ropa)
 7502000000021 | {"Talla":"32","Color":"Azul índigo","Material":"Mezclilla"}
 7502000000076 | {"Talla":"26","Color":"Negro"}'
     INACTIVE=7502000000113
+    # Pedidos: título | requerimientos del cliente | precio (0 = por acordar, sale como cotización)
+    ORDER_CUSTOM='
+Uniforme bordado|Playera polo azul marino con el logo del taller bordado al frente, 6 tallas M y 4 G|0
+Ajuste de vestido|Subir dobladillo 4 cm y entallar cintura; prueba el jueves|180'
     ;;
 ferreteria)
     STORE="Ferretería El Tornillo"
@@ -117,6 +125,10 @@ ferreteria)
 7503000000079 | {"Marca":"Luminaria MX","Garantía":"1 año"}
 2001000000036 | {"Presentación":"Bulto de 50 kg"}'
     INACTIVE=7503000000062
+    # Pedidos: título | requerimientos del cliente | precio (0 = por acordar, sale como cotización)
+    ORDER_CUSTOM='
+Lámina cortada a medida|Galvanizada calibre 26, 8 piezas de 1.20 x 2.40 m, entregar en obra|0
+Copias de llave|5 copias de llave de seguridad tipo puntos|250'
     ;;
 variados)
     STORE="Bazar Todo Un Poco"
@@ -143,6 +155,10 @@ variados)
 7504000000034 | {"Marca":"AireFresco","Garantía":"6 meses","Voltaje":"127 V"}
 7504000000072 | {"Edad":"6+ años","Pilas":"4 AA (no incluidas)"}'
     INACTIVE=7504000000102
+    # Pedidos: título | requerimientos del cliente | precio (0 = por acordar, sale como cotización)
+    ORDER_CUSTOM='
+Canasta de dulces|Dulces surtidos, peluche y globo de cumpleaños con el nombre Sofía|0
+Bocina con grabado|Bocina Bluetooth con grabado láser “Feliz aniversario”|620'
     ;;
 farmacia)
     STORE="Farmacia San Rafael"
@@ -170,6 +186,10 @@ farmacia)
 7505000000051 | {"Sustancia activa":"Dextrometorfano","Caducidad":"{{+8 months}}"}'
     TYPES='Caducidad|fecha'
     INACTIVE=7505000000068
+    # Pedidos: título | requerimientos del cliente | precio (0 = por acordar, sale como cotización)
+    ORDER_CUSTOM='
+Fórmula magistral|Crema preparada según receta del Dr. Ruiz, 60 g; receta retenida|0
+Medicamento bajo pedido|Insulina glargina 100 UI/ml, 2 plumas; recoger con receta|1340'
     ;;
 panaderia)
     STORE="Panadería La Espiga"
@@ -195,6 +215,10 @@ panaderia)
 7506000000054 | {"Contiene":"Nuez, huevo, gluten","Caducidad":"{{+5 days}}"}'
     TYPES='Caducidad|fecha Porciones|numero Refrigerar|sino'
     INACTIVE=7506000000108
+    # Pedidos: título | requerimientos del cliente | precio (0 = por acordar, sale como cotización)
+    ORDER_CUSTOM='
+Pastel de boda|Tres pisos, chocolate con fresa, flores de betún y la leyenda “Ana & Luis”|0
+Pastel de cumpleaños|Tres leches grande, 20 porciones, “Feliz cumpleaños Mateo” en azul|520'
     ;;
 papeleria)
     STORE="Papelería El Lápiz"
@@ -220,6 +244,10 @@ papeleria)
 7507000000125 | {"Marca":"CalcuMax","Garantía":"6 meses"}'
     TYPES='Hojas|numero'
     INACTIVE=7507000000088
+    # Pedidos: título | requerimientos del cliente | precio (0 = por acordar, sale como cotización)
+    ORDER_CUSTOM='
+Engargolado de tesis|80 hojas a color, pasta dura negra y letras doradas en la portada|0
+Impresión de invitaciones|50 invitaciones en cartulina opalina con el diseño enviado por correo|450'
     ;;
 *)
     echo "Giro desconocido: $GIRO (usa abarrotes, ropa, ferreteria, variados, farmacia, panaderia o papeleria)"; exit 1 ;;
@@ -253,11 +281,14 @@ VALUES=$(printf '%s\n' "$PRODUCTS" | awk -F'|' -v q="'" '
 sqlite3 "$DB" <<SQL
 BEGIN;
 -- Empieza de cero: hijos antes que padres. Los admin se quedan para poder entrar.
+DELETE FROM order_items; DELETE FROM orders; DELETE FROM vouchers; DELETE FROM promotions; DELETE FROM product_components;
+DELETE FROM authorization_log; DELETE FROM deletion_log;
 DELETE FROM sale_items; DELETE FROM returns; DELETE FROM stock_entries; DELETE FROM cash_cuts; DELETE FROM cash_movements;
 DELETE FROM sales; DELETE FROM customers; DELETE FROM products;
 DELETE FROM users WHERE role <> 'admin';
 DELETE FROM custom_fields; -- tipos de campos personalizados: los de otro giro no deben aparecer
-DELETE FROM sqlite_sequence WHERE name IN ('sale_items','returns','stock_entries','cash_cuts','cash_movements','sales','customers','products');
+DELETE FROM sqlite_sequence WHERE name IN ('order_items','orders','vouchers','promotions','product_components','authorization_log','deletion_log',
+    'sale_items','returns','stock_entries','cash_cuts','cash_movements','sales','customers','products');
 
 UPDATE store_config SET
     store_name = $(sqlq "$STORE"),
@@ -322,10 +353,10 @@ else
     echo "Sin imágenes: hace falta python3 con Pillow y la fuente Noto Color Emoji."
 fi
 
-# Historial de 14 días: ventas (efectivo, tarjeta o mixto, con cliente y descuento, y a granel), devoluciones, entradas de inventario
-# y cortes de caja; hoy queda sin corte para ver el corte pendiente. Solo la primera vez (uuid demo-*).
+# Historial de 14 días: ventas (efectivo, tarjeta, transferencia o mixto, con cliente y descuento, y a granel), devoluciones,
+# entradas de inventario y cortes de caja; hoy queda sin corte para ver el corte pendiente. Y pedidos en todos los estados.
 if command -v python3 >/dev/null; then
-    python3 - "$DB" "$TICKET" <<'PY'
+    python3 - "$DB" "$TICKET" "$ORDER_CUSTOM" <<'PY'
 import random, sqlite3, sys
 from datetime import datetime, timedelta
 db = sqlite3.connect(sys.argv[1])
@@ -344,15 +375,15 @@ for back in range(13, -1, -1):
     staff = ["carlos", "ana", "gerente"] + (["pedro"] if back > 7 else [])
     for user in staff:
         uid, name = users[user]
-        total_user = card_user = 0.0
+        total_user = card_user = transfer_user = 0.0
         for h in sorted(rnd.uniform(9, 20) for _ in range(rnd.randint(3, 7))):
             when = day + timedelta(hours=h)
             if when > datetime.now(): continue  # hoy: solo lo que ya pasó
             items = []
-            # 1 de cada 4 ventas es a un cliente registrado (con su descuento); ~30% con tarjeta y ~8% mixtas.
+            # 1 de cada 4 ventas es a un cliente registrado (con su descuento); ~30% con tarjeta, ~10% transferencia y ~8% mixtas.
             customer = rnd.choice(customers) if customers and rnd.random() < 0.25 else None
             r = rnd.random()
-            method = "tarjeta" if r < 0.3 else "mixto" if r < 0.38 else "efectivo"
+            method = "tarjeta" if r < 0.3 else "transferencia" if r < 0.4 else "mixto" if r < 0.48 else "efectivo"
             for pid, title, price, by_weight in rnd.sample(products, rnd.randint(1, 4)):
                 qty = rnd.randrange(250, 1550, 50) if by_weight else rnd.randint(1, 3)
                 pct = customer[1] if customer else (10 if rnd.random() < 0.08 else 0)
@@ -360,23 +391,28 @@ for back in range(13, -1, -1):
                 items.append((pid, title, qty, price, disc))
             total = round(sum(q * p - d for _, _, q, p, d in items), 2)
             card = total if method == "tarjeta" else round(total * rnd.choice([0.3, 0.5, 0.7]), 2) if method == "mixto" else 0.0
-            if method == "mixto" and not 0 < card < total: method, card = "efectivo", 0.0
+            # mixto: tarjeta y el resto en efectivo, o una parte por transferencia (como en la ventana de pago)
+            transfer = total if method == "transferencia" else round((total - card) / 2, 2) if method == "mixto" and rnd.random() < 0.4 else 0.0
+            if method == "mixto" and not 0 < card < total: method, card, transfer = "efectivo", 0.0, 0.0
             n += 1
             cur = db.execute("INSERT INTO sales (timestamp,user_id,seller_name,store_description,total_discount,total,uuid,"
-                             "customer_name,payment_method,card_amount) VALUES (?,?,?,?,?,?,?,?,?,?)", (ts(when), uid, name, sys.argv[2],
-                             round(sum(i[4] for i in items), 2), total, f"demo-{n}", customer[0] if customer else None, method, card))
+                             "customer_name,payment_method,card_amount,transfer_amount) VALUES (?,?,?,?,?,?,?,?,?,?,?)", (ts(when), uid, name,
+                             sys.argv[2], round(sum(i[4] for i in items), 2), total, f"demo-{n}", customer[0] if customer else None, method, card,
+                             transfer))
             for it in items:
                 db.execute("INSERT INTO sale_items (sale_id,product_id,title,quantity,unit_price,discount)"
                            " VALUES (?,?,?,?,?,?)", (cur.lastrowid, *it))
                 sold.append((cur.lastrowid, when, *it))
-            total_user += total - card  # en caja; la tarjeta va aparte en el corte
+            total_user += total - card - transfer  # en caja; tarjeta y transferencia van aparte en el corte
             card_user += card
+            transfer_user += transfer
         if back:  # corte al cierre; a veces falta o sobra algo de efectivo
             diff = rnd.choice([0, 0, 0, 0, -10, -20.5, 5, 15])
-            db.execute("INSERT INTO cash_cuts (user_id,seller_name,timestamp,system_total,counted_total,difference,notes,card_total)"
-                       " VALUES (?,?,?,?,?,?,?,?)", (uid, name, ts(day + timedelta(hours=21)), round(total_user, 2),
+            db.execute("INSERT INTO cash_cuts (user_id,seller_name,timestamp,system_total,counted_total,difference,notes,card_total,"
+                       "transfer_total) VALUES (?,?,?,?,?,?,?,?,?)", (uid, name, ts(day + timedelta(hours=21)), round(total_user, 2),
                        round(total_user + diff, 2), diff,
-                       "" if diff == 0 else ("Faltó cambio en caja" if diff < 0 else "Sobró: propina sin registrar"), round(card_user, 2)))
+                       "" if diff == 0 else ("Faltó cambio en caja" if diff < 0 else "Sobró: propina sin registrar"), round(card_user, 2),
+                       round(transfer_user, 2)))
 for sale_id, when, pid, title, qty, price, disc in rnd.sample(sold, 10):
     uid, name = users[rnd.choice(["gerente", "carlos", "ana"])]
     back = when + timedelta(hours=rnd.uniform(1, 30))
@@ -400,9 +436,44 @@ for k, (pid, title, price, qty) in enumerate(short):
                      (ts(when), uid, name, sys.argv[2], round(qty * price, 2), f"demo-{n}"))
     db.execute("INSERT INTO sale_items (sale_id,product_id,title,quantity,unit_price,discount) VALUES (?,?,?,?,?,0)",
                (cur.lastrowid, pid, title, qty, price))
+# Pedidos (pestaña Pedidos): una cotización con precio por acordar, un pedido listo para cobrar, uno cobrado hoy y uno cancelado.
+custom = [l.split("|") for l in sys.argv[3].strip().splitlines()]  # título, requerimientos, precio
+clients = db.execute("SELECT id, name, phone, discount FROM customers ORDER BY id").fetchall()
+def order(days_ago, user, client, lines, status="pendiente"):
+    """lines: (product_id o None, título, requerimientos, cantidad, precio). El descuento del cliente solo va al catálogo."""
+    uid, name = users[user]
+    cid, cname, phone, pct = client
+    when = today - timedelta(days=days_ago, hours=-rnd.uniform(10, 18))
+    oid = db.execute("INSERT INTO orders (created_at,user_id,seller_name,customer_id,customer_name,customer_phone,status)"
+                     " VALUES (?,?,?,?,?,?,?)", (ts(when), uid, name, cid, cname, phone, status)).lastrowid
+    rows = [(pid, title, det, q, p, round(q * p * pct / 100, 2) if pid else 0.0) for pid, title, det, q, p in lines]
+    for r in rows:
+        db.execute("INSERT INTO order_items (order_id,product_id,title,details,quantity,unit_price,discount) VALUES (?,?,?,?,?,?,?)",
+                   (oid, *r))
+    return oid, rows
+pieces = [p for p in products if not p[3]]  # pedidos por pieza: más claros en el ticket
+pick = lambda k: [(pid, title, "", rnd.randint(2, 6), price) for pid, title, price, _ in rnd.sample(pieces, k)]
+order(2, "ana", clients[0], pick(2) + [(None, custom[0][0], custom[0][1], 1, 0.0)])
+order(1, "carlos", clients[1 % len(clients)], pick(1) + [(None, custom[1][0], custom[1][1], 1, float(custom[1][2]))])
+order(8, "gerente", clients[3 % len(clients)], pick(2), "cancelado")
+oid, rows = order(5, "carlos", clients[4 % len(clients)], pick(2) + [(None, custom[1][0], custom[1][1], 1, float(custom[1][2]))],
+                  "completado")
+# Se cobró hoy en Ventas (como "Cobrar en Ventas"): lo personalizado va con sus requerimientos entre paréntesis.
+uid, name = users["carlos"]
+n += 1
+total = round(sum(q * p - d for _, _, _, q, p, d in rows), 2)
+sale = db.execute("INSERT INTO sales (timestamp,user_id,seller_name,store_description,total_discount,total,uuid,customer_name,"
+                  "payment_method,card_amount) VALUES (?,?,?,?,?,?,?,?,'tarjeta',?)",
+                  (ts(max(today + timedelta(hours=9), datetime.now() - timedelta(hours=1))), uid, name, sys.argv[2],
+                   round(sum(r[5] for r in rows), 2), total, f"demo-{n}", clients[4 % len(clients)][1], total)).lastrowid
+for pid, title, det, q, p, d in rows:
+    db.execute("INSERT INTO sale_items (sale_id,product_id,title,quantity,unit_price,discount) VALUES (?,?,?,?,?,?)",
+               (sale, pid, f"{title} ({det})" if det else title, q, p, d))
+db.execute("UPDATE orders SET sale_id = ? WHERE id = ?", (sale, oid))
 db.commit()
 out = db.execute("SELECT group_concat(title, ', ') FROM products WHERE active AND track_stock AND stock <= 0").fetchone()[0]
 print(f"  historial: {n} ventas, 10 devoluciones, 8 entradas de inventario, cortes de caja de 13 días")
+print("  pedidos: 1 cotización y 1 pedido pendientes, 1 completado (cobrado hoy) y 1 cancelado")
 print(f"  agotados: {out}")
 PY
 else

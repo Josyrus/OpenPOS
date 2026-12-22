@@ -24,6 +24,8 @@ StoreConfig StoreConfigRepository::load() {
         cfg.gameTruth = q.value("game_truth").toBool();
         cfg.gameGuess = q.value("game_guess").toBool();
         cfg.blindCut = q.value("blind_cut").toBool();
+        cfg.returnDays = qMax(0, q.value("return_days").toInt());
+        cfg.notifyReturns = q.value("notify_returns").toBool();
         for (const QString &s : q.value("hidden_sections").toString().split(',', Qt::SkipEmptyParts))
             if (StoreConfig::Sections.contains(s)) cfg.hiddenSections << s;
         cfg.telegramEnabled = q.value("telegram_enabled").toBool();
@@ -56,6 +58,8 @@ bool StoreConfigRepository::save(const StoreConfig &config) {
             game_truth = :gt,
             game_guess = :gg,
             blind_cut = :bc,
+            return_days = :rd,
+            notify_returns = :nr,
             hidden_sections = :hs,
             telegram_enabled = :te,
             telegram_bot_token = :tt,
@@ -77,6 +81,8 @@ bool StoreConfigRepository::save(const StoreConfig &config) {
     q.bindValue(":gt", config.gameTruth);
     q.bindValue(":gg", config.gameGuess);
     q.bindValue(":bc", config.blindCut);
+    q.bindValue(":rd", qMax(0, config.returnDays));
+    q.bindValue(":nr", config.notifyReturns);
     QStringList hidden;
     for (const QString &s : config.hiddenSections) if (StoreConfig::Sections.contains(s)) hidden << s;
     q.bindValue(":hs", hidden.isEmpty() ? QStringLiteral("") : hidden.join(',')); // vacío, no NULL

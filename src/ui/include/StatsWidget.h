@@ -26,3 +26,23 @@ private:
     QVBoxLayout *m_waiters;
     QVBoxLayout *m_comments;
 };
+
+// Estadísticas de la tienda (sección Estadísticas fuera de restaurante): las devoluciones, con el mismo estilo: resumen, productos más devueltos,
+// motivos y cajeros, en un rango de fechas.
+class ReturnStatsWidget : public QWidget {
+    Q_OBJECT
+public:
+    explicit ReturnStatsWidget(QWidget *parent = nullptr);
+    void refresh();
+
+protected:
+    void showEvent(QShowEvent *event) override;
+
+private:
+    QDateEdit *m_from;
+    QDateEdit *m_to;
+    QGridLayout *m_summary;
+    QGridLayout *m_products;
+    QGridLayout *m_reasons;
+    QGridLayout *m_sellers;
+};

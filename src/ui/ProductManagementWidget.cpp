@@ -15,6 +15,7 @@
 #include <QLineEdit>
 #include <QTextEdit>
 #include <QDoubleSpinBox>
+#include <QSpinBox>
 #include <QCheckBox>
 #include <QPushButton>
 #include <QTableWidget>
@@ -351,6 +352,19 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     // El mínimo solo importa si se controla el inventario: sin la casilla, ni se ve.
     form->setRowVisible(m_minStockSpin, false);
     connect(m_trackStockCheck, &QCheckBox::toggled, this, [form, this](bool on) { form->setRowVisible(m_minStockSpin, on); });
+    // Garantía: la casilla activa los días; por ley no menos de Product::MinWarrantyDays.
+    m_warrantyCheck = new QCheckBox(QObject::tr("Tiene garantía"));
+    m_warrantyCheck->setCursor(Qt::PointingHandCursor);
+    m_warrantyCheck->setToolTip(QObject::tr("La devolución por falla se acepta hasta los días de la garantía"));
+    m_warrantyDaysSpin = new QSpinBox();
+    m_warrantyDaysSpin->setCursor(Qt::PointingHandCursor);
+    m_warrantyDaysSpin->setRange(Product::MinWarrantyDays, 3650);
+    m_warrantyDaysSpin->setAccessibleName(QObject::tr("Días de garantía"));
+    m_warrantyDaysSpin->setToolTip(QObject::tr("Días naturales desde la venta; por ley, mínimo %1").arg(Product::MinWarrantyDays));
+    form->addRow(m_warrantyCheck);
+    form->addRow(QObject::tr("Días de garantía:"), m_warrantyDaysSpin);
+    form->setRowVisible(m_warrantyDaysSpin, false);
+    connect(m_warrantyCheck, &QCheckBox::toggled, this, [form, this](bool on) { form->setRowVisible(m_warrantyDaysSpin, on); });
     formLayout->addLayout(form);
     // Los campos personalizados van en el mismo formulario: en uno aparte sus etiquetas no se alineaban.
     m_customForm = form;
@@ -470,6 +484,8 @@ void ProductManagementWidget::onNew() {
     m_trackStockCheck->setChecked(false);
     m_stockSpin->setValue(0);
     m_minStockSpin->setValue(0);
+    m_warrantyCheck->setChecked(false);
+    m_warrantyDaysSpin->setValue(Product::MinWarrantyDays);
     m_componentTable->setRowCount(0);
     m_extraSpin->setValue(0);
     m_compositeSwitch->setChecked(false);
@@ -493,6 +509,8 @@ void ProductManagementWidget::loadIntoForm(const Product &p) {
     m_trackStockCheck->setChecked(p.trackStock);
     m_stockSpin->setValue(p.stock);
     m_minStockSpin->setValue(p.minStock);
+    m_warrantyCheck->setChecked(p.warrantyDays > 0);
+    m_warrantyDaysSpin->setValue(p.warrantyDays > 0 ? p.warrantyDays : Product::MinWarrantyDays);
     m_componentTable->setRowCount(0);
     for (const ProductComponent &c : ProductRepository::components(p.id)) addComponentRow(c.productId, c.quantity);
     m_extraSpin->setValue(p.compositeExtra);
@@ -517,6 +535,7 @@ Product ProductManagementWidget::formToProduct() const {
     p.trackStock = m_trackStockCheck->isChecked();
     p.stock = m_stockSpin->value();
     p.minStock = m_minStockSpin->value();
+    p.warrantyDays = m_warrantyCheck->isChecked() ? m_warrantyDaysSpin->value() : 0;
     p.image = m_image;
     p.active = m_editingActive;
     return p;

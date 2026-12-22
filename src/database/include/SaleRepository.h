@@ -2,6 +2,8 @@
 #include "../models/Sale.h"
 #include <QVector>
 #include <QDate>
+#include <optional>
+#include <QHash>
 
 class SaleRepository {
 public:
@@ -15,6 +17,9 @@ public:
     static double totalSalesSince(int userId, const QDateTime &since, const QString &paymentMethod = "efectivo");
 
     // Devoluciones
+    static std::optional<Sale> findSale(int saleId); // con sus renglones y cómo se pagó; sin ella, nullopt
+    static QVector<Sale> salesSince(const QDateTime &since); // con sus renglones, la más reciente primero (para buscar un ticket)
+    static QHash<int, double> returnedQuantities(int saleId); // por producto, lo ya devuelto de esa venta
     // Solo de lo que hubo en esa venta y no se ha devuelto; calcula refund. Si el producto entró en un NxM, registra
     // la promoción completa (all: cada producto, el escaneado primero). Si no se puede, false y el motivo en error.
     static bool createReturn(ReturnRecord &ret, QString *error = nullptr, QVector<ReturnRecord> *all = nullptr);

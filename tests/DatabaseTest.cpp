@@ -11,6 +11,7 @@
 #include "../src/database/include/StoreConfigRepository.h"
 #include "../src/database/include/CustomerRepository.h"
 #include "../src/database/include/PromotionRepository.h"
+#include "../src/database/include/OrderRepository.h"
 
 // Recorre el SQL de la app contra SQLite, o contra PostgreSQL si OPENPOS_TEST_PG="host:puerto:base:usuario".
 // Debe ser una base vacía: la prueba crea el esquema.
@@ -532,6 +533,78 @@ private slots:
         QVERIFY(CustomerRepository::all().isEmpty());
     }
 
+    void ordersAndQuotes() {
+        const User admin = *UserRepository::findByUsername("admin");
+        Product cake = product("750999", "Pastel chico");
+        QVERIFY(ProductRepository::create(cake));
+        Order o;
+        o.createdAt = QDateTime::currentDateTime();
+        o.userId = admin.id;
+        o.sellerName = admin.fullName;
+        o.customerName = "Rosa";
+        o.customerPhone = "555 000 1111";
+        o.items.append({-1, cake.id, cake.title, QString(), 2, cake.price, 1, false});
+        o.items.append({-1, -1, "Pastel de 3 pisos", "Chocolate, para el sábado", 1, 0, 0, false}); // precio por acordar
+        QVERIFY(o.isQuote());
+        Order empty = o;
+        empty.items.clear();
+        QVERIFY(!OrderRepository::create(empty)); // sin líneas no hay pedido
+        QVERIFY(OrderRepository::create(o));
+        QVERIFY(o.id > 0);
+
+        auto saved = OrderRepository::find(o.id);
+        QVERIFY(saved);
+        QCOMPARE(saved->status, QString("pendiente"));
+        QCOMPARE(saved->items.size(), 2);
+        QCOMPARE(saved->items[0].productId, cake.id);
+        QCOMPARE(saved->items[1].productId, -1);
+        QCOMPARE(saved->items[1].details, QString("Chocolate, para el sábado"));
+        QVERIFY(saved->isQuote());
+        QCOMPARE(saved->total(), 20.0); // 2 × 10.50 − 1; lo personalizado aún en 0
+
+        const int customId = saved->items[1].id;
+        QVERIFY(!OrderRepository::setItemPrice(o.id, saved->items[0].id, 99)); // lo del catálogo tiene su precio
+        QVERIFY(!OrderRepository::setItemPrice(o.id, customId, -5));
+        QVERIFY(OrderRepository::setItemPrice(o.id, customId, 450));
+        saved = OrderRepository::find(o.id);
+        QVERIFY(!saved->isQuote()); // ya es pedido
+        QCOMPARE(saved->total(), 470.0);
+
+        // Se cobra con una venta que incluye la línea personalizada (sin producto: no toca existencias).
+        Sale sale;
+        sale.timestamp = QDateTime::currentDateTime();
+        sale.userId = admin.id;
+        sale.sellerName = admin.fullName;
+        for (const OrderItem &it : saved->items) {
+            SaleItem s;
+            s.productId = it.productId;
+            s.title = it.title;
+            s.quantity = it.quantity;
+            s.unitPrice = it.unitPrice;
+            sale.items.append(s);
+        }
+        const double stockBefore = ProductRepository::findById(cake.id)->stock;
+        QVERIFY(SaleRepository::create(sale));
+        QCOMPARE(ProductRepository::findById(cake.id)->stock, stockBefore - 2);
+        QVERIFY(OrderRepository::complete(o.id, sale.id));
+        QVERIFY(!OrderRepository::complete(o.id, sale.id)); // ya no está pendiente
+        QVERIFY(!OrderRepository::cancel(o.id));
+        QVERIFY(!OrderRepository::setItemPrice(o.id, customId, 1)); // cobrado: ya no cambia
+        saved = OrderRepository::find(o.id);
+        QCOMPARE(saved->status, QString("completado"));
+        QCOMPARE(saved->saleId, sale.id);
+
+        Order other = o; // otro pedido, cancelado
+        other.id = -1;
+        QVERIFY(OrderRepository::create(other));
+        QVERIFY(OrderRepository::cancel(other.id));
+        const QVector<Order> all = OrderRepository::all();
+        QVERIFY(all.size() >= 2);
+        QCOMPARE(all[0].id, other.id); // el más reciente primero
+        QCOMPARE(all[0].status, QString("cancelado"));
+        QCOMPARE(all[0].items.size(), 2);
+    }
+
     void centralPasswordInKeychain() {
         const DbConnection before = DatabaseManager::central();
         DbConnection c = before;
@@ -666,6 +739,100 @@ private slots:
         r.productId = yogurt.id;
         r.quantity = 1;
         QVERIFY(!SaleRepository::createReturn(r));
+
+        // Plazos en días naturales: por falla 60 (ley); sin falla, solo los de la política de la tienda (0 = no ofrece).
+        Sale old;
+        old.timestamp = QDateTime::currentDateTime().addDays(-30);
+        old.userId = admin.id;
+        old.sellerName = admin.fullName;
+        old.items << line(milk.id, QString(), 3, 30);
+        old.items[0].title = milk.title;
+        QVERIFY(SaleRepository::create(old));
+        ReturnRecord late = r;
+        late.saleId = old.id;
+        late.productId = milk.id;
+        late.defect = false;
+        QVERIFY(!SaleRepository::createReturn(late, &error)); // sin política
+        StoreConfig cfg = StoreConfigRepository::load();
+        cfg.returnDays = 15;
+        QVERIFY(StoreConfigRepository::save(cfg));
+        QVERIFY(!SaleRepository::createReturn(late, &error)); // 30 días > 15
+        cfg.returnDays = 30;
+        QVERIFY(StoreConfigRepository::save(cfg));
+        QVERIFY2(SaleRepository::createReturn(late, &error), qPrintable(error)); // justo el día 30
+        late.defect = true;
+        late.timestamp = QDateTime::currentDateTime().addDays(31); // día 61 desde la venta
+        QVERIFY(!SaleRepository::createReturn(late, &error));
+        late.timestamp = QDateTime::currentDateTime().addDays(30); // día 60
+        QVERIFY2(SaleRepository::createReturn(late, &error), qPrintable(error));
+        cfg.returnDays = 0;
+        QVERIFY(StoreConfigRepository::save(cfg));
+
+        // Con garantía, por falla hasta sus días: 100 días después pasa si tiene 120, no si no tiene.
+        Product tv = product("780003", "Televisor");
+        tv.warrantyDays = 120;
+        QVERIFY(ProductRepository::create(tv));
+        QCOMPARE(ProductRepository::findByBarcode("780003")->warrantyDays, 120);
+        Sale tvSale = old;
+        tvSale.id = -1;
+        tvSale.uuid.clear();
+        tvSale.timestamp = QDateTime::currentDateTime().addDays(-100);
+        tvSale.items[0].productId = tv.id;
+        tvSale.items[0].title = tv.title;
+        QVERIFY(SaleRepository::create(tvSale));
+        ReturnRecord byWarranty = r;
+        byWarranty.saleId = tvSale.id;
+        byWarranty.productId = tv.id;
+        byWarranty.timestamp = QDateTime::currentDateTime();
+        QVERIFY2(SaleRepository::createReturn(byWarranty, &error), qPrintable(error));
+        tv.warrantyDays = 0;
+        QVERIFY(ProductRepository::update(tv));
+        QVERIFY(!SaleRepository::createReturn(byWarranty, &error));
+
+        // Merma: no vuelve al inventario. Reembolso con tarjeta: no sale de la caja. El monto queda guardado.
+        tv.warrantyDays = 120;
+        QVERIFY(ProductRepository::update(tv));
+        const double stockBefore = ProductRepository::findByBarcode("780003")->stock;
+        const auto cashOut = [&] {
+            double out = 0;
+            for (const CashMovement &m : SaleRepository::cashMovementsSince(admin.id, QDateTime(QDate::currentDate().addDays(-1), QTime()))) if (m.kind == "salida") out += m.amount;
+            return out;
+        };
+        const double outBefore = cashOut();
+        byWarranty.restock = false;
+        byWarranty.refundMethod = "tarjeta";
+        QVERIFY2(SaleRepository::createReturn(byWarranty, &error), qPrintable(error));
+        QCOMPARE(ProductRepository::findByBarcode("780003")->stock, stockBefore);
+        QCOMPARE(cashOut(), outBefore);
+        bool found = false;
+        for (const ReturnRecord &saved : SaleRepository::allReturns())
+            if (saved.id == byWarranty.id) {
+                found = true;
+                QVERIFY(!saved.restock);
+                QCOMPARE(saved.refund, 30.0);
+            }
+        QVERIFY(found);
+        byWarranty.restock = true;
+        byWarranty.refundMethod = "efectivo"; // en efectivo sale todo, aunque se haya pagado de otra forma
+        QVERIFY2(SaleRepository::createReturn(byWarranty, &error), qPrintable(error));
+        QCOMPARE(ProductRepository::findByBarcode("780003")->stock, stockBefore + 1);
+        QCOMPARE(cashOut(), outBefore + 30.0);
+        QVERIFY(SaleRepository::findSale(tvSale.id)->items.size() == 1);
+        QVERIFY(!SaleRepository::findSale(999999));
+        QCOMPARE(SaleRepository::returnedQuantities(tvSale.id).value(tv.id), 3.0); // garantía + merma + efectivo
+        bool listed = false;
+        for (const Sale &found : SaleRepository::salesSince(QDateTime(QDate::currentDate().addDays(-101), QTime())))
+            if (found.id == tvSale.id) listed = found.items.size() == 1 && found.items[0].productId == tv.id;
+        QVERIFY(listed);
+        for (const Sale &found : SaleRepository::salesSince(QDateTime(QDate::currentDate().addDays(-99), QTime())))
+            QVERIFY(found.id != tvSale.id); // fuera del periodo
+        StoreConfig notify = StoreConfigRepository::load();
+        QVERIFY(notify.notifyReturns); // por omisión, avisa
+        notify.notifyReturns = false;
+        QVERIFY(StoreConfigRepository::save(notify));
+        QVERIFY(!StoreConfigRepository::load().notifyReturns);
+        notify.notifyReturns = true;
+        QVERIFY(StoreConfigRepository::save(notify));
     }
 
     void failedRowDoesNotAbortImport() {

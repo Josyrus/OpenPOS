@@ -58,9 +58,9 @@ QString sanitize(const QString &input) {
 
 } // namespace
 
-QImage BarcodeGenerator::generateCode39(const QString &rawCode, int barHeight, int narrowWidth) {
+QImage BarcodeGenerator::generateCode39(const QString &rawCode, int barHeight, int narrowWidth, int wideRatio) {
     QString code = "*" + sanitize(rawCode) + "*";
-    int wideWidth = narrowWidth * 3;
+    int wideWidth = narrowWidth * wideRatio;
 
     // Calcula el ancho total
     int totalWidth = 0;

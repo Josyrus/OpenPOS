@@ -6,6 +6,7 @@
 class QLineEdit;
 class QTextEdit;
 class QDoubleSpinBox;
+class QSpinBox;
 class QCheckBox;
 class QTableWidget;
 class QLabel;
@@ -63,6 +64,8 @@ private:
     QCheckBox *m_trackStockCheck;
     QDoubleSpinBox *m_stockSpin;
     QDoubleSpinBox *m_minStockSpin;
+    QCheckBox *m_warrantyCheck;
+    QSpinBox *m_warrantyDaysSpin;
     QCheckBox *m_compositeSwitch;
     QWidget *m_compositePanel;          // buscador, tabla y suma; solo con el switch encendido
     QLineEdit *m_componentSearch;

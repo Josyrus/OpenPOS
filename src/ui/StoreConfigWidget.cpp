@@ -6,6 +6,7 @@
 #include "include/CharactersWidget.h"
 #include "include/PromptsWidget.h"
 #include "../database/include/StoreConfigRepository.h"
+#include "../models/Product.h"
 #include "../services/include/TelegramService.h"
 #include <QVBoxLayout>
 #include <QFormLayout>
@@ -13,6 +14,7 @@
 #include <QTextEdit>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QSpinBox>
 #include <QPushButton>
 #include <QLabel>
 #include <QFileDialog>
@@ -40,6 +42,8 @@
 #include <QSettings>
 #include <QUrlQuery>
 #include <QPainter>
+#include <QPrinterInfo>
+#include <QSignalBlocker>
 #include <QImage>
 #include "include/Theme.h"
 
@@ -231,7 +235,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     auto *sectionsLayout = new QVBoxLayout(sectionsBox);
     sectionsLayout->addWidget(new QLabel(QObject::tr("Desmarca las que tu negocio no usa; se ocultan para todos al volver a iniciar sesión.")));
     const QStringList sectionNames{QObject::tr("Devoluciones"), QObject::tr("Corte de caja"), QObject::tr("Estadísticas (restaurante)"),
-                                   QObject::tr("Clientes"), QObject::tr("Promociones"), QObject::tr("Registros")};
+                                   QObject::tr("Clientes"), QObject::tr("Promociones"), QObject::tr("Registros"), QObject::tr("Pedidos")};
     for (int i = 0; i < StoreConfig::Sections.size(); ++i) {
         auto *check = new QCheckBox(sectionNames[i]);
         check->setCursor(Qt::PointingHandCursor);
@@ -257,6 +261,31 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     logoRow->addWidget(m_logoPlaceCombo);
     layout->addWidget(logoBox);
     connect(chooseLogoBtn, &QPushButton::clicked, this, &StoreConfigWidget::onChooseLogo);
+
+    // Impresora del ticket: por computadora, como el tema; se guarda al elegir.
+    auto *printerBox = new QGroupBox(QObject::tr("Impresora del ticket (esta computadora)"));
+    auto *printerForm = spaced(new QFormLayout(printerBox));
+    m_printerCombo = new QComboBox(); // se llena en showEvent
+    m_printerCombo->setCursor(Qt::PointingHandCursor);
+    auto *paperCombo = new QComboBox();
+    paperCombo->setCursor(Qt::PointingHandCursor);
+    paperCombo->addItem(QObject::tr("80 mm"), 80);
+    paperCombo->addItem(QObject::tr("58 mm"), 58);
+    paperCombo->setCurrentIndex(qMax(0, paperCombo->findData(QSettings().value("ticket/paper").toInt())));
+    printerForm->addRow(QObject::tr("Impresora:"), m_printerCombo);
+    printerForm->addRow(QObject::tr("Ancho del papel:"), paperCombo);
+    auto *printerHint = new QLabel(QObject::tr("Con una impresora elegida, tickets, pedidos y vales se imprimen directo, sin vista previa. "
+                                               "Las comandas de cocina salen en la impresora predeterminada del sistema, con este mismo ancho."));
+    printerHint->setWordWrap(true);
+    printerHint->setObjectName("hint");
+    printerForm->addRow(printerHint);
+    layout->addWidget(printerBox);
+    connect(m_printerCombo, &QComboBox::currentIndexChanged, this, [this] {
+        QSettings().setValue("ticket/printer", m_printerCombo->currentData().toString());
+    });
+    connect(paperCombo, &QComboBox::currentIndexChanged, this, [paperCombo] {
+        QSettings().setValue("ticket/paper", paperCombo->currentData().toInt());
+    });
 
     // Cobro por transferencia: lo que esté puesto se muestra al cobrar; el cliente teclea el monto en su app.
     auto *transferBox = new QGroupBox(QObject::tr("Cobro por transferencia"));
@@ -297,6 +326,38 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     });
     connect(removeCodiBtn, &QPushButton::clicked, this, [this] { setCodiPayload({}); m_autoSave->start(); });
 
+    layout->addStretch();
+    layout = addPage("receipt-refund", QObject::tr("Política de devoluciones"), Perm::CfgDevolucionesVer, Perm::CfgDevoluciones);
+    sections->item(sections->count() - 1)->setHidden(!me.has(Perm::CfgDevolucionesVer) || StoreConfigRepository::load().restaurant); // en restaurante no hay devoluciones
+    auto *returnsBox = new QGroupBox(QObject::tr("Política de devoluciones"));
+    auto *returnsForm = spaced(new QFormLayout(returnsBox));
+    auto *defectLabel = new QLabel(QObject::tr("Por falla del producto: %1 días naturales desde la venta. Lo marca la ley; no se puede cambiar.")
+                                       .arg(StoreConfig::DefectReturnDays));
+    defectLabel->setWordWrap(true);
+    returnsForm->addRow(defectLabel);
+    m_returnDaysSpin = new QSpinBox();
+    m_returnDaysSpin->setRange(0, 365);
+    m_returnDaysSpin->setCursor(Qt::PointingHandCursor);
+    m_returnDaysSpin->setAccessibleName(QObject::tr("Días de la política de devoluciones"));
+    returnsForm->addRow(QObject::tr("Días:"), m_returnDaysSpin);
+    auto *returnsHint = new QLabel(QObject::tr("Días naturales en que la tienda acepta devoluciones sin falla (cambio de opinión). "
+                                               "0 = no hay política: solo se aceptan por falla. Ponlo también en el pie del ticket."));
+    returnsHint->setWordWrap(true);
+    returnsHint->setObjectName("hint");
+    returnsForm->addRow(returnsHint);
+    m_notifyReturnsCheck = new QCheckBox(QObject::tr("Avisarme por Telegram de cada devolución"));
+    m_notifyReturnsCheck->setCursor(Qt::PointingHandCursor);
+    m_notifyReturnsCheck->setToolTip(QObject::tr("Necesita Telegram habilitado. Sin marcar, las devoluciones solo quedan en el registro."));
+    returnsForm->addRow(QObject::tr("Notificaciones:"), m_notifyReturnsCheck);
+    layout->addWidget(returnsBox);
+    auto *warrantyBox = new QGroupBox(QObject::tr("Garantías"));
+    auto *warrantyLayout = new QVBoxLayout(warrantyBox);
+    auto *warrantyHint = new QLabel(QObject::tr("La garantía se activa en cada producto (Productos → \"Tiene garantía\"), con sus días; "
+                                                "por ley no menos de %1. Un producto con garantía acepta devoluciones por falla "
+                                                "hasta esos días.").arg(Product::MinWarrantyDays));
+    warrantyHint->setWordWrap(true);
+    warrantyLayout->addWidget(warrantyHint);
+    layout->addWidget(warrantyBox);
     layout->addStretch();
     layout = addPage("language", QObject::tr("Idioma"), Perm::CfgIdiomaVer, Perm::CfgIdioma);
 
@@ -508,6 +569,8 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     m_gameTruthCheck->setChecked(cfg.gameTruth);
     m_gameGuessCheck->setChecked(cfg.gameGuess);
     m_blindCutCheck->setChecked(cfg.blindCut);
+    m_returnDaysSpin->setValue(cfg.returnDays);
+    m_notifyReturnsCheck->setChecked(cfg.notifyReturns);
     for (auto it = m_sectionChecks.cbegin(); it != m_sectionChecks.cend(); ++it) it.value()->setChecked(!cfg.hiddenSections.contains(it.key()));
     if (const QImage bw = TicketPrinter::logo(cfg.logoPath); !bw.isNull()) {
         m_logoPreview->setPixmap(QPixmap::fromImage(bw).scaled(150, 150, Qt::KeepAspectRatio, Qt::SmoothTransformation));
@@ -521,9 +584,10 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     for (QLineEdit *e : {m_nameEdit, m_contactEdit, m_wifiSsidEdit, m_wifiPasswordEdit, m_transferInfoEdit, m_telegramTokenEdit, m_telegramChatIdEdit})
         connect(e, &QLineEdit::textEdited, this, schedule);
     connect(m_ticketDescEdit, &QTextEdit::textChanged, this, schedule);
-    for (QCheckBox *c : {m_menu3dCheck, m_gameTruthCheck, m_gameGuessCheck, m_blindCutCheck, m_telegramEnabledCheck})
+    for (QCheckBox *c : {m_menu3dCheck, m_gameTruthCheck, m_gameGuessCheck, m_blindCutCheck, m_telegramEnabledCheck, m_notifyReturnsCheck})
         connect(c, &QCheckBox::toggled, this, schedule);
     for (QCheckBox *c : m_sectionChecks) connect(c, &QCheckBox::toggled, this, schedule);
+    connect(m_returnDaysSpin, &QSpinBox::valueChanged, this, schedule);
     for (QComboBox *c : {m_typeCombo, m_menuDesignCombo, m_logoPlaceCombo})
         connect(c, &QComboBox::currentIndexChanged, this, schedule);
 
@@ -533,10 +597,21 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
         for (QWidget *w : std::initializer_list<QWidget *>{m_wifiSsidEdit, m_menuDesignCombo, m_menu3dCheck, m_gameTruthCheck, m_gameGuessCheck})
             form->setRowVisible(w, restaurant);
         form->setRowVisible(wifiPassRow, restaurant);
-        m_sectionChecks.value("estadisticas")->setVisible(restaurant);       // Estadísticas solo existe en restaurante
     };
     connect(m_typeCombo, &QComboBox::currentIndexChanged, this, showRestaurant);
     showRestaurant();
+}
+
+void StoreConfigWidget::showEvent(QShowEvent *event) {
+    QWidget::showEvent(event);
+    // Al mostrarse y no al crearse: buscar impresoras tarda, y así aparecen las recién conectadas.
+    const QSignalBlocker block(m_printerCombo);
+    const QString saved = QSettings().value("ticket/printer").toString();
+    m_printerCombo->clear();
+    m_printerCombo->addItem(QObject::tr("Preguntar cada vez (vista previa)"), QString());
+    for (const QString &name : QPrinterInfo::availablePrinterNames()) m_printerCombo->addItem(name, name);
+    if (m_printerCombo->findData(saved) < 0) m_printerCombo->addItem(QObject::tr("%1 (no disponible)").arg(saved), saved);
+    m_printerCombo->setCurrentIndex(m_printerCombo->findData(saved));
 }
 
 void StoreConfigWidget::hideEvent(QHideEvent *event) {
@@ -577,6 +652,8 @@ void StoreConfigWidget::onSave() {
     cfg.gameTruth = m_gameTruthCheck->isChecked();
     cfg.gameGuess = m_gameGuessCheck->isChecked();
     cfg.blindCut = m_blindCutCheck->isChecked();
+    cfg.returnDays = m_returnDaysSpin->value();
+    cfg.notifyReturns = m_notifyReturnsCheck->isChecked();
     for (const QString &s : StoreConfig::Sections) if (!m_sectionChecks.value(s)->isChecked()) cfg.hiddenSections << s;
     cfg.telegramEnabled = m_telegramEnabledCheck->isChecked();
     cfg.telegramBotToken = m_telegramTokenEdit->text().trimmed();
