@@ -9,6 +9,7 @@ class QCheckBox;
 class QComboBox;
 class QSpinBox;
 class QTimer;
+struct StoreConfig;
 
 class StoreConfigWidget : public QWidget {
     Q_OBJECT
@@ -22,9 +23,11 @@ protected:
 private slots:
     void onSave();
     void onChooseLogo();
+    void onPreviewTicket();
     void onTestTelegram();
 
 private:
+    StoreConfig formConfig() const; // lo que hay escrito, guardado o no
     QLineEdit *m_nameEdit;
     QLineEdit *m_contactEdit;
     QTextEdit *m_ticketDescEdit;

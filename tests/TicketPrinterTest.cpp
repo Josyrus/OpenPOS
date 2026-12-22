@@ -55,6 +55,28 @@ private slots:
         }
     }
 
+    // La vista previa de Configuración: del ancho del rollo a 203 ppp, y con todo el ticket dentro (abajo queda papel en blanco).
+    void previewFollowsRollAndContent() {
+        for (int width : {80, 58}) {
+            QSettings().setValue("ticket/paper", width);
+            Sale sale;
+            StoreConfig config;
+            config.storeName = "Abarrotes La Esperanza";
+            const QImage few = TicketPrinter::previewSaleTicket(sale, config);
+            sale.storeDescription = QString("Gracias por su compra ").repeated(20);
+            const QImage many = TicketPrinter::previewSaleTicket(sale, config);
+            QCOMPARE(few.width(), qRound(width / 25.4 * 203));
+            QVERIFY(many.height() > few.height() + 100);
+            const auto inked = [&](int from, int to) {
+                for (int y = from; y < to; ++y)
+                    for (int x = 0; x < many.width(); ++x) if (qGray(many.pixel(x, y)) < 128) return true;
+                return false;
+            };
+            QVERIFY(inked(many.height() - 80, many.height() - 15));
+            QVERIFY(!inked(many.height() - 15, many.height()));
+        }
+    }
+
     void cardSaleAddsReceipt() {
         QVERIFY(!paper(1, 80, 2501).isEmpty());
     }

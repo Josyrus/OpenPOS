@@ -17,6 +17,7 @@
 #include <QSpinBox>
 #include <QPushButton>
 #include <QLabel>
+#include <QDialog>
 #include <QFileDialog>
 #include <QMessageBox>
 #include <QPixmap>
@@ -262,6 +263,12 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     logoRow->addWidget(m_logoPlaceCombo);
     layout->addWidget(logoBox);
     connect(chooseLogoBtn, &QPushButton::clicked, this, &StoreConfigWidget::onChooseLogo);
+    const auto addPreviewButton = [this, &layout] { // en Tienda y ticket, y en Impresora (por el ancho del papel)
+        auto *btn = new QPushButton(Theme::icon("eye"), QObject::tr("Vista previa del ticket"));
+        connect(btn, &QPushButton::clicked, this, &StoreConfigWidget::onPreviewTicket);
+        layout->addWidget(btn, 0, Qt::AlignLeft);
+    };
+    addPreviewButton();
 
     layout->addStretch();
     // Impresora y Pagos usan los permisos de Tienda y ticket, de donde salieron: nadie gana ni pierde acceso.
@@ -287,6 +294,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     printerHint->setObjectName("hint");
     printerForm->addRow(printerHint);
     layout->addWidget(printerBox);
+    addPreviewButton();
     connect(m_printerCombo, &QComboBox::currentIndexChanged, this, [this] {
         QSettings().setValue("ticket/printer", m_printerCombo->currentData().toString());
     });
@@ -660,7 +668,7 @@ void StoreConfigWidget::onChooseLogo() {
     m_autoSave->start();
 }
 
-void StoreConfigWidget::onSave() {
+StoreConfig StoreConfigWidget::formConfig() const {
     StoreConfig cfg;
     cfg.storeName = m_nameEdit->text().trimmed().isEmpty() ? QObject::tr("Mi Tienda") : m_nameEdit->text().trimmed();
     cfg.contactInfo = m_contactEdit->text().trimmed();
@@ -685,9 +693,54 @@ void StoreConfigWidget::onSave() {
     cfg.telegramEnabled = m_telegramEnabledCheck->isChecked();
     cfg.telegramBotToken = m_telegramTokenEdit->text().trimmed();
     cfg.telegramChatId = m_telegramChatIdEdit->text().trimmed();
+    return cfg;
+}
 
+// Con una venta inventada que enseña cada parte: pieza, a granel, descuento y cambio.
+void StoreConfigWidget::onPreviewTicket() {
+    const StoreConfig cfg = formConfig();
+    Sale sale;
+    sale.timestamp = QDateTime::currentDateTime();
+    sale.sellerName = SessionManager::instance().currentUser().fullName;
+    sale.storeDescription = cfg.ticketDescription;
+    SaleItem piece, bulk;
+    piece.title = QObject::tr("Producto de ejemplo");
+    piece.quantity = 2;
+    piece.unitPrice = 25;
+    piece.discount = sale.totalDiscount = 5;
+    bulk.title = QObject::tr("Producto a granel de ejemplo");
+    bulk.byWeight = true;
+    bulk.quantity = 750; // gramos
+    bulk.unitPrice = 0.04;
+    sale.items = {piece, bulk};
+    sale.cashReceived = 100;
+
+    QDialog dlg(this);
+    dlg.setWindowTitle(QObject::tr("Vista previa del ticket"));
+    auto *layout = new QVBoxLayout(&dlg);
+    auto *paper = new QLabel();
+    paper->setAccessibleName(QObject::tr("Ticket de ejemplo"));
+    const QImage ticket = TicketPrinter::previewSaleTicket(sale, cfg);
+    const qreal dpr = devicePixelRatioF();
+    QPixmap pixmap = QPixmap::fromImage(ticket.scaledToWidth(qRound(ticket.width() * 0.6 * dpr), Qt::SmoothTransformation)); // ~1.3 veces el tamaño real
+    pixmap.setDevicePixelRatio(dpr);
+    paper->setPixmap(pixmap);
+    auto *scroll = new QScrollArea();
+    scroll->setWidget(paper);
+    scroll->setAlignment(Qt::AlignHCenter | Qt::AlignTop);
+    layout->addWidget(scroll, 1);
+    auto *close = new QPushButton(QObject::tr("Cerrar"));
+    close->setDefault(true);
+    connect(close, &QPushButton::clicked, &dlg, &QDialog::accept);
+    layout->addWidget(close, 0, Qt::AlignRight);
+    const QSize size = pixmap.deviceIndependentSize().toSize();
+    dlg.resize(size.width() + 60, qMin(size.height() + 90, window()->height())); // un ticket largo se recorre
+    dlg.exec();
+}
+
+void StoreConfigWidget::onSave() {
     // Sin ventanas emergentes: con autoguardado saldrían a cada cambio. El error queda a la vista en rojo.
-    const bool ok = StoreConfigRepository::save(cfg);
+    const bool ok = StoreConfigRepository::save(formConfig());
     m_saveStatus->setText(ok ? QObject::tr("Guardado ✓") : QObject::tr("No se pudo guardar la configuración."));
     m_saveStatus->setStyleSheet(ok ? QString() : QStringLiteral("color: #c0392b; font-weight: bold;"));
 }

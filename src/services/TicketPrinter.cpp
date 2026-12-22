@@ -266,6 +266,22 @@ bool paintSaleTicket(QPrinter &printer, const Sale &sale, const StoreConfig &con
     return paintRoll(printer, saleSections(sale, config));
 }
 
+QImage previewSaleTicket(const Sale &sale, const StoreConfig &config) {
+    constexpr int Dpi = 203;
+    const auto section = [&](Roll &roll) { drawTicket(roll, sale, config); };
+    QImage img(1, 1, QImage::Format_RGB32); // primero solo para medir el alto
+    {
+        QPainter painter(&img);
+        const int height = drawSection(painter, Dpi, section);
+        painter.end();
+        img = QImage(qRound(paperWidth() / 25.4 * Dpi), (height + 10) * Dpi / 96, QImage::Format_RGB32);
+    }
+    img.fill(Qt::white);
+    QPainter painter(&img);
+    drawSection(painter, Dpi, section);
+    return img;
+}
+
 QImage tableCard(const DiningTable &table, const QString &url, const StoreConfig &config) {
     // Se dibuja en una imagen con medidas fijas (A6 = 105 x 148 mm, 1 unidad = 0.1 mm a 300 ppp): el texto mide lo mismo
     // en la vista previa y en cualquier impresora, y nunca se encima con los códigos.

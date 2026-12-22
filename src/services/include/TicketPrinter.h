@@ -19,6 +19,8 @@ namespace TicketPrinter {
     void printSaleTicket(const Sale &sale, const StoreConfig &config, QWidget *parentWidget = nullptr);
     // El mismo ticket sobre [printer] ya elegida, sin diálogos. false si no se pudo.
     bool paintSaleTicket(QPrinter &printer, const Sale &sale, const StoreConfig &config);
+    // El ticket dibujado como saldría en el rollo, a 203 ppp (la resolución de las térmicas), sin buscar impresoras.
+    QImage previewSaleTicket(const Sale &sale, const StoreConfig &config);
     // Pedido de un cliente: sale como COTIZACIÓN si algún precio sigue por acordar, si no como PEDIDO.
     void printOrder(const Order &order, const StoreConfig &config, QWidget *parentWidget = nullptr);
     // Comanda para cocina, directo a la impresora predeterminada (sin diálogo: llega desde el teléfono del mesero).
