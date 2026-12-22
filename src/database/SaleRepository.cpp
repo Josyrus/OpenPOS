@@ -364,14 +364,16 @@ std::optional<Sale> SaleRepository::findSale(int saleId) {
     return s;
 }
 
-QVector<Sale> SaleRepository::salesSince(const QDateTime &since) {
+QVector<Sale> SaleRepository::salesSince(const QDateTime &since, const QDateTime &until) {
     QSqlDatabase &db = DatabaseManager::instance().db();
     QVector<Sale> result;
     QHash<int, int> at; // id de venta -> posición en result
     QSqlQuery q(db);
-    // shortcut: tope de 2000 ventas por búsqueda; con más en el periodo, buscar por rango de fechas en SQL.
-    q.prepare("SELECT * FROM sales WHERE timestamp >= :since ORDER BY timestamp DESC LIMIT 2000");
+    const auto before = [&](const char *alias) { return until.isValid() ? QString(" AND %1timestamp < :until").arg(alias) : QString(); };
+    // shortcut: tope de MaxSales ventas por búsqueda; con más en el periodo, acortar las fechas o paginar.
+    q.prepare("SELECT * FROM sales WHERE timestamp >= :since" + before("") + QString(" ORDER BY timestamp DESC LIMIT %1").arg(MaxSales));
     q.bindValue(":since", since.toString(Qt::ISODate));
+    if (until.isValid()) q.bindValue(":until", until.toString(Qt::ISODate));
     if (!q.exec()) return result;
     while (q.next()) {
         at.insert(q.value("id").toInt(), result.size());
@@ -379,8 +381,9 @@ QVector<Sale> SaleRepository::salesSince(const QDateTime &since) {
     }
     QSqlQuery items(db);
     items.prepare("SELECT si.product_id, si.title, si.quantity, si.unit_price, si.discount, si.promotion_id, si.sale_id "
-                  "FROM sale_items si JOIN sales s ON s.id = si.sale_id WHERE s.timestamp >= :since");
+                  "FROM sale_items si JOIN sales s ON s.id = si.sale_id WHERE s.timestamp >= :since" + before("s."));
     items.bindValue(":since", since.toString(Qt::ISODate));
+    if (until.isValid()) items.bindValue(":until", until.toString(Qt::ISODate));
     if (items.exec())
         while (items.next())
             if (const auto it = at.constFind(items.value(6).toInt()); it != at.cend()) result[*it].items << itemFromQuery(items);

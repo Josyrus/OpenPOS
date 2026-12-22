@@ -1,152 +1,189 @@
 #include "include/Theme.h"
 #include "include/AdminLogsWidget.h"
+#include "include/SaleSearchDialog.h"
+#include "include/StatsWidget.h"
 #include "../database/include/SaleRepository.h"
 #include "../database/include/ProductRepository.h"
 #include "../database/include/StoreConfigRepository.h"
 #include "../database/include/DatabaseManager.h"
-#include <QVBoxLayout>
+#include <QDateEdit>
+#include <QHBoxLayout>
 #include <QLabel>
+#include <QVBoxLayout>
 #include <QTableWidget>
+#include <QTabWidget>
 #include <QHash>
 #include <QHeaderView>
 #include <QPushButton>
 
+static QTableWidget *addLog(QTabWidget *tabs, const QString &title, const QStringList &headers) {
+    auto *t = new QTableWidget(0, headers.size());
+    t->setHorizontalHeaderLabels(headers);
+    t->setAccessibleName(title);
+    t->horizontalHeader()->setStretchLastSection(true);
+    t->verticalHeader()->hide();
+    t->verticalHeader()->setDefaultSectionSize(36);
+    t->setAlternatingRowColors(true);
+    t->setWordWrap(false); // una línea con "…"; completo al pasar el cursor
+    t->setSelectionBehavior(QAbstractItemView::SelectRows);
+    t->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    tabs->addTab(t, title);
+    return t;
+}
+
+static QTableWidgetItem *cell(const QDateTime &when) { return new QTableWidgetItem(when.toString("dd/MM/yyyy HH:mm")); }
+static QTableWidgetItem *cell(const QString &text) {
+    auto *item = new QTableWidgetItem(text);
+    item->setToolTip(text); // completo aunque la columna lo recorte
+    return item;
+}
+static QTableWidgetItem *cell(double value, int decimals = 2) {
+    auto *item = new QTableWidgetItem(QString::number(value, 'f', decimals));
+    item->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    return item;
+}
+
+static void setRow(QTableWidget *t, int row, const QVector<QTableWidgetItem *> &cells) {
+    for (int c = 0; c < cells.size(); ++c) t->setItem(row, c, cells[c]);
+}
+
+// Una vez al llenar la tabla, no por celda. Con tope: un texto largo no saca a las demás columnas de la pantalla.
+static void fitColumns(QTableWidget *t) {
+    t->resizeColumnsToContents();
+    const int last = t->columnCount() - 1; // ocupa lo que sobre
+    for (int c = 0; c <= last; ++c) t->setColumnWidth(c, qMin(t->columnWidth(c) + 12, c == last ? 200 : 420));
+}
+
 AdminLogsWidget::AdminLogsWidget(QWidget *parent) : QWidget(parent) {
     auto *layout = new QVBoxLayout(this);
+    m_from = new QDateEdit(m_today.addDays(-30));
+    m_to = new QDateEdit(m_today);
+    auto *period = periodRow(this, m_from, m_to, [this] { refresh(); });
+    period->addStretch();
+    layout->addLayout(period);
+    m_limitNote = new QLabel(QObject::tr("Solo se muestran las %1 ventas más recientes del periodo: elige menos días para ver las demás.")
+                                 .arg(SaleRepository::MaxSales));
+    m_limitNote->setObjectName("hint");
+    m_limitNote->setWordWrap(true);
+    m_limitNote->hide();
+    layout->addWidget(m_limitNote);
+    auto *tabs = new QTabWidget();
+    layout->addWidget(tabs, 1);
 
-    layout->addWidget(new QLabel(QObject::tr("<b>Log de cortes de caja (todos los vendedores)</b>")));
+    m_salesTable = addLog(tabs, QObject::tr("Ventas"),
+                          {QObject::tr("No."), QObject::tr("Fecha"), QObject::tr("Vendedor"), QObject::tr("Total"), QObject::tr("Descuento"),
+                           QObject::tr("Pago"), QObject::tr("Cliente"), QObject::tr("Productos")});
     // Mismas columnas que el historial de Corte de caja: esperado = fondo + ventas en efectivo + entradas - salidas.
-    m_cutsTable = new QTableWidget(0, 14);
-    m_cutsTable->setHorizontalHeaderLabels({QObject::tr("Fecha"), QObject::tr("Vendedor"), QObject::tr("Fondo"), QObject::tr("Ventas efectivo"),
-                                            QObject::tr("Entradas"), QObject::tr("Salidas"), QObject::tr("Esperado"), QObject::tr("Contado"),
-                                            QObject::tr("Diferencia"), QObject::tr("Tarjeta"), QObject::tr("Transferencia"), QObject::tr("Vales"),
-                                            QObject::tr("Total vendido"), QObject::tr("Notas")});
-    m_cutsTable->horizontalHeader()->setStretchLastSection(true);
-    m_cutsTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    layout->addWidget(m_cutsTable, 1);
-
-    layout->addWidget(new QLabel(QObject::tr("<b>Log de movimientos de caja (aperturas, entradas y salidas de efectivo)</b>")));
-    m_movementsTable = new QTableWidget(0, 5);
-    m_movementsTable->setHorizontalHeaderLabels({QObject::tr("Fecha"), QObject::tr("Vendedor"), QObject::tr("Tipo"), QObject::tr("Monto"), QObject::tr("Motivo")});
-    m_movementsTable->horizontalHeader()->setStretchLastSection(true);
-    m_movementsTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    layout->addWidget(m_movementsTable, 1);
-
-    auto *returnsTitle = new QLabel(QObject::tr("<b>Log de devoluciones (todos los vendedores)</b>"));
-    layout->addWidget(returnsTitle);
-    m_returnsTable = new QTableWidget(0, 5);
-    m_returnsTable->setHorizontalHeaderLabels({QObject::tr("Fecha"), QObject::tr("Producto"), QObject::tr("Cantidad"), QObject::tr("Vendedor"), QObject::tr("Motivo")});
-    m_returnsTable->horizontalHeader()->setStretchLastSection(true);
-    m_returnsTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    layout->addWidget(m_returnsTable, 1);
-    if (StoreConfigRepository::load().restaurant) { // en restaurante no hay devoluciones
-        returnsTitle->hide();
-        m_returnsTable->hide();
-    }
-
-    layout->addWidget(new QLabel(QObject::tr("<b>Log de entradas de inventario (desde el teléfono)</b>")));
-    m_stockTable = new QTableWidget(0, 4);
-    m_stockTable->setHorizontalHeaderLabels({QObject::tr("Fecha"), QObject::tr("Producto"), QObject::tr("Cantidad"), QObject::tr("Usuario")});
-    m_stockTable->horizontalHeader()->setStretchLastSection(true);
-    m_stockTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    layout->addWidget(m_stockTable, 1);
-
-    layout->addWidget(new QLabel(QObject::tr("<b>Log de borrados (usuarios, clientes, frases y personajes)</b>")));
-    m_deletionsTable = new QTableWidget(0, 4);
-    m_deletionsTable->setHorizontalHeaderLabels({QObject::tr("Fecha"), QObject::tr("Qué"), QObject::tr("Detalle"), QObject::tr("Borró")});
-    m_deletionsTable->horizontalHeader()->setStretchLastSection(true);
-    m_deletionsTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    layout->addWidget(m_deletionsTable, 1);
-
-    layout->addWidget(new QLabel(QObject::tr("<b>Log de autorizaciones (devoluciones, salidas, descuentos, cancelaciones y cortes)</b>")));
-    m_authorizationsTable = new QTableWidget(0, 4);
-    m_authorizationsTable->setHorizontalHeaderLabels({QObject::tr("Fecha"), QObject::tr("Acción"), QObject::tr("La hizo"), QObject::tr("Autorizó")});
-    m_authorizationsTable->horizontalHeader()->setStretchLastSection(true);
-    m_authorizationsTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    layout->addWidget(m_authorizationsTable, 1);
+    m_cutsTable = addLog(tabs, QObject::tr("Cortes de caja"),
+                         {QObject::tr("Fecha"), QObject::tr("Vendedor"), QObject::tr("Fondo"), QObject::tr("Ventas efectivo"),
+                          QObject::tr("Entradas"), QObject::tr("Salidas"), QObject::tr("Esperado"), QObject::tr("Contado"),
+                          QObject::tr("Diferencia"), QObject::tr("Tarjeta"), QObject::tr("Transferencia"), QObject::tr("Vales"),
+                          QObject::tr("Total vendido"), QObject::tr("Notas")});
+    m_movementsTable = addLog(tabs, QObject::tr("Movimientos de caja"),
+                              {QObject::tr("Fecha"), QObject::tr("Vendedor"), QObject::tr("Tipo"), QObject::tr("Monto"), QObject::tr("Motivo")});
+    m_returnsTable = addLog(tabs, QObject::tr("Devoluciones"),
+                            {QObject::tr("Fecha"), QObject::tr("Venta"), QObject::tr("Producto"), QObject::tr("Cantidad"),
+                             QObject::tr("Reembolso"), QObject::tr("Vendedor"), QObject::tr("Motivo")});
+    if (StoreConfigRepository::load().restaurant) tabs->setTabVisible(tabs->indexOf(m_returnsTable), false); // en restaurante no hay devoluciones
+    m_stockTable = addLog(tabs, QObject::tr("Entradas de inventario"),
+                          {QObject::tr("Fecha"), QObject::tr("Producto"), QObject::tr("Cantidad"), QObject::tr("Usuario")});
+    tabs->setTabToolTip(tabs->indexOf(m_stockTable), QObject::tr("Las registradas desde el teléfono"));
+    m_deletionsTable = addLog(tabs, QObject::tr("Borrados"),
+                              {QObject::tr("Fecha"), QObject::tr("Qué"), QObject::tr("Detalle"), QObject::tr("Borró")});
+    m_authorizationsTable = addLog(tabs, QObject::tr("Autorizaciones"),
+                                   {QObject::tr("Fecha"), QObject::tr("Acción"), QObject::tr("La hizo"), QObject::tr("Autorizó")});
 
     auto *refreshBtn = new QPushButton(Theme::icon("refresh"), QObject::tr("Actualizar"));
-    layout->addWidget(refreshBtn);
+    layout->addWidget(refreshBtn, 0, Qt::AlignRight);
     connect(refreshBtn, &QPushButton::clicked, this, &AdminLogsWidget::refresh);
+}
 
+void AdminLogsWidget::showEvent(QShowEvent *event) {
+    QWidget::showEvent(event);
+    // Si "al" era hoy y la app siguió abierta hasta otro día, avanza: si no, lo nuevo quedaría fuera.
+    const QDate today = QDate::currentDate();
+    if (m_to->date() == m_today && today != m_today) {
+        const QSignalBlocker block(m_to); // refresh corre abajo
+        m_to->setDate(today);
+    }
+    m_today = today;
     refresh();
 }
 
 void AdminLogsWidget::refresh() {
-    auto cuts = SaleRepository::allCashCuts();
+    const QDate from = qMin(m_from->date(), m_to->date()), to = qMax(m_from->date(), m_to->date()); // al revés también sirve
+    const auto inPeriod = [&](auto rows) {
+        rows.removeIf([&](const auto &r) { return r.timestamp.date() < from || r.timestamp.date() > to; });
+        return rows;
+    };
+    const auto sales = SaleRepository::salesSince(from.startOfDay(), to.addDays(1).startOfDay());
+    m_limitNote->setVisible(sales.size() >= SaleRepository::MaxSales);
+    m_salesTable->setRowCount(sales.size());
+    for (int i = 0; i < sales.size(); ++i) {
+        const auto &s = sales[i];
+        QStringList products;
+        double discount = 0;
+        for (const auto &it : s.items) { // sin cantidad: la venta no guarda si eran piezas o gramos
+            products << it.title;
+            discount += it.discount;
+        }
+        setRow(m_salesTable, i, {cell(QString("#%1").arg(s.id)), cell(s.timestamp), cell(s.sellerName), cell(s.total()), cell(discount),
+                                 cell(SaleSearchDialog::paymentLabel(s.paymentMethod)), cell(s.customerName), cell(products.join(", "))});
+    }
+
+    const auto cuts = inPeriod(SaleRepository::allCashCuts());
     m_cutsTable->setRowCount(cuts.size());
     for (int i = 0; i < cuts.size(); ++i) {
         const auto &c = cuts[i];
-        const QVector<double> amounts = {c.openingTotal, c.systemTotal, c.cashIn, c.cashOut, c.expectedCash(), c.countedTotal,
-                                         c.difference, c.cardTotal, c.transferTotal, c.valeTotal, c.total()};
-        m_cutsTable->setItem(i, 0, new QTableWidgetItem(c.timestamp.toString("dd/MM/yyyy HH:mm")));
-        m_cutsTable->setItem(i, 1, new QTableWidgetItem(c.sellerName));
-        for (int k = 0; k < amounts.size(); ++k) {
-            auto *item = new QTableWidgetItem(QString::number(amounts[k], 'f', 2));
-            item->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
-            m_cutsTable->setItem(i, 2 + k, item);
-        }
-        m_cutsTable->setItem(i, 13, new QTableWidgetItem(c.notes));
+        setRow(m_cutsTable, i, {cell(c.timestamp), cell(c.sellerName), cell(c.openingTotal), cell(c.systemTotal), cell(c.cashIn), cell(c.cashOut),
+                                cell(c.expectedCash()), cell(c.countedTotal), cell(c.difference), cell(c.cardTotal), cell(c.transferTotal),
+                                cell(c.valeTotal), cell(c.total()), cell(c.notes)});
     }
-    m_cutsTable->resizeColumnsToContents(); // una vez al llenarla, no por celda
 
-    const auto movements = SaleRepository::allCashMovements();
+    const auto movements = inPeriod(SaleRepository::allCashMovements());
     m_movementsTable->setRowCount(movements.size());
     for (int i = 0; i < movements.size(); ++i) {
         const auto &m = movements[i];
         const bool out = m.kind == "salida";
-        m_movementsTable->setItem(i, 0, new QTableWidgetItem(m.timestamp.toString("dd/MM/yyyy HH:mm")));
-        m_movementsTable->setItem(i, 1, new QTableWidgetItem(m.sellerName));
-        m_movementsTable->setItem(i, 2, new QTableWidgetItem(m.kind == "apertura" ? QObject::tr("Apertura (fondo)")
-                                                             : out ? QObject::tr("Salida") : QObject::tr("Entrada")));
-        auto *amount = new QTableWidgetItem(QString("%1%2").arg(out ? "-" : "").arg(m.amount, 0, 'f', 2));
-        amount->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        auto *amount = cell(out ? -m.amount : m.amount);
         if (out) amount->setForeground(Theme::color("danger"));
-        m_movementsTable->setItem(i, 3, amount);
-        m_movementsTable->setItem(i, 4, new QTableWidgetItem(m.reason));
+        setRow(m_movementsTable, i, {cell(m.timestamp), cell(m.sellerName),
+                                     cell(m.kind == "apertura" ? QObject::tr("Apertura (fondo)") : out ? QObject::tr("Salida") : QObject::tr("Entrada")),
+                                     amount, cell(m.reason)});
     }
-    m_movementsTable->resizeColumnsToContents();
 
-    auto returns = SaleRepository::allReturns();
+    const auto returns = inPeriod(SaleRepository::allReturns());
     m_returnsTable->setRowCount(returns.size());
     for (int i = 0; i < returns.size(); ++i) {
         const auto &r = returns[i];
-        m_returnsTable->setItem(i, 0, new QTableWidgetItem(r.timestamp.toString("dd/MM/yyyy HH:mm")));
-        m_returnsTable->setItem(i, 1, new QTableWidgetItem(r.productTitle));
-        m_returnsTable->setItem(i, 2, new QTableWidgetItem(QString::number(r.quantity, 'f', 3)));
-        m_returnsTable->setItem(i, 3, new QTableWidgetItem(r.sellerName));
-        m_returnsTable->setItem(i, 4, new QTableWidgetItem(r.reason));
+        setRow(m_returnsTable, i, {cell(r.timestamp), cell(r.saleId > 0 ? QString("#%1").arg(r.saleId) : QString()), cell(r.productTitle),
+                                   cell(r.quantity, 3), cell(r.refund), cell(r.sellerName), cell(r.reason)});
     }
 
-    auto entries = ProductRepository::stockEntries();
+    const auto entries = inPeriod(ProductRepository::stockEntries());
     m_stockTable->setRowCount(entries.size());
     for (int i = 0; i < entries.size(); ++i) {
         const auto &e = entries[i];
-        m_stockTable->setItem(i, 0, new QTableWidgetItem(e.timestamp.toString("dd/MM/yyyy HH:mm")));
-        m_stockTable->setItem(i, 1, new QTableWidgetItem(e.productTitle));
-        m_stockTable->setItem(i, 2, new QTableWidgetItem(QString::number(e.quantity, 'f', 3)));
-        m_stockTable->setItem(i, 3, new QTableWidgetItem(e.userName));
+        setRow(m_stockTable, i, {cell(e.timestamp), cell(e.productTitle), cell(e.quantity, 3), cell(e.userName)});
     }
 
     static const QHash<QString, QString> kinds = {{"users", QObject::tr("Usuario")}, {"customers", QObject::tr("Cliente")}, {"roles", QObject::tr("Rol")},
                                                   {"game_prompts", QObject::tr("Frase del juego")}, {"game_characters", QObject::tr("Personaje del juego")}};
-    const auto deletions = DatabaseManager::deletions();
+    const auto deletions = inPeriod(DatabaseManager::deletions());
     m_deletionsTable->setRowCount(deletions.size());
     for (int i = 0; i < deletions.size(); ++i) {
         const auto &d = deletions[i];
-        m_deletionsTable->setItem(i, 0, new QTableWidgetItem(d.timestamp.toString("dd/MM/yyyy HH:mm")));
-        m_deletionsTable->setItem(i, 1, new QTableWidgetItem(kinds.value(d.table, d.table)));
-        m_deletionsTable->setItem(i, 2, new QTableWidgetItem(d.label.isEmpty() ? QString("#%1").arg(d.rowId) : d.label));
-        m_deletionsTable->setItem(i, 3, new QTableWidgetItem(d.userName));
+        setRow(m_deletionsTable, i, {cell(d.timestamp), cell(kinds.value(d.table, d.table)),
+                                     cell(d.label.isEmpty() ? QString("#%1").arg(d.rowId) : d.label), cell(d.userName)});
     }
 
-    const auto authorizations = DatabaseManager::authorizations();
+    const auto authorizations = inPeriod(DatabaseManager::authorizations());
     m_authorizationsTable->setRowCount(authorizations.size());
     for (int i = 0; i < authorizations.size(); ++i) {
         const auto &a = authorizations[i];
-        m_authorizationsTable->setItem(i, 0, new QTableWidgetItem(a.timestamp.toString("dd/MM/yyyy HH:mm")));
-        m_authorizationsTable->setItem(i, 1, new QTableWidgetItem(a.action));
-        m_authorizationsTable->setItem(i, 2, new QTableWidgetItem(a.userName));
-        m_authorizationsTable->setItem(i, 3, new QTableWidgetItem(a.authorizerName));
+        setRow(m_authorizationsTable, i, {cell(a.timestamp), cell(a.action), cell(a.userName), cell(a.authorizerName)});
     }
+
+    for (QTableWidget *t : {m_salesTable, m_cutsTable, m_movementsTable, m_returnsTable, m_stockTable, m_deletionsTable, m_authorizationsTable})
+        fitColumns(t);
 }

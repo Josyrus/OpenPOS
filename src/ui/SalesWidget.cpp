@@ -1,6 +1,7 @@
 #include "../services/include/BarcodeGenerator.h"
 #include "include/Theme.h"
 #include "include/SalesWidget.h"
+#include "include/TransferDialog.h"
 #include "include/CashCutWidget.h"
 #include "../database/include/RestaurantRepository.h"
 #include "../database/include/ProductRepository.h"
@@ -1018,23 +1019,7 @@ void SalesWidget::onFinishSale() {
 
     // CLABE y/o QR estático de CoDi: el cliente teclea el monto en su app; aquí solo se confirma que llegó.
     const double toTransfer = method == "transferencia" ? due : transferPart;
-    if (toTransfer > 0) {
-        const StoreConfig cfg = StoreConfigRepository::load();
-        const QImage codi = cfg.codiPayload.isEmpty() ? QImage() : BarcodeGenerator::qrCode(cfg.codiPayload);
-        QStringList how;
-        if (!codi.isNull()) how << QObject::tr("Escanea el QR de CoDi con la app de tu banco.");
-        if (!cfg.transferInfo.isEmpty()) how << QObject::tr("Transfiere a:\n%1").arg(cfg.transferInfo);
-        if (how.isEmpty()) how << QObject::tr("No hay CLABE ni QR de CoDi configurados (Configuración > Cobro por transferencia).");
-        QMessageBox show(QMessageBox::NoIcon, QObject::tr("Pago por transferencia"),
-                         QObject::tr("Monto a transferir: $%1\n\n%2\n\nConfirma en tu banco que la transferencia llegó.").arg(toTransfer, 0, 'f', 2).arg(how.join("\n\n")),
-                         QMessageBox::Cancel, this);
-        if (!codi.isNull()) show.setIconPixmap(QPixmap::fromImage(codi).scaled(260, 260, Qt::KeepAspectRatio, Qt::FastTransformation));
-        QPushButton *okBtn = show.addButton(QObject::tr("Transferencia recibida (Enter)"), QMessageBox::AcceptRole);
-        show.button(QMessageBox::Cancel)->setText(QObject::tr("Cancelar (Esc)"));
-        show.setDefaultButton(okBtn);
-        show.exec();
-        if (show.clickedButton() != okBtn) return;
-    }
+    if (toTransfer > 0 && !confirmTransfer(this, toTransfer, StoreConfigRepository::load())) return;
     if (method == "vales") {
         // Vales externos (despensa, gobierno, otras tiendas): no dan cambio; si no alcanzan, el resto va en efectivo.
         QInputDialog dlg(this);

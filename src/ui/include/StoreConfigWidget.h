@@ -16,7 +16,7 @@ public:
     explicit StoreConfigWidget(QWidget *parent = nullptr);
 
 protected:
-    void showEvent(QShowEvent *event) override;
+    bool eventFilter(QObject *obj, QEvent *event) override; // busca impresoras al verse su sección
     void hideEvent(QHideEvent *event) override;
 
 private slots:
@@ -33,6 +33,8 @@ private:
     QLineEdit *m_wifiSsidEdit;
     QLineEdit *m_wifiPasswordEdit;
     QLineEdit *m_transferInfoEdit;
+    QLineEdit *m_transferHolderEdit;
+    QLineEdit *m_transferBankEdit;
     QLabel *m_codiPreview;
     QString m_codiPayload;
     void setCodiPayload(const QString &payload); // vacío = sin QR
@@ -46,6 +48,7 @@ private:
     QHash<QString, QCheckBox *> m_sectionChecks; // por clave de StoreConfig::Sections; marcada = se muestra
     QString m_logoPath;
     QComboBox *m_logoPlaceCombo;
+    void fillPrinters(const QStringList &names);
     QComboBox *m_printerCombo;
 
     QCheckBox *m_telegramEnabledCheck;

@@ -18,6 +18,7 @@
         <!-- Íconos: Tabler Icons (MIT, icons/LICENSE), color fijo; -w = blanco para fondos verdes -->
         <file>icons/cash-register.svg</file>
         <file>icons/palette.svg</file>
+        <file>icons/printer.svg</file>
         <file>icons/language.svg</file>
         <file>icons/search.svg</file>
         <file>icons/tools-kitchen.svg</file>

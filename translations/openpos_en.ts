@@ -4,14 +4,14 @@
 <context>
     <name>QObject</name>
     <message>
-        <location filename="../src/main.cpp" line="93"/>
+        <location filename="../src/main.cpp" line="94"/>
         <source>No se pudo abrir la base de datos:
 </source>
         <translation>Could not open the database:
 </translation>
     </message>
     <message>
-        <location filename="../src/main.cpp" line="94"/>
+        <location filename="../src/main.cpp" line="95"/>
         <source>
 
 ¿Revisar la conexión?</source>
@@ -254,9 +254,10 @@ Check the connection?</translation>
     </message>
     <message>
         <location filename="../src/models/User.h" line="198"/>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="20"/>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="30"/>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="38"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="74"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="78"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="83"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="86"/>
         <location filename="../src/ui/CashCutWidget.cpp" line="142"/>
         <location filename="../src/ui/ReturnsWidget.cpp" line="225"/>
         <location filename="../src/ui/SaleSearchDialog.cpp" line="57"/>
@@ -285,6 +286,7 @@ Check the connection?</translation>
     </message>
     <message>
         <location filename="../src/services/TicketPrinter.cpp" line="120"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="268"/>
         <source>Impresora</source>
         <translation>Printer</translation>
     </message>
@@ -314,7 +316,7 @@ Check the connection?</translation>
         <location filename="../src/services/TicketPrinter.cpp" line="229"/>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="823"/>
         <location filename="../src/ui/ReturnsWidget.cpp" line="320"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="685"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="686"/>
         <source> kg</source>
         <translation> kg</translation>
     </message>
@@ -550,17 +552,17 @@ Password: %2</translation>
         <translation>TABLE OPEN: prepare service</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="17"/>
         <source>&lt;b&gt;Log de cortes de caja (todos los vendedores)&lt;/b&gt;</source>
-        <translation>&lt;b&gt;Cash count log (all cashiers)&lt;/b&gt;</translation>
+        <translation type="vanished">&lt;b&gt;Cash count log (all cashiers)&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="20"/>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="30"/>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="38"/>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="49"/>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="56"/>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="63"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="74"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="78"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="83"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="85"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="89"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="92"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="94"/>
         <location filename="../src/ui/CashCutWidget.cpp" line="142"/>
         <location filename="../src/ui/OrdersWidget.cpp" line="101"/>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="55"/>
@@ -574,23 +576,23 @@ Password: %2</translation>
         <translation type="vanished">Cash (system)</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="21"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="79"/>
         <location filename="../src/ui/CashCutWidget.cpp" line="143"/>
         <source>Contado</source>
         <translation>Counted</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="22"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="80"/>
         <location filename="../src/ui/CashCutWidget.cpp" line="144"/>
         <source>Diferencia</source>
         <translation>Difference</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="22"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="80"/>
         <location filename="../src/ui/CashCutWidget.cpp" line="144"/>
         <location filename="../src/ui/ReturnsWidget.cpp" line="145"/>
         <location filename="../src/ui/SaleSearchDialog.cpp" line="14"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="950"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="951"/>
         <source>Tarjeta</source>
         <translation>Card</translation>
     </message>
@@ -621,6 +623,7 @@ Password: %2</translation>
         <translation>Last year</translation>
     </message>
     <message>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="74"/>
         <location filename="../src/ui/SaleSearchDialog.cpp" line="57"/>
         <source>No.</source>
         <translation>No.</translation>
@@ -681,9 +684,10 @@ Password: %2</translation>
         <translation>No.</translation>
     </message>
     <message>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="74"/>
         <location filename="../src/ui/OrdersWidget.cpp" line="102"/>
         <location filename="../src/ui/SaleSearchDialog.cpp" line="58"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="289"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="290"/>
         <source>Total</source>
         <translation>Total</translation>
     </message>
@@ -693,6 +697,7 @@ Password: %2</translation>
         <translation>Served by</translation>
     </message>
     <message>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="85"/>
         <location filename="../src/ui/OrdersWidget.cpp" line="103"/>
         <source>Venta</source>
         <translation>Sale</translation>
@@ -751,7 +756,7 @@ Password: %2</translation>
     </message>
     <message>
         <location filename="../src/ui/OrdersWidget.cpp" line="183"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="1248"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1233"/>
         <source>Precio por acordar</source>
         <translation>Price to be agreed</translation>
     </message>
@@ -767,8 +772,8 @@ Password: %2</translation>
     </message>
     <message>
         <location filename="../src/ui/OrdersWidget.cpp" line="210"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="898"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="1134"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="899"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1119"/>
         <source>Pedido</source>
         <translation>Order</translation>
     </message>
@@ -793,6 +798,7 @@ Password: %2</translation>
         <translation>Double-click to enter the agreed price</translation>
     </message>
     <message>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="75"/>
         <location filename="../src/ui/SaleSearchDialog.cpp" line="58"/>
         <source>Pago</source>
         <translation>Payment</translation>
@@ -813,27 +819,26 @@ Password: %2</translation>
         <translation>Use this sale</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="23"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="81"/>
         <source>Notas</source>
         <translation>Notes</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="22"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="80"/>
         <location filename="../src/ui/CashCutWidget.cpp" line="144"/>
         <location filename="../src/ui/ReturnsWidget.cpp" line="146"/>
         <location filename="../src/ui/SaleSearchDialog.cpp" line="15"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="950"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="951"/>
         <source>Transferencia</source>
         <translation>Transfer</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="35"/>
         <source>&lt;b&gt;Log de devoluciones (todos los vendedores)&lt;/b&gt;</source>
-        <translation>&lt;b&gt;Returns log (all cashiers)&lt;/b&gt;</translation>
+        <translation type="vanished">&lt;b&gt;Returns log (all cashiers)&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="38"/>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="49"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="85"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="89"/>
         <location filename="../src/ui/OrdersWidget.cpp" line="121"/>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="291"/>
         <location filename="../src/ui/ReturnsWidget.cpp" line="114"/>
@@ -842,137 +847,178 @@ Password: %2</translation>
         <translation>Product</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="38"/>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="49"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="85"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="89"/>
         <location filename="../src/ui/OrdersWidget.cpp" line="121"/>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="291"/>
         <location filename="../src/ui/SaleSearchDialog.cpp" line="65"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="540"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="1244"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="541"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1229"/>
         <source>Cantidad</source>
         <translation>Quantity</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="30"/>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="38"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="83"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="86"/>
         <source>Motivo</source>
         <translation>Reason</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="28"/>
         <source>&lt;b&gt;Log de movimientos de caja (aperturas, entradas y salidas de efectivo)&lt;/b&gt;</source>
-        <translation>&lt;b&gt;Cash movement log (openings, cash in and cash out)&lt;/b&gt;</translation>
+        <translation type="vanished">&lt;b&gt;Cash movement log (openings, cash in and cash out)&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="30"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="83"/>
         <location filename="../src/ui/OrdersWidget.cpp" line="102"/>
         <source>Tipo</source>
         <translation>Type</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="30"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="83"/>
         <location filename="../src/ui/ReturnsWidget.cpp" line="226"/>
         <source>Monto</source>
         <translation>Amount</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="47"/>
         <source>&lt;b&gt;Log de entradas de inventario (desde el teléfono)&lt;/b&gt;</source>
-        <translation>&lt;b&gt;Stock entries log (from the phone)&lt;/b&gt;</translation>
+        <translation type="vanished">&lt;b&gt;Stock entries log (from the phone)&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="49"/>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="131"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="89"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="170"/>
         <location filename="../src/ui/UserManagementWidget.cpp" line="60"/>
         <source>Usuario</source>
         <translation>User</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="54"/>
         <source>&lt;b&gt;Log de borrados (usuarios, clientes, frases y personajes)&lt;/b&gt;</source>
-        <translation>&lt;b&gt;Deletions log (users, customers, phrases and characters)&lt;/b&gt;</translation>
+        <translation type="vanished">&lt;b&gt;Deletions log (users, customers, phrases and characters)&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="56"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="92"/>
         <source>Qué</source>
         <translation>What</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="56"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="92"/>
         <source>Detalle</source>
         <translation>Detail</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="56"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="92"/>
         <source>Borró</source>
         <translation>Deleted by</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="61"/>
         <source>&lt;b&gt;Log de autorizaciones (devoluciones, salidas, descuentos, cancelaciones y cortes)&lt;/b&gt;</source>
-        <translation>&lt;b&gt;Authorization log (returns, cash withdrawals, discounts, cancellations and cash cuts)&lt;/b&gt;</translation>
+        <translation type="vanished">&lt;b&gt;Authorization log (returns, cash withdrawals, discounts, cancellations and cash cuts)&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="63"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="94"/>
         <source>Acción</source>
         <translation>Action</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="63"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="94"/>
         <source>La hizo</source>
         <translation>Done by</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="63"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="94"/>
         <source>Autorizó</source>
         <translation>Authorized by</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="68"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="479"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="523"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="527"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="532"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="96"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="494"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="538"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="542"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="547"/>
         <source>Actualizar</source>
         <translation>Refresh</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="100"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="151"/>
         <source>Apertura (fondo)</source>
         <translation>Opening (float)</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="101"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="151"/>
         <source>Salida</source>
         <translation>Cash out</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="101"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="151"/>
         <source>Entrada</source>
         <translation>Cash in</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="131"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="75"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="170"/>
         <location filename="../src/ui/OrdersWidget.cpp" line="101"/>
         <location filename="../src/ui/SaleSearchDialog.cpp" line="57"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="1179"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1164"/>
         <source>Cliente</source>
         <translation>Customer</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="132"/>
+        <source>Ventas (30 días)</source>
+        <translation type="vanished">Sales (30 days)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="64"/>
+        <source>Solo se muestran las %1 ventas más recientes del periodo: elige menos días para ver las demás.</source>
+        <translation>Only the %1 most recent sales in the period are shown: choose fewer days to see the rest.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="77"/>
+        <source>Cortes de caja</source>
+        <translation>Cash counts</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="82"/>
+        <source>Movimientos de caja</source>
+        <translation>Cash movements</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="86"/>
+        <source>Reembolso</source>
+        <translation>Refund</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="88"/>
+        <source>Entradas de inventario</source>
+        <translation>Stock entries</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="90"/>
+        <source>Las registradas desde el teléfono</source>
+        <translation>Those recorded from the phone</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="91"/>
+        <source>Borrados</source>
+        <translation>Deletions</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="93"/>
+        <source>Autorizaciones</source>
+        <translation>Authorizations</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="171"/>
         <source>Frase del juego</source>
         <translation>Game phrase</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="132"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="171"/>
         <source>Personaje del juego</source>
         <translation>Game character</translation>
     </message>
     <message>
         <location filename="../src/ui/CashCutWidget.cpp" line="42"/>
         <location filename="../src/ui/MainWindow.cpp" line="224"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="237"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="238"/>
         <source>Corte de caja</source>
         <translation>Cash count</translation>
     </message>
@@ -1149,37 +1195,37 @@ Password: %2</translation>
         <translation>Cash count history:</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="20"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="78"/>
         <location filename="../src/ui/CashCutWidget.cpp" line="142"/>
         <source>Fondo</source>
         <translation>Float</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="20"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="78"/>
         <location filename="../src/ui/CashCutWidget.cpp" line="142"/>
         <source>Ventas efectivo</source>
         <translation>Cash sales</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="21"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="79"/>
         <location filename="../src/ui/CashCutWidget.cpp" line="143"/>
         <source>Entradas</source>
         <translation>Cash in</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="21"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="79"/>
         <location filename="../src/ui/CashCutWidget.cpp" line="143"/>
         <source>Salidas</source>
         <translation>Cash out</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="21"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="79"/>
         <location filename="../src/ui/CashCutWidget.cpp" line="143"/>
         <source>Esperado</source>
         <translation>Expected</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="23"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="81"/>
         <location filename="../src/ui/CashCutWidget.cpp" line="145"/>
         <source>Total vendido</source>
         <translation>Total sold</translation>
@@ -1280,7 +1326,7 @@ Afterwards you cannot sell until the register is opened again by counting the mo
         <location filename="../src/ui/PromotionsWidget.cpp" line="305"/>
         <location filename="../src/ui/PromotionsWidget.cpp" line="317"/>
         <location filename="../src/ui/PromotionsWidget.cpp" line="344"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="1119"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1104"/>
         <location filename="../src/ui/TablesWidget.cpp" line="44"/>
         <location filename="../src/ui/UserManagementWidget.cpp" line="135"/>
         <location filename="../src/ui/UserManagementWidget.cpp" line="308"/>
@@ -1407,7 +1453,7 @@ Difference: $%1</translation>
     </message>
     <message>
         <location filename="../src/ui/CharactersWidget.cpp" line="22"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="473"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="488"/>
         <source>Personajes del juego</source>
         <translation>Game characters</translation>
     </message>
@@ -1515,8 +1561,8 @@ Difference: $%1</translation>
     </message>
     <message>
         <location filename="../src/ui/MainWindow.cpp" line="246"/>
-        <location filename="../src/ui/StatsWidget.cpp" line="189"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="238"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="188"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="239"/>
         <source>Clientes</source>
         <translation>Customers</translation>
     </message>
@@ -1610,8 +1656,9 @@ Difference: $%1</translation>
         <translation>Tax ID</translation>
     </message>
     <message>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="74"/>
         <location filename="../src/ui/CustomerWidget.cpp" line="73"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="877"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="878"/>
         <source>Descuento</source>
         <translation>Discount</translation>
     </message>
@@ -1695,7 +1742,7 @@ Difference: $%1</translation>
     </message>
     <message>
         <location filename="../src/ui/DatabaseDialog.cpp" line="42"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="416"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="431"/>
         <source>Puerto:</source>
         <translation>Port:</translation>
     </message>
@@ -1752,7 +1799,7 @@ Difference: $%1</translation>
     </message>
     <message>
         <location filename="../src/ui/Authorization.cpp" line="75"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="122"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="123"/>
         <source>Autorizar para ver</source>
         <translation>Authorize to view</translation>
     </message>
@@ -2056,7 +2103,7 @@ Copy of the previous configuration: %5</translation>
     </message>
     <message>
         <location filename="../src/ui/MainWindow.cpp" line="91"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="233"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="234"/>
         <source>Secciones</source>
         <translation>Sections</translation>
     </message>
@@ -2140,26 +2187,28 @@ Switch user</translation>
         <location filename="../src/ui/OrdersWidget.cpp" line="114"/>
         <location filename="../src/ui/OrdersWidget.cpp" line="160"/>
         <location filename="../src/ui/OrdersWidget.cpp" line="176"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="238"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="239"/>
         <source>Pedidos</source>
         <translation>Orders</translation>
     </message>
     <message>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="73"/>
         <location filename="../src/ui/MainWindow.cpp" line="222"/>
         <location filename="../src/ui/SaleSearchDialog.cpp" line="59"/>
         <source>Ventas</source>
         <translation>Sales</translation>
     </message>
     <message>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="84"/>
         <location filename="../src/ui/MainWindow.cpp" line="223"/>
-        <location filename="../src/ui/StatsWidget.cpp" line="364"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="237"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="363"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="238"/>
         <source>Devoluciones</source>
         <translation>Returns</translation>
     </message>
     <message>
         <location filename="../src/ui/MainWindow.cpp" line="236"/>
-        <location filename="../src/ui/StatsWidget.cpp" line="115"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="114"/>
         <source>Estadísticas</source>
         <translation>Statistics</translation>
     </message>
@@ -2169,6 +2218,7 @@ Switch user</translation>
         <translation>View the statistics</translation>
     </message>
     <message>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="75"/>
         <location filename="../src/ui/MainWindow.cpp" line="245"/>
         <location filename="../src/ui/SaleSearchDialog.cpp" line="58"/>
         <source>Productos</source>
@@ -2177,7 +2227,7 @@ Switch user</translation>
     <message>
         <location filename="../src/ui/MainWindow.cpp" line="247"/>
         <location filename="../src/ui/PromotionsWidget.cpp" line="40"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="238"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="239"/>
         <source>Promociones</source>
         <translation>Promotions</translation>
     </message>
@@ -2192,8 +2242,8 @@ Switch user</translation>
         <translation>Discard the ticket</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="212"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="475"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="213"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="490"/>
         <source>Verdad o reto</source>
         <translation>Truth or dare</translation>
     </message>
@@ -2216,7 +2266,7 @@ Switch user</translation>
     </message>
     <message>
         <location filename="../src/ui/MainWindow.cpp" line="254"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="238"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="239"/>
         <source>Registros</source>
         <translation>Logs</translation>
     </message>
@@ -2666,14 +2716,14 @@ Continue?</translation>
     </message>
     <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="593"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="300"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="315"/>
         <source>Elegir imagen</source>
         <translation>Choose image</translation>
     </message>
     <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="593"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="315"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="630"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="330"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="655"/>
         <source>Imágenes (*.png *.jpg *.jpeg *.bmp)</source>
         <translation>Images (*.png *.jpg *.jpeg *.bmp)</translation>
     </message>
@@ -2700,8 +2750,8 @@ Continue?</translation>
     <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="624"/>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="814"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="405"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="551"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="406"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="552"/>
         <source> /kg</source>
         <translation> /kg</translation>
     </message>
@@ -2763,7 +2813,7 @@ Continue?</translation>
     </message>
     <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="685"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="301"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="316"/>
         <source>Quitar</source>
         <translation>Remove</translation>
     </message>
@@ -2902,7 +2952,7 @@ Preview: %1 of %2 rows.</translation>
     </message>
     <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="823"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="1242"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1227"/>
         <source> pzas</source>
         <translation> pcs</translation>
     </message>
@@ -3479,12 +3529,12 @@ They were imported, but %1 values were not of their field&apos;s type and were l
         <translation>Could not create the vouchers. Check the database connection.</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="22"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="80"/>
         <location filename="../src/ui/CashCutWidget.cpp" line="144"/>
         <location filename="../src/ui/PromotionsWidget.cpp" line="354"/>
         <location filename="../src/ui/ReturnsWidget.cpp" line="147"/>
         <location filename="../src/ui/SaleSearchDialog.cpp" line="16"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="950"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="951"/>
         <source>Vales</source>
         <translation>Vouchers</translation>
     </message>
@@ -3613,7 +3663,7 @@ They were imported, but %1 values were not of their field&apos;s type and were l
         <translation type="vanished">Enter the product&apos;s barcode.</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="429"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="430"/>
         <source>No encontrado</source>
         <translation>Not found</translation>
     </message>
@@ -3624,7 +3674,7 @@ They were imported, but %1 values were not of their field&apos;s type and were l
     <message>
         <location filename="../src/ui/OrdersWidget.cpp" line="268"/>
         <location filename="../src/ui/ReturnsWidget.cpp" line="70"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="1206"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1191"/>
         <source>%1 kg</source>
         <translation>%1 kg</translation>
     </message>
@@ -3723,25 +3773,25 @@ They were imported, but %1 values were not of their field&apos;s type and were l
     </message>
     <message>
         <location filename="../src/ui/ReturnsWidget.cpp" line="155"/>
-        <location filename="../src/ui/StatsWidget.cpp" line="338"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="337"/>
         <source>Caducado</source>
         <translation>Expired</translation>
     </message>
     <message>
         <location filename="../src/ui/ReturnsWidget.cpp" line="155"/>
-        <location filename="../src/ui/StatsWidget.cpp" line="338"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="337"/>
         <source>Dañado</source>
         <translation>Damaged</translation>
     </message>
     <message>
         <location filename="../src/ui/ReturnsWidget.cpp" line="155"/>
-        <location filename="../src/ui/StatsWidget.cpp" line="338"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="337"/>
         <source>Error de cobro</source>
         <translation>Billing error</translation>
     </message>
     <message>
         <location filename="../src/ui/ReturnsWidget.cpp" line="155"/>
-        <location filename="../src/ui/StatsWidget.cpp" line="340"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="339"/>
         <source>Otro</source>
         <translation>Other</translation>
     </message>
@@ -4123,28 +4173,28 @@ Refund the customer: $%1 (what they paid for those pieces, with discounts and vo
         <translation type="vanished">Return recorded. The administrator has been notified in their log.</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="148"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="149"/>
         <source>Buscar producto o escanear código…   (3* antes: 3 piezas · Esc: borrar)</source>
         <translation>Search product or scan code…   (3* first: 3 pieces · Esc: clear)</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="187"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="188"/>
         <source>↑↓ línea del ticket  ·  F4 cantidad  ·  Supr quitar  ·  F6 descuento  ·  F7 cliente  ·  F12 cobrar  ·  Shift+clic: elegir cantidad</source>
         <translation>↑↓ ticket line  ·  F4 quantity  ·  Del remove  ·  F6 discount  ·  F7 customer  ·  F12 charge  ·  Shift+click: choose quantity</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="202"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="855"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="203"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="856"/>
         <source>Ticket</source>
         <translation>Ticket</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="211"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="212"/>
         <source>Mesa del ticket</source>
         <translation>Ticket table</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="214"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="215"/>
         <source>Mesa:</source>
         <translation>Table:</translation>
     </message>
@@ -4161,7 +4211,7 @@ Refund the customer: $%1 (what they paid for those pieces, with discounts and vo
         <translation type="vanished">Disc. F6</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="272"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="273"/>
         <source>Elegir cliente: su descuento se aplica a cada producto del ticket</source>
         <translation>Choose customer: their discount applies to each product on the ticket</translation>
     </message>
@@ -4171,18 +4221,18 @@ Refund the customer: $%1 (what they paid for those pieces, with discounts and vo
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="303"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="304"/>
         <source>Vaciar el ticket</source>
         <translation>Clear the ticket</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="305"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="910"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="306"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="911"/>
         <source>Cobrar</source>
         <translation>Charge</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="313"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="314"/>
         <source>
 
 La cuenta de la mesa no se borra: sigue abierta en Mesas.</source>
@@ -4191,7 +4241,7 @@ La cuenta de la mesa no se borra: sigue abierta en Mesas.</source>
 The table&apos;s bill is not deleted: it stays open in Tables.</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="314"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="315"/>
         <source>
 
 El pedido no se borra: sigue pendiente en Pedidos.</source>
@@ -4200,264 +4250,283 @@ El pedido no se borra: sigue pendiente en Pedidos.</source>
 The order is not deleted: it stays pending in Orders.</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="316"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="317"/>
         <source>¿Vaciar el ticket?</source>
         <translation>Clear the ticket?</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="316"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="318"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="317"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="319"/>
         <source>Cancelar el ticket</source>
         <translation>Cancel the ticket</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="316"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="317"/>
         <source>Vaciar ticket</source>
         <translation>Clear ticket</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="334"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="335"/>
         <source>Siguiente producto: %1 pieza%2</source>
         <translation>Next product: %1 piece%2</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="429"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="430"/>
         <source>No existe un producto con el código %1.</source>
         <translation>No product with code %1.</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="434"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="441"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="445"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="448"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="450"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="454"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="435"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="442"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="446"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="449"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="451"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="455"/>
         <source>Vale</source>
         <translation>Voucher</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="434"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="435"/>
         <source>El vale %1 ya está aplicado. ¿Quitarlo del ticket?</source>
         <translation>Voucher %1 is already applied. Remove it from the ticket?</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="441"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="442"/>
         <source>Agrega los productos antes de escanear el vale.</source>
         <translation>Add the products before scanning the voucher.</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="445"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="446"/>
         <source>Sin conexión con la base central no se puede saber si el vale ya se usó en otra caja. Cobra sin vale o espera a que vuelva la conexión.</source>
         <translation>Without a connection to the central database, there&apos;s no way to know whether the voucher was already used at another register. Charge without the voucher or wait for the connection to return.</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="448"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="449"/>
         <source>No existe el vale %1.</source>
         <translation>Voucher %1 does not exist.</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="450"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="451"/>
         <source>El vale %1 ya se usó el %2.</source>
         <translation>Voucher %1 was already used on %2.</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="454"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="455"/>
         <source>El vale solo aplica a productos sin oferta, y todos los del ticket ya tienen una. Queda puesto por si agregas otros.</source>
         <translation>The voucher only applies to items without an offer, and every item on the ticket already has one. It stays on in case you add others.</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="489"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="490"/>
         <source>Producto desactivado</source>
         <translation>Product disabled</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="489"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="490"/>
         <source>&quot;%1&quot; está desactivado y no se puede vender.</source>
         <translation>&quot;%1&quot; is disabled and cannot be sold.</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="618"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="747"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="619"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="748"/>
         <source>Bajar la cantidad</source>
         <translation>Lower the quantity</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="702"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="703"/>
         <source>Clic para cambiar el peso · → 100 g</source>
         <translation>Click to change the weight · → 100 g</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="703"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="704"/>
         <source>Clic para cambiar la cantidad · → una pieza</source>
         <translation>Click to change the quantity · → one piece</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="854"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="855"/>
         <source>Pedido %1</source>
         <translation>Order %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="862"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="863"/>
         <source>Quitar un producto</source>
         <translation>Remove a product</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="874"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="875"/>
         <source>Dar un descuento</source>
         <translation>Give a discount</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="895"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="896"/>
         <source>Cobrar una venta</source>
         <translation>Charge a sale</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="898"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="899"/>
         <source>Sin conexión con la base central: cobra el pedido cuando vuelva la conexión.</source>
         <translation>No connection to the central database: charge the order when the connection is back.</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="992"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="993"/>
         <source>El total es muy chico para dividirlo; cóbralo con un solo medio.</source>
         <translation>The total is too small to split; charge it with a single method.</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1029"/>
+        <location filename="../src/ui/TransferDialog.cpp" line="38"/>
+        <source>Monto a transferir:</source>
+        <translation>Amount to transfer:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/TransferDialog.cpp" line="56"/>
+        <source>No hay CLABE ni QR de CoDi configurados (Configuración &gt; Pagos).</source>
+        <translation>No CLABE or CoDi QR configured (Settings &gt; Payments).</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/TransferDialog.cpp" line="59"/>
+        <source>Confirma en tu banco que la transferencia llegó.</source>
+        <translation>Confirm with your bank that the transfer arrived.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/TransferDialog.cpp" line="60"/>
+        <source>Recibida (Enter)</source>
+        <translation>Received (Enter)</translation>
+    </message>
+    <message>
         <source>Monto a transferir: $%1
 
 %2
 
 Confirma en tu banco que la transferencia llegó.</source>
-        <translation>Amount to transfer: $%1
+        <translation type="vanished">Amount to transfer: $%1
 
 %2
 
 Confirm with your bank that the transfer arrived.</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1190"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="1194"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="1292"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="1296"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="1315"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="1321"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1175"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1179"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1277"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1281"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1300"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1306"/>
         <source>Crear pedido</source>
         <translation>Create order</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1190"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1175"/>
         <source>Quita el vale del ticket antes de crear el pedido: el vale se usa al cobrar.</source>
         <translation>Remove the voucher from the ticket before creating the order: the voucher is used when charging.</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1196"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1181"/>
         <source>Pedido de %1</source>
         <translation>Order for %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1205"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1190"/>
         <source>%1 × %2 — $%3</source>
         <translation>%1 × %2 — $%3</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1209"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1194"/>
         <source>El ticket está vacío: agrega abajo lo que pide el cliente.</source>
         <translation>The ticket is empty: add below what the customer wants.</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1210"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1195"/>
         <source>Del ticket:
 %1</source>
         <translation>From the ticket:
 %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1216"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1201"/>
         <source>Productos personalizados (lo que no está registrado)</source>
         <translation>Custom products (what is not registered)</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1229"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1214"/>
         <source>Se guardará e imprimirá como &lt;b&gt;COTIZACIÓN&lt;/b&gt;: hay precios por acordar. Total estimado: $%1</source>
         <translation>It will be saved and printed as a &lt;b&gt;QUOTE&lt;/b&gt;: some prices are still to be agreed. Estimated total: $%1</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1230"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1215"/>
         <source>Se guardará e imprimirá como &lt;b&gt;PEDIDO&lt;/b&gt;. Total: $%1</source>
         <translation>It will be saved and printed as an &lt;b&gt;ORDER&lt;/b&gt;. Total: $%1</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1237"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1222"/>
         <source>Qué es (p. ej. pastel de 3 pisos)</source>
         <translation>What it is (e.g. 3-tier cake)</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1238"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1223"/>
         <source>Producto personalizado</source>
         <translation>Custom product</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1239"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1224"/>
         <source>Requerimientos del cliente: medidas, colores, sabor, fecha de entrega…</source>
         <translation>Customer requirements: size, colors, flavor, delivery date…</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1240"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1225"/>
         <source>Requerimientos del cliente</source>
         <translation>Customer requirements</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1250"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1235"/>
         <source>Precio por pieza. Déjalo en 0 si aún no se acuerda: se imprime como cotización</source>
         <translation>Price per piece. Leave it at 0 if not agreed yet: it prints as a quote</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1251"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1236"/>
         <source>Precio por pieza</source>
         <translation>Price per piece</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1254"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1239"/>
         <source>Quitar este producto personalizado</source>
         <translation>Remove this custom product</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1273"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1258"/>
         <source>Agregar producto personalizado</source>
         <translation>Add custom product</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1284"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1269"/>
         <source>Guardar e imprimir</source>
         <translation>Save and print</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1292"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1277"/>
         <source>Escribe qué es cada producto personalizado, o quítalo.</source>
         <translation>Enter what each custom product is, or remove it.</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1296"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1281"/>
         <source>Agrega al menos un producto al pedido.</source>
         <translation>Add at least one product to the order.</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1315"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1300"/>
         <source>No se pudo guardar el pedido. Los pedidos necesitan la conexión con la base central; inténtalo de nuevo.</source>
         <translation>Could not save the order. Orders need the connection to the central database; try again.</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1322"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1307"/>
         <source>Cotización guardada con el folio %1.</source>
         <translation>Quote saved as no. %1.</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1322"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1307"/>
         <source>Pedido guardado con el folio %1.</source>
         <translation>Order saved as no. %1.</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1323"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1308"/>
         <source>
 
 Lo encuentras en Pedidos, donde se cobra cuando el cliente pague.</source>
@@ -4476,7 +4545,7 @@ Se agrega a la venta de todos modos.</source>
 It is added to the sale anyway.</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="540"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="541"/>
         <source>Peso</source>
         <translation>Weight</translation>
     </message>
@@ -4493,54 +4562,54 @@ Total: $%4
 %5 (Enter to accept, Esc to cancel):</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="551"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="552"/>
         <source> c/u</source>
         <translation> each</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="547"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="548"/>
         <source>Kg a vender</source>
         <translation>Kg to sell</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="253"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="254"/>
         <source>Cantidad (F4)</source>
         <translation>Quantity (F4)</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="254"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="255"/>
         <source>Quitar (Supr)</source>
         <translation>Remove (Del)</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="255"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="256"/>
         <source>Desc. (F6)</source>
         <translation>Disc. (F6)</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="276"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="277"/>
         <source>Crear pedido (F8)</source>
         <translation>Create order (F8)</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="278"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="279"/>
         <source>Guardar el ticket como pedido o cotización del cliente; se puede agregar lo que no está registrado</source>
         <translation>Save the ticket as the customer&apos;s order or quote; you can add what is not registered</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="512"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="513"/>
         <source>Inventario en mínimo crítico</source>
         <translation>Stock at critical minimum</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="513"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="514"/>
         <source>&quot;%1&quot; está llegando a su mínimo crítico: con esta venta quedan %2 (mínimo: %3).
 Se agrega a la venta de todos modos.</source>
         <translation>&quot;%1&quot; is reaching its critical minimum: after this sale %2 remain (minimum: %3).
 It is added to the sale anyway.</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="547"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="548"/>
         <source>Piezas a vender</source>
         <translation>Pieces to sell</translation>
     </message>
@@ -4549,25 +4618,25 @@ It is added to the sale anyway.</translation>
         <translation type="vanished">Serve: %1 g</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="575"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="1045"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="576"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1030"/>
         <source>Aceptar (Enter)</source>
         <translation>OK (Enter)</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="300"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="576"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="1002"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="1033"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="1046"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="1077"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="1286"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="301"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="577"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1003"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1031"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1062"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1271"/>
         <location filename="../src/ui/Theme.cpp" line="243"/>
+        <location filename="../src/ui/TransferDialog.cpp" line="63"/>
         <source>Cancelar (Esc)</source>
         <translation>Cancel (Esc)</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="570"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="571"/>
         <source>Importe a cobrar</source>
         <translation>Amount to charge</translation>
     </message>
@@ -4580,59 +4649,59 @@ Total: $%4</source>
 Total: $%4</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="556"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="557"/>
         <source>Kg a vender:</source>
         <translation>Kg to sell:</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="556"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="557"/>
         <source>Piezas a vender:</source>
         <translation>Pieces to sell:</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="571"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="572"/>
         <source>o Importe $:</source>
         <translation>or Amount $:</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="702"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="703"/>
         <source>Clic para cambiar el peso · ← → 100 g</source>
         <translation>Click to change the weight · ← → 100 g</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="703"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="704"/>
         <source>Clic para cambiar la cantidad · ← → una pieza</source>
         <translation>Click to change the quantity · ← → one piece</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="704"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="705"/>
         <source>Peso de la línea</source>
         <translation>Line weight</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="704"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="705"/>
         <source>Cantidad de la línea</source>
         <translation>Line quantity</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="719"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="720"/>
         <source>Una pieza menos</source>
         <translation>One piece less</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="719"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="720"/>
         <source>Una pieza más</source>
         <translation>One piece more</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="729"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="730"/>
         <source>%1
 %2 c/u%3</source>
         <translation>%1
 %2 each%3</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="732"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="733"/>
         <source>
 Descuento: $%1</source>
         <translation>
@@ -4640,58 +4709,58 @@ Discount: $%1</translation>
     </message>
     <message>
         <location filename="../src/ui/OrdersWidget.cpp" line="84"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="763"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="764"/>
         <source>Todos</source>
         <translation>All</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="805"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="806"/>
         <source>Elige la mesa…</source>
         <translation>Choose the table…</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="848"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="849"/>
         <source>Subtotal $%1   ·   Descuento −$%2</source>
         <translation>Subtotal $%1   ·   Discount −$%2</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="849"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="850"/>
         <source>Subtotal $%1</source>
         <translation>Subtotal $%1</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="850"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="851"/>
         <source>   ·   Vale %1: −$%2</source>
         <translation>   ·   Voucher %1: −$%2</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="852"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="853"/>
         <source>Cobrar (F12)  $%1</source>
         <translation>Charge (F12)  $%1</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="877"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="878"/>
         <source>Monto de descuento para esta línea:</source>
         <translation>Discount amount for this line:</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="890"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="891"/>
         <source>Carrito vacío</source>
         <translation>Empty cart</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="890"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="891"/>
         <source>Agrega al menos un producto antes de cobrar.</source>
         <translation>Add at least one product before charging.</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="902"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="1149"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="903"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1134"/>
         <source>Mesa</source>
         <translation>Table</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="902"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="903"/>
         <source>Elige la mesa de este ticket antes de cobrar.</source>
         <translation>Choose this ticket&apos;s table before charging.</translation>
     </message>
@@ -4704,22 +4773,22 @@ Discount: $%1</translation>
 How does the customer pay?</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="931"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="932"/>
         <source>Efectivo (E / Enter)</source>
         <translation>Cash (E / Enter)</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="934"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="935"/>
         <source>Tarjeta (T)</source>
         <translation>Card (T)</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="937"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="938"/>
         <source>Mixto (M)</source>
         <translation>Mixed (M)</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="935"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="936"/>
         <source>Transferencia / QR (Q)</source>
         <translation>Transfer / QR (Q)</translation>
     </message>
@@ -4728,47 +4797,47 @@ How does the customer pay?</translation>
         <translation type="vanished">Cancel Esc</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="912"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="913"/>
         <source>Total a cobrar: $%1</source>
         <translation>Amount due: $%1</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="919"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="920"/>
         <source>¿Cómo paga el cliente?</source>
         <translation>How is the customer paying?</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="936"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="937"/>
         <source>Vales (V)</source>
         <translation>Vouchers (V)</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="946"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="947"/>
         <source>Pago mixto: ¿cuánto paga con cada medio?</source>
         <translation>Split payment: how much with each method?</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="958"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="959"/>
         <source>Monto con %1</source>
         <translation>Amount by %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="964"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="965"/>
         <source>Continuar (Enter)</source>
         <translation>Continue (Enter)</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="976"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="977"/>
         <source>En efectivo (el resto): $%1</source>
         <translation>In cash (the rest): $%1</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="977"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="978"/>
         <source>Se pasa del total por $%1</source>
         <translation>Exceeds the total by $%1</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="992"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="993"/>
         <source>Pago mixto</source>
         <translation>Mixed payment</translation>
     </message>
@@ -4789,24 +4858,22 @@ In cash: $%2
 How much is paid by card?</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1025"/>
+        <location filename="../src/ui/TransferDialog.cpp" line="52"/>
         <source>Escanea el QR de CoDi con la app de tu banco.</source>
         <translation>Scan the CoDi QR code with your bank app.</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1026"/>
         <source>Transfiere a:
 %1</source>
-        <translation>Transfer to:
+        <translation type="vanished">Transfer to:
 %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1027"/>
         <source>No hay CLABE ni QR de CoDi configurados (Configuración &gt; Cobro por transferencia).</source>
-        <translation>No CLABE or CoDi QR configured (Settings &gt; Bank transfer payments).</translation>
+        <translation type="vanished">No CLABE or CoDi QR configured (Settings &gt; Bank transfer payments).</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1028"/>
+        <location filename="../src/ui/TransferDialog.cpp" line="11"/>
         <source>Pago por transferencia</source>
         <translation>Bank transfer payment</translation>
     </message>
@@ -4823,18 +4890,17 @@ Confirma en tu banco que la transferencia llegó.</source>
 Check in your bank that the transfer arrived.</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1032"/>
         <source>Transferencia recibida (Enter)</source>
-        <translation>Transfer received (Enter)</translation>
+        <translation type="vanished">Transfer received (Enter)</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1041"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="1059"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1026"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1044"/>
         <source>Pago con vales</source>
         <translation>Voucher payment</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1048"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1033"/>
         <source>Total: $%1
 
 %2
@@ -4847,32 +4913,32 @@ Check in your bank that the transfer arrived.</translation>
 How much do the customer&apos;s vouchers add up to?</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1050"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1035"/>
         <source>Resta en efectivo: $%1</source>
         <translation>Remaining in cash: $%1</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1051"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1036"/>
         <source>Sobran $%1: los vales no dan cambio</source>
         <translation>$%1 left over: vouchers give no change</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1060"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1045"/>
         <source>Los vales suman $%1, $%2 más que el total, y no dan cambio. ¿Cobrar así?</source>
         <translation>The vouchers add up to $%1, $%2 more than the total, and give no change. Charge anyway?</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1071"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1056"/>
         <source>Pago en efectivo</source>
         <translation>Cash payment</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1076"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1061"/>
         <source>Cobrar (Enter)</source>
         <translation>Charge (Enter)</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1079"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1064"/>
         <source>A pagar en efectivo: $%1
 
 Cambio: $%2
@@ -4885,32 +4951,32 @@ Change: $%2
 How much does the customer pay with?</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1120"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1105"/>
         <source>No se pudo registrar la venta: el vale %1 ya se usó en otra caja o no hay conexión. Se quitó del ticket; vuelve a cobrar.</source>
         <translation>The sale could not be recorded: voucher %1 was already used at another register or there&apos;s no connection. It was removed from the ticket; charge again.</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1122"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1107"/>
         <source>No se pudo registrar la venta.</source>
         <translation>Could not record the sale.</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1134"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1119"/>
         <source>La venta se registró, pero el pedido no se pudo marcar como completado. Revisa en Pedidos.</source>
         <translation>The sale was recorded, but the order could not be marked as completed. Check in Orders.</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1149"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1134"/>
         <source>La venta se registró, pero no se pudo descontar de la cuenta de la mesa. Revisa en Mesas.</source>
         <translation>The sale was recorded, but it could not be deducted from the table&apos;s bill. Check in Tables.</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1154"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1139"/>
         <source>Venta completada</source>
         <translation>Sale completed</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1155"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1140"/>
         <source>La venta se registró correctamente.
 
 Cambio a entregar: $%1</source>
@@ -4919,425 +4985,457 @@ Cambio a entregar: $%1</source>
 Change to give: $%1</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1156"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1141"/>
         <source>La venta se registró correctamente.</source>
         <translation>The sale was recorded successfully.</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1167"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1152"/>
         <source>Cliente (F7): público en general</source>
         <translation>Customer (F7): walk-in</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1168"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1153"/>
         <source>Cliente (F7): %1 (%2 % desc.%3)</source>
         <translation>Customer (F7): %1 (%2 % off%3)</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1169"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1154"/>
         <source> solo en lo de </source>
         <translation> only on what was ordered by </translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1175"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1160"/>
         <source>Público en general (sin descuento)</source>
         <translation>Walk-in customer (no discount)</translation>
     </message>
     <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="1179"/>
+        <location filename="../src/ui/SalesWidget.cpp" line="1164"/>
         <source>Elige al cliente (al cambiarlo se recalculan los descuentos del ticket):</source>
         <translation>Choose the customer (changing it recalculates the ticket&apos;s discounts):</translation>
     </message>
     <message>
         <location filename="../src/ui/ReturnsWidget.cpp" line="215"/>
         <location filename="../src/ui/SaleSearchDialog.cpp" line="47"/>
-        <location filename="../src/ui/StatsWidget.cpp" line="65"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="64"/>
         <source>Hoy</source>
         <translation>Today</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="65"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="64"/>
         <source>7 días</source>
         <translation>7 days</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="65"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="64"/>
         <source>30 días</source>
         <translation>30 days</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="83"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="82"/>
         <source>Del</source>
         <translation>From</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="141"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="140"/>
         <source>Mesas más usadas</source>
         <translation>Most used tables</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="141"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="140"/>
         <source>Más oscuro = se ocupó más veces. Mismo acomodo que la pantalla Mesas.</source>
         <translation>Darker = occupied more times. Same layout as the Tables screen.</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="149"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="148"/>
         <source>Platillos más pedidos (top %1)</source>
         <translation>Most ordered dishes (top %1)</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="152"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="151"/>
         <source>Ranking de meseros</source>
         <translation>Waiter ranking</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="153"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="152"/>
         <source>Puntaje de 0 a 100: la mitad son sus estrellas y la otra mitad las mesas y clientes que atendió, comparado con quien más atendió. Con pocas calificaciones, las estrellas cuentan como 3 hasta que lleguen más: una sola de 5 no le gana a muchas de 4.8.</source>
         <translation>Score from 0 to 100: half is their stars and the other half the tables and customers they served, compared with whoever served the most. With few ratings, stars count as 3 until more arrive: a single 5 does not beat many 4.8s.</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="160"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="159"/>
         <source>Comentarios de los clientes</source>
         <translation>Customer comments</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="188"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="187"/>
         <source>Mesas atendidas</source>
         <translation>Tables served</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="188"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="187"/>
         <source>veces que se ocupó una mesa</source>
         <translation>times a table was occupied</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="189"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="188"/>
         <source>comensales registrados al abrir la mesa</source>
         <translation>guests recorded when opening the table</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="190"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="189"/>
         <source>Calificación promedio</source>
         <translation>Average rating</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="190"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="189"/>
         <source>%1 calificaciones</source>
         <translation>%1 ratings</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="191"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="190"/>
         <source>Platillo más pedido</source>
         <translation>Most ordered dish</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="192"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="191"/>
         <source>%1 pedidos</source>
         <translation>%1 orders</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="202"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="201"/>
         <source>%1
 %2 %3 · %4 clientes</source>
         <translation>%1
 %2 %3 · %4 customers</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="202"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="201"/>
         <source>vez</source>
         <translation>time</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="202"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="201"/>
         <source>veces</source>
         <translation>times</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="209"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="208"/>
         <source>No hay mesas.</source>
         <translation>No tables.</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="222"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="221"/>
         <source>Sin pedidos en estas fechas.</source>
         <translation>No orders in these dates.</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="229"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="228"/>
         <source>&lt;b&gt;%1&lt;/b&gt; pts</source>
         <translation>&lt;b&gt;%1&lt;/b&gt; pts</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="232"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="231"/>
         <source>%1 mesas · %2 clientes · %3</source>
         <translation>%1 tables · %2 customers · %3</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="234"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="233"/>
         <source>%1 ★ (%2 calificaciones)</source>
         <translation>%1 ★ (%2 ratings)</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="235"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="234"/>
         <source>sin calificaciones</source>
         <translation>no ratings</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="241"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="240"/>
         <source>No hay meseros.</source>
         <translation>No waiters.</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="249"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="248"/>
         <source>&lt;span style=&apos;color:%1; font-size:13pt&apos;&gt;%2&lt;/span&gt;&amp;nbsp;&amp;nbsp;%3&lt;br&gt;&lt;span style=&apos;color:%6&apos;&gt;%4 · %5&lt;/span&gt;</source>
         <translation>&lt;span style=&apos;color:%1; font-size:13pt&apos;&gt;%2&lt;/span&gt;&amp;nbsp;&amp;nbsp;%3&lt;br&gt;&lt;span style=&apos;color:%6&apos;&gt;%4 · %5&lt;/span&gt;</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="259"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="258"/>
         <source>Sin comentarios en estas fechas.</source>
         <translation>No comments in these dates.</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="268"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="267"/>
         <source>Estadísticas de devoluciones</source>
         <translation>Returns statistics</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="300"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="299"/>
         <source>Productos más devueltos (top %1)</source>
         <translation>Most returned products (top %1)</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="301"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="300"/>
         <source>Muchas devoluciones de un producto pueden ser un proveedor o un lote malo.</source>
         <translation>Many returns of one product may point to a bad supplier or batch.</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="304"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="303"/>
         <source>Motivos</source>
         <translation>Reasons</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="305"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="304"/>
         <source>Por cajero</source>
         <translation>By cashier</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="305"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="304"/>
         <source>Quién registró la devolución.</source>
         <translation>Who registered the return.</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="364"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="363"/>
         <source>de %1 tickets</source>
         <translation>from %1 tickets</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="365"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="364"/>
         <source>Monto devuelto</source>
         <translation>Amount refunded</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="365"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="364"/>
         <source>reembolsado a clientes</source>
         <translation>refunded to customers</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="366"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="365"/>
         <source>Pérdida por merma</source>
         <translation>Shrinkage loss</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="366"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="365"/>
         <source>no volvió al inventario</source>
         <translation>did not go back to stock</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="367"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="366"/>
         <source>Por falla</source>
         <translation>Defective</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="368"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="367"/>
         <source>%1 por falla · %2 por política</source>
         <translation>%1 defective · %2 by policy</translation>
     </message>
     <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="372"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="371"/>
         <source>Sin devoluciones en estas fechas.</source>
         <translation>No returns in these dates.</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="60"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="65"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="61"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="66"/>
         <source>Mostrar</source>
         <translation>Show</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="65"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="66"/>
         <source>Ocultar</source>
         <translation>Hide</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="82"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="83"/>
         <source>Configuración de la tienda</source>
         <translation>Store settings</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="90"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="91"/>
         <source>Secciones de configuración</source>
         <translation>Settings sections</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="122"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="132"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="123"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="133"/>
         <source>Autorizar para editar</source>
         <translation>Authorize to edit</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="128"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="129"/>
         <source>Ver la configuración: %1</source>
         <translation>View settings: %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="134"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="135"/>
         <source>Editar la configuración: %1</source>
         <translation>Edit settings: %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="147"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="148"/>
         <source>Tienda y ticket</source>
         <translation>Store and ticket</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="149"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="150"/>
         <source>Datos de la tienda</source>
         <translation>Store details</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="155"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="156"/>
         <source>Texto que aparece al pie de cada ticket (política de devoluciones, agradecimiento, etc.)</source>
         <translation>Text shown at the bottom of each ticket (return policy, thanks, etc.)</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="157"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="158"/>
         <source>Nombre de la tienda:</source>
         <translation>Store name:</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="158"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="159"/>
         <source>Información de contacto:</source>
         <translation>Contact information:</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="159"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="160"/>
         <source>Descripción del ticket:</source>
         <translation>Ticket description:</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="162"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="163"/>
         <source>Tienda</source>
         <translation>Store</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="163"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="164"/>
         <source>Restaurante: mesas, meseros y comandas a cocina</source>
         <translation>Restaurant: tables, waiters and kitchen orders</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="164"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="234"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="165"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="235"/>
         <source>Se aplica al volver a iniciar sesión</source>
         <translation>Applies at the next sign-in</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="165"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="166"/>
         <source>Tipo de negocio:</source>
         <translation>Business type:</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="177"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="178"/>
         <source>Modo oscuro</source>
         <translation>Dark mode</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="182"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="183"/>
         <source>Cargar tema…</source>
         <translation>Load theme…</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="183"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="184"/>
         <source>Archivo .opostema: solo cambia los colores de la app</source>
         <translation>.opostema file: only changes the app colors</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="184"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="196"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="185"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="197"/>
         <source>Personalizado cargado: %1</source>
         <translation>Custom loaded: %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="186"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="187"/>
         <source>Cargar tema</source>
         <translation>Load theme</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="186"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="187"/>
         <source>Tema de OpenPOS (*.opostema)</source>
         <translation>OpenPOS theme (*.opostema)</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="189"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="190"/>
         <source>Tema</source>
         <translation>Theme</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="202"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="203"/>
         <source>Tema:</source>
         <translation>Theme:</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="204"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="205"/>
         <source>Nombre del hotspot donde los clientes ven el menú</source>
         <translation>Name of the hotspot where customers see the menu</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="206"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="207"/>
         <source>Contraseña WPA del hotspot (se imprime en el QR de cada mesa)</source>
         <translation>Hotspot WPA password (printed on each table&apos;s QR)</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="207"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="208"/>
         <source>Wifi de clientes:</source>
         <translation>Customer wifi:</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="209"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="210"/>
         <source>Contraseña del wifi:</source>
         <translation>Wifi password:</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="210"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="211"/>
         <source>Platillos en 3D (los que tengan modelo, en Productos)</source>
         <translation>3D dishes (those with a model, in Products)</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="214"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="215"/>
         <source>Adivina el personaje (cada quien en su teléfono)</source>
         <translation>Guess who (each on their own phone)</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="218"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="219"/>
         <source>Diseño del menú de clientes</source>
         <translation>Customer menu design</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="611"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="298"/>
+        <source>Pagos</source>
+        <translation>Payments</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="303"/>
+        <source>Ej. 012180001234567891</source>
+        <translation>E.g. 012180001234567891</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="306"/>
+        <source>Ej. Juan Pérez</source>
+        <translation>E.g. Juan Pérez</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="307"/>
+        <location filename="../src/ui/TransferDialog.cpp" line="40"/>
+        <source>Titular:</source>
+        <translation>Account holder:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="309"/>
+        <source>Ej. BBVA</source>
+        <translation>E.g. BBVA</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="310"/>
+        <location filename="../src/ui/TransferDialog.cpp" line="41"/>
+        <source>Banco:</source>
+        <translation>Bank:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="636"/>
         <source>Preguntar cada vez (vista previa)</source>
         <translation>Ask every time (preview)</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="613"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="638"/>
         <source>%1 (no disponible)</source>
         <translation>%1 (not available)</translation>
     </message>
@@ -5346,128 +5444,128 @@ Change to give: $%1</translation>
         <translation type="vanished">Classic (green, like the POS)</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="219"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="220"/>
         <source>Elegante (azul marino y dorado)</source>
         <translation>Elegant (navy and gold)</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="219"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="220"/>
         <source>Dibujado (crema y azul, a mano)</source>
         <translation>Hand-drawn (cream and blue)</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="219"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="220"/>
         <source>Clásico (naranja y blanco)</source>
         <translation>Classic (orange and white)</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="220"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="221"/>
         <source>Barra oscura (carbón y rojo)</source>
         <translation>Dark bar (charcoal and red)</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="220"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="221"/>
         <source>Naranja y negro</source>
         <translation>Orange and black</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="222"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="223"/>
         <source>Diseño del menú:</source>
         <translation>Menu design:</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="223"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="224"/>
         <source>Menú de clientes:</source>
         <translation>Customer menu:</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="224"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="225"/>
         <source>Juegos:</source>
         <translation>Games:</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="226"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="227"/>
         <source>Corte a ciegas</source>
         <translation>Blind cash count</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="228"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="229"/>
         <source>El vendedor captura lo que contó sin ver cuánto debería haber; al guardar el corte se le muestra lo registrado y la diferencia</source>
         <translation>The cashier enters what they counted without seeing how much there should be; when the cash count is saved, the recorded amount and the difference are shown</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="236"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="237"/>
         <source>Desmarca las que tu negocio no usa; se ocultan para todos al volver a iniciar sesión.</source>
         <translation>Uncheck the ones your business does not use; they are hidden for everyone at the next sign-in.</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="237"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="238"/>
         <source>Estadísticas (restaurante)</source>
         <translation>Statistics (restaurant)</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="266"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="270"/>
         <source>Impresora del ticket (esta computadora)</source>
         <translation>Receipt printer (this computer)</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="272"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="279"/>
         <source>80 mm</source>
         <translation>80 mm</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="273"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="280"/>
         <source>58 mm</source>
         <translation>58 mm</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="275"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="282"/>
         <source>Impresora:</source>
         <translation>Printer:</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="276"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="283"/>
         <source>Ancho del papel:</source>
         <translation>Paper width:</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="277"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="284"/>
         <source>Con una impresora elegida, tickets, pedidos y vales se imprimen directo, sin vista previa. Las comandas de cocina salen en la impresora predeterminada del sistema, con este mismo ancho.</source>
         <translation>With a printer selected, receipts, orders and vouchers print directly, without a preview. Kitchen orders go to the system default printer, at this same width.</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="330"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="332"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="345"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="347"/>
         <source>Política de devoluciones</source>
         <translation>Return policy</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="334"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="349"/>
         <source>Por falla del producto: %1 días naturales desde la venta. Lo marca la ley; no se puede cambiar.</source>
         <translation>For product defects: %1 calendar days from the sale. Set by law; it cannot be changed.</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="341"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="356"/>
         <source>Días de la política de devoluciones</source>
         <translation>Return policy days</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="348"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="363"/>
         <source>Avisarme por Telegram de cada devolución</source>
         <translation>Notify me on Telegram of every return</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="350"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="365"/>
         <source>Necesita Telegram habilitado. Sin marcar, las devoluciones solo quedan en el registro.</source>
         <translation>Requires Telegram to be enabled. Unchecked, returns are only kept in the log.</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="351"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="366"/>
         <source>Notificaciones:</source>
         <translation>Notifications:</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="387"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="402"/>
         <source>Notificaciones por Telegram</source>
         <translation>Telegram notifications</translation>
     </message>
@@ -5476,138 +5574,141 @@ Change to give: $%1</translation>
         <translation type="vanished">The seller enters what they counted without seeing the expected amount or the difference; the administrator does see it</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="229"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="230"/>
         <source>Corte de caja:</source>
         <translation>Cash cut:</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="247"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="248"/>
         <source>Logo del ticket</source>
         <translation>Ticket logo</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="249"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="250"/>
         <source>Sin logo</source>
         <translation>No logo</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="253"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="254"/>
         <source>Elegir logo (se mostrará en blanco y negro)</source>
         <translation>Choose logo (shown in black and white)</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="256"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="257"/>
         <source>Lugar del logo en el ticket</source>
         <translation>Logo position on the ticket</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="257"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="258"/>
         <source>Arriba, centrado</source>
         <translation>Top, centered</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="258"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="259"/>
         <source>En la esquina, junto al nombre (más chico)</source>
         <translation>In the corner, next to the name (smaller)</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="291"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="300"/>
         <source>Cobro por transferencia</source>
         <translation>Bank transfer payments</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="294"/>
         <source>Ej. CLABE 012180001234567891 · Juan Pérez · BBVA</source>
-        <translation>E.g. CLABE 012180001234567891 · Juan Pérez · BBVA</translation>
+        <translation type="vanished">E.g. CLABE 012180001234567891 · Juan Pérez · BBVA</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="295"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="304"/>
+        <location filename="../src/ui/TransferDialog.cpp" line="39"/>
         <source>CLABE interbancaria:</source>
         <translation>CLABE (interbank account):</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="309"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="324"/>
         <source>Elige una captura del QR estático de CoDi de la app de tu banco: se lee su contenido y se muestra limpio, sin el resto de la captura.</source>
         <translation>Choose a screenshot of the static CoDi QR code from your bank app: its content is read and shown clean, without the rest of the screenshot.</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="320"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="335"/>
         <source>No se pudo abrir la imagen (máximo 10 MB).</source>
         <translation>Could not open the image (10 MB max).</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="323"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="338"/>
         <source>No se encontró un código QR en la imagen. Prueba con una captura más nítida o recortada.</source>
         <translation>No QR code found in the image. Try a sharper or cropped screenshot.</translation>
     </message>
     <message>
         <location filename="../src/ui/RolesDialog.cpp" line="104"/>
         <location filename="../src/ui/RolesDialog.cpp" line="164"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="549"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="564"/>
         <source>Los cambios se guardan solos.</source>
         <translation>Changes are saved automatically.</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="312"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="327"/>
         <source>QR de CoDi:</source>
         <translation>CoDi QR:</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="315"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="320"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="323"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="330"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="335"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="338"/>
+        <location filename="../src/ui/TransferDialog.cpp" line="50"/>
         <source>QR de CoDi</source>
         <translation>CoDi QR</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="342"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="357"/>
         <source>Días:</source>
         <translation>Days:</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="343"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="358"/>
         <source>Días naturales en que la tienda acepta devoluciones sin falla (cambio de opinión). 0 = no hay política: solo se aceptan por falla. Ponlo también en el pie del ticket.</source>
         <translation>Calendar days during which the store accepts returns without a defect (change of mind). 0 = no policy: only defective items are accepted. Also put it in the ticket footer.</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="353"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="368"/>
         <source>Garantías</source>
         <translation>Warranties</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="355"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="370"/>
         <source>La garantía se activa en cada producto (Productos → &quot;Tiene garantía&quot;), con sus días; por ley no menos de %1. Un producto con garantía acepta devoluciones por falla hasta esos días.</source>
         <translation>The warranty is turned on in each product (Products → &quot;Has warranty&quot;), with its days; by law no less than %1. A product with a warranty accepts returns for defects until those days run out.</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="362"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="369"/>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="377"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="384"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="392"/>
         <source>Idioma</source>
         <translation>Language</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="365"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="380"/>
         <source>Idioma de esta computadora</source>
         <translation>Language of this computer</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="377"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="392"/>
         <source>Se aplica al volver a abrir OpenPOS.</source>
         <translation>Takes effect the next time OpenPOS opens.</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="379"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="394"/>
         <source>Idioma:</source>
         <translation>Language:</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="380"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="395"/>
         <source>Cambia los textos de las pantallas y del ticket. Lo que escribiste (productos, categorías, nombre de la tienda) no se traduce.</source>
         <translation>Changes the text on the screens and the ticket. What you typed (products, categories, store name) is not translated.</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="384"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="399"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="703"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="705"/>
         <source>Telegram</source>
         <translation>Telegram</translation>
     </message>
@@ -5616,17 +5717,17 @@ Change to give: $%1</translation>
         <translation type="vanished">Telegram notifications (administrator only)</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="389"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="404"/>
         <source>Habilitar notificaciones por Telegram</source>
         <translation>Enable Telegram notifications</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="392"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="407"/>
         <source>Token del bot (BotFather); se guarda solo en esta computadora</source>
         <translation>Bot token (BotFather); stored only on this computer</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="484"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="499"/>
         <source>Baja la última versión publicada en </source>
         <translation>Downloads the latest released version from </translation>
     </message>
@@ -5635,79 +5736,79 @@ Change to give: $%1</translation>
         <translation type="vanished">Bot token (BotFather)</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="394"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="409"/>
         <source>Chat ID del administrador</source>
         <translation>Administrator&apos;s chat ID</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="395"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="410"/>
         <source>Enviar mensaje de prueba</source>
         <translation>Send test message</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="398"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="413"/>
         <source>Bot Token:</source>
         <translation>Bot Token:</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="399"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="414"/>
         <source>Chat ID:</source>
         <translation>Chat ID:</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="405"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="420"/>
         <source>Escáner de teléfono</source>
         <translation>Phone scanner</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="408"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="423"/>
         <source>Escáner de teléfono (app EscanerPOS)</source>
         <translation>Phone scanner (EscanerPOS app)</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="415"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="430"/>
         <source>IP local:</source>
         <translation>Local IP:</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="417"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="432"/>
         <source>Código:</source>
         <translation>Code:</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="431"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="446"/>
         <source>Huella:</source>
         <translation>Fingerprint:</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="451"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="466"/>
         <source>Código QR para configurar la app del teléfono</source>
         <translation>QR code to set up the phone app</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="453"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="459"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="468"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="474"/>
         <source>Mostrar código QR</source>
         <translation>Show QR code</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="459"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="474"/>
         <source>Ocultar código QR</source>
         <translation>Hide QR code</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="463"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="478"/>
         <source>En la app del teléfono: Configuración → Escanear código QR del POS. O escribe estos datos a mano. Teléfono y computadora deben estar en la misma red wifi.</source>
         <translation>In the phone app: Settings → Scan the POS QR code. Or enter these details by hand. Phone and computer must be on the same wifi network.</translation>
     </message>
     <message>
         <location filename="../src/models/User.h" line="116"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="480"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="495"/>
         <source>Actualizar OpenPOS</source>
         <translation>Update OpenPOS</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="483"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="498"/>
         <source>Versión instalada: %1</source>
         <translation>Installed version: %1</translation>
     </message>
@@ -5716,49 +5817,49 @@ Change to give: $%1</translation>
         <translation type="vanished">Downloads the latest version from </translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="485"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="500"/>
         <source> y la compila. Antes respalda la base en uso en la carpeta backups. Puede tardar unos minutos.</source>
         <translation> and builds it. It first backs up the database in use to the backups folder. It may take a few minutes.</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="486"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="501"/>
         <source>No se encontró </source>
         <translation>Not found: </translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="486"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="501"/>
         <source>: esta copia de OpenPOS no se compiló desde un clon del repo.</source>
         <translation>: this copy of OpenPOS was not built from a clone of the repo.</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="489"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="504"/>
         <source>Buscar y aplicar actualización</source>
         <translation>Check for and apply update</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="494"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="509"/>
         <source>Avance de la actualización</source>
         <translation>Update progress</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="515"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="530"/>
         <source>No se pudo ejecutar cmake: </source>
         <translation>Could not run cmake: </translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="523"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="538"/>
         <source>La actualización no se completó. El detalle está en el recuadro.</source>
         <translation>The update did not complete. The details are in the box.</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="528"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="543"/>
         <source>Listo. ¿Reiniciar OpenPOS ahora para usar la versión nueva?
 Si hay un ticket abierto en Ventas, se descarta.</source>
         <translation>Done. Restart OpenPOS now to use the new version?
 Any open ticket in Sales will be discarded.</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="532"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="547"/>
         <source>No se pudo abrir la versión nueva: ciérrala y ábrela a mano.</source>
         <translation>Could not open the new version: close it and open it by hand.</translation>
     </message>
@@ -5767,17 +5868,17 @@ Any open ticket in Sales will be discarded.</translation>
         <translation type="vanished">Save settings</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="625"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="650"/>
         <source>Sin QR</source>
         <translation>No QR</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="630"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="655"/>
         <source>Elegir logo</source>
         <translation>Choose logo</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="640"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="665"/>
         <source>Mi Tienda</source>
         <translation>My Store</translation>
     </message>
@@ -5786,28 +5887,33 @@ Any open ticket in Sales will be discarded.</translation>
         <translation type="vanished">Settings updated successfully.</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="664"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="691"/>
         <source>No se pudo guardar la configuración.</source>
         <translation>Could not save the settings.</translation>
     </message>
     <message>
         <location filename="../src/ui/RolesDialog.cpp" line="190"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="664"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="691"/>
         <source>Guardado ✓</source>
         <translation>Saved ✓</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="672"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="699"/>
         <source>✅ Mensaje de prueba desde el POS.</source>
         <translation>✅ Test message from the POS.</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="673"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="706"/>
+        <source>El mensaje de prueba llegó, pero las notificaciones están apagadas: marca &quot;Habilitar notificaciones por Telegram&quot; para recibir los avisos.</source>
+        <translation>The test message arrived, but notifications are off: check &quot;Enable Telegram notifications&quot; to receive the alerts.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="708"/>
         <source>Enviado</source>
         <translation>Sent</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="673"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="708"/>
         <source>Se envió el mensaje de prueba (revisa Telegram).</source>
         <translation>The test message was sent (check Telegram).</translation>
     </message>
@@ -6192,7 +6298,7 @@ Waiter: %4 · %5 guests</translation>
         <translation>Existing users:</translation>
     </message>
     <message>
-        <location filename="../src/ui/AdminLogsWidget.cpp" line="131"/>
+        <location filename="../src/ui/AdminLogsWidget.cpp" line="170"/>
         <location filename="../src/ui/UserManagementWidget.cpp" line="60"/>
         <source>Rol</source>
         <translation>Role</translation>
@@ -6661,24 +6767,49 @@ Disable them so they can no longer sign in; their history is kept.</translation>
         <translation>The accent color (&quot;acento&quot;) is missing.</translation>
     </message>
     <message>
-        <location filename="../src/services/TelegramService.cpp" line="51"/>
+        <location filename="../src/services/TelegramService.cpp" line="23"/>
+        <source>No se pudo conectar con Telegram: revisa el internet de esta computadora.</source>
+        <translation>Could not connect to Telegram: check this computer&apos;s internet connection.</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TelegramService.cpp" line="24"/>
+        <source>El token del bot no es válido: cópialo completo de BotFather.</source>
+        <translation>The bot token is not valid: copy it in full from BotFather.</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TelegramService.cpp" line="27"/>
+        <source>El bot no puede escribir a ese chat: abre el bot en Telegram, pulsa Iniciar y revisa el Chat ID.</source>
+        <translation>The bot cannot write to that chat: open the bot in Telegram, press Start and check the Chat ID.</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TelegramService.cpp" line="28"/>
+        <source>Telegram rechazó el mensaje: %1</source>
+        <translation>Telegram rejected the message: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TelegramService.cpp" line="34"/>
+        <source>Falta el token del bot o el Chat ID.</source>
+        <translation>The bot token or the Chat ID is missing.</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TelegramService.cpp" line="77"/>
         <source>Apertura de caja</source>
         <translation>Register opening</translation>
     </message>
     <message>
-        <location filename="../src/services/TelegramService.cpp" line="52"/>
+        <location filename="../src/services/TelegramService.cpp" line="78"/>
         <location filename="../src/ui/CashCutWidget.cpp" line="177"/>
         <source>Entrada de efectivo</source>
         <translation>Cash in</translation>
     </message>
     <message>
-        <location filename="../src/services/TelegramService.cpp" line="52"/>
+        <location filename="../src/services/TelegramService.cpp" line="78"/>
         <location filename="../src/ui/CashCutWidget.cpp" line="177"/>
         <source>Salida de efectivo</source>
         <translation>Cash out</translation>
     </message>
     <message>
-        <location filename="../src/services/TelegramService.cpp" line="54"/>
+        <location filename="../src/services/TelegramService.cpp" line="80"/>
         <source>*%1*
 Vendedor: %2
 Monto: $%3
@@ -6691,7 +6822,7 @@ Reason: %4
 Date: %5</translation>
     </message>
     <message>
-        <location filename="../src/services/TelegramService.cpp" line="64"/>
+        <location filename="../src/services/TelegramService.cpp" line="90"/>
         <source>*Acción autorizada*
 Acción: %1
 La hizo: %2
@@ -6704,7 +6835,7 @@ Authorized by: %3
 Date: %4</translation>
     </message>
     <message>
-        <location filename="../src/services/TelegramService.cpp" line="73"/>
+        <location filename="../src/services/TelegramService.cpp" line="99"/>
         <source>*Inventario en mínimo crítico*
 Producto: %1
 Existencias: %2

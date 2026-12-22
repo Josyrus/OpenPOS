@@ -577,8 +577,8 @@ código de barras de fábrica.
 
 ## Pendientes antes de producción
 
-1. **Impresora térmica**: se elige en **Configuración de tienda → Tienda y
-   ticket**, con el ancho del rollo (80 o 58 mm), y el ticket sale directo.
+1. **Impresora térmica**: se elige en **Configuración de tienda →
+   Impresora**, con el ancho del rollo (80 o 58 mm), y el ticket sale directo.
    Se imprime con el controlador del sistema: el corte de papel y el cajón de
    dinero se activan en las opciones de ese controlador, OpenPOS no manda
    comandos ESC/POS.

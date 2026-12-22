@@ -892,6 +892,8 @@ void DatabaseManager::createSchema(QSqlDatabase db) {
     QSqlQuery(db).exec("ALTER TABLE returns ADD COLUMN refund REAL NOT NULL DEFAULT 0;"); // las de antes: 0, no se guardaba
     QSqlQuery(db).exec("ALTER TABLE returns ADD COLUMN restock BOOLEAN NOT NULL DEFAULT TRUE;"); // false = merma
     QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN notify_returns BOOLEAN NOT NULL DEFAULT TRUE;");
+    QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN transfer_holder TEXT;"); // antes iban junto a la CLABE, en transfer_qr
+    QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN transfer_bank TEXT;");
 
     // Bitácora de borrados: qué se borró, quién y cuándo. Sin llave foránea a users: debe sobrevivir a lo que anota.
     q.exec(ddl(db, R"(

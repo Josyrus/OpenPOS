@@ -18,7 +18,9 @@ public:
 
     // Devoluciones
     static std::optional<Sale> findSale(int saleId); // con sus renglones y cómo se pagó; sin ella, nullopt
-    static QVector<Sale> salesSince(const QDateTime &since); // con sus renglones, la más reciente primero (para buscar un ticket)
+    // Con sus renglones, la más reciente primero: desde since y, si se da, antes de until. Como mucho MaxSales.
+    static constexpr int MaxSales = 2000;
+    static QVector<Sale> salesSince(const QDateTime &since, const QDateTime &until = {});
     static QHash<int, double> returnedQuantities(int saleId); // por producto, lo ya devuelto de esa venta
     // Solo de lo que hubo en esa venta y no se ha devuelto; calcula refund. Si el producto entró en un NxM, registra
     // la promoción completa (all: cada producto, el escaneado primero). Si no se puede, false y el motivo en error.

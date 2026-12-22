@@ -83,6 +83,16 @@ private slots:
         QVERIFY(StoreConfigRepository::save(cfg));
         QCOMPARE(StoreConfigRepository::load().codiPayload, cfg.codiPayload);
         QCOMPARE(StoreConfigRepository::load().transferInfo, cfg.transferInfo);
+        // Los tres datos en un solo campo, como se guardaba antes: se reparten.
+        cfg.transferInfo = "CLABE 012180001234567891 · Juan Pérez · BBVA";
+        QVERIFY(StoreConfigRepository::save(cfg));
+        cfg = StoreConfigRepository::load();
+        QCOMPARE(cfg.transferInfo, QString("012180001234567891"));
+        QCOMPARE(cfg.transferHolder, QString("Juan Pérez"));
+        QCOMPARE(cfg.transferBank, QString("BBVA"));
+        cfg.transferBank = "Banorte";
+        QVERIFY(StoreConfigRepository::save(cfg));
+        QCOMPARE(StoreConfigRepository::load().transferBank, QString("Banorte"));
         cfg.codiPayload.clear();
         QVERIFY(StoreConfigRepository::save(cfg));
         QVERIFY(StoreConfigRepository::load().codiPayload.isEmpty());
@@ -826,6 +836,14 @@ private slots:
         QVERIFY(listed);
         for (const Sale &found : SaleRepository::salesSince(QDateTime(QDate::currentDate().addDays(-99), QTime())))
             QVERIFY(found.id != tvSale.id); // fuera del periodo
+        const QDateTime sold = SaleRepository::findSale(tvSale.id)->timestamp;
+        const auto listedIn = [&](const QDate &from, const QDate &before) {
+            for (const Sale &found : SaleRepository::salesSince(from.startOfDay(), before.startOfDay()))
+                if (found.id == tvSale.id) return found.items.size() == 1;
+            return false;
+        };
+        QVERIFY(listedIn(sold.date(), sold.date().addDays(1)));   // solo ese día, con sus renglones
+        QVERIFY(!listedIn(sold.date().addDays(-5), sold.date())); // el día final no entra
         StoreConfig notify = StoreConfigRepository::load();
         QVERIFY(notify.notifyReturns); // por omisión, avisa
         notify.notifyReturns = false;

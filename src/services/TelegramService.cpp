@@ -7,24 +7,50 @@
 #include <QUrlQuery>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRegularExpression>
 
 TelegramService::TelegramService(QObject *parent) : QObject(parent) {}
 
-void TelegramService::sendMessage(const QString &botToken, const QString &chatId, const QString &text) {
-    if (botToken.trimmed().isEmpty() || chatId.trimmed().isEmpty()) return;
+QString TelegramService::toHtml(const QString &text) {
+    static const QRegularExpression title("^\\*([^\n]+)\\*(?=\n|$)");
+    return text.toHtmlEscaped().replace(title, "<b>\\1</b>");
+}
+
+// No se usa errorString(): trae la URL, y con ella el token.
+static QString replyError(QNetworkReply *reply) {
+    const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    if (status == 200) return {};
+    if (status == 0) return QObject::tr("No se pudo conectar con Telegram: revisa el internet de esta computadora.");
+    if (status == 401 || status == 404) return QObject::tr("El token del bot no es válido: cópialo completo de BotFather.");
+    const QString description = QJsonDocument::fromJson(reply->readAll()).object()["description"].toString();
+    if (description.contains("chat not found") || description.contains("bot was blocked") || description.contains("can't initiate"))
+        return QObject::tr("El bot no puede escribir a ese chat: abre el bot en Telegram, pulsa Iniciar y revisa el Chat ID.");
+    return QObject::tr("Telegram rechazó el mensaje: %1").arg(description.isEmpty() ? QString::number(status) : description);
+}
+
+void TelegramService::sendMessage(const QString &botToken, const QString &chatId, const QString &text,
+                                  const std::function<void(const QString &)> &done) {
+    if (botToken.trimmed().isEmpty() || chatId.trimmed().isEmpty()) {
+        if (done) done(QObject::tr("Falta el token del bot o el Chat ID."));
+        return;
+    }
 
     QUrl url(QString("https://api.telegram.org/bot%1/sendMessage").arg(botToken));
     QNetworkRequest req(url);
+    req.setTransferTimeout(15000);
     req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
 
     QJsonObject body;
     body["chat_id"] = chatId;
-    body["text"] = text;
-    body["parse_mode"] = "Markdown";
+    body["text"] = toHtml(text);
+    body["parse_mode"] = "HTML"; // con Markdown, un _ o * en un nombre hacía que Telegram rechazara el aviso
 
     QNetworkReply *reply = m_net.post(req, QJsonDocument(body).toJson());
-    QObject::connect(reply, &QNetworkReply::finished, reply, [reply]() {
+    QObject::connect(reply, &QNetworkReply::finished, reply, [reply, done]() {
         reply->deleteLater();
+        const QString error = replyError(reply);
+        if (!error.isEmpty()) qWarning() << "Telegram:" << error;
+        if (done) done(error);
     });
 }
 

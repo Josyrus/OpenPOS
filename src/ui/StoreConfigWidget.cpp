@@ -43,6 +43,7 @@
 #include <QUrlQuery>
 #include <QPainter>
 #include <QPrinterInfo>
+#include <QPointer>
 #include <QSignalBlocker>
 #include <QImage>
 #include "include/Theme.h"
@@ -262,10 +263,16 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     layout->addWidget(logoBox);
     connect(chooseLogoBtn, &QPushButton::clicked, this, &StoreConfigWidget::onChooseLogo);
 
+    layout->addStretch();
+    // Impresora y Pagos usan los permisos de Tienda y ticket, de donde salieron: nadie gana ni pierde acceso.
+    layout = addPage("printer", QObject::tr("Impresora"), Perm::CfgTiendaVer, Perm::CfgTienda);
     // Impresora del ticket: por computadora, como el tema; se guarda al elegir.
     auto *printerBox = new QGroupBox(QObject::tr("Impresora del ticket (esta computadora)"));
     auto *printerForm = spaced(new QFormLayout(printerBox));
-    m_printerCombo = new QComboBox(); // se llena en showEvent
+    m_printerCombo = new QComboBox();
+    const QString savedPrinter = QSettings().value("ticket/printer").toString();
+    fillPrinters(savedPrinter.isEmpty() ? QStringList() : QStringList{savedPrinter}); // la elegida, mientras se buscan (eventFilter)
+    m_printerCombo->installEventFilter(this);
     m_printerCombo->setCursor(Qt::PointingHandCursor);
     auto *paperCombo = new QComboBox();
     paperCombo->setCursor(Qt::PointingHandCursor);
@@ -287,12 +294,20 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
         QSettings().setValue("ticket/paper", paperCombo->currentData().toInt());
     });
 
+    layout->addStretch();
+    layout = addPage("cash-register", QObject::tr("Pagos"), Perm::CfgTiendaVer, Perm::CfgTienda);
     // Cobro por transferencia: lo que esté puesto se muestra al cobrar; el cliente teclea el monto en su app.
     auto *transferBox = new QGroupBox(QObject::tr("Cobro por transferencia"));
-    auto *transferForm = new QFormLayout(transferBox);
+    auto *transferForm = spaced(new QFormLayout(transferBox));
     m_transferInfoEdit = new QLineEdit();
-    m_transferInfoEdit->setPlaceholderText(QObject::tr("Ej. CLABE 012180001234567891 · Juan Pérez · BBVA"));
+    m_transferInfoEdit->setPlaceholderText(QObject::tr("Ej. 012180001234567891"));
     transferForm->addRow(QObject::tr("CLABE interbancaria:"), m_transferInfoEdit);
+    m_transferHolderEdit = new QLineEdit();
+    m_transferHolderEdit->setPlaceholderText(QObject::tr("Ej. Juan Pérez"));
+    transferForm->addRow(QObject::tr("Titular:"), m_transferHolderEdit);
+    m_transferBankEdit = new QLineEdit();
+    m_transferBankEdit->setPlaceholderText(QObject::tr("Ej. BBVA"));
+    transferForm->addRow(QObject::tr("Banco:"), m_transferBankEdit);
     m_codiPreview = new QLabel();
     m_codiPreview->setFixedSize(150, 150);
     m_codiPreview->setObjectName("imagePreview");
@@ -563,6 +578,8 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     m_wifiSsidEdit->setText(cfg.wifiSsid);
     m_wifiPasswordEdit->setText(cfg.wifiPassword);
     m_transferInfoEdit->setText(cfg.transferInfo);
+    m_transferHolderEdit->setText(cfg.transferHolder);
+    m_transferBankEdit->setText(cfg.transferBank);
     setCodiPayload(cfg.codiPayload);
     m_menu3dCheck->setChecked(cfg.menu3d);
     m_menuDesignCombo->setCurrentIndex(qMax(0, m_menuDesignCombo->findData(cfg.menuDesign)));
@@ -581,7 +598,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
 
     // Conectar después de cargar, para que llenar los campos no dispare un guardado.
     const auto schedule = [this] { m_autoSave->start(); };
-    for (QLineEdit *e : {m_nameEdit, m_contactEdit, m_wifiSsidEdit, m_wifiPasswordEdit, m_transferInfoEdit, m_telegramTokenEdit, m_telegramChatIdEdit})
+    for (QLineEdit *e : {m_nameEdit, m_contactEdit, m_wifiSsidEdit, m_wifiPasswordEdit, m_transferInfoEdit, m_transferHolderEdit, m_transferBankEdit, m_telegramTokenEdit, m_telegramChatIdEdit})
         connect(e, &QLineEdit::textEdited, this, schedule);
     connect(m_ticketDescEdit, &QTextEdit::textChanged, this, schedule);
     for (QCheckBox *c : {m_menu3dCheck, m_gameTruthCheck, m_gameGuessCheck, m_blindCutCheck, m_telegramEnabledCheck, m_notifyReturnsCheck})
@@ -602,14 +619,22 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     showRestaurant();
 }
 
-void StoreConfigWidget::showEvent(QShowEvent *event) {
-    QWidget::showEvent(event);
-    // Al mostrarse y no al crearse: buscar impresoras tarda, y así aparecen las recién conectadas.
+bool StoreConfigWidget::eventFilter(QObject *obj, QEvent *event) {
+    // Al verse la sección y no al abrir Configuración: buscar impresoras tarda ~1 s. Cada vez, para que salgan las
+    // recién conectadas; con una pausa, para que la sección se dibuje antes.
+    if (obj == m_printerCombo && event->type() == QEvent::Show && !event->spontaneous())
+        QTimer::singleShot(50, m_printerCombo, [this] {
+            if (m_printerCombo->isVisible()) fillPrinters(QPrinterInfo::availablePrinterNames());
+        });
+    return QWidget::eventFilter(obj, event);
+}
+
+void StoreConfigWidget::fillPrinters(const QStringList &names) {
     const QSignalBlocker block(m_printerCombo);
     const QString saved = QSettings().value("ticket/printer").toString();
     m_printerCombo->clear();
     m_printerCombo->addItem(QObject::tr("Preguntar cada vez (vista previa)"), QString());
-    for (const QString &name : QPrinterInfo::availablePrinterNames()) m_printerCombo->addItem(name, name);
+    for (const QString &name : names) m_printerCombo->addItem(name, name);
     if (m_printerCombo->findData(saved) < 0) m_printerCombo->addItem(QObject::tr("%1 (no disponible)").arg(saved), saved);
     m_printerCombo->setCurrentIndex(m_printerCombo->findData(saved));
 }
@@ -646,6 +671,8 @@ void StoreConfigWidget::onSave() {
     cfg.wifiSsid = m_wifiSsidEdit->text().trimmed();
     cfg.wifiPassword = m_wifiPasswordEdit->text();
     cfg.transferInfo = m_transferInfoEdit->text().trimmed();
+    cfg.transferHolder = m_transferHolderEdit->text().trimmed();
+    cfg.transferBank = m_transferBankEdit->text().trimmed();
     cfg.codiPayload = m_codiPayload;
     cfg.menu3d = m_menu3dCheck->isChecked();
     cfg.menuDesign = m_menuDesignCombo->currentData().toString();
@@ -669,6 +696,15 @@ void StoreConfigWidget::onTestTelegram() {
     static TelegramService telegram;
     telegram.sendMessage(m_telegramTokenEdit->text().trimmed(),
                           m_telegramChatIdEdit->text().trimmed(),
-                          QObject::tr("✅ Mensaje de prueba desde el POS."));
-    QMessageBox::information(this, QObject::tr("Enviado"), QObject::tr("Se envió el mensaje de prueba (revisa Telegram)."));
+                          QObject::tr("✅ Mensaje de prueba desde el POS."),
+                          [self = QPointer<StoreConfigWidget>(this)](const QString &error) {
+        if (!self) return; // se cambió de usuario antes de la respuesta
+        if (!error.isEmpty())
+            QMessageBox::warning(self, QObject::tr("Telegram"), error);
+        else if (!self->m_telegramEnabledCheck->isChecked())
+            QMessageBox::warning(self, QObject::tr("Telegram"),
+                QObject::tr("El mensaje de prueba llegó, pero las notificaciones están apagadas: marca \"Habilitar notificaciones por Telegram\" para recibir los avisos."));
+        else
+            QMessageBox::information(self, QObject::tr("Enviado"), QObject::tr("Se envió el mensaje de prueba (revisa Telegram)."));
+    });
 }

@@ -8,6 +8,7 @@
 #include "../src/services/include/PhoneApi.h"
 #include "../src/services/include/CustomerApi.h"
 #include "../src/services/include/SessionManager.h"
+#include "../src/services/include/TelegramService.h"
 #include "../src/database/include/DatabaseManager.h"
 #include "../src/database/include/UserRepository.h"
 #include "../src/database/include/ProductRepository.h"
@@ -33,6 +34,16 @@ class PhoneApiTest : public QObject {
     }
 
 private slots:
+    // Nombres con _ * < & no deben romper el aviso (con Markdown, Telegram lo rechazaba).
+    void telegramText() {
+        QCOMPARE(TelegramService::toHtml("*Corte de caja*\nVendedor: ana_g <A&B>\nNotas: *x*"),
+                 QString("<b>Corte de caja</b>\nVendedor: ana_g &lt;A&amp;B&gt;\nNotas: *x*"));
+        QCOMPARE(TelegramService::toHtml("Prueba"), QString("Prueba"));
+        QString error;
+        TelegramService().sendMessage("", "1", "x", [&](const QString &e) { error = e; });
+        QVERIFY(!error.isEmpty());
+    }
+
     void initTestCase() {
         QCoreApplication::setOrganizationName("OpenPOSTest");
         QCoreApplication::setApplicationName("PhoneApiTest");

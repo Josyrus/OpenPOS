@@ -10,7 +10,7 @@
 #include <QPushButton>
 #include <QLabel>
 
-static QString paymentLabel(const QString &method) {
+QString SaleSearchDialog::paymentLabel(const QString &method) {
     if (method == "tarjeta") return QObject::tr("Tarjeta");
     if (method == "transferencia") return QObject::tr("Transferencia");
     if (method == "vales") return QObject::tr("Vales");

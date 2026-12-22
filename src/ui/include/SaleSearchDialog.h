@@ -14,6 +14,7 @@ class QPushButton;
 class SaleSearchDialog : public QDialog {
     Q_OBJECT
 public:
+    static QString paymentLabel(const QString &method); // "tarjeta" → "Tarjeta" (también en Registros)
     explicit SaleSearchDialog(QWidget *parent = nullptr);
     int saleId() const { return m_saleId; }
     QSet<int> productIds() const { return m_productIds; } // los marcados

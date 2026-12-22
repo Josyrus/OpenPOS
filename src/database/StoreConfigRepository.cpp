@@ -17,6 +17,16 @@ StoreConfig StoreConfigRepository::load() {
         cfg.wifiSsid = q.value("wifi_ssid").toString();
         cfg.wifiPassword = q.value("wifi_password").toString();
         cfg.transferInfo = q.value("transfer_qr").toString();
+        cfg.transferHolder = q.value("transfer_holder").toString();
+        cfg.transferBank = q.value("transfer_bank").toString();
+        // De cuando era un solo campo, "CLABE 0121… · Juan Pérez · BBVA": se reparte. Con otra forma se deja como está.
+        if (const QStringList parts = cfg.transferInfo.split(QStringLiteral("·"));
+            parts.size() == 3 && cfg.transferHolder.isEmpty() && cfg.transferBank.isEmpty()) {
+            cfg.transferInfo = parts[0].trimmed();
+            if (cfg.transferInfo.startsWith("CLABE", Qt::CaseInsensitive)) cfg.transferInfo = cfg.transferInfo.mid(5).remove(':').trimmed();
+            cfg.transferHolder = parts[1].trimmed();
+            cfg.transferBank = parts[2].trimmed();
+        }
         cfg.codiPayload = q.value("codi_payload").toString();
         cfg.menu3d = q.value("menu_3d").toBool();
         const QString design = q.value("menu_design").toString();
@@ -52,6 +62,8 @@ bool StoreConfigRepository::save(const StoreConfig &config) {
             wifi_ssid = :ws,
             wifi_password = :wp,
             transfer_qr = :tq,
+            transfer_holder = :th,
+            transfer_bank = :tb,
             codi_payload = :codi,
             menu_3d = :m3,
             menu_design = :md,
@@ -75,6 +87,8 @@ bool StoreConfigRepository::save(const StoreConfig &config) {
     q.bindValue(":ws", config.wifiSsid);
     q.bindValue(":wp", config.wifiPassword);
     q.bindValue(":tq", config.transferInfo);
+    q.bindValue(":th", config.transferHolder);
+    q.bindValue(":tb", config.transferBank);
     q.bindValue(":codi", config.codiPayload);
     q.bindValue(":m3", config.menu3d);
     q.bindValue(":md", StoreConfig::MenuDesigns.contains(config.menuDesign) ? config.menuDesign : StoreConfig::MenuDesigns.first());

@@ -1,9 +1,14 @@
 #pragma once
 #include <QWidget>
+#include <functional>
 
 class QDateEdit;
 class QGridLayout;
+class QHBoxLayout;
 class QVBoxLayout;
+
+// Fila "Hoy · 7 días · 30 días · Del __ al __" de las estadísticas y de Registros; refresh corre al cambiar una fecha.
+QHBoxLayout *periodRow(QWidget *owner, QDateEdit *from, QDateEdit *to, const std::function<void()> &refresh);
 
 // Estadísticas del restaurante (administrador y gerente), en un rango de fechas: resumen, mapa de calor de mesas,
 // platillos más pedidos (barras), ranking de meseros y comentarios de los clientes.

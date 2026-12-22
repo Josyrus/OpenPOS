@@ -59,8 +59,7 @@ static QProgressBar *bar(int value, int max, const QString &color) {
     return b;
 }
 
-// Fila "Hoy · 7 días · 30 días · Del __ al __" de las dos pantallas de estadísticas.
-static QHBoxLayout *periodRow(QWidget *owner, QDateEdit *from, QDateEdit *to, const std::function<void()> &refresh) {
+QHBoxLayout *periodRow(QWidget *owner, QDateEdit *from, QDateEdit *to, const std::function<void()> &refresh) {
     auto *top = new QHBoxLayout();
     for (const auto &[label, days] : {std::pair{QObject::tr("Hoy"), 0}, std::pair{QObject::tr("7 días"), 7}, std::pair{QObject::tr("30 días"), 30}}) {
         auto *b = new QPushButton(label);
