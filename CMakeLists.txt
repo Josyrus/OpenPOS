@@ -45,6 +45,25 @@ target_link_libraries(OpenPOS PRIVATE
     ZXing::ZXing
 )
 
+# Ícono del programa. Windows: dentro del .exe. Va en un objeto aparte y con ruta relativa a build/: windres falla con
+# las comillas de las definiciones de OpenPOS y con espacios en la ruta (C:/Users/Juan Pérez).
+if(WIN32)
+    configure_file(packaging/windows/OpenPOS.ico OpenPOS.ico COPYONLY)
+    configure_file(packaging/windows/OpenPOS.rc OpenPOS.rc COPYONLY)
+    set_source_files_properties("${CMAKE_BINARY_DIR}/OpenPOS.rc" PROPERTIES OBJECT_DEPENDS "${CMAKE_BINARY_DIR}/OpenPOS.ico")
+    add_library(OpenPOSIcon OBJECT "${CMAKE_BINARY_DIR}/OpenPOS.rc")
+    set_target_properties(OpenPOSIcon PROPERTIES AUTOMOC OFF AUTORCC OFF AUTOUIC OFF)
+    target_sources(OpenPOS PRIVATE $<TARGET_OBJECTS:OpenPOSIcon>)
+elseif(UNIX AND NOT APPLE)
+    # Linux: cmake --install build --prefix ~/.local lo agrega al menú (en Wayland el ícono de la ventana sale de ahí).
+    # Abre el de build/, no una copia: así el botón Actualizar sigue sirviendo.
+    file(READ packaging/linux/OpenPOS.desktop desktop)
+    string(REPLACE "Exec=OpenPOS" "Exec=\"${CMAKE_BINARY_DIR}/OpenPOS\"" desktop "${desktop}")
+    file(WRITE "${CMAKE_BINARY_DIR}/OpenPOS.desktop" "${desktop}")
+    install(FILES "${CMAKE_BINARY_DIR}/OpenPOS.desktop" DESTINATION share/applications)
+    install(FILES icon.svg DESTINATION share/icons/hicolor/scalable/apps RENAME OpenPOS.svg)
+endif()
+
 # Traducciones (Configuración → Idioma): el código está en español; los .ts se editan con Qt Linguist.
 # Sin LinguistTools compila igual, solo en español. Tras cambiar textos: cmake --build build --target update_translations
 find_package(Qt6 QUIET COMPONENTS LinguistTools)

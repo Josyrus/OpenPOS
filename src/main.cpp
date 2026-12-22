@@ -58,6 +58,7 @@ int main(int argc, char *argv[]) {
     QApplication app(argc, argv);
     app.setApplicationName("OpenPOS");
     app.setOrganizationName("OpenPOS");
+    app.setDesktopFileName("OpenPOS"); // Wayland: el ícono de la ventana es el de OpenPOS.desktop
     static ButtonCursor buttonCursor;
     app.installEventFilter(&buttonCursor);
 

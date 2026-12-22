@@ -1,0 +1,3 @@
+// Icono del .exe. OpenPOS.ico sale de icon.svg: si cambia, exportarlo en 16, 24, 32, 48, 64 y 256 px (rsvg-convert)
+// y unirlos con: magick 16.png 24.png 32.png 48.png 64.png 256.png OpenPOS.ico
+1 ICON "OpenPOS.ico"

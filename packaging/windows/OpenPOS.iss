@@ -22,6 +22,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\..\build-win
 OutputBaseFilename=OpenPOS-setup
+SetupIconFile=OpenPOS.ico
 UninstallDisplayIcon={app}\OpenPOS\build\OpenPOS.exe
 ; Los datos (%LOCALAPPDATA%\OpenPOS) no están en la carpeta de instalación: desinstalar no los borra.
 

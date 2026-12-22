@@ -244,13 +244,13 @@ usa para el HTTPS del escáner de teléfono.
 En Arch:
 
 ```bash
-sudo pacman -S qt6-base qt6-tools cmake gcc
+sudo pacman -S qt6-base qt6-svg qt6-tools cmake gcc
 ```
 
 En Debian/Ubuntu:
 
 ```bash
-sudo apt install cmake qt6-base-dev libqt6sql6-sqlite qt6-base-dev-tools libssl-dev qt6-tools-dev qt6-l10n-tools
+sudo apt install cmake qt6-base-dev libqt6sql6-sqlite qt6-base-dev-tools qt6-svg-dev libssl-dev qt6-tools-dev qt6-l10n-tools
 ```
 
 Compilar:
@@ -261,6 +261,16 @@ cmake ..
 make -j$(nproc)
 ./OpenPOS
 ```
+
+En Linux, para tenerlo en el menú con su ícono (en Wayland la ventana también lo
+toma de ahí), desde la carpeta del proyecto:
+
+```bash
+cmake --install build --prefix ~/.local
+```
+
+El acceso abre el programa de `build/`, así que sigue sirviendo después de
+actualizar; si mueves la carpeta, vuelve a compilar y a correrlo.
 
 El ejecutable crea automáticamente `pos.db` (SQLite) en `~/.local/share/OpenPOS/`
 (Windows: `%LOCALAPPDATA%\OpenPOS\`) la primera vez que se ejecuta, junto con un

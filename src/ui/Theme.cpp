@@ -336,6 +336,19 @@ void Theme::apply(const QString &requested) {
     }
     QDir::setSearchPaths("icons", {iconDir});
 
+    // Ícono de las ventanas: el logo con el acento del tema.
+    if (QFile logo(":/icon.svg"); logo.open(QFile::ReadOnly)) {
+        QByteArray svg = logo.readAll().replace("#ef6c00", t["accent"].name().toUtf8());
+        QIcon windowIcon;
+        for (int size : {16, 32, 64, 256}) {
+            QBuffer buffer(&svg);
+            QImageReader reader(&buffer, "svg");
+            reader.setScaledSize({size, size});
+            windowIcon.addPixmap(QPixmap::fromImage(reader.read()));
+        }
+        qApp->setWindowIcon(windowIcon);
+    }
+
     QFile qss(":/style.qss");
     if (!qss.open(QFile::ReadOnly)) return;
     QString css = QString::fromUtf8(qss.readAll());
