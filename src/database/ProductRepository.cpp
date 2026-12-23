@@ -139,6 +139,27 @@ bool ProductRepository::setActive(int id, bool active) {
     return q.exec();
 }
 
+bool ProductRepository::remove(int id, const User &by, QString *error) {
+    *error = QObject::tr("No se pudo eliminar el producto.");
+    const QString history = QObject::tr("Este producto tiene ventas, devoluciones, pedidos, cuentas de mesa o entradas de inventario registrados.\n"
+                                        "Desactívalo para que ya no aparezca en ventas; su historial se conserva.");
+    for (const auto &[column, reason] : {std::pair{"sale_items WHERE product_id", history}, {"returns WHERE product_id", history},
+                                         {"stock_entries WHERE product_id", history}, {"table_items WHERE product_id", history},
+                                         {"order_items WHERE product_id", history},
+                                         {"product_components WHERE component_id", QObject::tr("Este producto es componente de otro. Quítalo primero de ese producto compuesto.")}}) {
+        QSqlQuery q(DatabaseManager::instance().db());
+        q.prepare(QString("SELECT 1 FROM %1 = ? LIMIT 1").arg(column));
+        q.addBindValue(id);
+        if (!q.exec()) return false;
+        if (q.next()) {
+            *error = reason;
+            return false;
+        }
+    }
+    return DatabaseManager::instance().removeLogged("products", "title", id, by,
+        {"DELETE FROM product_components WHERE product_id = ?", "DELETE FROM promotions WHERE product_id = ?"});
+}
+
 bool ProductRepository::adjustStock(int id, double deltaQuantity) {
     QSqlQuery q(DatabaseManager::instance().db());
     q.prepare("UPDATE products SET stock = stock + :d WHERE id = :id");

@@ -25,6 +25,7 @@ private slots:
     void onRowSelected();
     void onChooseImage();
     void onPrintLabel();
+    void onPrintLabels();
     void refreshTable();
     void onNewCategory();
     void onManageCategories();
@@ -35,11 +36,15 @@ private slots:
     void onImport();
     void onExport();
     void onToggleActive();
+    void onDelete();
     void onModel3d();
 
 private:
     void loadIntoForm(const Product &p);
     Product formToProduct() const;
+    QVariantList formState() const; // todo lo capturado, para saber si cambió desde m_loaded
+    void selectEditing();           // resalta en la tabla el producto del formulario, sin volver a cargarlo
+    void updateLabelsButton();
     void updateMode(); // ajusta textos según se cree o edite
     void showImage();  // vista previa de m_image
     void setCategory(const QString &name); // la agrega a la lista si es nueva
@@ -82,6 +87,12 @@ private:
     QLabel *m_modeLabel;
     QPushButton *m_newBtn;
     QPushButton *m_saveBtn;
+    QPushButton *m_newBarcodeBtn;
+    QPushButton *m_labelsBtn;
+    QVariantList m_loaded;     // formState() al cargar el producto o vaciar el formulario
+    bool m_boxToggled = false; // el clic en curso solo marcó o desmarcó una casilla de etiquetas
+    QSet<int> m_labelIds; // productos con la casilla marcada, para imprimir sus etiquetas
+    QPushButton *m_deleteBtn;
     QPushButton *m_activeBtn;
     bool m_editingActive = true;
 };

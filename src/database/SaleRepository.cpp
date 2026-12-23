@@ -31,8 +31,8 @@ static int insertSale(QSqlDatabase &db, Sale &sale, QString *error) {
     QSqlQuery q(db);
     q.prepare(R"(
         INSERT INTO sales (timestamp, user_id, seller_name, store_description, total_discount, total, uuid,
-                           customer_name, payment_method, card_amount, voucher_code, vale_amount, transfer_amount)
-        VALUES (:ts, :uid, :sn, :sd, :td, :total, :uuid, :cn, :pm, :card, :vc, :vale, :transfer) ON CONFLICT (uuid) DO NOTHING RETURNING id
+                           customer_name, payment_method, card_amount, voucher_code, vale_amount, transfer_amount, register_id)
+        VALUES (:ts, :uid, :sn, :sd, :td, :total, :uuid, :cn, :pm, :card, :vc, :vale, :transfer, :reg) ON CONFLICT (uuid) DO NOTHING RETURNING id
     )");
     q.bindValue(":ts", sale.timestamp.toString(Qt::ISODate));
     q.bindValue(":uid", sale.userId);
@@ -47,6 +47,7 @@ static int insertSale(QSqlDatabase &db, Sale &sale, QString *error) {
     q.bindValue(":vc", sale.voucherCode.isEmpty() ? QVariant() : QVariant(sale.voucherCode));
     q.bindValue(":vale", sale.valeAmount);
     q.bindValue(":transfer", sale.transferAmount);
+    q.bindValue(":reg", DatabaseManager::registerId()); // también al subir las hechas sin conexión: la copia es de esta caja
     if (!q.exec()) {
         *error = q.lastError().text();
         return -1;
@@ -70,9 +71,10 @@ static int insertSale(QSqlDatabase &db, Sale &sale, QString *error) {
 
     for (const auto &item : sale.items) {
         QSqlQuery iq(db);
+        // Producto ya eliminado (p. ej. en otra caja, con esta venta hecha sin conexión): queda sin producto, con su título.
         iq.prepare(R"(
             INSERT INTO sale_items (sale_id, product_id, title, quantity, unit_price, discount, promotion_id)
-            VALUES (:sid, :pid, :t, :q, :up, :d, :promo)
+            VALUES (:sid, (SELECT id FROM products WHERE id = :pid), :t, :q, :up, :d, :promo)
         )");
         iq.bindValue(":sid", saleId);
         iq.bindValue(":pid", item.productId > 0 ? QVariant(item.productId) : QVariant());
@@ -206,19 +208,23 @@ QVector<Sale> SaleRepository::salesForDay(const QDate &day, int userId) {
     return result;
 }
 
-double SaleRepository::totalSalesSince(int userId, const QDateTime &since, const QString &paymentMethod) {
+QVector<SellerTotals> SaleRepository::salesBySeller(const QDateTime &since) {
+    QVector<SellerTotals> result;
     QSqlQuery q(DatabaseManager::instance().db());
     // Un pago mixto suma cada parte a su medio; lo que no es tarjeta, vales ni transferencia es efectivo.
     // Las transferencias completas se cuentan por payment_method: las de versiones viejas tienen transfer_amount en 0.
-    const QString sum = paymentMethod == "tarjeta"         ? "card_amount"
-                        : paymentMethod == "vales"         ? "vale_amount"
-                        : paymentMethod == "transferencia" ? "CASE WHEN payment_method = 'transferencia' THEN total ELSE transfer_amount END"
-                                                           : "CASE WHEN payment_method = 'transferencia' THEN 0 ELSE total - card_amount - vale_amount - transfer_amount END";
-    q.prepare(QString("SELECT COALESCE(SUM(%1),0) FROM sales WHERE user_id = :uid AND timestamp >= :since").arg(sum));
-    q.bindValue(":uid", userId);
+    q.prepare(R"(
+        SELECT MAX(seller_name),
+               SUM(CASE WHEN payment_method = 'transferencia' THEN 0 ELSE total - card_amount - vale_amount - transfer_amount END),
+               SUM(card_amount), SUM(CASE WHEN payment_method = 'transferencia' THEN total ELSE transfer_amount END), SUM(vale_amount)
+        FROM sales WHERE register_id = :reg AND timestamp >= :since GROUP BY user_id ORDER BY 1
+    )");
+    q.bindValue(":reg", DatabaseManager::registerId());
     q.bindValue(":since", since.toString(Qt::ISODate));
-    if (q.exec() && q.next()) return q.value(0).toDouble();
-    return 0.0;
+    if (!q.exec()) return result;
+    while (q.next())
+        result.append({q.value(0).toString(), q.value(1).toDouble(), q.value(2).toDouble(), q.value(3).toDouble(), q.value(4).toDouble()});
+    return result;
 }
 
 // Qué se registra al devolver ret (el escaneado primero, con su reembolso): ese producto, o la promoción NxM completa
@@ -506,8 +512,8 @@ bool SaleRepository::createCashCut(CashCut &cut) {
     QSqlQuery q(DatabaseManager::instance().db());
     q.prepare(R"(
         INSERT INTO cash_cuts (user_id, seller_name, timestamp, system_total, counted_total, difference, notes, card_total, transfer_total, vale_total,
-                               opening_total, cash_in, cash_out)
-        VALUES (:uid, :sn, :ts, :st, :ct, :diff, :notes, :card, :transfer, :vale, :opening, :cin, :cout) RETURNING id
+                               opening_total, cash_in, cash_out, register_id, register_name, sellers)
+        VALUES (:uid, :sn, :ts, :st, :ct, :diff, :notes, :card, :transfer, :vale, :opening, :cin, :cout, :reg, :regname, :sellers) RETURNING id
     )");
     q.bindValue(":uid", cut.userId);
     q.bindValue(":sn", cut.sellerName);
@@ -522,6 +528,9 @@ bool SaleRepository::createCashCut(CashCut &cut) {
     q.bindValue(":opening", cut.openingTotal);
     q.bindValue(":cin", cut.cashIn);
     q.bindValue(":cout", cut.cashOut);
+    q.bindValue(":reg", DatabaseManager::registerId());
+    q.bindValue(":regname", cut.registerName);
+    q.bindValue(":sellers", cut.sellers);
 
     const int newId = DatabaseManager::insertReturningId(q);
     if (newId < 0) return false;
@@ -548,32 +557,24 @@ QVector<CashCut> SaleRepository::allCashCuts() {
         c.openingTotal = q.value("opening_total").toDouble();
         c.cashIn = q.value("cash_in").toDouble();
         c.cashOut = q.value("cash_out").toDouble();
+        c.registerName = q.value("register_name").toString();
+        c.sellers = q.value("sellers").toString();
         result.append(c);
     }
     return result;
 }
 
-QDateTime SaleRepository::lastCutTimestamp(int userId) {
-    QSqlQuery q(DatabaseManager::instance().db());
-    q.prepare("SELECT MAX(timestamp) FROM cash_cuts WHERE user_id = :uid");
-    q.bindValue(":uid", userId);
-    if (q.exec() && q.next() && !q.value(0).isNull()) {
-        return QDateTime::fromString(q.value(0).toString(), Qt::ISODate);
-    }
-    // Si no hay corte previo, se toma desde el inicio del día actual
-    return QDateTime(QDate::currentDate(), QTime(0, 0, 0));
-}
-
 bool SaleRepository::addCashMovement(CashMovement &m) {
     QSqlQuery q(DatabaseManager::instance().db());
-    q.prepare("INSERT INTO cash_movements (user_id, seller_name, timestamp, kind, amount, reason) "
-              "VALUES (:uid, :sn, :ts, :kind, :amount, :reason) RETURNING id");
+    q.prepare("INSERT INTO cash_movements (user_id, seller_name, timestamp, kind, amount, reason, register_id) "
+              "VALUES (:uid, :sn, :ts, :kind, :amount, :reason, :reg) RETURNING id");
     q.bindValue(":uid", m.userId);
     q.bindValue(":sn", m.sellerName);
     q.bindValue(":ts", m.timestamp.toString(Qt::ISODate));
     q.bindValue(":kind", m.kind);
     q.bindValue(":amount", m.amount);
     q.bindValue(":reason", m.reason);
+    q.bindValue(":reg", DatabaseManager::registerId());
     m.id = DatabaseManager::insertReturningId(q);
     return m.id >= 0;
 }
@@ -595,10 +596,10 @@ static QVector<CashMovement> readMovements(QSqlQuery &q) {
     return result;
 }
 
-QVector<CashMovement> SaleRepository::cashMovementsSince(int userId, const QDateTime &since) {
+QVector<CashMovement> SaleRepository::cashMovementsSince(const QDateTime &since) {
     QSqlQuery q(DatabaseManager::instance().db());
-    q.prepare("SELECT * FROM cash_movements WHERE user_id = :uid AND timestamp >= :since ORDER BY timestamp, id");
-    q.bindValue(":uid", userId);
+    q.prepare("SELECT * FROM cash_movements WHERE register_id = :reg AND timestamp >= :since ORDER BY timestamp, id");
+    q.bindValue(":reg", DatabaseManager::registerId());
     q.bindValue(":since", since.toString(Qt::ISODate));
     return readMovements(q);
 }
@@ -609,18 +610,22 @@ QVector<CashMovement> SaleRepository::allCashMovements() {
     return readMovements(q);
 }
 
-bool SaleRepository::isDrawerOpen(int userId) {
-    auto &mgr = DatabaseManager::instance();
-    QSqlQuery q(mgr.db());
-    // shortcut: sin conexión con la central no se sabe si hubo corte; se deja vender (offline-first). Si se requiere, guardar el estado en la copia local.
-    if (mgr.isOffline()) return true;
-    q.prepare("SELECT MAX(timestamp) FROM cash_cuts WHERE user_id = :uid");
-    q.bindValue(":uid", userId);
-    if (!q.exec() || !q.next() || q.value(0).isNull()) return true;
-    const QString lastCut = q.value(0).toString();
+std::optional<QDateTime> SaleRepository::drawerOpenedAt() {
+    QSqlQuery q(DatabaseManager::instance().db());
     // >=: la marca de tiempo es al segundo; una apertura en el mismo segundo del corte ya es posterior a él.
-    q.prepare("SELECT COUNT(*) FROM cash_movements WHERE user_id = :uid AND kind = 'apertura' AND timestamp >= :cut");
-    q.bindValue(":uid", userId);
-    q.bindValue(":cut", lastCut);
-    return q.exec() && q.next() && q.value(0).toInt() > 0;
+    q.prepare(R"(
+        SELECT MAX(timestamp) FROM cash_movements WHERE register_id = :r1 AND kind = 'apertura'
+            AND timestamp >= COALESCE((SELECT MAX(timestamp) FROM cash_cuts WHERE register_id = :r2), '')
+    )");
+    q.bindValue(":r1", DatabaseManager::registerId());
+    q.bindValue(":r2", DatabaseManager::registerId());
+    if (!q.exec() || !q.next() || q.value(0).isNull()) return std::nullopt;
+    return QDateTime::fromString(q.value(0).toString(), Qt::ISODate);
+}
+
+bool SaleRepository::isDrawerOpen() {
+    auto &mgr = DatabaseManager::instance();
+    mgr.db(); // detecta si se cayó la central
+    // shortcut: sin conexión con la central no se sabe si hubo corte; se deja vender (offline-first). Si se requiere, guardar el estado en la copia local.
+    return mgr.isOffline() || drawerOpenedAt().has_value();
 }

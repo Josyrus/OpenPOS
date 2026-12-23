@@ -117,6 +117,16 @@ CashCutWidget::CashCutWidget(QWidget *parent) : QWidget(parent) {
     top->addLayout(right, 2);
     layout->addLayout(top);
 
+    m_sellersTable = new QTableWidget(0, 6);
+    m_sellersTable->setHorizontalHeaderLabels({QObject::tr("Vendido por usuario"), QObject::tr("Efectivo"), QObject::tr("Tarjeta"),
+                                               QObject::tr("Transferencia"), QObject::tr("Vales"), QObject::tr("Total vendido")});
+    m_sellersTable->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    m_sellersTable->verticalHeader()->hide();
+    m_sellersTable->verticalHeader()->setDefaultSectionSize(30);
+    m_sellersTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_sellersTable->setSelectionMode(QAbstractItemView::NoSelection);
+    layout->addWidget(m_sellersTable);
+
     auto *cutRow = new QHBoxLayout();
     m_notesEdit = new QLineEdit();
     m_notesEdit->setPlaceholderText(QObject::tr("Notas u observaciones del corte (opcional)..."));
@@ -138,11 +148,11 @@ CashCutWidget::CashCutWidget(QWidget *parent) : QWidget(parent) {
     connect(m_outBtn, &QPushButton::clicked, this, [this] { registerMovement("salida"); });
 
     layout->addWidget(new QLabel(QObject::tr("Historial de cortes:")));
-    m_historyTable = new QTableWidget(0, 13);
-    m_historyTable->setHorizontalHeaderLabels({QObject::tr("Fecha"), QObject::tr("Vendedor"), QObject::tr("Fondo"), QObject::tr("Ventas efectivo"),
+    m_historyTable = new QTableWidget(0, 15);
+    m_historyTable->setHorizontalHeaderLabels({QObject::tr("Fecha"), QObject::tr("Hizo el corte"), QObject::tr("Fondo"), QObject::tr("Ventas efectivo"),
                                                QObject::tr("Entradas"), QObject::tr("Salidas"), QObject::tr("Esperado"), QObject::tr("Contado"),
                                                QObject::tr("Diferencia"), QObject::tr("Tarjeta"), QObject::tr("Transferencia"), QObject::tr("Vales"),
-                                               QObject::tr("Total vendido")});
+                                               QObject::tr("Total vendido"), QObject::tr("Caja"), QObject::tr("Vendido por usuario")});
     m_historyTable->verticalHeader()->hide();
     m_historyTable->verticalHeader()->setDefaultSectionSize(36); // celdas más altas, más fáciles de leer
     m_historyTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -158,7 +168,7 @@ bool CashCutWidget::openDrawer(QWidget *parent) {
     const User &user = SessionManager::instance().currentUser();
     bool ok = false;
     const double amount = QInputDialog::getDouble(parent, QObject::tr("Abrir caja"),
-        QObject::tr("La caja está cerrada desde el último corte.\n\nCuenta el dinero que hay en la caja (el fondo para dar cambio):"),
+        QObject::tr("La caja está cerrada.\n\nCuenta el dinero que hay en la caja (el fondo para dar cambio):"),
         0, 0, 99999999, 2, &ok);
     if (!ok) return false;
     CashMovement m{-1, user.id, user.fullName, QDateTime::currentDateTime(), "apertura", amount, QString()};
@@ -217,6 +227,8 @@ void CashCutWidget::onDoCut() {
                             : QObject::tr("Faltan subir %1 ventas hechas sin conexión. Espera unos segundos e inténtalo de nuevo.").arg(pending));
         return;
     }
+    loadTotals(); // pudo entrar una devolución desde el teléfono con esta pantalla abierta
+    if (!SaleRepository::isDrawerOpen()) return;
     // Confirmación: después del corte la caja queda cerrada hasta volver a abrirla contando el fondo.
     if (QMessageBox::question(this, QObject::tr("Realizar corte"),
             QObject::tr("¿Realizar el corte de caja con $%1 contados?\n\n"
@@ -228,6 +240,8 @@ void CashCutWidget::onDoCut() {
     CashCut cut;
     cut.userId = SessionManager::instance().currentUser().id;
     cut.sellerName = SessionManager::instance().currentUser().fullName;
+    cut.registerName = DatabaseManager::registerName();
+    cut.sellers = m_sellers;
     cut.timestamp = QDateTime::currentDateTime();
     cut.systemTotal = m_systemTotal;
     cut.openingTotal = m_openingTotal;
@@ -248,9 +262,9 @@ void CashCutWidget::onDoCut() {
     StoreConfig cfg = StoreConfigRepository::load();
     if (cfg.telegramEnabled) {
         static TelegramService telegram;
-        QString msg = QObject::tr("*Corte de caja*\nVendedor: %1\nFondo: $%10\nVentas en efectivo: $%11\nEntradas: $%12\nSalidas: $%13\n"
+        QString msg = QObject::tr("*Corte de caja*\nCaja: %14\nHizo el corte: %1\nFondo: $%10\nVentas en efectivo: $%11\nEntradas: $%12\nSalidas: $%13\n"
                               "Efectivo esperado: $%2\nContado: $%3\nDiferencia: $%4\n"
-                              "Tarjeta: $%5\nTransferencia: $%6\nVales: $%9\nTotal vendido: $%7\nNotas: %8")
+                              "Tarjeta: $%5\nTransferencia: $%6\nVales: $%9\nTotal vendido: $%7\nVendido por usuario: %15\nNotas: %8")
                           .arg(cut.sellerName)
                           .arg(cut.expectedCash(), 0, 'f', 2)
                           .arg(cut.countedTotal, 0, 'f', 2)
@@ -263,7 +277,8 @@ void CashCutWidget::onDoCut() {
                           .arg(cut.openingTotal, 0, 'f', 2)
                           .arg(cut.systemTotal, 0, 'f', 2)
                           .arg(cut.cashIn, 0, 'f', 2)
-                          .arg(cut.cashOut, 0, 'f', 2);
+                          .arg(cut.cashOut, 0, 'f', 2)
+                          .arg(cut.registerName, cut.sellers.isEmpty() ? "-" : cut.sellers);
         telegram.sendMessage(cfg.telegramBotToken, cfg.telegramChatId, msg);
     }
 
@@ -292,18 +307,36 @@ void CashCutWidget::showEvent(QShowEvent *event) {
 }
 
 void CashCutWidget::loadTotals() {
-    const int userId = SessionManager::instance().currentUser().id;
-    const QDateTime since = SaleRepository::lastCutTimestamp(userId);
-    m_systemTotal = SaleRepository::totalSalesSince(userId, since);
-    m_cardTotal = SaleRepository::totalSalesSince(userId, since, "tarjeta");
-    m_transferTotal = SaleRepository::totalSalesSince(userId, since, "transferencia");
-    m_valeTotal = SaleRepository::totalSalesSince(userId, since, "vales");
-    m_openingTotal = m_cashIn = m_cashOut = 0;
-    for (const CashMovement &m : SaleRepository::cashMovementsSince(userId, since))
-        (m.kind == "apertura" ? m_openingTotal : m.kind == "entrada" ? m_cashIn : m_cashOut) += m.amount;
-    m_expectedCash = m_openingTotal + m_systemTotal + m_cashIn - m_cashOut;
     auto money = [](double v) { return QString("$%1").arg(v, 0, 'f', 2); };
-    m_sinceLabel->setText(since.toString("dd/MM/yyyy HH:mm")); // último corte, o el inicio del día si no hay
+    // Desde la apertura y no desde el corte anterior: lo que se movió con la caja cerrada ya va en el fondo que se contó.
+    const auto since = SaleRepository::drawerOpenedAt();
+    const auto sellers = since ? SaleRepository::salesBySeller(*since) : QVector<SellerTotals>();
+    m_systemTotal = m_cardTotal = m_transferTotal = m_valeTotal = m_openingTotal = m_cashIn = m_cashOut = 0;
+    QStringList summary;
+    m_sellersTable->setRowCount(sellers.size());
+    for (int i = 0; i < sellers.size(); ++i) {
+        const SellerTotals &s = sellers[i];
+        m_systemTotal += s.cash;
+        m_cardTotal += s.card;
+        m_transferTotal += s.transfer;
+        m_valeTotal += s.vale;
+        summary << s.sellerName + ": " + money(s.total());
+        m_sellersTable->setItem(i, 0, new QTableWidgetItem(s.sellerName));
+        const double amounts[] = {s.cash, s.card, s.transfer, s.vale, s.total()};
+        for (int k = 0; k < 5; ++k) {
+            auto *item = new QTableWidgetItem(money(amounts[k]));
+            item->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+            m_sellersTable->setItem(i, 1 + k, item);
+        }
+    }
+    m_sellers = summary.join(" · ");
+    // Alto para cuatro usuarios como mucho; con más, se recorre.
+    m_sellersTable->setFixedHeight(m_sellersTable->horizontalHeader()->sizeHint().height() + 30 * qBound(1, int(sellers.size()), 4) + 4);
+    if (since)
+        for (const CashMovement &m : SaleRepository::cashMovementsSince(*since))
+            (m.kind == "apertura" ? m_openingTotal : m.kind == "entrada" ? m_cashIn : m_cashOut) += m.amount;
+    m_expectedCash = m_openingTotal + m_systemTotal + m_cashIn - m_cashOut;
+    m_sinceLabel->setText(since ? since->toString("dd/MM/yyyy HH:mm") : "—");
     m_openingLabel->setText(money(m_openingTotal));
     m_systemTotalLabel->setText(money(m_systemTotal));
     m_cashInLabel->setText(money(m_cashIn));
@@ -322,9 +355,10 @@ void CashCutWidget::loadTotals() {
         m_captions.value(w)->setVisible(!hide);
     }
     m_totalBox->setVisible(!hide);
+    m_sellersTable->setVisible(!hide);
 
     // Caja cerrada (hubo corte y no se ha abierto): solo se puede abrir.
-    const bool open = SaleRepository::isDrawerOpen(userId);
+    const bool open = since.has_value();
     m_stateLabel->setText(open ? QObject::tr("Caja abierta") : QObject::tr("Caja cerrada: ábrela contando el dinero para vender"));
     m_stateLabel->setStyleSheet(QString("color: %1; font-weight: bold;").arg(Theme::color(open ? "accent-text" : "danger").name()));
     m_openBtn->setVisible(!open && SessionManager::instance().currentUser().canSell());
@@ -336,7 +370,7 @@ void CashCutWidget::loadTotals() {
 void CashCutWidget::refreshHistory() {
     // A ciegas, el historial tampoco muestra ventas en efectivo, lo esperado, la diferencia ni el total.
     const bool hide = blind();
-    for (int col : {3, 6, 8, 12}) m_historyTable->setColumnHidden(col, hide);
+    for (int col : {3, 6, 8, 12, 14}) m_historyTable->setColumnHidden(col, hide);
     auto cuts = SaleRepository::allCashCuts();
     m_historyTable->setRowCount(cuts.size());
     for (int i = 0; i < cuts.size(); ++i) {
@@ -350,6 +384,8 @@ void CashCutWidget::refreshHistory() {
             item->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
             m_historyTable->setItem(i, 2 + k, item);
         }
+        m_historyTable->setItem(i, 13, new QTableWidgetItem(c.registerName));
+        m_historyTable->setItem(i, 14, new QTableWidgetItem(c.sellers));
         if (!c.notes.isEmpty()) m_historyTable->item(i, 0)->setToolTip(c.notes);
     }
     fitHistoryColumns();

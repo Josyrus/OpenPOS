@@ -13,6 +13,7 @@
 #include "ui/include/DatabaseDialog.h"
 #include <QMessageBox>
 #include <QDir>
+#include <QFileInfo>
 #include <QDateTime>
 #include <cstdio>
 #include <QAbstractButton>
@@ -29,7 +30,7 @@ protected:
 };
 
 // OpenPOS --backup <carpeta>: respalda la base en uso sin abrir ventanas y escribe la ruta del respaldo.
-// Lo usa scripts/update.cmake antes de actualizar.
+// Lo usan el botón Actualizar, el instalador de Windows y scripts/update.cmake antes de actualizar.
 static int backup(int argc, char *argv[]) {
     QCoreApplication app(argc, argv);
     app.setApplicationName("OpenPOS");
@@ -50,6 +51,13 @@ static int backup(int argc, char *argv[]) {
         return 1;
     }
     printf("Respaldo: %s\n", qPrintable(dest));
+    // En la carpeta de la app se quedan los 10 más recientes de cada tipo (en otra no se borra nada). Uno con
+    // <archivo>.hold al lado es de retención legal: nunca se borra ni cuenta entre los 10.
+    if (QDir(dir) == QDir(QFileInfo(local).path() + "/backups")) {
+        int kept = 0;
+        for (const QFileInfo &f : QDir(dir).entryInfoList({central ? "central-*.db" : "pos-*.db"}, QDir::Files, QDir::Name | QDir::Reversed))
+            if (!QFile::exists(f.filePath() + ".hold") && ++kept > 10) QFile::remove(f.filePath());
+    }
     return 0;
 }
 

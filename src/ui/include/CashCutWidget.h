@@ -20,7 +20,7 @@ private slots:
     void refreshHistory();
 
 private:
-    void loadTotals(); // ventas y movimientos desde el último corte de este vendedor; estado de la caja
+    void loadTotals(); // ventas y movimientos de esta caja desde que se abrió; estado de la caja
     void registerMovement(const QString &kind); // "entrada" o "salida": monto y motivo obligatorios
     void fitHistoryColumns();
     bool blind() const; // corte a ciegas y no es el administrador: no ve lo esperado ni la diferencia
@@ -46,6 +46,8 @@ private:
     class QGroupBox *m_totalBox;
     QLineEdit *m_notesEdit;
     QTableWidget *m_historyTable;
+    QTableWidget *m_sellersTable; // cuánto cobró cada usuario en este turno
+    QString m_sellers;            // lo mismo en un renglón, como queda en el corte
     QMap<QWidget *, QLabel *> m_captions; // etiqueta de cada valor, para ocultarlas juntas
 
     double m_systemTotal = 0.0; // ventas en efectivo

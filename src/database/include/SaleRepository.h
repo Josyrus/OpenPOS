@@ -12,9 +12,8 @@ public:
     // Sube a la central las ventas hechas sin conexión, una por una; devuelve cuántas subió.
     static int uploadPending(QString *error);
     static QVector<Sale> salesForDay(const QDate &day, int userId = -1);
-    // Lo cobrado por un vendedor desde una fecha en "efectivo" (lo que debe haber en caja) o con "tarjeta"
-    // o por "transferencia" o con "vales" externos.
-    static double totalSalesSince(int userId, const QDateTime &since, const QString &paymentMethod = "efectivo");
+    // Lo cobrado en esta caja desde una fecha, por usuario.
+    static QVector<SellerTotals> salesBySeller(const QDateTime &since);
 
     // Devoluciones
     static std::optional<Sale> findSale(int saleId); // con sus renglones y cómo se pagó; sin ella, nullopt
@@ -32,11 +31,11 @@ public:
     // Cortes de caja
     static bool createCashCut(CashCut &cut);
     static QVector<CashCut> allCashCuts();
-    // Última fecha/hora de corte de un vendedor (para calcular ventas desde el último corte)
-    static QDateTime lastCutTimestamp(int userId);
     static bool addCashMovement(CashMovement &m);
-    static QVector<CashMovement> cashMovementsSince(int userId, const QDateTime &since);
+    static QVector<CashMovement> cashMovementsSince(const QDateTime &since); // de esta caja
     static QVector<CashMovement> allCashMovements(); // de todos los vendedores, el más reciente primero
-    // Cerrada desde que el vendedor hace un corte hasta que la abre contando el fondo. Sin cortes aún: abierta.
-    static bool isDrawerOpen(int userId);
+    // Cuándo se abrió esta caja (contando el fondo) después de su último corte; sin valor = cerrada. Es de la
+    // computadora, no del usuario: sigue abierta aunque cambie quien cobra.
+    static std::optional<QDateTime> drawerOpenedAt();
+    static bool isDrawerOpen(); // sin conexión con la central no se sabe: true, para poder vender
 };

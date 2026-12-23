@@ -1,12 +1,7 @@
-; Instalador de Windows que compila OpenPOS en la PC destino (hace falta internet):
-;   1. Instala MSYS2 en C:\msys64 si no está (si ya está, lo reutiliza).
-;   2. Con pacman instala compilador, CMake, Qt6, OpenSSL, libpq, QtKeychain, ZXing-cpp y git.
-;   3. Clona el repo en <carpeta>\OpenPOS y lo compila (packaging/windows/install.sh).
-; Así el botón Configuración de tienda -> Actualizar funciona igual que en Linux.
-; Correr el instalador encima de una instalación existente actualiza (respaldando la base).
+; Instalador de Windows: copia OpenPOS ya compilado (build-win\OpenPOS, lo arma packaging/windows/build.sh). No necesita internet.
+; Correrlo encima de una instalación existente la actualiza (respaldando la base). El botón Configuración de tienda ->
+; Actualizar lo descarga y lo corre con /SILENT /REABRIR=1.
 ; Compilar: iscc packaging\windows\OpenPOS.iss  (sale en build-win\)
-
-#define RepoUrl "https://github.com/Josyrus/OpenPOS.git"
 
 [Setup]
 ; No cambiar AppId: es lo que hace que correrlo otra vez reemplace la instalación existente.
@@ -14,7 +9,7 @@ AppId={{B514B3A5-F394-45AD-8F28-3BCF7A12F74B}
 AppName=OpenPOS
 AppVersion={#Trim(FileRead(FileOpen(SourcePath + "..\..\VERSION")))}
 AppPublisher=OpenPOS
-; Por usuario y sin admin: el botón Actualizar tiene que poder escribir en el clon.
+; Por usuario y sin admin: el botón Actualizar instala sin pedir permisos.
 PrivilegesRequired=lowest
 DefaultDirName={localappdata}\Programs\OpenPOS
 DefaultGroupName=OpenPOS
@@ -23,7 +18,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\..\build-win
 OutputBaseFilename=OpenPOS-setup
 SetupIconFile=OpenPOS.ico
-UninstallDisplayIcon={app}\OpenPOS\build\OpenPOS.exe
+UninstallDisplayIcon={app}\OpenPOS.exe
 ; Los datos (%LOCALAPPDATA%\OpenPOS) no están en la carpeta de instalación: desinstalar no los borra.
 
 [Languages]
@@ -33,73 +28,49 @@ Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
-Source: "install.sh"; Flags: dontcopy
+Source: "..\..\build-win\OpenPOS\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
+
+[InstallDelete]
+; Hasta la 1.0.5 se compilaba aquí. Lo compilado se quita para que un acceso directo viejo no abra esa versión.
+Type: filesandordirs; Name: "{app}\OpenPOS\build"
 
 [Icons]
-Name: "{group}\OpenPOS"; Filename: "{app}\OpenPOS\build\OpenPOS.exe"
+Name: "{group}\OpenPOS"; Filename: "{app}\OpenPOS.exe"
 Name: "{group}\Desinstalar OpenPOS"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\OpenPOS"; Filename: "{app}\OpenPOS\build\OpenPOS.exe"; Tasks: desktopicon
+Name: "{autodesktop}\OpenPOS"; Filename: "{app}\OpenPOS.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\OpenPOS\build\OpenPOS.exe"; Description: "{cm:LaunchProgram,OpenPOS}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\OpenPOS.exe"; Description: "{cm:LaunchProgram,OpenPOS}"; Flags: nowait postinstall skipifsilent
+; Desde el botón Actualizar: volver a abrirlo.
+Filename: "{app}\OpenPOS.exe"; Flags: nowait; Check: FromApp
+
+[Registry]
+; Si se encendió en Configuración -> Sistema, desinstalar quita el inicio automático.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "OpenPOS"; Flags: uninsdeletevalue dontcreatekey
 
 [UninstallDelete]
-; El clon y lo compilado (MSYS2 se queda: puede usarlo otra cosa).
+; El clon de las versiones hasta la 1.0.5 (MSYS2 se queda: puede usarlo otra cosa).
 Type: filesandordirs; Name: "{app}\OpenPOS"
 
 [Code]
-const
-  Msys = 'C:\msys64';
-
-function Unix(const S: String): String;
+function FromApp: Boolean;
 begin
-  Result := S;
-  StringChangeEx(Result, '\', '/', True);
+  Result := ExpandConstant('{param:REABRIR|0}') = '1';
 end;
 
-// Corre bash de MSYS2 en UCRT64 con una ventana de consola visible, para que se vea el avance.
-function Bash(const Args: String): Boolean;
-var
-  ResultCode: Integer;
-begin
-  Result := Exec(Msys + '\usr\bin\env.exe', 'MSYSTEM=UCRT64 /usr/bin/bash -l ' + Args, '',
-                 SW_SHOWNORMAL, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
-end;
-
-// Todo antes de copiar archivos: si algo falla, el instalador se detiene con el mensaje y no deja accesos rotos.
+// Encima de una instalación existente: respaldar la base antes de tocar nada. Desde el botón ya la respaldó la app.
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   ResultCode: Integer;
-  Script: String;
+  Exe: String;
 begin
   Result := '';
-  if not FileExists(Msys + '\usr\bin\bash.exe') then begin
-    WizardForm.PreparingLabel.Caption := 'Descargando MSYS2...';
-    try
-      DownloadTemporaryFile('https://github.com/msys2/msys2-installer/releases/latest/download/msys2-x86_64-latest.exe',
-                            'msys2.exe', '', nil);
-    except
-      Result := 'No se pudo descargar MSYS2: ' + GetExceptionMessage;
-      Exit;
-    end;
-    WizardForm.PreparingLabel.Caption := 'Instalando MSYS2 en ' + Msys + '...';
-    if not Exec(ExpandConstant('{tmp}\msys2.exe'), 'in --confirm-command --accept-messages --root ' + Unix(Msys),
-                '', SW_SHOWNORMAL, ewWaitUntilTerminated, ResultCode) or (ResultCode <> 0) then begin
-      Result := 'No se pudo instalar MSYS2 en ' + Msys + '.';
-      Exit;
-    end;
-  end;
-
-  WizardForm.PreparingLabel.Caption := 'Actualizando MSYS2...';
-  Bash('-c "pacman -Syu --noconfirm"'); // la 1a vez puede actualizar solo el núcleo y salir: la 2a termina
-  if not Bash('-c "pacman -Syu --noconfirm"') then begin
-    Result := 'No se pudo actualizar MSYS2 (pacman -Syu). Revisa la conexión a internet.';
-    Exit;
-  end;
-
-  WizardForm.PreparingLabel.Caption := 'Descargando y compilando OpenPOS (puede tardar varios minutos)...';
-  ExtractTemporaryFile('install.sh');
-  Script := Unix(ExpandConstant('{tmp}\install.sh'));
-  if not Bash('"' + Script + '" "' + Unix(ExpandConstant('{app}')) + '" "{#RepoUrl}"') then
-    Result := 'No se pudo compilar OpenPOS: el error quedó en ' + Msys + '\tmp\openpos-install.log. Corrígelo y vuelve a correr el instalador.';
+  if FromApp then Exit;
+  Exe := ExpandConstant('{app}\OpenPOS.exe');
+  if not FileExists(Exe) then Exe := ExpandConstant('{app}\OpenPOS\build\OpenPOS.exe');
+  if not FileExists(Exe) then Exit;
+  // 1 = no se pudo respaldar. Otro código (p. ej. le falta una DLL) es una instalación dañada: reinstalar la arregla.
+  if Exec(Exe, '--backup "' + ExpandConstant('{localappdata}\OpenPOS\backups') + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode)
+     and (ResultCode = 1) then
+    Result := 'No se pudo respaldar la base de datos, así que no se instaló nada. Si usas una base central, revisa que el servidor esté encendido.';
 end;

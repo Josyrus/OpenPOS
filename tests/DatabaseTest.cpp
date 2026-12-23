@@ -19,6 +19,14 @@ class DatabaseTest : public QObject {
     Q_OBJECT
     QTemporaryDir m_dir;
 
+    // Lo cobrado hoy en esta caja, por medio de pago.
+    static double sold(const QString &method = "efectivo") {
+        double sum = 0;
+        for (const SellerTotals &t : SaleRepository::salesBySeller(QDateTime(QDate::currentDate(), QTime(0, 0))))
+            sum += method == "tarjeta" ? t.card : method == "transferencia" ? t.transfer : method == "vales" ? t.vale : t.cash;
+        return sum;
+    }
+
     static Product product(const QString &barcode, const QString &title) {
         Product p;
         p.barcode = barcode;
@@ -152,7 +160,7 @@ private slots:
         QVERIFY(s.id > 0);
         QCOMPARE(ProductRepository::findById(p.id)->stock, 750.0);
         QCOMPARE(SaleRepository::salesForDay(QDate::currentDate()).size(), 1);
-        QCOMPARE(SaleRepository::totalSalesSince(admin.id, QDateTime(QDate::currentDate(), QTime(0, 0))), 5.0);
+        QCOMPARE(sold(), 5.0);
 
         Sale card = s; // con tarjeta: no cuenta en el efectivo del corte; el cliente queda, el RFC no
         card.id = -1;
@@ -162,8 +170,8 @@ private slots:
         card.customerRfc = "HELL850312AB1";
         QVERIFY(SaleRepository::create(card));
         const QDateTime today(QDate::currentDate(), QTime(0, 0));
-        QCOMPARE(SaleRepository::totalSalesSince(admin.id, today), 5.0);
-        QCOMPARE(SaleRepository::totalSalesSince(admin.id, today, "tarjeta"), 5.0);
+        QCOMPARE(sold(), 5.0);
+        QCOMPARE(sold("tarjeta"), 5.0);
         const auto day = SaleRepository::salesForDay(QDate::currentDate());
         QCOMPARE(day.size(), 2);
         const Sale &saved = day[0].id == card.id ? day[0] : day[1]; // sin ORDER BY: no depender del orden
@@ -181,8 +189,8 @@ private slots:
         QVERIFY(!SaleRepository::create(mixed));
         mixed.cardAmount = 2;
         QVERIFY(SaleRepository::create(mixed));
-        QCOMPARE(SaleRepository::totalSalesSince(admin.id, today), 8.0);
-        QCOMPARE(SaleRepository::totalSalesSince(admin.id, today, "tarjeta"), 7.0);
+        QCOMPARE(sold(), 8.0);
+        QCOMPARE(sold("tarjeta"), 7.0);
         QVERIFY(ProductRepository::adjustStock(p.id, 250));
 
         Sale transfer = card; // transferencia: no va a la caja ni a la tarjeta
@@ -191,9 +199,9 @@ private slots:
         transfer.paymentMethod = "transferencia";
         transfer.cardAmount = 3; // se ignora
         QVERIFY(SaleRepository::create(transfer));
-        QCOMPARE(SaleRepository::totalSalesSince(admin.id, today), 8.0);
-        QCOMPARE(SaleRepository::totalSalesSince(admin.id, today, "tarjeta"), 7.0);
-        QCOMPARE(SaleRepository::totalSalesSince(admin.id, today, "transferencia"), 5.0);
+        QCOMPARE(sold(), 8.0);
+        QCOMPARE(sold("tarjeta"), 7.0);
+        QCOMPARE(sold("transferencia"), 5.0);
         QVERIFY(ProductRepository::adjustStock(p.id, 250));
 
         Sale vales = card; // vales externos: $3 en vales y $2 en efectivo
@@ -204,9 +212,9 @@ private slots:
         QVERIFY(!SaleRepository::create(vales));
         vales.valeAmount = 3;
         QVERIFY(SaleRepository::create(vales));
-        QCOMPARE(SaleRepository::totalSalesSince(admin.id, today), 10.0);
-        QCOMPARE(SaleRepository::totalSalesSince(admin.id, today, "vales"), 3.0);
-        QCOMPARE(SaleRepository::totalSalesSince(admin.id, today, "tarjeta"), 7.0);
+        QCOMPARE(sold(), 10.0);
+        QCOMPARE(sold("vales"), 3.0);
+        QCOMPARE(sold("tarjeta"), 7.0);
         QVERIFY(ProductRepository::adjustStock(p.id, 250));
 
         Sale multi = card; // mixto con varios medios: $1 tarjeta, $2 transferencia, $1 vales y $1 efectivo
@@ -219,10 +227,10 @@ private slots:
         QVERIFY(!SaleRepository::create(multi));
         multi.valeAmount = 1;
         QVERIFY(SaleRepository::create(multi));
-        QCOMPARE(SaleRepository::totalSalesSince(admin.id, today), 11.0);
-        QCOMPARE(SaleRepository::totalSalesSince(admin.id, today, "tarjeta"), 8.0);
-        QCOMPARE(SaleRepository::totalSalesSince(admin.id, today, "transferencia"), 7.0);
-        QCOMPARE(SaleRepository::totalSalesSince(admin.id, today, "vales"), 4.0);
+        QCOMPARE(sold(), 11.0);
+        QCOMPARE(sold("tarjeta"), 8.0);
+        QCOMPARE(sold("transferencia"), 7.0);
+        QCOMPARE(sold("vales"), 4.0);
         QVERIFY(ProductRepository::adjustStock(p.id, 250));
 
         ReturnRecord r;
@@ -238,7 +246,7 @@ private slots:
         // El reembolso en efectivo sale de la caja: el corte lo resta como salida.
         const auto cashOut = [&] {
             double out = 0;
-            for (const CashMovement &m : SaleRepository::cashMovementsSince(admin.id, today)) if (m.kind == "salida") out += m.amount;
+            for (const CashMovement &m : SaleRepository::cashMovementsSince(today)) if (m.kind == "salida") out += m.amount;
             return out;
         };
         QCOMPARE(cashOut(), 1.0);
@@ -274,52 +282,94 @@ private slots:
         QCOMPARE(SaleRepository::allCashCuts().at(0).cardTotal, 5.0);
         QCOMPARE(SaleRepository::allCashCuts().at(0).transferTotal, 4.0);
         QCOMPARE(SaleRepository::allCashCuts().at(0).total(), 16.0);
-        QVERIFY(SaleRepository::lastCutTimestamp(admin.id).isValid());
     }
 
-    void cashDrawerOpensAfterCut() {
-        User u;
-        u.username = "cajero-caja";
-        u.fullName = "Cajero Caja";
-        QVERIFY(UserRepository::create(u, "1234"));
-        QVERIFY(SaleRepository::isDrawerOpen(u.id)); // sin cortes todavía: se puede vender
+    // El corte es de la caja (computadora): sigue abierta aunque cambie el usuario y junta lo de todos.
+    void cashDrawerIsPerRegister() {
+        const QString mine = DatabaseManager::registerId();
+        QCOMPARE(DatabaseManager::registerId(), mine); // no cambia entre llamadas
+        const auto useRegister = [](const QString &id) { QSettings().setValue("register/id", id); };
+        useRegister("caja-a");
+        User ana, beto;
+        ana.username = "corte-ana";
+        ana.fullName = "Ana Corte";
+        beto.username = "corte-beto";
+        beto.fullName = "Beto Corte";
+        for (User *u : {&ana, &beto}) QVERIFY(UserRepository::create(*u, "1234"));
+        QVERIFY(!SaleRepository::isDrawerOpen()); // nueva: hay que contar el fondo
 
-        const QDateTime start = QDateTime::currentDateTime().addSecs(-10);
-        CashMovement in{-1, u.id, u.fullName, start.addSecs(1), "entrada", 100, "cambio"};
-        CashMovement out{-1, u.id, u.fullName, start.addSecs(2), "salida", 30, "proveedor"};
-        QVERIFY(SaleRepository::addCashMovement(in));
-        QVERIFY(SaleRepository::addCashMovement(out));
-        QCOMPARE(SaleRepository::cashMovementsSince(u.id, start).size(), 2);
+        const QDateTime start = QDateTime::currentDateTime().addDays(-1); // abierta ayer: pasar la medianoche no la pone en 0
+        const auto move = [](const User &u, const QDateTime &when, const QString &kind, double amount) {
+            CashMovement m{-1, u.id, u.fullName, when, kind, amount, "prueba"};
+            return SaleRepository::addCashMovement(m);
+        };
+        const auto sell = [](const User &u, const QDateTime &when, double amount, const QString &method = "efectivo") {
+            Sale s;
+            s.timestamp = when;
+            s.userId = u.id;
+            s.sellerName = u.fullName;
+            s.paymentMethod = method;
+            s.items << SaleItem{-1, "Algo", 1, amount};
+            return SaleRepository::create(s);
+        };
+        QVERIFY(move(ana, start.addSecs(-5), "salida", 40)); // con la caja cerrada: ya va en el fondo que se cuenta
+        QVERIFY(move(ana, start, "apertura", 500));
+        QVERIFY(SaleRepository::isDrawerOpen());
+        QCOMPARE(*SaleRepository::drawerOpenedAt(), QDateTime::fromString(start.toString(Qt::ISODate), Qt::ISODate));
+        QVERIFY(sell(ana, start.addSecs(1), 100));
+        QVERIFY(sell(beto, start.addSecs(2), 30)); // entra Beto: misma caja, sin volver a abrirla
+        QVERIFY(sell(beto, start.addSecs(3), 70, "tarjeta"));
+        QVERIFY(move(beto, start.addSecs(4), "entrada", 20));
+
+        useRegister("caja-b"); // otra computadora: su propia caja
+        QVERIFY(!SaleRepository::isDrawerOpen());
+        QVERIFY(move(ana, start, "apertura", 200));
+        QVERIFY(sell(ana, start.addSecs(1), 999));
+        useRegister("caja-a");
+
+        const QDateTime since = *SaleRepository::drawerOpenedAt();
+        const auto totals = SaleRepository::salesBySeller(since);
+        QCOMPARE(totals.size(), 2);
+        QCOMPARE(totals[0].sellerName, ana.fullName);
+        QCOMPARE(totals[0].cash, 100.0);
+        QCOMPARE(totals[1].cash, 30.0);
+        QCOMPARE(totals[1].card, 70.0);
+        QCOMPARE(totals[1].total(), 100.0);
+        double drawer = 0;
+        for (const CashMovement &m : SaleRepository::cashMovementsSince(since)) drawer += m.kind == "salida" ? -m.amount : m.amount;
+        QCOMPARE(drawer, 520.0); // fondo y entrada, sin la salida anterior a la apertura
 
         CashCut cut;
-        cut.userId = u.id;
-        cut.sellerName = u.fullName;
-        cut.timestamp = start.addSecs(3);
-        cut.openingTotal = 200;
-        cut.systemTotal = 50;
-        cut.cashIn = 100;
-        cut.cashOut = 30;
-        cut.countedTotal = 320;
+        cut.userId = beto.id;
+        cut.sellerName = beto.fullName;
+        cut.registerName = "Mostrador";
+        cut.sellers = "Ana Corte: $100.00 · Beto Corte: $100.00";
+        cut.timestamp = start.addSecs(10);
+        cut.openingTotal = 500;
+        cut.systemTotal = 130;
+        cut.cashIn = 20;
+        cut.countedTotal = 650;
         cut.difference = cut.countedTotal - cut.expectedCash();
-        QCOMPARE(cut.expectedCash(), 320.0);
+        QCOMPARE(cut.difference, 0.0);
         QVERIFY(SaleRepository::createCashCut(cut));
-        QVERIFY(!SaleRepository::isDrawerOpen(u.id)); // tras el corte, cerrada
-
+        QVERIFY(!SaleRepository::isDrawerOpen()); // cerrada para todos
+        useRegister("caja-b");
+        QVERIFY(SaleRepository::isDrawerOpen()); // la otra sigue abierta
+        useRegister("caja-a");
         bool found = false;
         for (const CashCut &c : SaleRepository::allCashCuts())
             if (c.id == cut.id) {
                 found = true;
-                QCOMPARE(c.openingTotal, 200.0);
-                QCOMPARE(c.cashIn, 100.0);
-                QCOMPARE(c.cashOut, 30.0);
-                QCOMPARE(c.difference, 0.0);
+                QCOMPARE(c.openingTotal, 500.0);
+                QCOMPARE(c.registerName, cut.registerName);
+                QCOMPARE(c.sellers, cut.sellers);
             }
         QVERIFY(found);
 
-        CashMovement opening{-1, u.id, u.fullName, start.addSecs(4), "apertura", 150, QString()};
-        QVERIFY(SaleRepository::addCashMovement(opening));
-        QVERIFY(SaleRepository::isDrawerOpen(u.id)); // abierta contando el fondo
-        QCOMPARE(SaleRepository::cashMovementsSince(u.id, cut.timestamp).size(), 1); // el turno nuevo solo trae la apertura
+        QVERIFY(move(ana, start.addSecs(11), "apertura", 150)); // turno nuevo: desde cero, solo con su fondo
+        QVERIFY(SaleRepository::salesBySeller(*SaleRepository::drawerOpenedAt()).isEmpty());
+        QCOMPARE(SaleRepository::cashMovementsSince(*SaleRepository::drawerOpenedAt()).size(), 1);
+        useRegister(mine);
     }
 
     void minStockRoundTrip() {
@@ -541,6 +591,51 @@ private slots:
         QCOMPARE(DatabaseManager::deletions().first().table, QString("customers"));
         QVERIFY(DatabaseManager::deletions().first().label.isEmpty()); // sin datos personales del cliente
         QVERIFY(CustomerRepository::all().isEmpty());
+    }
+
+    void removeProduct() {
+        const User admin = *UserRepository::findByUsername("admin");
+        Product part = product("del-1", "Parte"), combo = product("del-2", "Combo"), sold = product("del-3", "Vendido");
+        for (Product *p : {&part, &combo, &sold}) QVERIFY(ProductRepository::create(*p));
+        QString error;
+        QVERIFY(ProductRepository::setComposite(combo.id, {{part.id, 1}}, 0, &error));
+        Promotion promo;
+        promo.name = "Del combo";
+        promo.productId = combo.id;
+        promo.percent = 10;
+        promo.start = promo.end = QDate::currentDate();
+        QVERIFY(PromotionRepository::save(promo));
+        const auto sell = [&] {
+            Sale s;
+            s.timestamp = QDateTime::currentDateTime();
+            s.userId = admin.id;
+            s.sellerName = admin.fullName;
+            s.items << SaleItem{sold.id, sold.title, 1, 10.5};
+            return SaleRepository::create(s) ? s.id : -1;
+        };
+        QVERIFY(sell() > 0);
+
+        const int logged = DatabaseManager::deletions().size();
+        QVERIFY(!ProductRepository::remove(sold.id, admin, &error)); // su historial se protege
+        QVERIFY(!ProductRepository::remove(part.id, admin, &error)); // cambiaría el precio del combo
+        QVERIFY(ProductRepository::findById(sold.id) && ProductRepository::findById(part.id));
+        QCOMPARE(DatabaseManager::deletions().size(), logged);
+
+        QVERIFY2(ProductRepository::remove(combo.id, admin, &error), qPrintable(error)); // con su receta y su promoción
+        QVERIFY(!ProductRepository::findById(combo.id));
+        for (const Promotion &p : PromotionRepository::all()) QVERIFY(p.productId != combo.id);
+        QCOMPARE(DatabaseManager::deletions().first().label, QString("Combo"));
+        QVERIFY2(ProductRepository::remove(part.id, admin, &error), qPrintable(error)); // ya no es componente de nadie
+
+        // Otra caja lo vendió sin conexión y sube la venta después: entra con su título, sin producto.
+        sold.id = part.id;
+        const int late = sell();
+        QVERIFY(late > 0);
+        QSqlQuery q(DatabaseManager::instance().db());
+        QVERIFY(q.exec(QString("SELECT product_id, title FROM sale_items WHERE sale_id = %1").arg(late)) && q.next());
+        QVERIFY(q.value(0).isNull());
+        QCOMPARE(q.value(1).toString(), QString("Vendido"));
+        QVERIFY(ProductRepository::setActive(ProductRepository::findByBarcode("del-3")->id, false));
     }
 
     void ordersAndQuotes() {
@@ -805,7 +900,7 @@ private slots:
         const double stockBefore = ProductRepository::findByBarcode("780003")->stock;
         const auto cashOut = [&] {
             double out = 0;
-            for (const CashMovement &m : SaleRepository::cashMovementsSince(admin.id, QDateTime(QDate::currentDate().addDays(-1), QTime()))) if (m.kind == "salida") out += m.amount;
+            for (const CashMovement &m : SaleRepository::cashMovementsSince(QDateTime(QDate::currentDate().addDays(-1), QTime()))) if (m.kind == "salida") out += m.amount;
             return out;
         };
         const double outBefore = cashOut();
@@ -923,7 +1018,7 @@ private slots:
         QVERIFY(mgr.begin());
         dropAppConnection();
         QTest::qWait(2100);
-        Product p = product("750999", "Después del corte");
+        Product p = product("750998", "Después del corte");
         QVERIFY(!ProductRepository::create(p));
         mgr.rollback();
         QTest::qWait(2100);

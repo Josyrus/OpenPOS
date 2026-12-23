@@ -7,6 +7,8 @@
 #include <QDateTime>
 #include <QFile>
 #include <QSettings>
+#include <QSysInfo>
+#include <QUuid>
 #include <QSqlRecord>
 #include <QSqlField>
 #include <QStandardPaths>
@@ -186,6 +188,18 @@ QString DatabaseManager::localPath() {
     QDir().mkpath(dir);
     return dir + "/pos.db";
 }
+
+QString DatabaseManager::registerId() {
+    QSettings s;
+    QString id = s.value("register/id").toString();
+    if (id.isEmpty()) {
+        id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        s.setValue("register/id", id);
+    }
+    return id;
+}
+
+QString DatabaseManager::registerName() { return QSysInfo::machineHostName(); }
 
 // Padres antes que hijos, por las llaves foráneas.
 static const QStringList tables = {"roles", "users", "products", "custom_fields", "product_components", "product_models", "store_config", "sales", "sale_items",
@@ -378,7 +392,7 @@ bool DatabaseManager::open(const QString &path) {
     return true;
 }
 
-bool DatabaseManager::removeLogged(const QString &table, const QString &labelSql, int id, const User &by) {
+bool DatabaseManager::removeLogged(const QString &table, const QString &labelSql, int id, const User &by, const QStringList &related) {
     if (!begin()) return false;
     QSqlQuery q(m_db);
     q.prepare(QString("SELECT %1 FROM %2 WHERE id = ?").arg(labelSql, table)); // table y labelSql vienen del código, nunca del usuario
@@ -391,6 +405,12 @@ bool DatabaseManager::removeLogged(const QString &table, const QString &labelSql
         for (const QVariant &v : {QVariant(table), QVariant(id), label, QVariant(by.id), QVariant(by.username),
                                   QVariant(QDateTime::currentDateTime().toString(Qt::ISODate))})
             q.addBindValue(v);
+        ok = q.exec();
+    }
+    for (const QString &sql : related) {
+        if (!ok) break;
+        q.prepare(sql);
+        q.addBindValue(id);
         ok = q.exec();
     }
     if (ok) {
@@ -719,6 +739,11 @@ void DatabaseManager::createSchema(QSqlDatabase db) {
             FOREIGN KEY(user_id) REFERENCES users(id)
         );
     )"));
+    // El corte es por caja (computadora). NULL: de cuando era por usuario; se conservan, pero no entran en cortes nuevos.
+    for (const QString &t : {QString("sales"), QString("cash_cuts"), QString("cash_movements")})
+        QSqlQuery(db).exec("ALTER TABLE " + t + " ADD COLUMN register_id TEXT;");
+    QSqlQuery(db).exec("ALTER TABLE cash_cuts ADD COLUMN register_name TEXT;");
+    QSqlQuery(db).exec("ALTER TABLE cash_cuts ADD COLUMN sellers TEXT;"); // lo vendido por cada usuario, como texto
     QSqlQuery(db).exec("ALTER TABLE sale_items ADD COLUMN promotion_id INTEGER;"); // NxM en que entró: se devuelve completa
     // Productos compuestos: se venden como uno, descuentan sus componentes del inventario y su precio es la suma de
     // ellos más composite_extra. Un componente no puede ser a su vez compuesto (ver ProductRepository::setComposite).

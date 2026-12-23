@@ -3,6 +3,8 @@
 #include "include/StoreConfigWidget.h"
 #include "../services/include/SessionManager.h"
 #include "../services/include/TicketPrinter.h"
+#include "../services/include/Updater.h"
+#include "../services/include/Launcher.h"
 #include "include/CharactersWidget.h"
 #include "include/PromptsWidget.h"
 #include "../database/include/StoreConfigRepository.h"
@@ -529,7 +531,6 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     layout->addWidget(scannerBox);
     layout->addStretch();
 
-    // --- Actualizar: corre scripts/update.cmake (respalda la base, baja la versión nueva y recompila). ---
     if (StoreConfigRepository::load().restaurant) { // se aplica al volver a iniciar sesión, como el resto del modo
         layout = addPage("users", QObject::tr("Personajes del juego"), Perm::CfgJuegosVer, Perm::CfgJuegos);
         layout->addWidget(new CharactersWidget(), 1);
@@ -537,18 +538,52 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
         layout->addWidget(new PromptsWidget(), 1);
     }
 
+    // Sistema: por computadora, como la impresora.
+    layout = addPage("settings", QObject::tr("Sistema"), Perm::CfgTiendaVer, Perm::CfgTienda);
+    auto *systemBox = new QGroupBox(QObject::tr("En esta computadora"));
+    auto *systemLayout = new QVBoxLayout(systemBox);
+    auto *autostartCheck = new QCheckBox(QObject::tr("Abrir OpenPOS al encender la computadora"));
+    autostartCheck->setChecked(Launcher::autostart());
+    auto *autostartHint = new QLabel(QObject::tr("Se abre al iniciar sesión en la computadora y pide el usuario y la contraseña de siempre."));
+    autostartHint->setWordWrap(true);
+    autostartHint->setObjectName("hint");
+#ifdef Q_OS_WIN
+    const QString shortcutText = QObject::tr("Crear acceso directo en el escritorio");
+#else
+    const QString shortcutText = QObject::tr("Agregar al menú de aplicaciones (.desktop)");
+#endif
+    auto *shortcutBtn = new QPushButton(Theme::icon("plus"), shortcutText);
+    systemLayout->addWidget(autostartCheck);
+    systemLayout->addWidget(autostartHint);
+    systemLayout->addWidget(shortcutBtn, 0, Qt::AlignLeft);
+    layout->addWidget(systemBox);
+    layout->addStretch();
+    connect(autostartCheck, &QCheckBox::clicked, this, [this, autostartCheck](bool on) {
+        if (Launcher::setAutostart(on, Launcher::program())) return;
+        autostartCheck->setChecked(!on);
+        QMessageBox::warning(this, QObject::tr("Sistema"), QObject::tr("No se pudo cambiar el inicio automático."));
+    });
+    connect(shortcutBtn, &QPushButton::clicked, this, [this] {
+        if (Launcher::createShortcut(Launcher::program()))
+            QMessageBox::information(this, QObject::tr("Sistema"), QObject::tr("Listo: ya puedes abrir OpenPOS desde ahí."));
+        else QMessageBox::warning(this, QObject::tr("Sistema"), QObject::tr("No se pudo crear el acceso directo."));
+    });
+
     layout = addPage("refresh", QObject::tr("Actualizar"), Perm::CfgActualizar, Perm::CfgActualizar);
     auto *updateBox = new QGroupBox(QObject::tr("Actualizar OpenPOS"));
     auto *updateLayout = new QVBoxLayout(updateBox);
-    const QString script = QStringLiteral(OPENPOS_SOURCE_DIR "/scripts/update.cmake");
-    auto *updateHint = new QLabel(QObject::tr("Versión instalada: %1").arg(OPENPOS_VERSION) + "\n" + (QFile::exists(script)
-        ? QObject::tr("Baja la última versión publicada en ") + QDir::toNativeSeparators(QStringLiteral(OPENPOS_SOURCE_DIR))
-              + QObject::tr(" y la compila. Antes respalda la base en uso en la carpeta backups. Puede tardar unos minutos.")
-        : QObject::tr("No se encontró ") + script + QObject::tr(": esta copia de OpenPOS no se compiló desde un clon del repo.")));
+    const bool supported = !Updater::assetSuffix().isEmpty();
+    QString updateText = QObject::tr("Versión instalada: %1").arg(OPENPOS_VERSION) + "\n";
+    if (!supported) updateText += QObject::tr("No se publica una versión lista para este sistema: hay que compilarla.");
+    else updateText += QObject::tr("Descarga la última versión publicada en GitHub y la instala. Antes respalda la base en uso en la carpeta backups.");
+#ifdef Q_OS_LINUX
+    if (supported) updateText += "\n" + QObject::tr("Se instala en %1").arg(Updater::appImagePath());
+#endif
+    auto *updateHint = new QLabel(updateText);
     updateHint->setWordWrap(true);
     updateHint->setObjectName("hint");
     auto *updateBtn = new QPushButton(Theme::icon("refresh"), QObject::tr("Buscar y aplicar actualización"));
-    updateBtn->setEnabled(QFile::exists(script));
+    updateBtn->setEnabled(supported);
     auto *updateLog = new QPlainTextEdit();
     updateLog->setReadOnly(true);
     updateLog->setMinimumHeight(260);
@@ -559,48 +594,31 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     updateLayout->addWidget(updateLog);
     layout->addWidget(updateBox);
     layout->addStretch();
-    connect(updateBtn, &QPushButton::clicked, this, [this, script, updateBtn, updateLog] {
-        // Antes de correrlo: en Windows el script renombra este .exe, y el nuevo queda con el nombre original.
-        const QString exe = QCoreApplication::applicationFilePath();
+    auto *updater = new Updater(this);
+    connect(updateBtn, &QPushButton::clicked, this, [updater, updateBtn, updateLog] {
         updateBtn->setEnabled(false);
         updateLog->clear();
-        auto *proc = new QProcess(this);
-        proc->setProcessChannelMode(QProcess::MergedChannels);
-        connect(proc, &QProcess::readyRead, updateLog, [proc, updateLog] {
-            updateLog->moveCursor(QTextCursor::End);
-            updateLog->insertPlainText(QString::fromLocal8Bit(proc->readAll()));
-            updateLog->ensureCursorVisible();
-        });
-        connect(proc, &QProcess::errorOccurred, this, [proc, updateBtn, updateLog](QProcess::ProcessError e) {
-            if (e != QProcess::FailedToStart) return;
-            updateLog->appendPlainText(QObject::tr("No se pudo ejecutar cmake: ") + proc->errorString());
-            updateBtn->setEnabled(true);
-            proc->deleteLater();
-        });
-        connect(proc, &QProcess::finished, this, [this, proc, exe, updateBtn, updateLog](int code, QProcess::ExitStatus status) {
-            proc->deleteLater();
-            updateBtn->setEnabled(true);
-            if (status != QProcess::NormalExit || code != 0) {
-                QMessageBox::warning(this, QObject::tr("Actualizar"), QObject::tr("La actualización no se completó. El detalle está en el recuadro."));
-                return;
-            }
-            if (!updateLog->toPlainText().contains("Actualizado a:")) return; // ya estaba en la última versión
-            if (QMessageBox::question(this, QObject::tr("Actualizar"),
-                    QObject::tr("Listo. ¿Reiniciar OpenPOS ahora para usar la versión nueva?\n"
-                    "Si hay un ticket abierto en Ventas, se descarta.")) != QMessageBox::Yes)
-                return;
-            if (QProcess::startDetached(exe, {})) qApp->quit();
-            else QMessageBox::warning(this, QObject::tr("Actualizar"), QObject::tr("No se pudo abrir la versión nueva: ciérrala y ábrela a mano."));
-        });
+        updater->start(OPENPOS_VERSION);
+    });
+    connect(updater, &Updater::message, updateLog, &QPlainTextEdit::appendPlainText);
+    connect(updater, &Updater::upToDate, updateBtn, [updateBtn] { updateBtn->setEnabled(true); });
+    connect(updater, &Updater::failed, this, [this, updateBtn, updateLog](const QString &error) {
+        updateBtn->setEnabled(true);
+        updateLog->appendPlainText(error);
+        QMessageBox::warning(this, QObject::tr("Actualizar"), error);
+    });
+    connect(updater, &Updater::ready, this, [this, updateBtn](const QString &program, const QStringList &args) {
+        updateBtn->setEnabled(true);
 #ifdef Q_OS_WIN
-        // Instalado con el instalador (MSYS2): compilador, ninja y git no están en el PATH de una app abierta
-        // desde un acceso directo. Viven junto a cmake (ucrt64/bin) y en usr/bin; en otras instalaciones no existen y no estorban.
-        const QString bin = QFileInfo(QStringLiteral(OPENPOS_CMAKE)).absolutePath();
-        QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
-        env.insert("PATH", QDir::toNativeSeparators(bin + ";" + bin + "/../../usr/bin;") + env.value("PATH"));
-        proc->setProcessEnvironment(env);
+        const QString question = QObject::tr("La versión nueva está descargada. ¿Cerrar OpenPOS e instalarla ahora? Se vuelve a abrir solo.\n"
+                                             "Si hay un ticket abierto en Ventas, se descarta.");
+#else
+        const QString question = QObject::tr("Listo. ¿Reiniciar OpenPOS ahora para usar la versión nueva?\n"
+                                             "Si hay un ticket abierto en Ventas, se descarta.");
 #endif
-        proc->start(QStringLiteral(OPENPOS_CMAKE), {"-P", script});
+        if (QMessageBox::question(this, QObject::tr("Actualizar"), question) != QMessageBox::Yes) return;
+        if (QProcess::startDetached(program, args)) qApp->quit();
+        else QMessageBox::warning(this, QObject::tr("Actualizar"), QObject::tr("No se pudo abrir la versión nueva: ciérrala y ábrela a mano."));
     });
 
     for (int i = 0; i < sections->count(); ++i)

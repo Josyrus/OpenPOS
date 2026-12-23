@@ -53,6 +53,9 @@ public:
     static QString fingerprint(const QSslCertificate &cert); // SHA-256 "AB:CD:...", como la imprime openssl
 
     static QString localPath(); // pos.db de esta computadora
+    // Esta caja (computadora) en ventas, movimientos y cortes: un id que se crea una sola vez, y el nombre del equipo.
+    static QString registerId();
+    static QString registerName();
     bool open(const QString &sqlitePath); // a la base central si está configurada
     QString lastError() const { return m_error; }
     bool isCentral() const { return m_central; }
@@ -76,12 +79,13 @@ public:
     // Todo o nada: si algo falla, la central queda como estaba. Devuelve el error, o vacío; filas copiadas en *rows.
     static QString migrateToCentral(const QString &sqlitePath, const DbConnection &c, int *rows);
     // Respalda la base en uso (la central si está configurada, si no sqlitePath) a dest, un SQLite con el formato de pos.db.
-    // Devuelve el error, o vacío. Lo usa scripts/update.cmake (OpenPOS --backup) antes de actualizar.
+    // Devuelve el error, o vacío. Lo usa OpenPOS --backup, antes de actualizar.
     static QString backup(const QString &sqlitePath, const QString &dest);
 
     // Borra la fila id de table y deja constancia en deletion_log, en una sola transacción: o las dos cosas o ninguna.
     // labelSql es la columna (o NULL) que se anota como "qué era". false si no existía o no se pudo (p. ej. llave foránea).
-    bool removeLogged(const QString &table, const QString &labelSql, int id, const User &by);
+    // [related]: DELETEs con un ? (el id) que van antes, en la misma transacción.
+    bool removeLogged(const QString &table, const QString &labelSql, int id, const User &by, const QStringList &related = {});
     static QVector<Deletion> deletions(); // la más reciente primero
     // Deja constancia de que authorizer aprobó action de by. false si no se pudo escribir (p. ej. sin conexión).
     static bool logAuthorization(const QString &action, const User &by, const User &authorizer);

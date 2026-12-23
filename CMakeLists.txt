@@ -59,7 +59,7 @@ if(WIN32)
     target_sources(OpenPOS PRIVATE $<TARGET_OBJECTS:OpenPOSIcon>)
 elseif(UNIX AND NOT APPLE)
     # Linux: cmake --install build --prefix ~/.local lo agrega al menú (en Wayland el ícono de la ventana sale de ahí).
-    # Abre el de build/, no una copia: así el botón Actualizar sigue sirviendo.
+    # Abre el de build/, no una copia: así recompilar basta. El botón Actualizar lo cambia por el AppImage.
     file(READ packaging/linux/OpenPOS.desktop desktop)
     string(REPLACE "Exec=OpenPOS" "Exec=\"${CMAKE_BINARY_DIR}/OpenPOS\"" desktop "${desktop}")
     file(WRITE "${CMAKE_BINARY_DIR}/OpenPOS.desktop" "${desktop}")
@@ -76,9 +76,7 @@ if(Qt6LinguistTools_FOUND)
         RESOURCE_PREFIX /i18n)
 endif()
 
-# El botón Actualizar corre scripts/update.cmake de este clon con este cmake.
-target_compile_definitions(OpenPOS PRIVATE OPENPOS_SOURCE_DIR="${CMAKE_SOURCE_DIR}" OPENPOS_CMAKE="${CMAKE_COMMAND}"
-    OPENPOS_VERSION="${OPENPOS_VERSION}")
+target_compile_definitions(OpenPOS PRIVATE OPENPOS_VERSION="${OPENPOS_VERSION}")
 
 # Los datos (pos.db) viven en ~/.local/share/OpenPOS (Linux) o %LOCALAPPDATA%/OpenPOS (Windows), no junto al ejecutable
 set_target_properties(OpenPOS PROPERTIES
@@ -93,6 +91,9 @@ if(Qt6Test_FOUND)
         src/services/ScannerServer.cpp src/services/include/ScannerServer.h src/services/TlsIdentity.cpp)
     target_link_libraries(ScannerServerTest PRIVATE Qt6::Network Qt6::Test OpenSSL::Crypto)
     add_test(NAME ScannerServerTest COMMAND ScannerServerTest)
+    qt_add_executable(UpdaterTest tests/UpdaterTest.cpp src/services/Updater.cpp src/services/include/Updater.h src/services/Launcher.cpp)
+    target_link_libraries(UpdaterTest PRIVATE Qt6::Network Qt6::Test)
+    add_test(NAME UpdaterTest COMMAND UpdaterTest)
     qt_add_executable(PermissionsTest tests/PermissionsTest.cpp)
     target_link_libraries(PermissionsTest PRIVATE Qt6::Test)
     add_test(NAME PermissionsTest COMMAND PermissionsTest)
@@ -109,6 +110,7 @@ if(Qt6Test_FOUND)
     add_test(NAME BarcodeTest COMMAND BarcodeTest)
     set_tests_properties(BarcodeTest PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen) # dibuja texto: sin pantalla
     qt_add_executable(TicketPrinterTest tests/TicketPrinterTest.cpp src/services/TicketPrinter.cpp src/ui/PrintDialog.cpp
+        src/services/LabelPrinter.cpp src/ui/LabelDialog.cpp
         src/services/BarcodeGenerator.cpp src/third_party/qrcodegen/qrcodegen.cpp)
     target_include_directories(TicketPrinterTest PRIVATE src/services)
     target_link_libraries(TicketPrinterTest PRIVATE Qt6::PrintSupport Qt6::Test ZXing::ZXing $<$<BOOL:${WIN32}>:winspool>)

@@ -2,8 +2,9 @@
 # su Release en GitHub) y recompila. Lo que esté en main sin publicar no se baja.
 # Uso, igual en Windows, Linux y macOS (desde cualquier carpeta):
 #     cmake -P scripts/update.cmake
-# También lo corre el botón Configuración de tienda → Actualizar, con la app abierta: el respaldo
-# lo hace la app misma (OpenPOS --backup) y en Windows el .exe abierto se renombra para poder reemplazarlo.
+# Es para quien compila su copia: el botón Configuración de tienda → Actualizar instala lo ya compilado de Releases.
+# Sirve con la app abierta: el respaldo lo hace la app misma (OpenPOS --backup) y en Windows el .exe abierto se
+# renombra para poder reemplazarlo.
 # Los datos no se tocan. Antes se respalda la base en uso (la central si está configurada) en
 # <carpeta de datos>/OpenPOS/backups: pos-*.db o central-*.db, los 10 más recientes de cada uno
 # (más los que tengan un archivo <respaldo>.hold al lado, que nunca se borran).

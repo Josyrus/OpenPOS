@@ -2,13 +2,13 @@
 #include "include/Authorization.h"
 #include "../services/include/SessionManager.h"
 #include "include/ProductManagementWidget.h"
-#include "include/PrintDialog.h"
+#include "include/LabelDialog.h"
 #include <QFile>
 #include "../database/include/StoreConfigRepository.h"
 #include "../database/include/ProductRepository.h"
-#include "../services/include/BarcodeGenerator.h"
 #include "../services/include/ProductCsv.h"
 #include "../database/include/DatabaseManager.h"
+#include <QApplication>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QFormLayout>
@@ -27,7 +27,8 @@
 #include <QPixmap>
 #include <QBuffer>
 #include <cmath>
-#include <QPrinter>
+#include <utility>
+#include <QSignalBlocker>
 #include <QPainter>
 #include <QComboBox>
 #include <QInputDialog>
@@ -224,6 +225,15 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
 
     m_barcodeEdit = new QLineEdit();
     m_barcodeEdit->setPlaceholderText(QObject::tr("Vacío = se genera automáticamente"));
+    // Solo al editar: en uno nuevo basta dejarlo vacío. Llena el campo; se guarda con "Guardar cambios".
+    m_newBarcodeBtn = new QPushButton(Theme::icon("refresh"), QString());
+    m_newBarcodeBtn->setToolTip(QObject::tr("Generar otro código de barras. Al guardar, las etiquetas con el código anterior dejan de servir."));
+    m_newBarcodeBtn->setCursor(Qt::PointingHandCursor);
+    m_newBarcodeBtn->setAccessibleName(QObject::tr("Generar otro código de barras"));
+    connect(m_newBarcodeBtn, &QPushButton::clicked, this, [this] { m_barcodeEdit->setText(ProductRepository::generateUniqueBarcode()); });
+    auto *barcodeRow = new QHBoxLayout();
+    barcodeRow->addWidget(m_barcodeEdit, 1);
+    barcodeRow->addWidget(m_newBarcodeBtn);
     m_titleEdit = new QLineEdit();
     m_descriptionEdit = new QTextEdit();
     m_descriptionEdit->setFixedHeight(60); // fijo: con muchos campos no se aplasta, aparece la barra
@@ -264,7 +274,7 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     m_stockSpin->setRange(0, 9999999);
     m_stockSpin->setDecimals(3);
 
-    form->addRow(QObject::tr("Código de barras:"), m_barcodeEdit);
+    form->addRow(QObject::tr("Código de barras:"), barcodeRow);
     form->addRow(QObject::tr("Título:"), m_titleEdit);
     form->addRow(QObject::tr("Descripción (opcional):"), m_descriptionEdit);
     form->addRow(QObject::tr("Categoría:"), categoryRow);
@@ -393,18 +403,24 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     m_saveBtn = new QPushButton(Theme::icon("device-floppy-w"), QString());
     auto *printLabelBtn = new QPushButton(Theme::icon("tag"), QObject::tr("Imprimir etiqueta"));
     m_saveBtn->setObjectName("primary");
-    // Desactivar en vez de borrar: las ventas pasadas apuntan al producto.
-    m_activeBtn = new QPushButton(Theme::icon("trash"), QString());
+    // Con historial solo se desactiva: las ventas pasadas apuntan al producto. Eliminar es para el que nunca se usó.
+    m_activeBtn = new QPushButton();
+    m_deleteBtn = new QPushButton(QObject::tr("Eliminar"));
+    Theme::makeDanger(m_deleteBtn); // aquí: si ya se le aplicó el estilo, el color no cambia
     btnRow->addWidget(m_newBtn);
     btnRow->addWidget(m_saveBtn);
     btnRow->addWidget(printLabelBtn);
-    btnRow->addWidget(m_activeBtn);
     formLayout->addLayout(btnRow);
+    auto *removeRow = new QHBoxLayout();
+    removeRow->addWidget(m_activeBtn);
+    removeRow->addWidget(m_deleteBtn);
+    formLayout->addLayout(removeRow);
     formLayout->addStretch();
 
     // --- Tabla (derecha) ---
     // Como la hoja que se exporta: ID, las columnas fijas del CSV y una por cada campo personalizado.
     m_table = new QTableWidget();
+    m_table->setObjectName("checkTable"); // casillas con borde: la vacía se ve también en oscuro
     m_table->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
     m_table->setWordWrap(false);
     m_table->setSortingEnabled(true); // clic en el encabezado ordena; otro clic invierte
@@ -425,6 +441,9 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     auto *ioRow = new QHBoxLayout();
     auto *importBtn = new QPushButton(QObject::tr("Importar desde Excel (CSV)"));
     auto *exportBtn = new QPushButton(QObject::tr("Exportar a Excel (CSV)"));
+    m_labelsBtn = new QPushButton(Theme::icon("tag"), QString());
+    m_labelsBtn->setToolTip(QObject::tr("Etiquetas de los productos marcados en la tabla"));
+    ioRow->addWidget(m_labelsBtn);
     ioRow->addStretch();
     ioRow->addWidget(importBtn);
     ioRow->addWidget(exportBtn);
@@ -444,12 +463,28 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     connect(chooseImageBtn, &QPushButton::clicked, this, &ProductManagementWidget::onChooseImage);
     connect(printLabelBtn, &QPushButton::clicked, this, &ProductManagementWidget::onPrintLabel);
     connect(m_activeBtn, &QPushButton::clicked, this, &ProductManagementWidget::onToggleActive);
+    Theme::makeDelete(m_deleteBtn, m_table);
+    connect(m_deleteBtn, &QPushButton::clicked, this, &ProductManagementWidget::onDelete);
     connect(newCategoryBtn, &QPushButton::clicked, this, &ProductManagementWidget::onNewCategory);
     connect(manageCategoriesBtn, &QPushButton::clicked, this, &ProductManagementWidget::onManageCategories);
     connect(addFieldBtn, &QPushButton::clicked, this, &ProductManagementWidget::onAddCustomField);
     connect(importBtn, &QPushButton::clicked, this, &ProductManagementWidget::onImport);
     connect(exportBtn, &QPushButton::clicked, this, &ProductManagementWidget::onExport);
     connect(m_table, &QTableWidget::itemSelectionChanged, this, &ProductManagementWidget::onRowSelected);
+    connect(m_labelsBtn, &QPushButton::clicked, this, &ProductManagementWidget::onPrintLabels);
+    connect(m_table, &QTableWidget::itemChanged, this, [this](QTableWidgetItem *item) {
+        if (item->column() != 0) return;
+        m_boxToggled = true;
+        const int id = item->text().toInt();
+        if (item->checkState() == Qt::Checked) m_labelIds.insert(id);
+        else m_labelIds.remove(id);
+        updateLabelsButton();
+    });
+    connect(m_table, &QTableWidget::itemClicked, this, [this](QTableWidgetItem *item) {
+        // Marcar casillas para etiquetas no es salir del producto: sigue abierto, con sus cambios.
+        if (std::exchange(m_boxToggled, false) && item->column() == 0 && formState() != m_loaded) return selectEditing();
+        onRowSelected();
+    });
 
     refreshTable();
     onNew();
@@ -462,7 +497,8 @@ void ProductManagementWidget::updateMode() {
     bool editing = m_editingId > 0;
     m_modeLabel->setText(editing ? QObject::tr("Editando: %1%2").arg(m_titleEdit->text(), m_editingActive ? "" : QObject::tr(" (desactivado)"))
                                  : QObject::tr("Nuevo producto"));
-    m_activeBtn->setVisible(editing && SessionManager::instance().currentUser().has(Perm::ProductosBaja));
+    m_newBarcodeBtn->setVisible(editing && SessionManager::instance().currentUser().has(Perm::Productos));
+    for (QPushButton *b : {m_activeBtn, m_deleteBtn}) b->setVisible(editing && SessionManager::instance().currentUser().has(Perm::ProductosBaja));
     m_activeBtn->setText(m_editingActive ? QObject::tr("Desactivar") : QObject::tr("Reactivar"));
     m_activeBtn->setToolTip(m_editingActive ? QObject::tr("Ya no aparece en ventas; se conserva en el historial") : QObject::tr("Vuelve a aparecer en ventas"));
     m_saveBtn->setText(editing ? QObject::tr("Guardar cambios") : QObject::tr("Crear producto"));
@@ -493,6 +529,7 @@ void ProductManagementWidget::onNew() {
     m_image.clear();
     showImage();
     updateMode();
+    m_loaded = formState();
 }
 
 void ProductManagementWidget::loadIntoForm(const Product &p) {
@@ -519,6 +556,7 @@ void ProductManagementWidget::loadIntoForm(const Product &p) {
     m_image = p.image;
     showImage();
     updateMode();
+    m_loaded = formState();
 }
 
 Product ProductManagementWidget::formToProduct() const {
@@ -562,8 +600,9 @@ void ProductManagementWidget::onSave() {
         return;
     }
 
+    const bool created = p.id <= 0;
     bool ok;
-    if (p.id > 0) {
+    if (!created) {
         ok = ProductRepository::update(p);
     } else {
         ok = ProductRepository::create(p);
@@ -586,7 +625,12 @@ void ProductManagementWidget::onSave() {
 
     QMessageBox::information(this, QObject::tr("Guardado"), QObject::tr("Producto guardado. Código de barras: %1").arg(p.barcode));
     refreshTable();
-    loadIntoForm(p);
+    if (created) { // vacío y listo para capturar el siguiente
+        onNew();
+        m_barcodeEdit->setFocus();
+    } else {
+        loadIntoForm(p);
+    }
 }
 
 void ProductManagementWidget::onChooseImage() {
@@ -618,44 +662,26 @@ void ProductManagementWidget::onPrintLabel() {
         return;
     }
 
-    const QImage barcodeImg = BarcodeGenerator::generateCode39(m_barcodeEdit->text().trimmed());
-    const QString title = m_titleEdit->text().trimmed();
-    const QString price = QString("$ %1%2").arg(m_priceSpin->value(), 0, 'f', 2)
-                              .arg(m_soldByWeightCheck->isChecked() ? QObject::tr(" /kg") : "");
+    showLabelDialog({formToProduct()}, StoreConfigRepository::load().storeName, this);
+}
 
-    // Etiqueta adhesiva común de 50 x 30 mm; el tamaño se cambia en "Papel" al imprimir.
-    QPrinter printer(QPrinter::HighResolution);
-    printer.setPageSize(QPageSize(QSizeF(50, 30), QPageSize::Millimeter, QObject::tr("Etiqueta 50 x 30 mm")));
-    printer.setFullPage(true); // los márgenes mínimos de la impresora dejarían una franja de ~9 mm de alto
+// Los marcados con la casilla; sin marcas, las filas resaltadas (Ctrl o Mayús + clic).
+void ProductManagementWidget::onPrintLabels() {
+    QVector<Product> chosen;
+    for (int row = 0; row < m_table->rowCount(); ++row) { // en el orden en que se ven
+        const int id = m_table->item(row, 0)->text().toInt();
+        if (m_labelIds.isEmpty() ? !m_table->selectionModel()->isRowSelected(row) : !m_labelIds.contains(id)) continue;
+        if (const auto p = ProductRepository::findById(id)) chosen.append(*p);
+    }
+    if (chosen.isEmpty()) {
+        QMessageBox::information(this, QObject::tr("Imprimir etiquetas"), QObject::tr("Marca en la tabla la casilla de los productos que quieras etiquetar."));
+        return;
+    }
+    showLabelDialog(chosen, StoreConfigRepository::load().storeName, this);
+}
 
-    showPrintDialog(printer, QObject::tr("Imprimir etiqueta"), "etiqueta", nullptr, [&](QPrinter &p) {
-        QPainter painter;
-        if (!painter.begin(&p)) return false;
-        const qreal mm = p.resolution() / 25.4;
-        painter.translate(2 * mm, 2 * mm);
-        const QRectF area(0, 0, painter.window().width() - 4 * mm, painter.window().height() - 4 * mm);
-        const qreal h = area.height();
-
-        QFont font = painter.font();
-        font.setBold(true);
-        font.setPixelSize(qMax(1, int(h * 0.11)));
-        painter.setFont(font);
-        const QRectF titleRect(0, 0, area.width(), h * 0.2);
-        painter.drawText(titleRect, Qt::AlignCenter, painter.fontMetrics().elidedText(title, Qt::ElideRight, int(area.width())));
-
-        font.setPixelSize(qMax(1, int(h * 0.16)));
-        painter.setFont(font);
-        const QRectF priceRect(0, titleRect.bottom(), area.width(), h * 0.22);
-        painter.drawText(priceRect, Qt::AlignCenter, price);
-
-        // Escala entera de las barras para que ninguna barra cambie de grosor y el lector la lea.
-        const QRectF codeArea(0, priceRect.bottom(), area.width(), h - priceRect.bottom());
-        const qreal scale = qMin(codeArea.width() / barcodeImg.width(), codeArea.height() / barcodeImg.height());
-        const qreal s = scale >= 1 ? std::floor(scale) : scale;
-        const QSizeF size(barcodeImg.width() * s, barcodeImg.height() * s);
-        painter.drawImage(QRectF(codeArea.center().x() - size.width() / 2, codeArea.top(), size.width(), size.height()), barcodeImg);
-        return painter.end();
-    }, this);
+void ProductManagementWidget::updateLabelsButton() {
+    m_labelsBtn->setText(m_labelIds.isEmpty() ? QObject::tr("Imprimir etiquetas") : QObject::tr("Imprimir etiquetas (%1)").arg(m_labelIds.size()));
 }
 
 void ProductManagementWidget::onToggleActive() {
@@ -672,6 +698,21 @@ void ProductManagementWidget::onToggleActive() {
     m_editingActive = activate;
     refreshTable();
     updateMode();
+}
+
+void ProductManagementWidget::onDelete() {
+    if (m_editingId <= 0 || !Authorization::request(this, Perm::ProductosBaja, QObject::tr("Eliminar un producto"))) return;
+    const auto product = ProductRepository::findById(m_editingId); // el nombre guardado, no el que se esté escribiendo
+    if (!product || !Theme::confirmDelete(this, QObject::tr("Eliminar producto"),
+                                          QObject::tr("¿Eliminar \"%1\"? También se borran sus promociones. No se puede deshacer.").arg(product->title)))
+        return;
+    QString error;
+    if (!ProductRepository::remove(product->id, SessionManager::instance().currentUser(), &error)) {
+        QMessageBox::warning(this, QObject::tr("No se puede eliminar"), error);
+        return;
+    }
+    refreshTable();
+    onNew();
 }
 
 void ProductManagementWidget::onModel3d() {
@@ -704,10 +745,44 @@ void ProductManagementWidget::onModel3d() {
     QMessageBox::information(this, QObject::tr("Modelo 3D"), QObject::tr("Modelo guardado. Se ve en el menú de clientes si está activado \"Platillos en 3D\"."));
 }
 
+QVariantList ProductManagementWidget::formState() const {
+    const Product p = formToProduct();
+    QStringList components;
+    for (const ProductComponent &c : formComponents()) components << QString("%1:%2").arg(c.productId).arg(c.quantity);
+    QVariantMap custom;
+    for (auto it = p.custom.cbegin(); it != p.custom.cend(); ++it)
+        if (!it.value().toString().isEmpty()) custom[it.key()] = it.value(); // un campo recién creado y vacío no es un cambio
+    return {p.barcode, p.title, p.description, p.category, p.image, p.price, p.soldByWeight, p.stock, p.trackStock, p.minStock,
+            p.warrantyDays, custom, m_compositeSwitch->isChecked(), components, m_extraSpin->value()};
+}
+
+void ProductManagementWidget::selectEditing() {
+    const QSignalBlocker block(m_table);
+    m_table->clearSelection();
+    for (int row = 0; row < m_table->rowCount(); ++row)
+        if (m_table->item(row, 0)->text().toInt() == m_editingId) return m_table->selectRow(row);
+}
+
 void ProductManagementWidget::onRowSelected() {
     int row = m_table->currentRow();
     if (row < 0 || m_table->selectedItems().isEmpty()) return; // clearSelection() deja currentRow
     int id = m_table->item(row, 0)->text().toInt();
+    if (id == m_editingId) return; // ya está en el formulario, quizá con cambios
+    if (formState() != m_loaded && SessionManager::instance().currentUser().has(Perm::Productos)) {
+        // Con el botón aún presionado, la pregunta se comería el soltar (y la casilla no se marcaría): se espera a itemClicked.
+        if (QApplication::mouseButtons() != Qt::NoButton) return;
+        const QString name = m_titleEdit->text().trimmed();
+        QMessageBox ask(QMessageBox::Warning, QObject::tr("Cambios sin guardar"),
+                        m_editingId > 0 ? QObject::tr("Hay cambios sin guardar en \"%1\". Si abres otro producto se perderán.").arg(name)
+                                        : QObject::tr("El producto nuevo no se ha guardado. Si abres otro producto se perderá lo que escribiste."),
+                        QMessageBox::NoButton, this);
+        QPushButton *stay = ask.addButton(QObject::tr("Seguir editando"), QMessageBox::RejectRole);
+        QPushButton *discard = ask.addButton(QObject::tr("Descartar cambios"), QMessageBox::DestructiveRole);
+        ask.setDefaultButton(stay); // Enter o Esc por descuido no pierden nada
+        ask.setEscapeButton(stay);
+        ask.exec();
+        if (ask.clickedButton() != discard) return selectEditing();
+    }
     auto productOpt = ProductRepository::findById(id);
     if (productOpt.has_value()) loadIntoForm(productOpt.value());
 }
@@ -725,6 +800,8 @@ void ProductManagementWidget::refreshTable() {
     QStringList headers = {QObject::tr("ID")};
     for (const QString &f : ProductCsv::FieldNames) headers.append(f); // mismos nombres que el CSV y el diálogo de importar
     headers += customNames;
+    const QSet<int> marked = std::exchange(m_labelIds, {}); // se vuelven a marcar abajo los que sigan existiendo
+    const QSignalBlocker block(m_table);
     m_table->setSortingEnabled(false); // si no, cada setItem reacomoda las filas a medio llenar
     m_table->clear();
     m_table->setColumnCount(headers.size());
@@ -756,6 +833,10 @@ void ProductManagementWidget::refreshTable() {
             if (numeric && isNumber) item->setData(Qt::UserRole, n);
             else if (keys[c].isValid()) item->setData(Qt::UserRole, keys[c]);
             if (!p.active) item->setForeground(palette().color(QPalette::PlaceholderText)); // desactivado: atenuado
+            if (c == 0) { // casilla: imprimir su etiqueta
+                item->setCheckState(marked.contains(p.id) ? Qt::Checked : Qt::Unchecked);
+                if (marked.contains(p.id)) m_labelIds.insert(p.id);
+            }
             m_table->setItem(i, c, item);
         }
         if (!p.category.isEmpty() && m_categoryCombo->findData(p.category) < 0)
@@ -763,6 +844,7 @@ void ProductManagementWidget::refreshTable() {
         for (const QString &name : p.custom.keys()) ensureCustomField(name);
     }
     for (const QString &name : m_customTypes.keys()) ensureCustomField(name); // también los que aún no usa ningún producto
+    updateLabelsButton();
     m_table->setSortingEnabled(true); // reaplica el orden que el usuario había elegido
     m_table->resizeColumnsToContents();
     for (int c = 0; c < m_table->columnCount(); ++c) // como Excel: anchos al contenido, sin columnas kilométricas

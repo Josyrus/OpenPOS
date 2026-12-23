@@ -9,12 +9,15 @@
 #include <QPainter>
 #include <QPushButton>
 #include <QSpinBox>
+#include <QLabel>
 #include <QPrinter>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include "../src/services/include/BarcodeGenerator.h"
 #include "../src/services/include/TicketPrinter.h"
+#include "../src/services/include/LabelPrinter.h"
+#include "../src/ui/include/LabelDialog.h"
 #include "../src/ui/include/PrintDialog.h"
 #include <ZXing/ReadBarcode.h>
 
@@ -208,6 +211,120 @@ private slots:
         QVERIFY(hidden);
         QCOMPARE(width, 110);
         QCOMPARE(QSettings().value("ticket/paper").toInt(), 80);
+    }
+
+    void labelGrid() {
+        LabelOptions o;
+        QCOMPARE(LabelPrinter::grid(o), QSize(1, 1)); // rollo: una por hoja
+        o.sheet = {215.9, 279.4};
+        QCOMPARE(LabelPrinter::grid(o), QSize(3, 8)); // 195.9 x 259.4 útiles; 50 x 30 con 2 de separación
+        o.label = {195.9, 259.4};
+        QCOMPARE(LabelPrinter::grid(o), QSize(1, 1)); // justo lo que queda sin márgenes
+        o.label = {196, 30};
+        QVERIFY(LabelPrinter::grid(o).isEmpty());
+        QPrinter printer(QPrinter::HighResolution);
+        printer.setOutputFileName(dir.filePath("no-cabe.pdf"));
+        QVERIFY(!LabelPrinter::paint(printer, {{Product(), 1}}, o, "Tienda"));
+    }
+
+    // Dibujada como la imprime una térmica (203 ppp), el lector lee el código; si no cabe, se avisa antes.
+    void labelBarcodeIsReadable() {
+        Product p;
+        p.title = "Café de olla con piloncillo y canela 500 g";
+        p.barcode = "75012345678";
+        p.price = 89.5;
+        LabelOptions o;
+        o.store = o.category = true;
+        for (const QSizeF size : {QSizeF(50, 30), QSizeF(25, 15), QSizeF(100, 60)}) {
+            QVERIFY(LabelPrinter::barcodeFits(p.barcode, size.width()));
+            const double mm = 203 / 25.4;
+            QImage img((size * mm).toSize(), QImage::Format_RGB32);
+            img.fill(Qt::white);
+            {
+                QPainter painter(&img);
+                LabelPrinter::draw(painter, QRectF(img.rect()), mm, p, o, "Abarrotes La Esperanza");
+            }
+            const QString keep = qEnvironmentVariable("OPENPOS_TEST_TICKETS");
+            if (!keep.isEmpty()) img.save(QString("%1/etiqueta-%2.png").arg(keep).arg(size.width()));
+            const QImage gray = img.convertToFormat(QImage::Format_Grayscale8);
+            const ZXing::ImageView view(gray.constBits(), gray.width(), gray.height(), ZXing::ImageFormat::Lum, int(gray.bytesPerLine()));
+            const auto result = ZXing::ReadBarcode(view, ZXing::ReaderOptions().setFormats(ZXing::BarcodeFormat::Code39));
+            QVERIFY2(result.isValid(), qPrintable(QString::number(size.width())));
+            QVERIFY(QString::fromStdString(result.text()).contains(p.barcode));
+        }
+        QVERIFY(!LabelPrinter::barcodeFits(p.barcode, 20));
+    }
+
+    // La etiqueta no puede pasar de la hoja sin márgenes, aunque se teclee más o se cambie de hoja después.
+    void labelDialogLimitsSizeAndCounts() {
+        Product a, b;
+        a.title = "Café";
+        a.barcode = "75012345678";
+        b.title = "Azúcar";
+        b.barcode = "75087654321";
+        double width = 0, height = 0, narrowed = 0;
+        QString text, zero;
+        bool ran = false, blocked = false;
+        QTimer::singleShot(500, qApp, [&] {
+            QWidget *dlg = QApplication::activeModalWidget();
+            if (!dlg) return;
+            const auto spin = [&](const char *name) { return dlg->findChild<QDoubleSpinBox *>(name); };
+            auto *sheet = dlg->findChild<QComboBox *>("sheet");
+            auto *next = dlg->findChild<QPushButton *>("primary");
+            auto *summary = dlg->findChild<QLabel *>("labelSummary");
+            QList<QSpinBox *> counts;
+            for (QSpinBox *s : dlg->findChildren<QSpinBox *>()) counts << s;
+            QList<QPushButton *> steps = dlg->findChildren<QPushButton *>("small"); // −, +, −, +
+            for (int i = 0; i < 24; ++i) steps[1]->click();
+            text = summary->text(); // 25 + 1 en carta, 24 por hoja
+            const QString keep = qEnvironmentVariable("OPENPOS_TEST_TICKETS");
+            if (!keep.isEmpty()) dlg->grab().save(keep + "/etiquetas.png");
+            spin("width")->setValue(900);
+            spin("height")->setValue(900);
+            width = spin("width")->value();
+            height = spin("height")->value();
+            sheet->setCurrentIndex(sheet->count() - 1); // Otro…
+            spin("sheetWidth")->setValue(80);
+            narrowed = spin("width")->value();
+            for (QSpinBox *s : counts) s->setValue(0);
+            zero = summary->text();
+            blocked = !next->isEnabled();
+            ran = true;
+            static_cast<QDialog *>(dlg)->reject();
+        });
+        showLabelDialog({a, b}, "Tienda", nullptr);
+        QVERIFY(ran);
+        QCOMPARE(text, QString("Etiquetas: 26 · Por hoja: 24 · Hojas: 2"));
+        QCOMPARE(width, 195.9);
+        QCOMPARE(height, 259.4);
+        QCOMPARE(narrowed, 60.0); // 80 - 2 × 10
+        QVERIFY(blocked);
+        QVERIFY(!zero.isEmpty());
+        QVERIFY(!QSettings().contains("labels/width")); // cancelar no guarda
+    }
+
+    // Con el papel ya elegido, la ventana de imprimir no lo vuelve a preguntar.
+    void labelPreviewUsesChosenSheet() {
+        Product p;
+        p.title = "Café de olla";
+        p.barcode = "75012345678";
+        p.price = 89.5;
+        LabelOptions o;
+        o.sheet = {215.9, 279.4};
+        QPrinter printer(QPrinter::HighResolution);
+        bool asked = true;
+        QTimer::singleShot(1500, qApp, [&] {
+            QWidget *dlg = QApplication::activeModalWidget();
+            if (!dlg) return;
+            asked = dlg->findChild<QComboBox *>("paperSize") || dlg->findChild<QLineEdit *>("customPaper");
+            const QString keep = qEnvironmentVariable("OPENPOS_TEST_TICKETS");
+            if (!keep.isEmpty()) dlg->grab().save(keep + "/etiquetas-hoja.png");
+            static_cast<QDialog *>(dlg)->reject();
+        });
+        QVERIFY(!showPrintDialog(printer, "Imprimir etiquetas", "prueba", nullptr, [&](QPrinter &q) { return LabelPrinter::paint(q, {{p, 26}}, o, "Tienda"); }, nullptr, true));
+        QVERIFY(!asked);
+        const QSizeF page = printer.pageLayout().fullRect(QPageLayout::Millimeter).size();
+        QVERIFY(qAbs(page.width() - 215.9) < 1 && qAbs(page.height() - 279.4) < 1);
     }
 
     // El código del vale, con barras más cortas, debe seguir siendo legible y caber en 48 mm (384 puntos).

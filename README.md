@@ -26,9 +26,8 @@ con una app de Android y un menú con código QR para los clientes.
 Las versiones listas para instalar están en
 [Releases](https://github.com/Josyrus/OpenPOS/releases):
 
-- **Windows:** descarga `OpenPOS-setup.exe`, ábrelo y sigue los pasos. Necesita
-  internet, porque prepara OpenPOS en tu computadora (la primera vez tarda
-  varios minutos). No pide permisos de administrador.
+- **Windows:** descarga `OpenPOS-setup.exe`, ábrelo y sigue los pasos. No pide
+  permisos de administrador ni necesita internet.
 - **Linux:** descarga el archivo `.AppImage`, dale permiso de ejecución (clic
   derecho → Propiedades → Permitir ejecutar) y ábrelo. Funciona en
   distribuciones de 2024 en adelante (Ubuntu 24.04, Fedora 40 o más nuevas).
@@ -46,6 +45,11 @@ Tus datos (productos, ventas, usuarios, configuración) se guardan en la
 computadora, fuera de la carpeta del programa: actualizar o reinstalar no los
 borra. Están en `~/.local/share/OpenPOS/` en Linux y en
 `%LOCALAPPDATA%\OpenPOS\` en Windows.
+
+Para que se abra sola al encender la computadora, o para agregarla al menú de
+aplicaciones (en Windows, al escritorio), ve a **Configuración de tienda →
+Sistema**. En Linux el inicio automático lo hace el escritorio (GNOME, KDE, XFCE...);
+en gestores de ventanas como Hyprland o i3, agrega OpenPOS a su propia configuración.
 
 ## Idiomas
 
@@ -158,11 +162,17 @@ Notas:
 
 ## Actualizar
 
-- **Instalado en Windows o compilado:** como administrador, en **Configuración
-  de tienda → Actualizar**, toca *Buscar y aplicar actualización*. Al terminar
-  ofrece reiniciar OpenPOS.
-- **AppImage:** descarga el nuevo desde
-  [Releases](https://github.com/Josyrus/OpenPOS/releases) y reemplaza el anterior.
+Como administrador, en **Configuración de tienda → Actualizar**, toca *Buscar y
+aplicar actualización*. Descarga la última versión de
+[Releases](https://github.com/Josyrus/OpenPOS/releases), comprueba que llegó
+completa y la instala:
+
+- **Windows:** cierra OpenPOS, corre el instalador y lo vuelve a abrir.
+- **Linux (AppImage):** reemplaza el archivo que tienes abierto, en el mismo lugar
+  y con el mismo nombre, y ofrece reiniciar.
+- **Linux, compilado por ti:** instala el AppImage en `~/.local/bin/OpenPOS.AppImage`
+  y el menú abre ese en adelante. Usa los mismos datos. Para seguir compilando, mira
+  "Actualizar desde la terminal".
 
 Antes de actualizar, OpenPOS guarda un respaldo de tus datos en la carpeta
 `backups`, junto a los datos. Se quedan los 10 más recientes. Para conservar uno
@@ -270,7 +280,7 @@ cmake --install build --prefix ~/.local
 ```
 
 El acceso abre el programa de `build/`, así que sigue sirviendo después de
-actualizar; si mueves la carpeta, vuelve a compilar y a correrlo.
+recompilar; si mueves la carpeta, vuelve a compilar y a correrlo.
 
 El ejecutable crea automáticamente `pos.db` (SQLite) en `~/.local/share/OpenPOS/`
 (Windows: `%LOCALAPPDATA%\OpenPOS\`) la primera vez que se ejecuta, junto con un
@@ -296,22 +306,23 @@ los *Artifacts* de esa corrida y no se publica.
 
 ## Instalador de Windows
 
-`OpenPOS-setup.exe` compila OpenPOS en la PC destino (necesita internet; no pide
-admin). Instala MSYS2 en `C:\msys64` si no está, y con él el compilador, CMake, Qt6,
-OpenSSL, `libpq` y git. Después clona el repo público en
-`%LOCALAPPDATA%\Programs\OpenPOS\OpenPOS` y lo compila ahí. Así el botón
-*Actualizar* funciona igual que en Linux. Los pasos largos se ven en una ventana de
-consola, y si algo falla esa ventana queda abierta con el error. Si corres el
-instalador sobre una instalación existente, la actualiza (con respaldo de la base).
+`OpenPOS-setup.exe` trae OpenPOS ya compilado con todas sus DLLs y lo copia en
+`%LOCALAPPDATA%\Programs\OpenPOS` (no pide admin). `packaging/windows/build.sh` lo
+compila en MSYS2 y junta las DLLs en `build-win\OpenPOS`; `OpenPOS.iss` lo empaca. Si
+corres el instalador sobre una instalación existente, la actualiza (con respaldo de
+la base). Las versiones hasta la 1.0.5 se compilaban en la PC destino: al instalar
+encima se quita lo compilado y quedan sin uso el clon
+(`%LOCALAPPDATA%\Programs\OpenPOS\OpenPOS`) y MSYS2 (`C:\msys64`), que puedes borrar.
 
 Para armar el `setup.exe`:
 
 - **Sin Windows:** en GitHub, pestaña *Actions* → *Instalador Windows* →
   *Run workflow*. Además de armarlo, lo instala y lo prueba. El instalador queda
   en los *Artifacts* (con un tag `v*` se publica en Releases, ver "Publicar una versión").
-- **En Windows:** con Inno Setup 6, `iscc packaging\windows\OpenPOS.iss`. Sale en `build-win\`.
+- **En Windows:** en la consola UCRT64 de MSYS2, `packaging/windows/build.sh`; luego, con
+  Inno Setup 6, `iscc packaging\windows\OpenPOS.iss`. Sale en `build-win\`.
 
-Desinstalar borra el clon y lo compilado. No toca MSYS2 ni los datos
+Desinstalar no toca los datos
 (`%LOCALAPPDATA%\OpenPOS\`).
 
 ## Actualizar desde la terminal
@@ -453,6 +464,7 @@ src/
                   cuando un producto no trae código de barras real.
                 - TicketPrinter: arma e imprime/preview el ticket (QPrinter),
                   con logo en blanco y negro.
+                - Updater: instala la última versión de GitHub Releases.
                 - TelegramService: manda mensajes vía Bot API de Telegram
                   (solo se configura desde la cuenta de Administrador).
                 - ScannerServer: recibe códigos de barras desde el teléfono
@@ -461,7 +473,7 @@ src/
                 SalesWidget (POS), ReturnsWidget, CashCutWidget,
                 ProductManagementWidget, UserManagementWidget,
                 StoreConfigWidget, AdminLogsWidget.
-scripts/        seed_demo.sh: tienda de prueba. update.cmake: actualizar.
+scripts/        seed_demo.sh: tienda de prueba. update.cmake: actualizar recompilando.
 tests/          Pruebas con QtTest (ctest).
 ```
 
@@ -563,17 +575,24 @@ devoluciones (`AdminLogsWidget`, visible solo para admin). Si Telegram está
 habilitado en la configuración de tienda, además se manda la alerta al chat
 del administrador.
 
-**Corte de caja**: `CashCutWidget` calcula automáticamente el total de ventas
-del vendedor desde su último corte (o desde el inicio del día si nunca ha
-hecho uno), le pide contar el dinero físico e ingresarlo, muestra la
-diferencia en tiempo real, y guarda el corte en `cash_cuts` — visible siempre
-para el administrador en el log global, y opcionalmente notificado por
-Telegram.
+**Corte de caja**: es **por caja (computadora)**, no por usuario. Se abre una
+vez contando el fondo y sigue abierta aunque cambie quien cobra. `CashCutWidget`
+suma lo de todos desde esa apertura, con lo que vendió cada quien, pide contar
+el dinero, muestra la diferencia en tiempo real y guarda el corte en
+`cash_cuts` — visible siempre para el administrador en el log global, y
+opcionalmente notificado por Telegram. La caja se identifica con `register/id`
+de `OpenPOS.conf`; los cortes de versiones anteriores (por usuario) se
+conservan. En multi-caja, actualiza todas: lo que cobre una con la versión
+anterior no entra en ningún corte nuevo.
 
 **Código de barras / etiquetas**: `BarcodeGenerator::generateCode39()` dibuja
 el patrón de barras con `QPainter` sin ninguna librería externa (tabla Code39
 completa), así que puedes imprimir etiquetas para productos que no traen
 código de barras de fábrica.
+
+**Etiquetas en serie**: en Productos, marca la casilla de cada producto y usa
+**Imprimir etiquetas**: cuántas de cada uno, qué datos llevan, su tamaño y el de
+la hoja. `LabelPrinter` las acomoda en cuadrícula, sin pasarse de los márgenes.
 
 ## Pendientes antes de producción
 

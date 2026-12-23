@@ -75,10 +75,10 @@ AdminLogsWidget::AdminLogsWidget(QWidget *parent) : QWidget(parent) {
                            QObject::tr("Pago"), QObject::tr("Cliente"), QObject::tr("Productos")});
     // Mismas columnas que el historial de Corte de caja: esperado = fondo + ventas en efectivo + entradas - salidas.
     m_cutsTable = addLog(tabs, QObject::tr("Cortes de caja"),
-                         {QObject::tr("Fecha"), QObject::tr("Vendedor"), QObject::tr("Fondo"), QObject::tr("Ventas efectivo"),
+                         {QObject::tr("Fecha"), QObject::tr("Caja"), QObject::tr("Hizo el corte"), QObject::tr("Fondo"), QObject::tr("Ventas efectivo"),
                           QObject::tr("Entradas"), QObject::tr("Salidas"), QObject::tr("Esperado"), QObject::tr("Contado"),
                           QObject::tr("Diferencia"), QObject::tr("Tarjeta"), QObject::tr("Transferencia"), QObject::tr("Vales"),
-                          QObject::tr("Total vendido"), QObject::tr("Notas")});
+                          QObject::tr("Total vendido"), QObject::tr("Vendido por usuario"), QObject::tr("Notas")});
     m_movementsTable = addLog(tabs, QObject::tr("Movimientos de caja"),
                               {QObject::tr("Fecha"), QObject::tr("Vendedor"), QObject::tr("Tipo"), QObject::tr("Monto"), QObject::tr("Motivo")});
     m_returnsTable = addLog(tabs, QObject::tr("Devoluciones"),
@@ -135,9 +135,9 @@ void AdminLogsWidget::refresh() {
     m_cutsTable->setRowCount(cuts.size());
     for (int i = 0; i < cuts.size(); ++i) {
         const auto &c = cuts[i];
-        setRow(m_cutsTable, i, {cell(c.timestamp), cell(c.sellerName), cell(c.openingTotal), cell(c.systemTotal), cell(c.cashIn), cell(c.cashOut),
+        setRow(m_cutsTable, i, {cell(c.timestamp), cell(c.registerName), cell(c.sellerName), cell(c.openingTotal), cell(c.systemTotal), cell(c.cashIn), cell(c.cashOut),
                                 cell(c.expectedCash()), cell(c.countedTotal), cell(c.difference), cell(c.cardTotal), cell(c.transferTotal),
-                                cell(c.valeTotal), cell(c.total()), cell(c.notes)});
+                                cell(c.valeTotal), cell(c.total()), cell(c.sellers), cell(c.notes)});
     }
 
     const auto movements = inPeriod(SaleRepository::allCashMovements());
@@ -167,7 +167,7 @@ void AdminLogsWidget::refresh() {
         setRow(m_stockTable, i, {cell(e.timestamp), cell(e.productTitle), cell(e.quantity, 3), cell(e.userName)});
     }
 
-    static const QHash<QString, QString> kinds = {{"users", QObject::tr("Usuario")}, {"customers", QObject::tr("Cliente")}, {"roles", QObject::tr("Rol")},
+    static const QHash<QString, QString> kinds = {{"products", QObject::tr("Producto")}, {"users", QObject::tr("Usuario")}, {"customers", QObject::tr("Cliente")}, {"roles", QObject::tr("Rol")},
                                                   {"game_prompts", QObject::tr("Frase del juego")}, {"game_characters", QObject::tr("Personaje del juego")}};
     const auto deletions = inPeriod(DatabaseManager::deletions());
     m_deletionsTable->setRowCount(deletions.size());

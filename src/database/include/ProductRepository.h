@@ -19,6 +19,9 @@ public:
     static bool create(Product &product);
     static bool update(const Product &product);
     static bool setActive(int id, bool active);
+    // Borra el producto con su receta, modelo 3D y promociones, y lo anota en Borrados. Falla (con error) si tiene
+    // historial o es componente de otro: esos solo se desactivan.
+    static bool remove(int id, const User &by, QString *error);
     static bool adjustStock(int id, double deltaQuantity);
 
     // Compuestos. Vacío = deja de ser compuesto. Falla (con error) si un componente es compuesto, es él mismo, o si

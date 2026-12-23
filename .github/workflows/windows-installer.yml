@@ -1,7 +1,6 @@
-# Arma el instalador de Windows y lo prueba de verdad: lo corre en silencio (el runner ya trae MSYS2 en
-# C:\msys64), así que clona, compila y verifica que OpenPOS.exe abre sin MSYS2 en el PATH.
+# Compila OpenPOS en Windows (MSYS2), arma el instalador con todo incluido y lo prueba de verdad: lo corre en silencio
+# y verifica que OpenPOS.exe abre sin MSYS2 en el PATH.
 # Pestaña Actions → "Instalador Windows" → Run workflow (queda en Artifacts), o al subir un tag v* (además se publica en Releases).
-# Ojo: compila el repo público (main), no este checkout.
 name: Instalador Windows
 on:
   workflow_dispatch:
@@ -19,11 +18,19 @@ jobs:
         shell: pwsh
     steps:
       - uses: actions/checkout@v4
-      # El actualizador compara el tag más alto con VERSION: si no coinciden, cada caja recompilaría en cada búsqueda.
+      # El actualizador compara el tag más alto con VERSION: si no coinciden, cada caja reinstalaría en cada búsqueda.
       - name: El tag coincide con VERSION
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
         run: '[[ "${GITHUB_REF_NAME#v}" == "$(head -1 VERSION | tr -d "[:space:]")" ]] || { echo "El tag $GITHUB_REF_NAME no coincide con VERSION ($(head -1 VERSION))." >&2; exit 1; }'
+      - name: Compilar
+        run: |
+          $msys = 'C:\msys64\usr\bin\env.exe'  # ya viene en el runner
+          & $msys MSYSTEM=UCRT64 /usr/bin/bash -lc 'pacman -Syu --noconfirm'  # la 1a vez puede actualizar solo el núcleo y salir
+          & $msys MSYSTEM=UCRT64 /usr/bin/bash -lc 'pacman -Syu --noconfirm'
+          if ($LASTEXITCODE -ne 0) { throw 'No se pudo actualizar MSYS2' }
+          & $msys MSYSTEM=UCRT64 CHERE_INVOKING=1 /usr/bin/bash -l packaging/windows/build.sh
+          if ($LASTEXITCODE -ne 0) { throw 'No se pudo compilar' }
       - run: choco install innosetup -y --no-progress
       - run: |
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging\windows\OpenPOS.iss
@@ -31,11 +38,8 @@ jobs:
         run: |
           $p = Start-Process build-win\OpenPOS-setup.exe '/VERYSILENT /SUPPRESSMSGBOXES /LOG=setup.log' -Wait -PassThru
           Get-Content setup.log -Tail 40
-          if ($p.ExitCode -ne 0) {
-            Get-Content C:\msys64\tmp\openpos-install.log -ErrorAction SilentlyContinue
-            throw "El instalador terminó con código $($p.ExitCode)"
-          }
-          $exe = "$env:LOCALAPPDATA\Programs\OpenPOS\OpenPOS\build\OpenPOS.exe"
+          if ($p.ExitCode -ne 0) { throw "El instalador terminó con código $($p.ExitCode)" }
+          $exe = "$env:LOCALAPPDATA\Programs\OpenPOS\OpenPOS.exe"
           # --backup sale sin abrir ventanas; 0xC0000135 (-1073741515) = falta una DLL.
           $r = Start-Process $exe "--backup $env:RUNNER_TEMP\b" -Wait -PassThru -NoNewWindow
           if ($r.ExitCode -eq -1073741515) { throw "A OpenPOS.exe le falta una DLL" }

@@ -27,7 +27,7 @@ if [ -z "$GIRO" ]; then
 fi
 command -v sqlite3 >/dev/null || { echo "Falta sqlite3"; exit 1; }
 [ -f "$DB" ] || { echo "No existe $DB (abre la app una vez para crearla)"; exit 1; }
-sqlite3 "$DB" "SELECT image FROM products LIMIT 0; SELECT 1 FROM customers LIMIT 0; SELECT card_amount FROM sales LIMIT 0; SELECT card_total FROM cash_cuts LIMIT 0; SELECT transfer_amount FROM sales LIMIT 0; SELECT 1 FROM orders LIMIT 0" 2>/dev/null || { echo "$DB es de una versión vieja: abre la app nueva una vez para actualizarla"; exit 1; }
+sqlite3 "$DB" "SELECT image FROM products LIMIT 0; SELECT 1 FROM customers LIMIT 0; SELECT card_amount FROM sales LIMIT 0; SELECT card_total FROM cash_cuts LIMIT 0; SELECT register_id FROM sales LIMIT 0; SELECT 1 FROM orders LIMIT 0" 2>/dev/null || { echo "$DB es de una versión vieja: abre la app nueva una vez para actualizarla"; exit 1; }
 
 # Productos: código | nombre | descripción | categoría | precio | unidad (pz o kg) | existencias | controlar inventario | emoji | color
 # Agotados de muestra: dos con existencias 0 y uno en negativo (se vendió hoy sin existencias, como permite la app).
@@ -357,7 +357,7 @@ fi
 # entradas de inventario y cortes de caja; hoy queda sin corte para ver el corte pendiente. Y pedidos en todos los estados.
 if command -v python3 >/dev/null; then
     python3 - "$DB" "$TICKET" "$ORDER_CUSTOM" <<'PY'
-import random, sqlite3, sys
+import configparser, os, random, sqlite3, sys
 from datetime import datetime, timedelta
 db = sqlite3.connect(sys.argv[1])
 rnd = random.Random(7)  # siempre el mismo historial
@@ -470,6 +470,17 @@ for pid, title, det, q, p, d in rows:
     db.execute("INSERT INTO sale_items (sale_id,product_id,title,quantity,unit_price,discount) VALUES (?,?,?,?,?,?)",
                (sale, pid, f"{title} ({det})" if det else title, q, p, d))
 db.execute("UPDATE orders SET sale_id = ? WHERE id = ?", (sale, oid))
+# El corte es por caja: lo de hoy se cobró en esta, abierta temprano con $500 de fondo.
+conf = configparser.ConfigParser(interpolation=None, strict=False)
+conf.read(os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "OpenPOS", "OpenPOS.conf"), encoding="utf-8")
+register = conf.get("register", "id", fallback=None)
+if register:
+    uid, name = users["carlos"]
+    db.execute("UPDATE sales SET register_id = ? WHERE timestamp >= ?", (register, ts(today)))
+    db.execute("INSERT INTO cash_movements (user_id,seller_name,timestamp,kind,amount,reason,register_id) VALUES (?,?,?,'apertura',500,'',?)",
+               (uid, name, ts(today), register))
+else:
+    print("  caja: sin abrir (abre Corte de caja una vez y repite para tener un turno de hoy)")
 db.commit()
 out = db.execute("SELECT group_concat(title, ', ') FROM products WHERE active AND track_stock AND stock <= 0").fetchone()[0]
 print(f"  historial: {n} ventas, 10 devoluciones, 8 entradas de inventario, cortes de caja de 13 días")

@@ -29,9 +29,9 @@ static QPageSize customPaper(const QString &text) {
     return QPageSize(QSizeF(w, h), QPageSize::Millimeter, QString(), QPageSize::ExactMatch);
 }
 
-void showPrintDialog(QPrinter &printer, const QString &title, const QString &kind, int *rollWidth,
-                     const std::function<bool(QPrinter &)> &paint, QWidget *parent) {
-    const bool paper = !rollWidth;
+bool showPrintDialog(QPrinter &printer, const QString &title, const QString &kind, int *rollWidth,
+                     const std::function<bool(QPrinter &)> &paint, QWidget *parent, bool fixedPaper) {
+    const bool roll = rollWidth, paper = !roll && !fixedPaper;
     const QString key = "print/" + kind, customKey = key + "-mm"; // última medida propia, si se usó
     const QPageSize original = printer.pageLayout().pageSize();
 
@@ -39,7 +39,7 @@ void showPrintDialog(QPrinter &printer, const QString &title, const QString &kin
     dlg.setWindowTitle(title);
     auto *preview = new QPrintPreviewWidget(&printer);
     QObject::connect(preview, &QPrintPreviewWidget::paintRequested, &dlg, [&](QPrinter *p) { paint(*p); });
-    if (paper) {
+    if (!roll) {
         preview->fitInView();
     } else {
         preview->fitToWidth(); // un ticket largo se recorre
@@ -78,11 +78,13 @@ void showPrintDialog(QPrinter &printer, const QString &title, const QString &kin
     form->setRowWrapPolicy(QFormLayout::WrapAllRows);
     form->addRow(QObject::tr("Impresora:"), printers);
     form->addRow(QObject::tr("Copias:"), copies);
-    form->addRow(paper ? QObject::tr("Papel:") : QObject::tr("Ancho del papel:"), sizes);
+    if (!fixedPaper) form->addRow(paper ? QObject::tr("Papel:") : QObject::tr("Ancho del papel:"), sizes);
     if (paper) {
         form->addRow(custom);
         form->addRow(landscape);
         delete width;
+    } else if (fixedPaper) {
+        for (QWidget *w : {static_cast<QWidget *>(sizes), static_cast<QWidget *>(custom), static_cast<QWidget *>(width), static_cast<QWidget *>(landscape)}) delete w;
     } else {
         form->addRow(width);
         delete custom;
@@ -112,7 +114,7 @@ void showPrintDialog(QPrinter &printer, const QString &title, const QString &kin
             printer.setPageSize(size);
             printer.setPageOrientation(landscape->isChecked() ? QPageLayout::Landscape : QPageLayout::Portrait);
             printer.setFullPage(true);
-        } else {
+        } else if (roll) {
             const bool other = !sizes->currentData().isValid();
             width->setVisible(other);
             *rollWidth = other ? width->value() : sizes->currentData().toInt();
@@ -140,8 +142,8 @@ void showPrintDialog(QPrinter &printer, const QString &title, const QString &kin
         usePaper();
     };
     QObject::connect(printers, &QComboBox::currentIndexChanged, &dlg, usePrinter);
-    QObject::connect(sizes, &QComboBox::currentIndexChanged, &dlg, usePaper);
-    if (!paper) QObject::connect(width, &QSpinBox::valueChanged, &dlg, usePaper);
+    if (!fixedPaper) QObject::connect(sizes, &QComboBox::currentIndexChanged, &dlg, usePaper);
+    if (roll) QObject::connect(width, &QSpinBox::valueChanged, &dlg, usePaper);
     if (paper) {
         QObject::connect(sizes, &QComboBox::activated, custom, [=] { if (custom->isVisible()) custom->setFocus(); });
         QObject::connect(custom, &QLineEdit::textChanged, &dlg, usePaper);
@@ -170,5 +172,5 @@ void showPrintDialog(QPrinter &printer, const QString &title, const QString &kin
     usePrinter();
     print->setFocus(); // Enter imprime
     dlg.resize(760, 640);
-    dlg.exec();
+    return dlg.exec() == QDialog::Accepted;
 }

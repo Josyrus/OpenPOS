@@ -80,6 +80,8 @@ private:
     QPushButton *m_cancelBtn;
     QPushButton *m_customerBtn;
     QPushButton *m_orderBtn;  // solo con un cliente elegido
+    QComboBox *m_sortCombo;   // catálogo: alfabético o por precio
+    QPushButton *m_sortBtn;   // marcado = descendente
     QLabel *m_pendingLabel;
     QWidget *m_tableRow;     // solo en modo restaurante: cada ticket va a una mesa
     QComboBox *m_tableCombo;

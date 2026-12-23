@@ -33,6 +33,7 @@
 #include <QListWidget>
 #include <QFrame>
 #include <QPainter>
+#include <algorithm>
 #include <utility>
 #include <QGuiApplication>
 #include <QKeyEvent>
@@ -154,6 +155,35 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     m_barcodeEdit->installEventFilter(this); // flechas, Supr y Esc sin soltar el teclado
 
     inputRow->addWidget(m_barcodeEdit, 1);
+    m_sortCombo = new QComboBox();
+    m_sortCombo->addItems({QObject::tr("Alfabético"), QObject::tr("Precio")});
+    m_sortCombo->setAccessibleName(QObject::tr("Ordenar productos"));
+    m_sortCombo->setToolTip(m_sortCombo->accessibleName());
+    m_sortCombo->setCurrentIndex(QSettings().value("sales/sortByPrice").toBool() ? 1 : 0);
+    m_sortBtn = new QPushButton();
+    m_sortBtn->setCheckable(true);
+    m_sortBtn->setChecked(QSettings().value("sales/sortDescending").toBool());
+    for (QWidget *w : {static_cast<QWidget *>(m_sortCombo), static_cast<QWidget *>(m_sortBtn)}) {
+        w->setFocusPolicy(Qt::NoFocus); // el foco se queda en el campo del escáner
+        w->setCursor(Qt::PointingHandCursor);
+        inputRow->addWidget(w);
+    }
+    const auto showDirection = [this] {
+        const bool descending = m_sortBtn->isChecked();
+        m_sortBtn->setText(descending ? "↓" : "↑");
+        m_sortBtn->setToolTip(descending ? QObject::tr("Descendente (clic para invertir)") : QObject::tr("Ascendente (clic para invertir)"));
+        m_sortBtn->setAccessibleName(m_sortBtn->toolTip());
+    };
+    showDirection();
+    connect(m_sortCombo, &QComboBox::activated, this, [this](int index) {
+        QSettings().setValue("sales/sortByPrice", index == 1);
+        loadProducts();
+    });
+    connect(m_sortBtn, &QPushButton::clicked, this, [this, showDirection](bool descending) {
+        QSettings().setValue("sales/sortDescending", descending);
+        showDirection();
+        loadProducts();
+    });
     m_pendingLabel = new QLabel();
     m_pendingLabel->setObjectName("pendingPill");
     m_pendingLabel->hide();
@@ -373,7 +403,16 @@ void SalesWidget::showEvent(QShowEvent *event) {
 
 void SalesWidget::loadProducts() {
     m_productGrid->clear();
-    for (const Product &p : ProductRepository::search(splitQuantity(m_barcodeEdit->text()).second)) {
+    auto products = ProductRepository::search(splitQuantity(m_barcodeEdit->text()).second);
+    const bool byPrice = m_sortCombo->currentIndex() == 1, descending = m_sortBtn->isChecked();
+    std::stable_sort(products.begin(), products.end(), [&](const Product &x, const Product &y) {
+        const Product &a = descending ? y : x, &b = descending ? x : y;
+        // A granel se guarda por gramo: se compara por kg, como se ve en la tarjeta.
+        const double pa = a.soldByWeight ? a.price * 1000 : a.price, pb = b.soldByWeight ? b.price * 1000 : b.price;
+        if (byPrice && pa != pb) return pa < pb;
+        return QString::localeAwareCompare(a.title.toLower(), b.title.toLower()) < 0; // la base pone "Ácido" después de la Z
+    });
+    for (const Product &p : std::as_const(products)) {
         if (!m_category.isEmpty() && p.category != m_category) continue;
         QPixmap pix;
         if (!p.image.isEmpty()) {
@@ -896,7 +935,7 @@ void SalesWidget::onFinishSale() {
         return;
     }
     // Después de un corte la caja queda cerrada: para cobrar hay que abrirla contando el dinero.
-    if (!SaleRepository::isDrawerOpen(SessionManager::instance().currentUser().id) && !CashCutWidget::openDrawer(this)) return;
+    if (!SaleRepository::isDrawerOpen() && !CashCutWidget::openDrawer(this)) return;
     if (!Authorization::request(this, Perm::Ventas, QObject::tr("Cobrar una venta"))) return;
     // El pedido se marca cobrado en la central: con la venta guardada solo en esta caja quedaría pendiente.
     if (m_orderId >= 0 && (DatabaseManager::instance().db(), DatabaseManager::instance().isOffline())) {

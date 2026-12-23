@@ -66,16 +66,26 @@ struct ReturnRecord {
     QString refundMethod;
 };
 
+// Lo que cobró un usuario en el turno de una caja, por medio de pago.
+struct SellerTotals {
+    QString sellerName;
+    double cash = 0.0, card = 0.0, transfer = 0.0, vale = 0.0;
+    double total() const { return cash + card + transfer + vale; }
+};
+
+// Corte de una caja (computadora): junta lo de todos los que cobraron en ella desde que se abrió.
 struct CashCut {
     int id = -1;
-    int userId = -1;
+    int userId = -1;            // quien hizo el corte
     QString sellerName;
+    QString registerName;       // la caja; vacío en los cortes de antes, que eran por usuario
+    QString sellers;            // "Ana: $500.00 · Beto: $120.00": lo vendido por cada quien, como quedó al cortar
     QDateTime timestamp;
-    double systemTotal = 0.0;   // ventas en efectivo desde el corte anterior
+    double systemTotal = 0.0;   // ventas en efectivo desde que se abrió la caja
     double openingTotal = 0.0;  // fondo contado al abrir la caja
     double cashIn = 0.0;        // entradas de efectivo registradas (con motivo)
     double cashOut = 0.0;       // salidas de efectivo registradas (con motivo)
-    double countedTotal = 0.0;  // lo que el vendedor contó físicamente
+    double countedTotal = 0.0;  // lo que se contó físicamente
     double difference = 0.0;    // countedTotal - expectedCash()
     double expectedCash() const { return openingTotal + systemTotal + cashIn - cashOut; } // lo que debe haber en la caja
     double cardTotal = 0.0;     // cobrado con tarjeta: no está en la caja
