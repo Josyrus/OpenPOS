@@ -216,6 +216,7 @@ TEXTS.fr = {
   "POS.UNKNOWN_SERVICE": "Service inconnu",
   "POS.WAITER_NOTIFIED": "Nous avons prévenu votre serveur.",
   "POS.CUSTOMER_MISMATCH": "Le numéro client ou les chiffres du téléphone ne correspondent pas. Vérifiez-les ou demandez à votre serveur.",
+  "POS.TOO_MANY_ATTEMPTS": "Trop de tentatives échouées. Attendez 30 secondes.",
   "POS.CUSTOMER_REGISTER_FAILED": "Impossible de s'enregistrer : réessayez.",
   "POS.CUSTOMER_REGISTERED": "Bonjour {0} ! Vous êtes enregistré sur cette addition.",
   "POS.CUSTOMER_REGISTERED_PENDING": "Bonjour {0} ! Passez votre commande : votre serveur confirmera votre enregistrement en la prenant.",

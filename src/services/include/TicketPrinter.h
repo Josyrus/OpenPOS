@@ -14,9 +14,14 @@ class QPrinter;
 namespace TicketPrinter {
     // El logo como sale en el ticket: en grises y lo transparente en blanco (como el papel). Nulo si no se puede leer.
     QImage logo(const QString &path);
-    // Los tickets, pedidos, vales y comandas salen en rollo de 80 o 58 mm (QSettings ticket/paper), del largo de su contenido.
-    // Directo a la impresora elegida en Configuración (QSettings ticket/printer); sin elegir, con vista previa.
+    // Los tickets, pedidos, vales y comandas salen en rollo de 80 mm, 58 u otro ancho (QSettings ticket/paper), del largo
+    // de su contenido.
+    inline constexpr int MinPaper = 40, MaxPaper = 210;
+    // Directo a la impresora elegida en Configuración (QSettings ticket/printer); sin elegir, con la ventana de imprimir (PrintDialog).
     void printSaleTicket(const Sale &sale, const StoreConfig &config, QWidget *parentWidget = nullptr);
+    // Abre el cajón de dinero conectado a la impresora del ticket (ESC/POS). false si no hay impresora elegida o no se
+    // pudo enviar; que el cajón abrió de verdad no se puede saber.
+    bool openDrawer();
     // El mismo ticket sobre [printer] ya elegida, sin diálogos. false si no se pudo.
     bool paintSaleTicket(QPrinter &printer, const Sale &sale, const StoreConfig &config);
     // El ticket dibujado como saldría en el rollo, a 203 ppp (la resolución de las térmicas), sin buscar impresoras.

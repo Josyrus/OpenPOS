@@ -6,6 +6,7 @@
 #include "../database/include/RestaurantRepository.h"
 #include "../database/include/ProductRepository.h"
 #include "../services/include/TelegramService.h"
+#include <QSettings>
 #include <QHash>
 #include "../database/include/SaleRepository.h"
 #include "../database/include/CustomerRepository.h"
@@ -1137,6 +1138,9 @@ void SalesWidget::onFinishSale() {
             QMessageBox::warning(this, QObject::tr("Mesa"), QObject::tr("La venta se registró, pero no se pudo descontar de la cuenta de la mesa. Revisa en Mesas."));
         refreshTables();
     }
+    // Antes del ticket: el cajero necesita dar el cambio aunque la impresión falle o pregunte.
+    if (cashDue > 0 && QSettings().value("ticket/drawer").toBool() && !TicketPrinter::openDrawer())
+        QMessageBox::warning(this, QObject::tr("Cajón de dinero"), QObject::tr("La venta se registró, pero no se pudo abrir el cajón. Revisa la impresora en Configuración."));
     TicketPrinter::printSaleTicket(sale, cfg, this);
     const double change = received - cashDue;
     QMessageBox::information(this, QObject::tr("Venta completada"),

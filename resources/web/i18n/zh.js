@@ -216,6 +216,7 @@ TEXTS.zh = {
   "POS.UNKNOWN_SERVICE": "未知服务",
   "POS.WAITER_NOTIFIED": "已通知服务员。",
   "POS.CUSTOMER_MISMATCH": "顾客编号或手机号后几位不匹配。请检查或询问服务员。",
+  "POS.TOO_MANY_ATTEMPTS": "失败次数过多。请等待 30 秒。",
   "POS.CUSTOMER_REGISTER_FAILED": "无法登记：请重试。",
   "POS.CUSTOMER_REGISTERED": "你好，{0}！你已登记到这份账单。",
   "POS.CUSTOMER_REGISTERED_PENDING": "你好，{0}！请下单：服务员接单时会确认你的登记。",

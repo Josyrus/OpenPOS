@@ -216,6 +216,7 @@ TEXTS.en = {
   "POS.UNKNOWN_SERVICE": "Unknown service",
   "POS.WAITER_NOTIFIED": "We told your waiter.",
   "POS.CUSTOMER_MISMATCH": "The customer number or the phone digits do not match. Check them or ask your waiter.",
+  "POS.TOO_MANY_ATTEMPTS": "Too many failed attempts. Wait 30 seconds.",
   "POS.CUSTOMER_REGISTER_FAILED": "Could not register: try again.",
   "POS.CUSTOMER_REGISTERED": "Hi, {0}! You are registered on this bill.",
   "POS.CUSTOMER_REGISTERED_PENDING": "Hi, {0}! Place your order: your waiter will confirm your registration when taking it.",

@@ -1,4 +1,5 @@
 #include "include/CustomerApi.h"
+#include "include/AttemptLock.h"
 #include "../database/include/CustomerRepository.h"
 #include "../database/include/ProductRepository.h"
 #include "../database/include/RestaurantRepository.h"
@@ -202,10 +203,15 @@ Reply handle(const QString &method, const QString &path, const QUrlQuery &query,
         return text(200, "THANKS_FOR_RATING", "¡Gracias por tu calificación!");
     }
     if (path == "/api/cliente") { // número de cliente (no el id): al cobrar la mesa, su nombre y descuento van al ticket
+        static QHash<int, AttemptLock> locks; // por mesa: quien adivina no bloquea a las demás
+        AttemptLock &lock = locks[seat->id];
+        if (lock.locked()) return text(429, "TOO_MANY_ATTEMPTS", "Demasiados intentos fallidos. Espera 30 segundos.");
         const auto c = CustomerRepository::findByNumber(query.queryItemValue("numero", QUrl::FullyDecoded).left(20));
         // Mismo mensaje si falla el número o el teléfono: no dice cuál números existen.
-        if (!c || !CustomerRepository::phoneEndsWith(*c, query.queryItemValue("tel")))
+        if (!c || !CustomerRepository::phoneEndsWith(*c, query.queryItemValue("tel"))) {
+            lock.failed(); // un acierto no borra los fallos: con su propio número, alguien seguiría adivinando sin límite
             return text(404, "CUSTOMER_MISMATCH", "El número de cliente o los dígitos del teléfono no coinciden. Revísalos o pregunta a tu mesero.");
+        }
         const QString diner = query.queryItemValue("diner", QUrl::FullyDecoded).simplified().left(20); // como en parseOrder
         const bool ok = table->sessionId < 0 ? RestaurantRepository::setWaitingCustomer(table->id, c->id, diner) // sin mesero: pasa a la visita al abrirla
                                              : RestaurantRepository::setCustomer(table->sessionId, c->id, diner);

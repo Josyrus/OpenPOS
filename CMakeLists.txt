@@ -44,6 +44,9 @@ target_link_libraries(OpenPOS PRIVATE
     Qt6Keychain::Qt6Keychain
     ZXing::ZXing
 )
+if(WIN32)
+    target_link_libraries(OpenPOS PRIVATE winspool) # abre el cajón de dinero
+endif()
 
 # Ícono del programa. Windows: dentro del .exe. Va en un objeto aparte y con ruta relativa a build/: windres falla con
 # las comillas de las definiciones de OpenPOS y con espacios en la ruta (C:/Users/Juan Pérez).
@@ -105,10 +108,10 @@ if(Qt6Test_FOUND)
     target_link_libraries(BarcodeTest PRIVATE Qt6::Gui Qt6::Test ZXing::ZXing)
     add_test(NAME BarcodeTest COMMAND BarcodeTest)
     set_tests_properties(BarcodeTest PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen) # dibuja texto: sin pantalla
-    qt_add_executable(TicketPrinterTest tests/TicketPrinterTest.cpp src/services/TicketPrinter.cpp
+    qt_add_executable(TicketPrinterTest tests/TicketPrinterTest.cpp src/services/TicketPrinter.cpp src/ui/PrintDialog.cpp
         src/services/BarcodeGenerator.cpp src/third_party/qrcodegen/qrcodegen.cpp)
     target_include_directories(TicketPrinterTest PRIVATE src/services)
-    target_link_libraries(TicketPrinterTest PRIVATE Qt6::PrintSupport Qt6::Test ZXing::ZXing)
+    target_link_libraries(TicketPrinterTest PRIVATE Qt6::PrintSupport Qt6::Test ZXing::ZXing $<$<BOOL:${WIN32}>:winspool>)
     add_test(NAME TicketPrinterTest COMMAND TicketPrinterTest)
     set_tests_properties(TicketPrinterTest PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
     # Con OPENPOS_TEST_PG="host:puerto:base:usuario" corre contra PostgreSQL en vez de SQLite.

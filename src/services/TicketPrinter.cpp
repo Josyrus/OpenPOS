@@ -1,11 +1,11 @@
 #include "include/TicketPrinter.h"
 #include <QPrinter>
-#include <QPrintPreviewDialog>
 #include <QPainter>
 #include <QImage>
 #include <QFont>
 #include <QPageSize>
 #include "include/BarcodeGenerator.h"
+#include "../ui/include/PrintDialog.h"
 #include <QDateTime>
 #include <QBuffer>
 #include <QMessageBox>
@@ -14,6 +14,13 @@
 #include <QSettings>
 #include <functional>
 #include <utility>
+#ifdef Q_OS_WIN
+#include <windows.h>
+#include <winspool.h>
+#undef small // windows.h lo define como char
+#else
+#include <QProcess>
+#endif
 
 namespace {
 
@@ -37,8 +44,11 @@ static QImage dithered(const QImage &gray, QSize size) {
         .convertToFormat(QImage::Format_Mono, Qt::DiffuseDither);
 }
 
-// Ancho del rollo en mm: 80 o 58. Por computadora (QSettings): cada caja tiene su impresora.
-int paperWidth() { return QSettings().value("ticket/paper").toInt() == 58 ? 58 : 80; }
+// Ancho del rollo en mm. Por computadora (QSettings): cada caja tiene su impresora.
+int paperWidth() {
+    const int mm = QSettings().value("ticket/paper").toInt();
+    return mm < TicketPrinter::MinPaper || mm > TicketPrinter::MaxPaper ? 80 : mm;
+}
 
 QFont mono(int px, bool bold = false) {
     QFont f("Monospace");
@@ -69,8 +79,8 @@ struct Roll {
 using Section = std::function<void(Roll &)>; // un papel: el ticket, el comprobante, un vale...
 
 // Dibuja [section] y devuelve el alto que ocupó, en px de 96 dpi. El cabezal imprime 72 mm en papel de 80 y 48 en el de 58.
-int drawSection(QPainter &painter, int resolution, const Section &section) {
-    const int paper = paperWidth(), printable = paper == 58 ? 48 : 72;
+int drawSection(QPainter &painter, int resolution, const Section &section, int paper) {
+    const int printable = paper - (paper <= 58 ? 10 : 8);
     painter.save();
     const qreal k = resolution / 96.0;
     painter.scale(k, k);
@@ -82,7 +92,7 @@ int drawSection(QPainter &painter, int resolution, const Section &section) {
 }
 
 // Una hoja por sección, del ancho del rollo y del largo de lo que lleva: así un ticket largo no pierde el total.
-bool paintRoll(QPrinter &printer, const QVector<Section> &sections) {
+bool paintRoll(QPrinter &printer, const QVector<Section> &sections, int paper = paperWidth()) {
     int height = 0;
     for (const Section &section : sections) { // se mide en un PDF en memoria: mismas letras que al imprimir
         QBuffer buffer;
@@ -90,9 +100,8 @@ bool paintRoll(QPrinter &printer, const QVector<Section> &sections) {
         QPdfWriter pdf(&buffer);
         pdf.setResolution(printer.resolution());
         QPainter painter(&pdf);
-        height = qMax(height, drawSection(painter, pdf.resolution(), section));
+        height = qMax(height, drawSection(painter, pdf.resolution(), section, paper));
     }
-    const int paper = paperWidth();
     // Nunca más ancha que larga: algunos controladores la girarían.
     const QSizeF size(paper, qMax<qreal>(paper, (height + 10) / 96.0 * 25.4));
     printer.setFullPage(true); // los márgenes ya van en drawSection
@@ -101,7 +110,7 @@ bool paintRoll(QPrinter &printer, const QVector<Section> &sections) {
     if (!painter.begin(&printer)) return false;
     for (int i = 0; i < sections.size(); ++i) {
         if (i > 0) printer.newPage();
-        drawSection(painter, printer.resolution(), sections[i]);
+        drawSection(painter, printer.resolution(), sections[i], paper);
     }
     return painter.end();
 }
@@ -121,9 +130,8 @@ void printRoll(QVector<Section> sections, QWidget *parentWidget) {
                              QObject::tr("No se pudo imprimir en \"%1\". Revisa que esté conectada, o elige otra en la vista previa.").arg(name));
     }
     QPrinter printer(QPrinter::HighResolution);
-    QPrintPreviewDialog preview(&printer, parentWidget);
-    QObject::connect(&preview, &QPrintPreviewDialog::paintRequested, [&](QPrinter *p) { paintRoll(*p, sections); });
-    preview.exec();
+    int width = paperWidth();
+    showPrintDialog(printer, QObject::tr("Imprimir"), "ticket", &width, [&](QPrinter &p) { return paintRoll(p, sections, width); }, parentWidget);
 }
 
 void drawTicket(Roll &roll, const Sale &sale, const StoreConfig &config) {
@@ -262,6 +270,34 @@ void printSaleTicket(const Sale &sale, const StoreConfig &config, QWidget *paren
     printRoll(saleSections(sale, config), parentWidget);
 }
 
+bool openDrawer() {
+    // ESC p: pulso a las dos salidas del conector (pines 2 y 5), porque cada cajón usa una. Va crudo, sin controlador.
+    static const QByteArray pulse = QByteArray::fromHex("1b700019fa" "1b700119fa");
+    const QString name = QSettings().value("ticket/printer").toString();
+    if (name.isEmpty()) return false;
+#ifdef Q_OS_WIN
+    HANDLE printer = nullptr;
+    std::wstring wname = name.toStdWString();
+    if (!OpenPrinterW(wname.data(), &printer, nullptr)) return false;
+    wchar_t doc[] = L"OpenPOS", raw[] = L"RAW";
+    DOC_INFO_1W info{doc, nullptr, raw};
+    bool ok = false;
+    if (StartDocPrinterW(printer, 1, reinterpret_cast<LPBYTE>(&info))) {
+        DWORD written = 0;
+        ok = WritePrinter(printer, const_cast<char *>(pulse.constData()), DWORD(pulse.size()), &written) && written == DWORD(pulse.size());
+        ok = EndDocPrinter(printer) && ok;
+    }
+    ClosePrinter(printer);
+    return ok;
+#else
+    QProcess lp;
+    lp.start("lp", {"-d", name, "-o", "raw"});
+    lp.write(pulse);
+    lp.closeWriteChannel();
+    return lp.waitForFinished(5000) && lp.exitStatus() == QProcess::NormalExit && lp.exitCode() == 0;
+#endif
+}
+
 bool paintSaleTicket(QPrinter &printer, const Sale &sale, const StoreConfig &config) {
     return paintRoll(printer, saleSections(sale, config));
 }
@@ -272,13 +308,13 @@ QImage previewSaleTicket(const Sale &sale, const StoreConfig &config) {
     QImage img(1, 1, QImage::Format_RGB32); // primero solo para medir el alto
     {
         QPainter painter(&img);
-        const int height = drawSection(painter, Dpi, section);
+        const int height = drawSection(painter, Dpi, section, paperWidth());
         painter.end();
         img = QImage(qRound(paperWidth() / 25.4 * Dpi), (height + 10) * Dpi / 96, QImage::Format_RGB32);
     }
     img.fill(Qt::white);
     QPainter painter(&img);
-    drawSection(painter, Dpi, section);
+    drawSection(painter, Dpi, section, paperWidth());
     return img;
 }
 
@@ -328,17 +364,17 @@ void printTableCards(const QVector<DiningTable> &tables, const QStringList &urls
     QPrinter printer(QPrinter::HighResolution);
     printer.setPageSize(QPageSize(QPageSize::A6));
     printer.setFullPage(true); // la tarjeta ya trae sus márgenes
-    QPrintPreviewDialog preview(&printer, parentWidget);
-    QObject::connect(&preview, &QPrintPreviewDialog::paintRequested, [&](QPrinter *p) {
-        QPainter painter(p);
+    showPrintDialog(printer, QObject::tr("Imprimir"), "tarjetas", nullptr, [&](QPrinter &p) {
+        QPainter painter;
+        if (!painter.begin(&p)) return false;
         for (int i = 0; i < tables.size(); ++i) {
-            if (i > 0) p->newPage();
+            if (i > 0) p.newPage();
             const QImage card = tableCard(tables[i], urls[i], config);
-            QRect page = p->paperRect(QPrinter::DevicePixel).toRect();
+            QRect page = p.paperRect(QPrinter::DevicePixel).toRect();
             painter.drawImage(QRect(page.topLeft(), card.size().scaled(page.size(), Qt::KeepAspectRatio)), card);
         }
-    });
-    preview.exec();
+        return painter.end();
+    }, parentWidget);
 }
 
 void printVouchers(const QVector<Voucher> &vouchers, const StoreConfig &config, QWidget *parentWidget) {
@@ -354,7 +390,11 @@ void printVouchers(const QVector<Voucher> &vouchers, const StoreConfig &config, 
             roll.y += 6;
             // Un px de la imagen = un punto de la térmica (203 dpi): reescalado, las barras se deforman y el lector falla.
             constexpr int barHeight = 100;
-            const QImage code = BarcodeGenerator::generateCode39(v.code, barHeight, 2, paperWidth() == 58 ? 2 : 3);
+            QImage code;
+            for (int bar = 3; bar > 0; --bar) { // las barras más gruesas que quepan
+                code = BarcodeGenerator::generateCode39(v.code, barHeight, 2, bar);
+                if (code.width() * 96 <= roll.width * 203) break;
+            }
             const QImage bars = code.copy(0, 0, code.width(), barHeight + 10); // sin su texto: a esta escala no se lee
             const QSizeF size = QSizeF(bars.size()) * 96 / 203;
             roll.painter.drawImage(QRectF(QPointF((roll.width - size.width()) / 2, roll.y), size), bars);

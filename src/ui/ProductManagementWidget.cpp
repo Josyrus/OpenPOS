@@ -2,6 +2,7 @@
 #include "include/Authorization.h"
 #include "../services/include/SessionManager.h"
 #include "include/ProductManagementWidget.h"
+#include "include/PrintDialog.h"
 #include <QFile>
 #include "../database/include/StoreConfigRepository.h"
 #include "../database/include/ProductRepository.h"
@@ -25,7 +26,6 @@
 #include <QMessageBox>
 #include <QPixmap>
 #include <QBuffer>
-#include <QPrintPreviewDialog>
 #include <cmath>
 #include <QPrinter>
 #include <QPainter>
@@ -623,16 +623,15 @@ void ProductManagementWidget::onPrintLabel() {
     const QString price = QString("$ %1%2").arg(m_priceSpin->value(), 0, 'f', 2)
                               .arg(m_soldByWeightCheck->isChecked() ? QObject::tr(" /kg") : "");
 
-    // Etiqueta adhesiva común de 50 x 30 mm; el tamaño se cambia en "Configurar página" de la vista previa.
+    // Etiqueta adhesiva común de 50 x 30 mm; el tamaño se cambia en "Papel" al imprimir.
     QPrinter printer(QPrinter::HighResolution);
     printer.setPageSize(QPageSize(QSizeF(50, 30), QPageSize::Millimeter, QObject::tr("Etiqueta 50 x 30 mm")));
     printer.setFullPage(true); // los márgenes mínimos de la impresora dejarían una franja de ~9 mm de alto
 
-    QPrintPreviewDialog preview(&printer, this);
-    preview.setWindowTitle(QObject::tr("Vista previa de la etiqueta"));
-    connect(&preview, &QPrintPreviewDialog::paintRequested, this, [&](QPrinter *p) {
-        QPainter painter(p);
-        const qreal mm = p->resolution() / 25.4;
+    showPrintDialog(printer, QObject::tr("Imprimir etiqueta"), "etiqueta", nullptr, [&](QPrinter &p) {
+        QPainter painter;
+        if (!painter.begin(&p)) return false;
+        const qreal mm = p.resolution() / 25.4;
         painter.translate(2 * mm, 2 * mm);
         const QRectF area(0, 0, painter.window().width() - 4 * mm, painter.window().height() - 4 * mm);
         const qreal h = area.height();
@@ -655,8 +654,8 @@ void ProductManagementWidget::onPrintLabel() {
         const qreal s = scale >= 1 ? std::floor(scale) : scale;
         const QSizeF size(barcodeImg.width() * s, barcodeImg.height() * s);
         painter.drawImage(QRectF(codeArea.center().x() - size.width() / 2, codeArea.top(), size.width(), size.height()), barcodeImg);
-    });
-    preview.exec();
+        return painter.end();
+    }, this);
 }
 
 void ProductManagementWidget::onToggleActive() {

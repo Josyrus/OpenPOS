@@ -216,6 +216,7 @@ TEXTS.es = {
   "POS.UNKNOWN_SERVICE": "Servicio desconocido",
   "POS.WAITER_NOTIFIED": "Avisamos a tu mesero.",
   "POS.CUSTOMER_MISMATCH": "El número de cliente o los dígitos del teléfono no coinciden. Revísalos o pregunta a tu mesero.",
+  "POS.TOO_MANY_ATTEMPTS": "Demasiados intentos fallidos. Espera 30 segundos.",
   "POS.CUSTOMER_REGISTER_FAILED": "No se pudo registrar: intenta de nuevo.",
   "POS.CUSTOMER_REGISTERED": "¡Hola, {0}! Quedaste registrado en esta cuenta.",
   "POS.CUSTOMER_REGISTERED_PENDING": "¡Hola, {0}! Haz tu pedido: tu mesero confirmará tu registro cuando lo tome.",

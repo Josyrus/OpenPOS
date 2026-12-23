@@ -56,7 +56,12 @@ el código de barras de las etiquetas)
   JourneyApps, Apache 2.0 · https://github.com/journeyapps/zxing-android-embedded
   ZXing ("Zebra Crossing"), Apache 2.0 · https://github.com/zxing/zxing
 
-Tabler Icons v3.59.0: "bulb" y "bulb-off" (botón del flash), "receipt" y "tag" (pestañas de impresoras)
+Google Play services: Code Scanner 16.1.0 (escáner) y Play In-App Updates 2.1.0 (aviso de versión nueva)
+  Solo en la versión de Google Play; la de F-Droid no los lleva.
+  Google, licencia propietaria (Android SDK / Play Core) · https://developers.google.com/ml-kit/vision/barcode-scanning/code-scanner
+  https://developer.android.com/guide/playcore/in-app-updates
+
+Tabler Icons v3.59.0 (secciones, botones, flash y pestañas de impresoras)
   Paweł Kuna, MIT · https://tabler.io/icons
 
 == Referencias (no se incluye su código) ==
@@ -76,5 +81,8 @@ Pillow y la fuente Noto Color Emoji: generan las imágenes de ejemplo (scripts/s
   Pillow: HPND · https://python-pillow.org
   Noto Color Emoji: Google, SIL Open Font License 1.1 · https://github.com/googlefonts/noto-emoji
   Las imágenes de ejemplo llevan emojis de Noto: si se distribuyen, mencionar la fuente.
+Robolectric 4.18.1 (pruebas de la app contra SQLite)
+  Licencia MIT · https://robolectric.org
+
 JUnit 4 (pruebas de la app)
   EPL 1.0 · https://junit.org

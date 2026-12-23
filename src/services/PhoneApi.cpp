@@ -1,4 +1,5 @@
 #include "include/PhoneApi.h"
+#include "include/AttemptLock.h"
 #include "include/SessionManager.h"
 #include "include/TelegramService.h"
 #include "../database/include/ProductRepository.h"
@@ -55,27 +56,21 @@ static QHash<QString, int> &sessions() {
     return s;
 }
 
-// Frena a quien intente adivinar contraseñas desde la red.
-static int failedLogins = 0;
-static QDateTime lockedUntil;
+static AttemptLock loginLock;
 
 // En el teléfono no hay quién autorice: un permiso con candado cuenta como no tenerlo (se hace en la caja).
 static bool freely(const User &u, qint64 perm) { return u.has(perm) && !u.needsAuthorization(perm); }
 
 static ScannerServer::Reply login(const QByteArray &body) {
-    const QDateTime now = QDateTime::currentDateTime();
-    if (now < lockedUntil) return text(429, "TOO_MANY_ATTEMPTS", "Demasiados intentos fallidos. Espera 30 segundos.");
+    if (loginLock.locked()) return text(429, "TOO_MANY_ATTEMPTS", "Demasiados intentos fallidos. Espera 30 segundos.");
     const QUrlQuery form(QString::fromUtf8(body).replace('+', "%20"));
     const auto user = UserRepository::authenticate(form.queryItemValue("user", QUrl::FullyDecoded).trimmed(),
                                                    form.queryItemValue("pass", QUrl::FullyDecoded));
     if (!user) {
-        if (++failedLogins >= 5) {
-            failedLogins = 0;
-            lockedUntil = now.addSecs(30);
-        }
+        loginLock.failed();
         return text(401, "WRONG_LOGIN", "Usuario o contraseña incorrectos, o usuario deshabilitado");
     }
-    failedLogins = 0;
+    loginLock.reset();
     if (user->isCocinero() && !StoreConfigRepository::load().restaurant)
         return text(403, "COOK_ROLE_UNSUPPORTED", "El cocinero solo usa la app cuando la tienda es restaurante");
     quint32 bytes[4];

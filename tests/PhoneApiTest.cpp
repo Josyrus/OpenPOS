@@ -522,6 +522,21 @@ private slots:
         QCOMPARE(RestaurantRepository::table(id)->customerDiner, QString("Luis P"));
         QCOMPARE(mesa().value("customer").toString(), QString("Luis"));
         QCOMPARE(mesa().value("customerPending").toString(), QString());
+
+        // Adivinar el teléfono: al quinto fallo ni el correcto entra, aunque haya acertado en medio; otra mesa sigue igual.
+        QVERIFY(RestaurantRepository::addTable("Mesa 12", 4));
+        auto identify = [](const QString &name, const QString &tel) {
+            for (const DiningTable &x : RestaurantRepository::tables())
+                if (x.name == name)
+                    return CustomerApi::handle("POST", "/api/cliente", QUrlQuery(QString("mesa=%1&k=%2&numero=9001&tel=%3&diner=Lu")
+                                               .arg(x.id).arg(RestaurantRepository::qrKey(x.id), tel)), {}).status;
+            return -1;
+        };
+        for (int i = 0; i < 4; ++i) QCOMPARE(identify("Mesa 12", "0000"), 404);
+        QCOMPARE(identify("Mesa 12", "5678"), 200);
+        QCOMPARE(identify("Mesa 12", "0000"), 404);
+        QCOMPARE(identify("Mesa 12", "5678"), 429);
+        QCOMPARE(identify("Mesa 11", "5678"), 200);
     }
 
     void waiterScoreIsFair() {

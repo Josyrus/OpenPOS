@@ -285,22 +285,60 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     paperCombo->setCursor(Qt::PointingHandCursor);
     paperCombo->addItem(QObject::tr("80 mm"), 80);
     paperCombo->addItem(QObject::tr("58 mm"), 58);
-    paperCombo->setCurrentIndex(qMax(0, paperCombo->findData(QSettings().value("ticket/paper").toInt())));
+    paperCombo->addItem(QObject::tr("Otro…"));
+    auto *paperSpin = new QSpinBox();
+    paperSpin->setRange(TicketPrinter::MinPaper, TicketPrinter::MaxPaper);
+    paperSpin->setSuffix(QObject::tr(" mm"));
+    paperSpin->setAccessibleName(QObject::tr("Ancho del papel:"));
+    const int savedPaper = QSettings().value("ticket/paper", 80).toInt();
+    paperSpin->setValue(savedPaper);
+    const int paperIndex = paperCombo->findData(savedPaper);
+    paperCombo->setCurrentIndex(paperIndex < 0 ? paperCombo->count() - 1 : paperIndex);
+    if (paperIndex >= 0) paperSpin->hide();
     printerForm->addRow(QObject::tr("Impresora:"), m_printerCombo);
     printerForm->addRow(QObject::tr("Ancho del papel:"), paperCombo);
+    printerForm->addRow(QString(), paperSpin);
     auto *printerHint = new QLabel(QObject::tr("Con una impresora elegida, tickets, pedidos y vales se imprimen directo, sin vista previa. "
                                                "Las comandas de cocina salen en la impresora predeterminada del sistema, con este mismo ancho."));
     printerHint->setWordWrap(true);
     printerHint->setObjectName("hint");
     printerForm->addRow(printerHint);
+    auto *drawerCheck = new QCheckBox(QObject::tr("Abrir el cajón de dinero al cobrar en efectivo"));
+    drawerCheck->setChecked(QSettings().value("ticket/drawer").toBool());
+    auto *drawerBtn = new QPushButton(QObject::tr("Probar cajón"));
+    auto *drawerHint = new QLabel(QObject::tr("El cajón va conectado a la impresora térmica elegida arriba. No lo actives con una impresora "
+                                              "de tinta o láser: imprimiría hojas con basura."));
+    drawerHint->setWordWrap(true);
+    drawerHint->setObjectName("hint");
+    printerForm->addRow(drawerCheck);
+    printerForm->addRow(drawerHint);
+    printerForm->addRow(drawerBtn);
     layout->addWidget(printerBox);
+    // Sin impresora elegida no hay a dónde mandar la orden.
+    const auto enableDrawer = [this, drawerCheck, drawerBtn] {
+        const bool chosen = !m_printerCombo->currentData().toString().isEmpty();
+        drawerCheck->setEnabled(chosen);
+        drawerBtn->setEnabled(chosen);
+        if (!chosen) drawerCheck->setChecked(false);
+    };
+    connect(drawerCheck, &QCheckBox::toggled, this, [](bool on) { QSettings().setValue("ticket/drawer", on); });
+    connect(m_printerCombo, &QComboBox::currentIndexChanged, this, enableDrawer);
+    enableDrawer();
+    connect(drawerBtn, &QPushButton::clicked, this, [this] {
+        if (!TicketPrinter::openDrawer())
+            QMessageBox::warning(this, QObject::tr("Cajón de dinero"), QObject::tr("No se pudo enviar la orden a la impresora. Revisa que esté conectada."));
+    });
     addPreviewButton();
     connect(m_printerCombo, &QComboBox::currentIndexChanged, this, [this] {
         QSettings().setValue("ticket/printer", m_printerCombo->currentData().toString());
     });
-    connect(paperCombo, &QComboBox::currentIndexChanged, this, [paperCombo] {
-        QSettings().setValue("ticket/paper", paperCombo->currentData().toInt());
-    });
+    const auto savePaper = [paperCombo, paperSpin] {
+        const bool other = !paperCombo->currentData().isValid();
+        paperSpin->setVisible(other);
+        QSettings().setValue("ticket/paper", other ? paperSpin->value() : paperCombo->currentData().toInt());
+    };
+    connect(paperCombo, &QComboBox::currentIndexChanged, this, savePaper);
+    connect(paperSpin, &QSpinBox::valueChanged, this, savePaper);
 
     layout->addStretch();
     layout = addPage("cash-register", QObject::tr("Pagos"), Perm::CfgTiendaVer, Perm::CfgTienda);

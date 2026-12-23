@@ -19,6 +19,7 @@
 //   POST /api/servicio?tipo=&nota=        tipo: complementos, platos (retirar) o cuenta
 //   POST /api/nombre?de=&a=               el teléfono cambió su nombre para la cuenta: lo que falta cobrar pasa al nuevo
 //   POST /api/cliente?numero=&tel=&diner= se identifica con su número de cliente (no el id) y los últimos 4 dígitos de su teléfono: queda en la visita y en el ticket;
+//                                         5 fallos en una mesa: 429 durante 30 segundos;
 //                                         sin mesero aún, se guarda en la mesa; si ese teléfono dejó pedido en espera,
 //                                         al abrirla le llega al mesero para confirmarlo ("customerPending" en /api/mesa)
 //   POST /api/calificar                   cuerpo {"stars":1..5,"comment":"..."} (menos de 255 letras), una vez por visita;
