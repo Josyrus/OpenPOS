@@ -284,7 +284,7 @@
     </message>
     <message>
         <location filename="../src/services/TicketPrinter.cpp" line="129"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="277"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="278"/>
         <source>Impresora</source>
         <translation>打印机</translation>
     </message>
@@ -312,7 +312,7 @@
     <message>
         <location filename="../src/services/TicketPrinter.cpp" line="168"/>
         <location filename="../src/services/TicketPrinter.cpp" line="237"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="904"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="905"/>
         <location filename="../src/ui/ReturnsWidget.cpp" line="320"/>
         <location filename="../src/ui/SalesWidget.cpp" line="729"/>
         <source> kg</source>
@@ -563,7 +563,7 @@ Contraseña: %2</source>
         <location filename="../src/ui/AdminLogsWidget.cpp" line="94"/>
         <location filename="../src/ui/CashCutWidget.cpp" line="152"/>
         <location filename="../src/ui/OrdersWidget.cpp" line="101"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="56"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="55"/>
         <location filename="../src/ui/ReturnsWidget.cpp" line="225"/>
         <location filename="../src/ui/SaleSearchDialog.cpp" line="57"/>
         <source>Fecha</source>
@@ -845,7 +845,7 @@ Contraseña: %2</source>
         <location filename="../src/ui/AdminLogsWidget.cpp" line="170"/>
         <location filename="../src/ui/LabelDialog.cpp" line="29"/>
         <location filename="../src/ui/OrdersWidget.cpp" line="121"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="301"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="300"/>
         <location filename="../src/ui/ReturnsWidget.cpp" line="114"/>
         <location filename="../src/ui/SaleSearchDialog.cpp" line="65"/>
         <source>Producto</source>
@@ -855,7 +855,7 @@ Contraseña: %2</source>
         <location filename="../src/ui/AdminLogsWidget.cpp" line="85"/>
         <location filename="../src/ui/AdminLogsWidget.cpp" line="89"/>
         <location filename="../src/ui/OrdersWidget.cpp" line="121"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="301"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="300"/>
         <location filename="../src/ui/SaleSearchDialog.cpp" line="65"/>
         <location filename="../src/ui/SalesWidget.cpp" line="584"/>
         <location filename="../src/ui/SalesWidget.cpp" line="1291"/>
@@ -935,10 +935,6 @@ Contraseña: %2</source>
     </message>
     <message>
         <location filename="../src/ui/AdminLogsWidget.cpp" line="96"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="572"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="608"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="619"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="621"/>
         <source>Actualizar</source>
         <translation>刷新</translation>
     </message>
@@ -1042,7 +1038,7 @@ Contraseña: %2</source>
     <message>
         <location filename="../src/ui/CashCutWidget.cpp" line="42"/>
         <location filename="../src/ui/MainWindow.cpp" line="224"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="241"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="242"/>
         <source>Corte de caja</source>
         <translation>交班结算</translation>
     </message>
@@ -1386,12 +1382,12 @@ Después no se podrá vender hasta abrir la caja de nuevo contando el dinero.</s
         <location filename="../src/ui/CashCutWidget.cpp" line="258"/>
         <location filename="../src/ui/CustomerWidget.cpp" line="128"/>
         <location filename="../src/ui/CustomerWidget.cpp" line="142"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="612"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="695"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1137"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1149"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1353"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1367"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="611"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="694"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1138"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1150"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1354"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1368"/>
         <location filename="../src/ui/PromotionsWidget.cpp" line="309"/>
         <location filename="../src/ui/PromotionsWidget.cpp" line="321"/>
         <location filename="../src/ui/PromotionsWidget.cpp" line="348"/>
@@ -1521,7 +1517,7 @@ Diferencia: $%1</source>
     </message>
     <message>
         <location filename="../src/ui/CharactersWidget.cpp" line="22"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="535"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="536"/>
         <source>Personajes del juego</source>
         <translation>游戏角色</translation>
     </message>
@@ -1551,7 +1547,7 @@ Diferencia: $%1</source>
         <location filename="../src/ui/CharactersWidget.cpp" line="59"/>
         <location filename="../src/ui/CharactersWidget.cpp" line="61"/>
         <location filename="../src/ui/CustomerWidget.cpp" line="60"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="408"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="407"/>
         <location filename="../src/ui/PromotionsWidget.cpp" line="127"/>
         <location filename="../src/ui/PromptsWidget.cpp" line="30"/>
         <location filename="../src/ui/PromptsWidget.cpp" line="46"/>
@@ -1631,7 +1627,7 @@ Diferencia: $%1</source>
     <message>
         <location filename="../src/ui/MainWindow.cpp" line="246"/>
         <location filename="../src/ui/StatsWidget.cpp" line="188"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="242"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="243"/>
         <source>Clientes</source>
         <translation>顾客</translation>
     </message>
@@ -1811,7 +1807,7 @@ Diferencia: $%1</source>
     </message>
     <message>
         <location filename="../src/ui/DatabaseDialog.cpp" line="42"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="479"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="480"/>
         <source>Puerto:</source>
         <translation>端口：</translation>
     </message>
@@ -1868,7 +1864,7 @@ Diferencia: $%1</source>
     </message>
     <message>
         <location filename="../src/ui/Authorization.cpp" line="75"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="126"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="127"/>
         <source>Autorizar para ver</source>
         <translation>授权查看</translation>
     </message>
@@ -2172,7 +2168,7 @@ Copia de la configuración anterior: %5</source>
     </message>
     <message>
         <location filename="../src/ui/MainWindow.cpp" line="91"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="237"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="238"/>
         <source>Secciones</source>
         <translation>栏目</translation>
     </message>
@@ -2234,6 +2230,11 @@ Cambiar de usuario</source>
         <translation>%1 笔销售待上传</translation>
     </message>
     <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="625"/>
+        <source>Acerca de</source>
+        <translation>关于</translation>
+    </message>
+    <message>
         <location filename="../src/ui/MainWindow.cpp" line="193"/>
         <source>Cobra en la caja, con la sesión del recepcionista.</source>
         <translation>请在收银台用前台的会话收款。</translation>
@@ -2256,7 +2257,7 @@ Cambiar de usuario</source>
         <location filename="../src/ui/OrdersWidget.cpp" line="114"/>
         <location filename="../src/ui/OrdersWidget.cpp" line="160"/>
         <location filename="../src/ui/OrdersWidget.cpp" line="176"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="242"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="243"/>
         <source>Pedidos</source>
         <translation>订单</translation>
     </message>
@@ -2271,7 +2272,7 @@ Cambiar de usuario</source>
         <location filename="../src/ui/AdminLogsWidget.cpp" line="84"/>
         <location filename="../src/ui/MainWindow.cpp" line="223"/>
         <location filename="../src/ui/StatsWidget.cpp" line="363"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="241"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="242"/>
         <source>Devoluciones</source>
         <translation>退货</translation>
     </message>
@@ -2296,7 +2297,7 @@ Cambiar de usuario</source>
     <message>
         <location filename="../src/ui/MainWindow.cpp" line="247"/>
         <location filename="../src/ui/PromotionsWidget.cpp" line="40"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="242"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="243"/>
         <source>Promociones</source>
         <translation>促销</translation>
     </message>
@@ -2311,8 +2312,8 @@ Cambiar de usuario</source>
         <translation>放弃小票</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="216"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="537"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="217"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="538"/>
         <source>Verdad o reto</source>
         <translation>真心话大冒险</translation>
     </message>
@@ -2335,7 +2336,7 @@ Cambiar de usuario</source>
     </message>
     <message>
         <location filename="../src/ui/MainWindow.cpp" line="254"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="242"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="243"/>
         <source>Registros</source>
         <translation>记录</translation>
     </message>
@@ -2352,76 +2353,87 @@ Cambiar de usuario</source>
 继续？</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="227"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="226"/>
         <source>Vacío = se genera automáticamente</source>
         <translation>留空 = 自动生成</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="243"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="242"/>
         <source>(Sin categoría)</source>
         <translation>（无分类）</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="245"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="247"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="970"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="244"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="246"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="971"/>
         <source>Nueva categoría</source>
         <translation>新分类</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="252"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="251"/>
         <source>Renombrar o borrar categorías</source>
         <translation>重命名或删除分类</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="254"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="253"/>
         <source>Administrar categorías</source>
         <translation>管理分类</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="261"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="260"/>
         <source>Se vende por gramos (peso)</source>
         <translation>按克销售（称重）</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="263"/>
+        <location filename="../src/services/include/ProductCsv.h" line="14"/>
+        <source>Descripción</source>
+        <translation>描述</translation>
+    </message>
+    <message>
+        <location filename="../src/services/include/ProductCsv.h" line="16"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="262"/>
         <source>Controlar inventario</source>
         <translation>管理库存</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="277"/>
+        <location filename="../src/services/include/ProductCsv.h" line="16"/>
+        <source>Existencias</source>
+        <translation>库存</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="276"/>
         <source>Código de barras:</source>
         <translation>条码：</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="278"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="277"/>
         <source>Título:</source>
         <translation>标题：</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="279"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="278"/>
         <source>Descripción (opcional):</source>
         <translation>描述（可选）：</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="280"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="279"/>
         <location filename="../src/ui/PromotionsWidget.cpp" line="114"/>
         <source>Categoría:</source>
         <translation>分类：</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="354"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="356"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="353"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="355"/>
         <source>Precio de venta:</source>
         <translation>售价：</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="356"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="355"/>
         <source>Precio por kg:</source>
         <translation>每千克价格：</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="360"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="359"/>
         <source>Existencias:</source>
         <translation>库存：</translation>
     </message>
@@ -2446,63 +2458,64 @@ Cambiar de usuario</source>
         <translation type="vanished">附加：</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="381"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="380"/>
         <source>Agregar campo personalizado</source>
         <translation>添加自定义字段</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="55"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="66"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="54"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="65"/>
         <source>Número</source>
         <translation>数字</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="57"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="56"/>
         <source>Sí/No</source>
         <translation>是/否</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="58"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="57"/>
         <source>Texto</source>
         <translation>文本</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="75"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="74"/>
         <source>Sin fecha</source>
         <translation>无日期</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="81"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="80"/>
         <source>—</source>
         <translation>—</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="114"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="113"/>
         <source>Doble clic para renombrar el campo</source>
         <translation>双击以重命名字段</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="120"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="119"/>
         <source>Nuevo nombre de %1</source>
         <translation>%1 的新名称</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="265"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="264"/>
         <source>Avisa cuando una venta deja las existencias en el mínimo crítico o por debajo</source>
         <translation>当销售使库存达到或低于临界最低值时提醒</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="270"/>
+        <location filename="../src/services/include/ProductCsv.h" line="17"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="269"/>
         <source>Existencias mínimas</source>
         <translation>最低库存</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="271"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="270"/>
         <source>Al llegar a esta cantidad se avisa al cajero y, si está activado, al administrador por Telegram</source>
         <translation>达到此数量时提醒收银员，若已启用，也通过 Telegram 通知管理员</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="361"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="360"/>
         <source>Existencias mínimas:</source>
         <translation>最低库存：</translation>
     </message>
@@ -2511,38 +2524,38 @@ Cambiar de usuario</source>
         <translation type="vanished">删除字段…</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="387"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="653"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="386"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="652"/>
         <source>Sin imagen</source>
         <translation>无图片</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="391"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="390"/>
         <source>Elegir imagen (opcional)</source>
         <translation>选择图片（可选）</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="395"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="394"/>
         <source>Modelo 3D…</source>
         <translation>3D 模型…</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="404"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="403"/>
         <source>Imprimir etiqueta</source>
         <translation>打印标签</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="677"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="676"/>
         <source>Marca en la tabla la casilla de los productos que quieras etiquetar.</source>
         <translation>请在表格中勾选要打印标签的商品。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="684"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="683"/>
         <source>Imprimir etiquetas (%1)</source>
         <translation>打印标签（%1）</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="800"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="799"/>
         <source>ID</source>
         <translation>ID</translation>
     </message>
@@ -2552,14 +2565,15 @@ Cambiar de usuario</source>
         <translation>条码</translation>
     </message>
     <message>
+        <location filename="../src/services/include/ProductCsv.h" line="13"/>
         <source>Título</source>
-        <translation type="vanished">标题</translation>
+        <translation>标题</translation>
     </message>
     <message>
         <location filename="../src/ui/LabelDialog.cpp" line="23"/>
         <location filename="../src/ui/LabelDialog.cpp" line="206"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="677"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="684"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="676"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="683"/>
         <source>Imprimir etiquetas</source>
         <translation>打印标签</translation>
     </message>
@@ -2599,6 +2613,7 @@ Cambiar de usuario</source>
         <translation>条形码数字</translation>
     </message>
     <message>
+        <location filename="../src/services/include/ProductCsv.h" line="14"/>
         <location filename="../src/ui/LabelDialog.cpp" line="86"/>
         <source>Categoría</source>
         <translation>分类</translation>
@@ -2714,151 +2729,153 @@ Cambiar de usuario</source>
         <translation>标签：%1</translation>
     </message>
     <message>
+        <location filename="../src/services/include/ProductCsv.h" line="15"/>
         <location filename="../src/ui/LabelDialog.cpp" line="83"/>
         <location filename="../src/ui/OrdersWidget.cpp" line="122"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="301"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="300"/>
         <location filename="../src/ui/SalesWidget.cpp" line="159"/>
         <source>Precio</source>
         <translation>价格</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="291"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="290"/>
         <source>Buscar producto por nombre o código de barras…  (Enter: agregar)</source>
         <translation>按名称或条码搜索商品…  （Enter：添加）</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="294"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="293"/>
         <source>Buscar producto para agregar al compuesto</source>
         <translation>搜索要加入组合商品的商品</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="302"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="301"/>
         <source>Subtotal</source>
         <translation>小计</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="310"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="309"/>
         <source>Productos que forman el compuesto</source>
         <translation>组成组合商品的商品</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="316"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="315"/>
         <source>Extra sobre la suma</source>
         <translation>在合计之上的附加费</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="317"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="316"/>
         <source>Opcional: lo que se cobra de más sobre la suma (preparación, empaque…)</source>
         <translation>可选：在合计之上额外收取的费用（制作、包装…）</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="322"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="321"/>
         <source>+ Extra:</source>
         <translation>+ 附加费：</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="330"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="959"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="329"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="960"/>
         <source>Suma de productos: $%1</source>
         <translation>商品合计：$%1</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="331"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="960"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="330"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="961"/>
         <source>Precio de venta: $%1</source>
         <translation>售价：$%1</translation>
     </message>
     <message>
+        <location filename="../src/services/include/ProductCsv.h" line="15"/>
         <source>Por peso</source>
-        <translation type="vanished">称重</translation>
+        <translation>称重</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="442"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="441"/>
         <source>Importar desde Excel (CSV)</source>
         <translation>从 Excel 导入（CSV）</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="443"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="442"/>
         <source>Exportar a Excel (CSV)</source>
         <translation>导出到 Excel（CSV）</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="498"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="497"/>
         <source>Editando: %1%2</source>
         <translation>正在编辑：%1%2</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="498"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="497"/>
         <source> (desactivado)</source>
         <translation>（已停用）</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="499"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="498"/>
         <source>Nuevo producto</source>
         <translation>新商品</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="502"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="501"/>
         <source>Desactivar</source>
         <translation>停用</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="502"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="501"/>
         <source>Reactivar</source>
         <translation>重新启用</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="503"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="502"/>
         <source>Ya no aparece en ventas; se conserva en el historial</source>
         <translation>不再出现在销售中；保留在历史中</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="503"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="502"/>
         <source>Vuelve a aparecer en ventas</source>
         <translation>重新出现在销售中</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="504"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="503"/>
         <source>Guardar cambios</source>
         <translation>保存更改</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="504"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="503"/>
         <source>Crear producto</source>
         <translation>创建商品</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="505"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="504"/>
         <source>Cancelar edición</source>
         <translation>取消编辑</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="505"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="504"/>
         <source>Limpiar</source>
         <translation>清空</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="506"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="505"/>
         <source>Descarta los cambios y vuelve a crear un producto nuevo</source>
         <translation>放弃更改，回到新建商品</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="506"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="505"/>
         <source>Vacía el formulario</source>
         <translation>清空表单</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="589"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="588"/>
         <source>Dato inválido</source>
         <translation>无效数据</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="589"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="588"/>
         <source>%1: %2</source>
         <translation>%1：%2</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="592"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="591"/>
         <location filename="../src/ui/ReturnsWidget.cpp" line="396"/>
         <location filename="../src/ui/ReturnsWidget.cpp" line="403"/>
         <location filename="../src/ui/ReturnsWidget.cpp" line="405"/>
@@ -2868,138 +2885,138 @@ Cambiar de usuario</source>
         <translation>缺少信息</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="592"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="591"/>
         <source>El título del producto es obligatorio.</source>
         <translation>商品标题为必填项。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="283"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="596"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="880"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="282"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="595"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="881"/>
         <source>Producto compuesto</source>
         <translation>组合商品</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="230"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="229"/>
         <source>Generar otro código de barras. Al guardar, las etiquetas con el código anterior dejan de servir.</source>
         <translation>重新生成条形码。保存后，印有旧条码的标签将失效。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="232"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="231"/>
         <source>Generar otro código de barras</source>
         <translation>重新生成条形码</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="285"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="284"/>
         <source>Hecho de otros productos: al venderlo descuenta las existencias de cada uno</source>
         <translation>由其他商品组成：售出时扣减每件商品的库存</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="366"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="365"/>
         <source>Tiene garantía</source>
         <translation>有保修</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="368"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="367"/>
         <source>La devolución por falla se acepta hasta los días de la garantía</source>
         <translation>在保修天数内接受因故障退货</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="372"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="371"/>
         <source>Días de garantía</source>
         <translation>保修天数</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="373"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="372"/>
         <source>Días naturales desde la venta; por ley, mínimo %1</source>
         <translation>自销售起的自然日；依法至少 %1 天</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="375"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="374"/>
         <source>Días de garantía:</source>
         <translation>保修天数：</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="445"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="444"/>
         <source>Etiquetas de los productos marcados en la tabla</source>
         <translation>表格中已勾选商品的标签</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="583"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="582"/>
         <source>Guardar un producto</source>
         <translation>保存商品</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="597"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="596"/>
         <source>Busca y agrega al menos un producto, o apaga &quot;Producto compuesto&quot;.</source>
         <translation>请搜索并添加至少一件商品，或关闭“组合商品”。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="599"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="598"/>
         <source>Precio inválido</source>
         <translation>价格无效</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="599"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="598"/>
         <source>El precio de venta debe ser mayor a cero.</source>
         <translation>售价必须大于零。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="612"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="611"/>
         <source>No se pudo guardar el producto (¿código de barras duplicado?).</source>
         <translation>无法保存商品（条码重复？）。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="619"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="618"/>
         <source>Compuesto</source>
         <translation>组合产品</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="626"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="625"/>
         <source>Guardado</source>
         <translation>已保存</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="626"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="625"/>
         <source>Producto guardado. Código de barras: %1</source>
         <translation>商品已保存。条码：%1</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="637"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="363"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="636"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="364"/>
         <source>Elegir imagen</source>
         <translation>选择图片</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="637"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="378"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="719"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="636"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="379"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="723"/>
         <source>Imágenes (*.png *.jpg *.jpeg *.bmp)</source>
         <translation>图片 (*.png *.jpg *.jpeg *.bmp)</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="641"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="640"/>
         <source>Imagen inválida</source>
         <translation>图片无效</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="641"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="640"/>
         <source>No se pudo leer esa imagen.</source>
         <translation>无法读取该图片。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="661"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="660"/>
         <source>Falta código</source>
         <translation>缺少条码</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="661"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="660"/>
         <source>Guarda el producto primero para generar su código de barras.</source>
         <translation>请先保存商品以生成条码。</translation>
     </message>
     <message>
         <location filename="../src/services/LabelPrinter.cpp" line="37"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="895"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="896"/>
         <location filename="../src/ui/SalesWidget.cpp" line="449"/>
         <location filename="../src/ui/SalesWidget.cpp" line="595"/>
         <source> /kg</source>
@@ -3010,171 +3027,171 @@ Cambiar de usuario</source>
         <translation type="vanished">标签 50 x 30 毫米</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="688"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="687"/>
         <source>Dar de baja o reactivar un producto</source>
         <translation>停用或重新启用商品</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="690"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="689"/>
         <source>Desactivar producto</source>
         <translation>停用商品</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="691"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="690"/>
         <source>¿Desactivar &quot;%1&quot;? Ya no aparecerá en ventas, pero se conserva en el historial y puedes reactivarlo.</source>
         <translation>停用“%1”？它将不再出现在销售中，但会保留在历史中，可以重新启用。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="695"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="694"/>
         <source>No se pudo cambiar el estado del producto.</source>
         <translation>无法更改商品状态。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="704"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="703"/>
         <source>Eliminar un producto</source>
         <translation>删除商品</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="706"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="705"/>
         <source>Eliminar producto</source>
         <translation>删除商品</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="707"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="706"/>
         <source>¿Eliminar &quot;%1&quot;? También se borran sus promociones. No se puede deshacer.</source>
         <translation>删除“%1”？其促销也会一并删除。此操作无法撤销。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="720"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="723"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="719"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="722"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="737"/>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="738"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="739"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="742"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="741"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="743"/>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="744"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="745"/>
         <source>Modelo 3D</source>
         <translation>3D 模型</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="720"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="719"/>
         <source>Elige o guarda primero el producto.</source>
         <translation>请先选择或保存商品。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="723"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="722"/>
         <source>Este platillo ya tiene modelo 3D.</source>
         <translation>此菜品已有 3D 模型。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="724"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="723"/>
         <source>Reemplazar…</source>
         <translation>替换…</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="725"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="364"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="724"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="365"/>
         <source>Quitar</source>
         <translation>移除</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="733"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="732"/>
         <source>Modelo 3D del platillo</source>
         <translation>菜品 3D 模型</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="733"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="732"/>
         <source>glTF binario (*.glb)</source>
         <translation>二进制 glTF (*.glb)</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="738"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="737"/>
         <source>El modelo pesa más de 20 MB: redúcelo (menos polígonos, texturas más chicas).</source>
         <translation>模型超过 20 MB：请缩小（减少多边形、使用更小的纹理）。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="739"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="738"/>
         <source>No se pudo leer el archivo.</source>
         <translation>无法读取文件。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="742"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="741"/>
         <source>No es un archivo .glb válido.</source>
         <translation>不是有效的 .glb 文件。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="744"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="743"/>
         <source>No se pudo guardar el modelo.</source>
         <translation>无法保存模型。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="745"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="744"/>
         <source>Modelo guardado. Se ve en el menú de clientes si está activado &quot;Platillos en 3D&quot;.</source>
         <translation>模型已保存。启用“3D 菜品”后会显示在顾客菜单中。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="775"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="774"/>
         <source>Cambios sin guardar</source>
         <translation>未保存的更改</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="776"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="775"/>
         <source>Hay cambios sin guardar en &quot;%1&quot;. Si abres otro producto se perderán.</source>
         <translation>“%1”有未保存的更改。如果打开其他商品，这些更改将丢失。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="777"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="776"/>
         <source>El producto nuevo no se ha guardado. Si abres otro producto se perderá lo que escribiste.</source>
         <translation>新商品尚未保存。如果打开其他商品，已输入的内容将丢失。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="779"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="778"/>
         <source>Seguir editando</source>
         <translation>继续编辑</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="780"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="779"/>
         <source>Descartar cambios</source>
         <translation>放弃更改</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="880"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="881"/>
         <source>Un producto no puede formarse de sí mismo.</source>
         <translation>商品不能由自身组成。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="900"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="901"/>
         <source>Cantidad de %1</source>
         <translation>%1 的数量</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="911"/>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="912"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="913"/>
         <source>Quitar %1</source>
         <translation>移除 %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="995"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="996"/>
         <source>Tipo de %1</source>
         <translation>%1 的类型</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1012"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1013"/>
         <source>Eliminar el campo &quot;%1&quot;</source>
         <translation>删除字段“%1”</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1013"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1014"/>
         <source>Eliminar campo %1</source>
         <translation>删除字段 %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1065"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1071"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1066"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1072"/>
         <source>Cambiar tipo</source>
         <translation>更改类型</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1066"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1067"/>
         <source>%1 producto(s) tienen en &quot;%2&quot; valores que no son %3 y se borrarán:
 
 %4%5
@@ -3187,12 +3204,12 @@ Cambiar de usuario</source>
 仍要更改类型吗？</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1071"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1072"/>
         <source>No se pudo cambiar el tipo; no se cambió ningún producto.</source>
         <translation>无法更改类型；未修改任何商品。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1166"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1167"/>
         <source>Elige arriba de cada columna a qué campo va. Si el código de barras ya existe, el producto se actualiza; si no, se crea.
 Las columnas nuevas se agregan como campos personalizados. El precio de productos por peso es por kg.
 Vista previa: %1 de %2 filas.</source>
@@ -3201,26 +3218,26 @@ Vista previa: %1 de %2 filas.</source>
 预览：%2 行中的 %1 行。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1229"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1230"/>
         <source>Este valor se dejará vacío: %1</source>
         <translation>此值将留空：%1</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1232"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1233"/>
         <source>%1
 %2 valores no son de este tipo (en rojo): el producto se importa con ese campo vacío</source>
         <translation>%1
 %2 个值不属于此类型（红色）：导入的商品此字段将为空</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="82"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="81"/>
         <location filename="../src/ui/PromotionsWidget.cpp" line="369"/>
         <location filename="../src/ui/UserManagementWidget.cpp" line="248"/>
         <source>Sí</source>
         <translation>是</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="83"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="82"/>
         <location filename="../src/ui/PromotionsWidget.cpp" line="369"/>
         <location filename="../src/ui/UserManagementWidget.cpp" line="248"/>
         <source>No</source>
@@ -3235,75 +3252,75 @@ Vista previa: %1 de %2 filas.</source>
         <translation type="vanished">组成部分数量</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="904"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="905"/>
         <location filename="../src/ui/SalesWidget.cpp" line="1289"/>
         <source> pzas</source>
         <translation> 件</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="970"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="971"/>
         <source>Nombre de la categoría:</source>
         <translation>分类名称：</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="994"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="995"/>
         <source>Tipo de dato (cambiarlo convierte el valor en todos los productos) o renombrar el campo</source>
         <translation>数据类型（更改会转换所有商品中的值）或重命名字段</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1001"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1031"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1033"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1002"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1032"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1034"/>
         <source>Renombrar campo</source>
         <translation>重命名字段</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1031"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1032"/>
         <source>Ya existe un campo llamado &quot;%1&quot;.</source>
         <translation>已存在名为“%1”的字段。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1033"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1034"/>
         <source>No se pudo renombrar; no se cambió ningún producto.</source>
         <translation>无法重命名；未修改任何商品。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1090"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1101"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1105"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1091"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1102"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1106"/>
         <source>Campo personalizado</source>
         <translation>自定义字段</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1091"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1092"/>
         <source>Nombre del campo (ej. Marca, Proveedor).
 Se guarda al guardar el producto:</source>
         <translation>字段名称（例如 品牌、供应商）。
 保存商品时一并保存：</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1094"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1095"/>
         <source>Campo existente</source>
         <translation>字段已存在</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1094"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1095"/>
         <source>Ese campo ya existe en todos los productos.</source>
         <translation>所有商品中已有该字段。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1101"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1102"/>
         <source>Tipo de dato de &quot;%1&quot;:</source>
         <translation>“%1”的数据类型：</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1105"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1106"/>
         <source>No se pudo guardar el campo.</source>
         <translation>无法保存字段。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1112"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1116"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1113"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1117"/>
         <source>Eliminar campo</source>
         <translation>删除字段</translation>
     </message>
@@ -3316,66 +3333,66 @@ Se guarda al guardar el producto:</source>
         <translation type="vanished">要删除的字段：</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1113"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1114"/>
         <source>¿Eliminar el campo &quot;%1&quot; y su valor en TODOS los productos? No se puede deshacer.</source>
         <translation>删除字段“%1”及其在所有商品中的值？此操作无法撤销。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1116"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1117"/>
         <source>No se pudo eliminar; no se cambió ningún producto.</source>
         <translation>无法删除；没有商品被更改。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1123"/>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="1124"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1125"/>
         <source>Exportar productos</source>
         <translation>导出商品</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1124"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1125"/>
         <source>CSV (*.csv)</source>
         <translation>CSV (*.csv)</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1137"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1138"/>
         <source>No se pudo guardar el archivo.</source>
         <translation>无法保存文件。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1140"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1141"/>
         <source>Exportado</source>
         <translation>已导出</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1140"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1141"/>
         <source>Se exportaron %1 productos.</source>
         <translation>已导出 %1 个商品。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1144"/>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="1145"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1161"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1146"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1162"/>
         <source>Importar productos</source>
         <translation>导入商品</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1145"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1146"/>
         <source>CSV (*.csv *.txt)</source>
         <translation>CSV (*.csv *.txt)</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1149"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1150"/>
         <location filename="../src/ui/Theme.cpp" line="321"/>
         <source>No se pudo abrir el archivo.</source>
         <translation>无法打开文件。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1154"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1155"/>
         <source>Archivo vacío</source>
         <translation>文件为空</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1154"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1155"/>
         <source>El archivo no tiene productos debajo de la cabecera.</source>
         <translation>文件表头下面没有商品。</translation>
     </message>
@@ -3392,7 +3409,7 @@ El precio de productos por peso es por kg.</source>
 称重商品的价格按每千克计。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1195"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1196"/>
         <source>(Ignorar)</source>
         <translation>（忽略）</translation>
     </message>
@@ -3405,60 +3422,60 @@ El precio de productos por peso es por kg.</source>
         <translation type="vanished">新自定义字段：</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1191"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1192"/>
         <source>Columna %1</source>
         <translation>第 %1 列</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1194"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1195"/>
         <source>Campo para la columna %1</source>
         <translation>第 %1 列对应的字段</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1198"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1199"/>
         <source>%1 (%2)</source>
         <translation>%1（%2）</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1211"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1212"/>
         <source>Nuevo campo (%1)</source>
         <translation>新字段（%1）</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1256"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1257"/>
         <source>Importar</source>
         <translation>导入</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1273"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1274"/>
         <source>Faltan columnas</source>
         <translation>缺少列</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1273"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1274"/>
         <source>Asigna al menos la columna de Título o la de Código de barras.</source>
         <translation>请至少分配“标题”列或“条码”列。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1296"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1297"/>
         <source>no se pudo guardar (¿código de barras repetido?)</source>
         <translation>无法保存（条码重复？）</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1300"/>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1303"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1301"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1304"/>
         <source>Fila %1: %2</source>
         <translation>第 %1 行：%2</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1310"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1311"/>
         <source>Creados: %1
 Actualizados: %2</source>
         <translation>新建：%1
 更新：%2</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1312"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1313"/>
         <source>
 
 Se omitieron %1 filas:
@@ -3469,7 +3486,7 @@ Se omitieron %1 filas:
 %2%3</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1315"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1316"/>
         <source>
 
 Se importaron, pero %1 valores no eran del tipo de su campo y se dejaron vacíos (si el producto ya existía, conserva el que tenía):
@@ -3480,63 +3497,105 @@ Se importaron, pero %1 valores no eran del tipo de su campo y se dejaron vacíos
 %2%3</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1318"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1319"/>
         <source>Importación terminada</source>
         <translation>导入完成</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1322"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1323"/>
         <source>Administrar las categorías</source>
         <translation>管理分类</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1324"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1325"/>
         <source>Categorías</source>
         <translation>分类</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1331"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1332"/>
         <source>Renombrar</source>
         <translation>重命名</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1333"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1334"/>
         <source>Borrar</source>
         <translation>删除</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1335"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="788"/>
+        <location filename="../src/ui/AboutWidget.cpp" line="15"/>
+        <source>Acerca de OpenPOS</source>
+        <translation>关于 OpenPOS</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/AboutWidget.cpp" line="25"/>
+        <source>Punto de venta gratuito para tiendas y restaurantes.
+Software libre con licencia GPL v3 o posterior.</source>
+        <translation>面向商店和餐厅的免费收银系统。
+自由软件，采用 GPL v3 或更高版本许可证。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/AboutWidget.cpp" line="37"/>
+        <source>Página web:</source>
+        <translation>网站：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/AboutWidget.cpp" line="38"/>
+        <source>Código en GitHub:</source>
+        <translation>GitHub 源代码：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/AboutWidget.cpp" line="39"/>
+        <source>App de Android:</source>
+        <translation>Android 应用：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/AboutWidget.cpp" line="41"/>
+        <source>Próximamente</source>
+        <translation>即将推出</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/AboutWidget.cpp" line="42"/>
+        <source>Autor (josyrus):</source>
+        <translation>作者 (josyrus)：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/AboutWidget.cpp" line="46"/>
+        <source>Créditos</source>
+        <translation>致谢</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1336"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="792"/>
         <source>Cerrar</source>
         <translation>关闭</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1348"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1349"/>
         <source>Renombrar categoría</source>
         <translation>重命名分类</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1348"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1349"/>
         <source>Nuevo nombre:</source>
         <translation>新名称：</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1353"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1354"/>
         <source>No se pudo renombrar la categoría.</source>
         <translation>无法重命名分类。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1363"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1364"/>
         <source>Borrar categoría</source>
         <translation>删除分类</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1364"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1365"/>
         <source>¿Borrar &quot;%1&quot;? Sus productos quedan sin categoría.</source>
         <translation>删除“%1”？其商品将变为无分类。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="1367"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1368"/>
         <source>No se pudo borrar la categoría.</source>
         <translation>无法删除分类。</translation>
     </message>
@@ -3617,6 +3676,7 @@ Se importaron, pero %1 valores no eran del tipo de su campo y se dejaron vacíos
     </message>
     <message>
         <location filename="../src/ui/PromotionsWidget.cpp" line="109"/>
+        <location filename="../src/ui/StatsWidget.cpp" line="84"/>
         <source>al</source>
         <translation>至</translation>
     </message>
@@ -3990,6 +4050,7 @@ Se importaron, pero %1 valores no eran del tipo de su campo y se dejaron vacíos
         <translation>查找</translation>
     </message>
     <message>
+        <location filename="../src/services/include/ProductCsv.h" line="13"/>
         <location filename="../src/ui/LabelDialog.cpp" line="84"/>
         <source>Código de barras</source>
         <translation>条形码</translation>
@@ -4516,7 +4577,7 @@ Reembolsa al cliente: $%1 (lo que pagó por esas piezas, con descuentos y vale).
     <message>
         <location filename="../src/ui/LabelDialog.cpp" line="95"/>
         <location filename="../src/ui/PrintDialog.cpp" line="69"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="293"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="294"/>
         <source> mm</source>
         <translation> 毫米</translation>
     </message>
@@ -4556,7 +4617,7 @@ Reembolsa al cliente: $%1 (lo que pagó por esas piezas, con descuentos y vale).
         <location filename="../src/ui/LabelDialog.cpp" line="105"/>
         <location filename="../src/ui/PrintDialog.cpp" line="93"/>
         <location filename="../src/ui/PrintDialog.cpp" line="132"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="290"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="291"/>
         <source>Otro…</source>
         <translation>其他…</translation>
     </message>
@@ -5342,7 +5403,7 @@ Cambio: $%2
     </message>
     <message>
         <location filename="../src/ui/SalesWidget.cpp" line="1182"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="331"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="332"/>
         <source>Cajón de dinero</source>
         <translation>钱箱</translation>
     </message>
@@ -5615,319 +5676,333 @@ Cambio a entregar: $%1</source>
         <translation>这段日期内没有退货。</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="64"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="69"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="65"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="70"/>
         <source>Mostrar</source>
         <translation>显示</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="69"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="70"/>
         <source>Ocultar</source>
         <translation>隐藏</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="86"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="87"/>
         <source>Configuración de la tienda</source>
         <translation>店铺设置</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="94"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="95"/>
         <source>Secciones de configuración</source>
         <translation>设置栏目</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="126"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="136"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="127"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="137"/>
         <source>Autorizar para editar</source>
         <translation>授权编辑</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="132"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="133"/>
         <source>Ver la configuración: %1</source>
         <translation>查看设置：%1</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="138"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="139"/>
         <source>Editar la configuración: %1</source>
         <translation>编辑设置：%1</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="151"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="152"/>
         <source>Tienda y ticket</source>
         <translation>店铺和小票</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="153"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="154"/>
         <source>Datos de la tienda</source>
         <translation>店铺信息</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="159"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="160"/>
         <source>Texto que aparece al pie de cada ticket (política de devoluciones, agradecimiento, etc.)</source>
         <translation>显示在每张小票底部的文字（退货政策、致谢等）</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="161"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="162"/>
         <source>Nombre de la tienda:</source>
         <translation>店铺名称：</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="162"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="163"/>
         <source>Información de contacto:</source>
         <translation>联系方式：</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="163"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="164"/>
         <source>Descripción del ticket:</source>
         <translation>小票说明：</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="166"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="167"/>
         <source>Tienda</source>
         <translation>店铺</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="167"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="168"/>
         <source>Restaurante: mesas, meseros y comandas a cocina</source>
         <translation>餐厅：餐桌、服务员和厨房订单</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="168"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="238"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="169"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="239"/>
         <source>Se aplica al volver a iniciar sesión</source>
         <translation>下次登录时生效</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="169"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="170"/>
         <source>Tipo de negocio:</source>
         <translation>业务类型：</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="181"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="182"/>
         <source>Modo oscuro</source>
         <translation>深色模式</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="186"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="187"/>
         <source>Cargar tema…</source>
         <translation>加载主题…</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="187"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="188"/>
         <source>Archivo .opostema: solo cambia los colores de la app</source>
         <translation>.opostema 文件：只更改应用的颜色</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="188"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="200"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="189"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="201"/>
         <source>Personalizado cargado: %1</source>
         <translation>已加载自定义主题：%1</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="190"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="191"/>
         <source>Cargar tema</source>
         <translation>加载主题</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="190"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="191"/>
         <source>Tema de OpenPOS (*.opostema)</source>
         <translation>OpenPOS 主题 (*.opostema)</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="193"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="194"/>
         <source>Tema</source>
         <translation>主题</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="206"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="207"/>
         <source>Tema:</source>
         <translation>主题：</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="208"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="209"/>
         <source>Nombre del hotspot donde los clientes ven el menú</source>
         <translation>顾客查看菜单的热点名称</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="210"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="211"/>
         <source>Contraseña WPA del hotspot (se imprime en el QR de cada mesa)</source>
         <translation>热点 WPA 密码（打印在每张餐桌的二维码上）</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="211"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="212"/>
         <source>Wifi de clientes:</source>
         <translation>顾客 Wi-Fi：</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="213"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="214"/>
         <source>Contraseña del wifi:</source>
         <translation>Wi-Fi 密码：</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="214"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="215"/>
         <source>Platillos en 3D (los que tengan modelo, en Productos)</source>
         <translation>3D 菜品（在“商品”中有模型的）</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="218"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="219"/>
         <source>Adivina el personaje (cada quien en su teléfono)</source>
         <translation>猜猜我是谁（每人用自己的手机）</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="222"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="223"/>
         <source>Diseño del menú de clientes</source>
         <translation>顾客菜单设计</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="269"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="775"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="270"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="779"/>
         <source>Vista previa del ticket</source>
         <translation>小票预览</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="308"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="309"/>
         <source>Abrir el cajón de dinero al cobrar en efectivo</source>
         <translation>现金收款时打开钱箱</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="310"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="311"/>
         <source>Probar cajón</source>
         <translation>测试钱箱</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="311"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="312"/>
         <source>El cajón va conectado a la impresora térmica elegida arriba. No lo actives con una impresora de tinta o láser: imprimiría hojas con basura.</source>
         <translation>钱箱连接到上方所选的热敏打印机。请勿在喷墨或激光打印机上启用：会打印出乱码页。</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="331"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="332"/>
         <source>No se pudo enviar la orden a la impresora. Revisa que esté conectada.</source>
         <translation>无法向打印机发送指令。请检查是否已连接。</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="346"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="347"/>
         <source>Pagos</source>
         <translation>支付</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="351"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="352"/>
         <source>Ej. 012180001234567891</source>
         <translation>例如 012180001234567891</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="354"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="355"/>
         <source>Ej. Juan Pérez</source>
         <translation>例如 Juan Pérez</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="355"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="356"/>
         <location filename="../src/ui/TransferDialog.cpp" line="41"/>
         <source>Titular:</source>
         <translation>户名：</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="357"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="358"/>
         <source>Ej. BBVA</source>
         <translation>例如 BBVA</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="358"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="359"/>
         <location filename="../src/ui/TransferDialog.cpp" line="42"/>
         <source>Banco:</source>
         <translation>银行：</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="542"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="564"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="568"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="472"/>
+        <source>Escáner de teléfono (app OpenPOS)</source>
+        <translation>手机扫码（OpenPOS 应用）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="543"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="565"/>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="569"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="570"/>
         <source>Sistema</source>
         <translation>系统</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="543"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="544"/>
         <source>En esta computadora</source>
         <translation>在此电脑上</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="545"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="546"/>
         <source>Abrir OpenPOS al encender la computadora</source>
         <translation>开机时打开 OpenPOS</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="547"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="548"/>
         <source>Se abre al iniciar sesión en la computadora y pide el usuario y la contraseña de siempre.</source>
         <translation>登录电脑时打开，并照常要求输入用户名和密码。</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="551"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="552"/>
         <source>Crear acceso directo en el escritorio</source>
         <translation>创建桌面快捷方式</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="553"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="554"/>
         <source>Agregar al menú de aplicaciones (.desktop)</source>
         <translation>添加到应用程序菜单 (.desktop)</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="564"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="565"/>
         <source>No se pudo cambiar el inicio automático.</source>
         <translation>无法更改自动启动。</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="568"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="569"/>
         <source>Listo: ya puedes abrir OpenPOS desde ahí.</source>
         <translation>完成：现在可以从那里打开 OpenPOS。</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="569"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="570"/>
         <source>No se pudo crear el acceso directo.</source>
         <translation>无法创建快捷方式。</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="577"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="573"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="609"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="620"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="622"/>
+        <source>Actualizar</source>
+        <comment>instalar una versión nueva</comment>
+        <translation>更新</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="578"/>
         <source>No se publica una versión lista para este sistema: hay que compilarla.</source>
         <translation>没有为此系统发布现成版本：需要自行编译。</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="578"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="579"/>
         <source>Descarga la última versión publicada en GitHub y la instala. Antes respalda la base en uso en la carpeta backups.</source>
         <translation>下载 GitHub 上发布的最新版本并安装。安装前会将正在使用的数据库备份到 backups 文件夹。</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="580"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="581"/>
         <source>Se instala en %1</source>
         <translation>安装到 %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="613"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="614"/>
         <source>La versión nueva está descargada. ¿Cerrar OpenPOS e instalarla ahora? Se vuelve a abrir solo.
 Si hay un ticket abierto en Ventas, se descarta.</source>
         <translation>新版本已下载。现在关闭 OpenPOS 并安装吗？安装后会自动重新打开。
 如果销售中有未结的小票，将被丢弃。</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="700"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="704"/>
         <source>Preguntar cada vez (vista previa)</source>
         <translation>每次询问（预览）</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="702"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="706"/>
         <source>%1 (no disponible)</source>
         <translation>%1（不可用）</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="763"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="767"/>
         <source>Producto de ejemplo</source>
         <translation>示例商品</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="767"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="771"/>
         <source>Producto a granel de ejemplo</source>
         <translation>示例散装商品</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="778"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="782"/>
         <source>Ticket de ejemplo</source>
         <translation>示例小票</translation>
     </message>
@@ -5936,132 +6011,132 @@ Si hay un ticket abierto en Ventas, se descarta.</source>
         <translation type="vanished">经典（绿色，与 POS 相同）</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="223"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="224"/>
         <source>Elegante (azul marino y dorado)</source>
         <translation>优雅（藏青和金色）</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="223"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="224"/>
         <source>Dibujado (crema y azul, a mano)</source>
         <translation>手绘（米色和蓝色）</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="223"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="224"/>
         <source>Clásico (naranja y blanco)</source>
         <translation>经典（橙白）</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="224"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="225"/>
         <source>Barra oscura (carbón y rojo)</source>
         <translation>暗色酒吧（炭黑和红色）</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="224"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="225"/>
         <source>Naranja y negro</source>
         <translation>橙色和黑色</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="226"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="227"/>
         <source>Diseño del menú:</source>
         <translation>菜单设计：</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="227"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="228"/>
         <source>Menú de clientes:</source>
         <translation>顾客菜单：</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="228"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="229"/>
         <source>Juegos:</source>
         <translation>游戏：</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="230"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="231"/>
         <source>Corte a ciegas</source>
         <translation>盲点交班</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="232"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="233"/>
         <source>El vendedor captura lo que contó sin ver cuánto debería haber; al guardar el corte se le muestra lo registrado y la diferencia</source>
         <translation>收银员在看不到应有金额的情况下录入清点结果；保存交班结算后显示系统记录和差额</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="240"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="241"/>
         <source>Desmarca las que tu negocio no usa; se ocultan para todos al volver a iniciar sesión.</source>
         <translation>取消勾选你的店铺不使用的部分；下次登录时将对所有人隐藏。</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="241"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="242"/>
         <source>Estadísticas (restaurante)</source>
         <translation>统计（餐厅）</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="279"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="280"/>
         <source>Impresora del ticket (esta computadora)</source>
         <translation>小票打印机（本计算机）</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="288"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="289"/>
         <source>80 mm</source>
         <translation>80 毫米</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="289"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="290"/>
         <source>58 mm</source>
         <translation>58 毫米</translation>
     </message>
     <message>
         <location filename="../src/ui/PrintDialog.cpp" line="79"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="300"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="301"/>
         <source>Impresora:</source>
         <translation>打印机：</translation>
     </message>
     <message>
         <location filename="../src/ui/PrintDialog.cpp" line="70"/>
         <location filename="../src/ui/PrintDialog.cpp" line="81"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="294"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="301"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="295"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="302"/>
         <source>Ancho del papel:</source>
         <translation>纸张宽度：</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="303"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="304"/>
         <source>Con una impresora elegida, tickets, pedidos y vales se imprimen directo, sin vista previa. Las comandas de cocina salen en la impresora predeterminada del sistema, con este mismo ancho.</source>
         <translation>选定打印机后，小票、订单和代金券将直接打印，不显示预览。厨房单使用系统默认打印机，并采用相同宽度。</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="393"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="395"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="394"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="396"/>
         <source>Política de devoluciones</source>
         <translation>退货政策</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="397"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="398"/>
         <source>Por falla del producto: %1 días naturales desde la venta. Lo marca la ley; no se puede cambiar.</source>
         <translation>产品故障：自销售起 %1 个自然日。由法律规定，不可更改。</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="404"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="405"/>
         <source>Días de la política de devoluciones</source>
         <translation>退货政策天数</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="411"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="412"/>
         <source>Avisarme por Telegram de cada devolución</source>
         <translation>每次退货都通过 Telegram 通知我</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="413"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="414"/>
         <source>Necesita Telegram habilitado. Sin marcar, las devoluciones solo quedan en el registro.</source>
         <translation>需要启用 Telegram。不勾选时，退货只记录在日志中。</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="414"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="415"/>
         <source>Notificaciones:</source>
         <translation>通知：</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="450"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="451"/>
         <source>Notificaciones por Telegram</source>
         <translation>Telegram 通知</translation>
     </message>
@@ -6070,42 +6145,42 @@ Si hay un ticket abierto en Ventas, se descarta.</source>
         <translation type="vanished">收银员只录入清点的金额，看不到应有金额和差额；管理员可以看到</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="233"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="234"/>
         <source>Corte de caja:</source>
         <translation>交班结算：</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="251"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="252"/>
         <source>Logo del ticket</source>
         <translation>小票标志</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="253"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="254"/>
         <source>Sin logo</source>
         <translation>无标志</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="257"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="258"/>
         <source>Elegir logo (se mostrará en blanco y negro)</source>
         <translation>选择标志（以黑白显示）</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="260"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="261"/>
         <source>Lugar del logo en el ticket</source>
         <translation>标志在小票上的位置</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="261"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="262"/>
         <source>Arriba, centrado</source>
         <translation>顶部居中</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="262"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="263"/>
         <source>En la esquina, junto al nombre (más chico)</source>
         <translation>角落，名称旁（较小）</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="348"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="349"/>
         <source>Cobro por transferencia</source>
         <translation>转账收款</translation>
     </message>
@@ -6114,97 +6189,97 @@ Si hay un ticket abierto en Ventas, se descarta.</source>
         <translation type="vanished">例：CLABE 012180001234567891 · Juan Pérez · BBVA</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="352"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="353"/>
         <location filename="../src/ui/TransferDialog.cpp" line="40"/>
         <source>CLABE interbancaria:</source>
         <translation>CLABE 银行间账号：</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="372"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="373"/>
         <source>Elige una captura del QR estático de CoDi de la app de tu banco: se lee su contenido y se muestra limpio, sin el resto de la captura.</source>
         <translation>请选择银行应用中 CoDi 静态二维码的截图：系统会读取其内容并清晰显示，不含截图的其他部分。</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="383"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="384"/>
         <source>No se pudo abrir la imagen (máximo 10 MB).</source>
         <translation>无法打开图片（最大 10 MB）。</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="386"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="387"/>
         <source>No se encontró un código QR en la imagen. Prueba con una captura más nítida o recortada.</source>
         <translation>图片中未找到二维码。请尝试更清晰或裁剪后的截图。</translation>
     </message>
     <message>
         <location filename="../src/ui/RolesDialog.cpp" line="104"/>
         <location filename="../src/ui/RolesDialog.cpp" line="164"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="628"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="632"/>
         <source>Los cambios se guardan solos.</source>
         <translation>更改会自动保存。</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="375"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="376"/>
         <source>QR de CoDi:</source>
         <translation>CoDi 二维码：</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="378"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="383"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="386"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="379"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="384"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="387"/>
         <location filename="../src/ui/TransferDialog.cpp" line="51"/>
         <source>QR de CoDi</source>
         <translation>CoDi 二维码</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="405"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="406"/>
         <source>Días:</source>
         <translation>天数：</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="406"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="407"/>
         <source>Días naturales en que la tienda acepta devoluciones sin falla (cambio de opinión). 0 = no hay política: solo se aceptan por falla. Ponlo también en el pie del ticket.</source>
         <translation>店铺接受无故障退货（改变主意）的自然日天数。0 = 无政策：仅接受故障退货。也请写在小票页脚。</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="416"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="417"/>
         <source>Garantías</source>
         <translation>保修</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="418"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="419"/>
         <source>La garantía se activa en cada producto (Productos → &quot;Tiene garantía&quot;), con sus días; por ley no menos de %1. Un producto con garantía acepta devoluciones por falla hasta esos días.</source>
         <translation>保修在每个产品中开启（产品 → “有保修”），并设置天数；依法不少于 %1 天。有保修的产品在这些天数内接受故障退货。</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="425"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="432"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="440"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="426"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="433"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="441"/>
         <source>Idioma</source>
         <translation>语言</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="428"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="429"/>
         <source>Idioma de esta computadora</source>
         <translation>本机语言</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="440"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="441"/>
         <source>Se aplica al volver a abrir OpenPOS.</source>
         <translation>重新打开 OpenPOS 后生效。</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="442"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="443"/>
         <source>Idioma:</source>
         <translation>语言：</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="443"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="444"/>
         <source>Cambia los textos de las pantallas y del ticket. Lo que escribiste (productos, categorías, nombre de la tienda) no se traduce.</source>
         <translation>更改界面和小票上的文字。你输入的内容（商品、分类、店铺名称）不会被翻译。</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="447"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="812"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="814"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="448"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="816"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="818"/>
         <source>Telegram</source>
         <translation>Telegram</translation>
     </message>
@@ -6213,12 +6288,12 @@ Si hay un ticket abierto en Ventas, se descarta.</source>
         <translation type="vanished">Telegram 通知（仅管理员）</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="452"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="453"/>
         <source>Habilitar notificaciones por Telegram</source>
         <translation>启用 Telegram 通知</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="455"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="456"/>
         <source>Token del bot (BotFather); se guarda solo en esta computadora</source>
         <translation>机器人令牌（BotFather）；仅保存在本电脑上</translation>
     </message>
@@ -6231,79 +6306,78 @@ Si hay un ticket abierto en Ventas, se descarta.</source>
         <translation type="vanished">机器人令牌（BotFather）</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="457"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="458"/>
         <source>Chat ID del administrador</source>
         <translation>管理员的 Chat ID</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="458"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="459"/>
         <source>Enviar mensaje de prueba</source>
         <translation>发送测试消息</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="461"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="462"/>
         <source>Bot Token:</source>
         <translation>机器人令牌：</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="462"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="463"/>
         <source>Chat ID:</source>
         <translation>Chat ID：</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="468"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="469"/>
         <source>Escáner de teléfono</source>
         <translation>手机扫码</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="471"/>
         <source>Escáner de teléfono (app EscanerPOS)</source>
-        <translation>手机扫码（EscanerPOS 应用）</translation>
+        <translation type="vanished">手机扫码（EscanerPOS 应用）</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="478"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="479"/>
         <source>IP local:</source>
         <translation>本机 IP：</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="480"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="481"/>
         <source>Código:</source>
         <translation>代码：</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="494"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="495"/>
         <source>Huella:</source>
         <translation>指纹：</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="514"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="515"/>
         <source>Código QR para configurar la app del teléfono</source>
         <translation>用于配置手机应用的二维码</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="516"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="522"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="517"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="523"/>
         <source>Mostrar código QR</source>
         <translation>显示二维码</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="522"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="523"/>
         <source>Ocultar código QR</source>
         <translation>隐藏二维码</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="526"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="527"/>
         <source>En la app del teléfono: Configuración → Escanear código QR del POS. O escribe estos datos a mano. Teléfono y computadora deben estar en la misma red wifi.</source>
         <translation>在手机应用中：设置 → 扫描 POS 二维码。或手动输入这些信息。手机和电脑必须在同一 Wi-Fi 网络。</translation>
     </message>
     <message>
         <location filename="../src/models/User.h" line="116"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="573"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="574"/>
         <source>Actualizar OpenPOS</source>
         <translation>更新 OpenPOS</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="576"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="577"/>
         <source>Versión instalada: %1</source>
         <translation>已安装版本：%1</translation>
     </message>
@@ -6324,12 +6398,12 @@ Si hay un ticket abierto en Ventas, se descarta.</source>
         <translation type="vanished">：此 OpenPOS 副本不是从仓库克隆编译的。</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="585"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="586"/>
         <source>Buscar y aplicar actualización</source>
         <translation>检查并应用更新</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="590"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="591"/>
         <source>Avance de la actualización</source>
         <translation>更新进度</translation>
     </message>
@@ -6342,14 +6416,14 @@ Si hay un ticket abierto en Ventas, se descarta.</source>
         <translation type="vanished">更新未完成。详情见文本框。</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="616"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="617"/>
         <source>Listo. ¿Reiniciar OpenPOS ahora para usar la versión nueva?
 Si hay un ticket abierto en Ventas, se descarta.</source>
         <translation>完成。现在重启 OpenPOS 以使用新版本？
 “销售”中打开的小票将被丢弃。</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="621"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="622"/>
         <source>No se pudo abrir la versión nueva: ciérrala y ábrela a mano.</source>
         <translation>无法打开新版本：请手动关闭并重新打开。</translation>
     </message>
@@ -6358,17 +6432,17 @@ Si hay un ticket abierto en Ventas, se descarta.</source>
         <translation type="vanished">保存设置</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="714"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="718"/>
         <source>Sin QR</source>
         <translation>无二维码</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="719"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="723"/>
         <source>Elegir logo</source>
         <translation>选择标志</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="729"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="733"/>
         <source>Mi Tienda</source>
         <translation>我的店铺</translation>
     </message>
@@ -6377,33 +6451,33 @@ Si hay un ticket abierto en Ventas, se descarta.</source>
         <translation type="vanished">设置已成功更新。</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="800"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="804"/>
         <source>No se pudo guardar la configuración.</source>
         <translation>无法保存设置。</translation>
     </message>
     <message>
         <location filename="../src/ui/RolesDialog.cpp" line="190"/>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="800"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="804"/>
         <source>Guardado ✓</source>
         <translation>已保存 ✓</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="808"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="812"/>
         <source>✅ Mensaje de prueba desde el POS.</source>
         <translation>✅ 来自 POS 的测试消息。</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="815"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="819"/>
         <source>El mensaje de prueba llegó, pero las notificaciones están apagadas: marca &quot;Habilitar notificaciones por Telegram&quot; para recibir los avisos.</source>
         <translation>测试消息已送达，但通知已关闭：请勾选“启用 Telegram 通知”以接收提醒。</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="817"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="821"/>
         <source>Enviado</source>
         <translation>已发送</translation>
     </message>
     <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="817"/>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="821"/>
         <source>Se envió el mensaje de prueba (revisa Telegram).</source>
         <translation>测试消息已发送（请查看 Telegram）。</translation>
     </message>
@@ -6794,6 +6868,7 @@ Mesero: %4 · %5 comensales</source>
         <translation>角色</translation>
     </message>
     <message>
+        <location filename="../src/services/include/ProductCsv.h" line="17"/>
         <location filename="../src/ui/UserManagementWidget.cpp" line="60"/>
         <source>Activo</source>
         <translation>启用</translation>
@@ -6998,7 +7073,7 @@ Mesero: %4 · %5 comensales</source>
         <translation>删除 %1（%2）？此操作无法撤销。</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="711"/>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="710"/>
         <location filename="../src/ui/UserManagementWidget.cpp" line="232"/>
         <source>No se puede eliminar</source>
         <translation>无法删除</translation>

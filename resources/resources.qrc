@@ -2,6 +2,7 @@
     <qresource prefix="/">
         <file>style.qss</file>
         <file alias="icon.svg">../icon.svg</file>
+        <file alias="CREDITOS.txt">../CREDITOS.txt</file>
         <!-- Menú web de clientes (modo restaurante): lo sirve MenuServer -->
         <file>web/index.html</file>
         <file>web/app.js</file>

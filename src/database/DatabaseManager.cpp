@@ -22,6 +22,7 @@
 #include <QThread>
 #include <QEventLoop>
 #include <QHash>
+#include <QSet>
 #include <QCoreApplication>
 #include <qt6keychain/keychain.h>
 #include <memory>
@@ -82,6 +83,30 @@ static QHash<QString, QString> &secretCache() { // load() se llama muy seguido: 
     return cache;
 }
 
+static QSet<QString> &unreadSecrets() { // el llavero no respondió: se desconoce su valor, que no es lo mismo que vacío
+    static QSet<QString> keys;
+    return keys;
+}
+
+// El llavero puede tardar en estar listo (OpenPOS abre al encender la computadora). Sin QEventLoop: ver secret().
+static void retrySecretLater(const QString &key) {
+    QTimer::singleShot(30000, qApp, [key] {
+        if (!unreadSecrets().contains(key)) return;
+        auto *job = new QKeychain::ReadPasswordJob(QCoreApplication::applicationName());
+        job->setKey(key);
+        QObject::connect(job, &QKeychain::Job::finished, qApp, [job, key] {
+            if (!unreadSecrets().contains(key)) return; // mientras tanto se guardó otro valor
+            if (job->error() == QKeychain::NoError || job->error() == QKeychain::EntryNotFound) {
+                unreadSecrets().remove(key);
+                secretCache().insert(key, job->textData());
+            } else if (job->error() != QKeychain::AccessDeniedByUser) { // si no quiso abrirlo, no se le insiste
+                retrySecretLater(key);
+            }
+        });
+        job->start();
+    });
+}
+
 QString DatabaseManager::secret(const QString &key) {
     if (secretCache().contains(key)) return secretCache().value(key);
     // En QSettings: de una versión anterior, o de cuando no había llavero. Se intenta pasar al llavero.
@@ -91,12 +116,20 @@ QString DatabaseManager::secret(const QString &key) {
         return value;
     }
     QKeychain::ReadPasswordJob job(QCoreApplication::applicationName());
-    if (!runKeychainJob(job, key)) qWarning() << "No se pudo leer" << key << "del llavero del sistema:" << job.errorString();
-    else secretCache().insert(key, job.textData()); // si falló, se reintenta la próxima vez
+    const bool ok = runKeychainJob(job, key);
+    // También si falló: esperar al llavero procesa eventos, y hacerlo en cada load() cerraba la app al mostrar Ventas.
+    secretCache().insert(key, job.textData());
+    if (!ok) {
+        qWarning() << "No se pudo leer" << key << "del llavero del sistema:" << job.errorString();
+        unreadSecrets().insert(key);
+        if (job.error() != QKeychain::AccessDeniedByUser) retrySecretLater(key);
+    }
     return job.textData();
 }
 
 void DatabaseManager::setSecret(const QString &key, const QString &value) {
+    if (value.isEmpty() && unreadSecrets().contains(key)) return; // vacío porque no se pudo leer: no borrar el guardado
+    unreadSecrets().remove(key);
     secretCache().insert(key, value);
     QSettings s;
     bool ok;

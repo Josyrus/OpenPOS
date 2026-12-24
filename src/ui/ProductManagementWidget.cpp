@@ -26,7 +26,6 @@
 #include <QMessageBox>
 #include <QPixmap>
 #include <QBuffer>
-#include <cmath>
 #include <utility>
 #include <QSignalBlocker>
 #include <QPainter>
@@ -798,7 +797,7 @@ void ProductManagementWidget::refreshTable() {
             if (!customNames.contains(name)) customNames.append(name);
     customNames.sort(Qt::CaseInsensitive);
     QStringList headers = {QObject::tr("ID")};
-    for (const QString &f : ProductCsv::FieldNames) headers.append(f); // mismos nombres que el CSV y el diálogo de importar
+    for (const QString &f : ProductCsv::FieldNames) headers.append(QObject::tr(f.toUtf8())); // mismos nombres que el diálogo de importar
     headers += customNames;
     const QSet<int> marked = std::exchange(m_labelIds, {}); // se vuelven a marcar abajo los que sigan existiendo
     const QSignalBlocker block(m_table);
@@ -811,6 +810,8 @@ void ProductManagementWidget::refreshTable() {
     for (int i = 0; i < products.size(); ++i) {
         const auto &p = products[i];
         QStringList cells = QStringList{QString::number(p.id)} + ProductCsv::fields(p);
+        for (int f : {ProductCsv::SoldByWeight, ProductCsv::TrackStock, ProductCsv::Active}) // el CSV siempre dice Sí/No
+            cells[1 + f] = QObject::tr(cells[1 + f].toUtf8());
         QVector<QVariant> keys(cells.size());
         for (const QString &name : customNames) {
             QString v = p.custom.value(name).toString();
@@ -821,7 +822,7 @@ void ProductManagementWidget::refreshTable() {
                     continue;
                 }
             keys.append(QVariant());
-            cells.append(v);
+            cells.append(m_customTypes.value(name) == "sino" && !v.isEmpty() ? QObject::tr(v.toUtf8()) : v);
         }
         for (int c = 0; c < cells.size(); ++c) {
             auto *item = new SortItem(cells[c].simplified()); // la descripción puede traer saltos de línea
@@ -1193,7 +1194,7 @@ void ProductManagementWidget::onImport() {
         cb->setCursor(Qt::PointingHandCursor);
         cb->setAccessibleName(QObject::tr("Campo para la columna %1").arg(headerLabels.last()));
         cb->addItem(QObject::tr("(Ignorar)"));
-        for (int i = 0; i < ProductCsv::FieldNames.size(); ++i) cb->addItem(ProductCsv::FieldNames[i], i);
+        for (int i = 0; i < ProductCsv::FieldNames.size(); ++i) cb->addItem(QObject::tr(ProductCsv::FieldNames[i].toUtf8()), i);
         for (const QString &name : custom)
             cb->addItem(QObject::tr("%1 (%2)").arg(name, typeLabel(m_customTypes.value(name, "texto"))), name);
         for (int i = 1; i < cb->count(); ++i) {

@@ -7,11 +7,14 @@ con una app de Android y un menú con código QR para los clientes.
 ## Qué puedes hacer
 
 - **Vender** con lector de código de barras, teclado o pantalla: productos por
-  pieza o por kilo, descuentos y clientes con descuento propio.
+  pieza o por kilo, descuentos, promociones y clientes con descuento propio.
+- **Cobrar** en efectivo, con tarjeta (en tu terminal), por transferencia o QR de CoDi,
+  con vales, o combinando varios.
+- **Pedidos y cotizaciones** para entregar y cobrar después.
 - **Devoluciones, inventario y corte de caja** al final del turno.
 - **Imprimir** tickets y etiquetas con código de barras.
-- **Tres tipos de usuario:** administrador, gerente y vendedor, cada uno con lo
-  que le toca (ver "Quién puede hacer qué").
+- **Usuarios con roles:** administrador, gerente y vendedor (y mesero, recepcionista y
+  cocinero en restaurantes), con permisos que puedes cambiar (ver "Quién puede hacer qué").
 - **Restaurante:** mesas, pedidos desde el teléfono del mesero y un menú con
   código QR para que los clientes pidan desde su mesa.
 - **Teléfono:** úsalo como escáner de la caja, o como una caja completa sin
@@ -47,13 +50,13 @@ borra. Están en `~/.local/share/OpenPOS/` en Linux y en
 `%LOCALAPPDATA%\OpenPOS\` en Windows.
 
 Para que se abra sola al encender la computadora, o para agregarla al menú de
-aplicaciones (en Windows, al escritorio), ve a **Configuración de tienda →
+aplicaciones (en Windows, al escritorio), ve a **Configuración →
 Sistema**. En Linux el inicio automático lo hace el escritorio (GNOME, KDE, XFCE...);
 en gestores de ventanas como Hyprland o i3, agrega OpenPOS a su propia configuración.
 
 ## Idiomas
 
-- **OpenPOS:** elige el idioma en **Configuración de tienda → Idioma** y vuelve
+- **OpenPOS:** elige el idioma en **Configuración → Idioma** y vuelve
   a abrir el programa. Cambia las pantallas y el ticket.
 - **App de Android:** sale en el idioma del teléfono. Se cambia en
   Ajustes → Idioma (modo solo teléfono) o en Configuración (modo con PC).
@@ -76,7 +79,7 @@ primera vez pregunta cuál, y se puede cambiar después sin perder datos:
   registra devoluciones, toma fotos de productos y, en restaurantes, toma
   pedidos de las mesas.
 
-Para conectarlo a la computadora: en OpenPOS abre **Configuración de tienda →
+Para conectarlo a la computadora: en OpenPOS abre **Configuración →
 Escáner de teléfono → Mostrar código QR** (solo el administrador lo ve). En la
 app toca **Configuración → Escanear código QR del POS** e inicia sesión con tu
 usuario y contraseña de OpenPOS. Teléfono y computadora deben estar en el mismo
@@ -133,9 +136,9 @@ Notas:
   modifica. Para juntar varias cajas que ya tienen datos propios, migra una y
   pasa los productos de las demás con **Exportar/Importar**; su historial se
   queda en cada `pos.db`.
-- La contraseña de la base queda en `OpenPOS.conf` de cada caja
-  (`~/.config/OpenPOS/` o el registro en Windows). Quien use esa computadora
-  puede leerla y entrar a la base directamente.
+- La contraseña de la base se guarda en el llavero del sistema de cada caja. Si
+  no hay llavero (p. ej. Linux sin GNOME Keyring ni KWallet), queda sin cifrar en
+  `~/.config/OpenPOS/OpenPOS.conf`, y quien use esa computadora puede leerla.
 - **Venta sin conexión.** Cada caja guarda una copia de productos, usuarios y
   configuración (`cache-central.db`, junto a `pos.db`), que se actualiza al
   arrancar, al reconectar y cada 10 minutos. Si la central no responde, la
@@ -162,7 +165,7 @@ Notas:
 
 ## Actualizar
 
-Como administrador, en **Configuración de tienda → Actualizar**, toca *Buscar y
+Como administrador, en **Configuración → Actualizar**, toca *Buscar y
 aplicar actualización*. Descarga la última versión de
 [Releases](https://github.com/Josyrus/OpenPOS/releases), comprueba que llegó
 completa y la instala:
@@ -181,25 +184,38 @@ ejemplo `pos-2026-12-01-093000.db.hold`).
 
 ## Quién puede hacer qué
 
-| Acción                                         | Vendedor | Gerente | Admin |
-|-------------------------------------------------|:--------:|:-------:|:-----:|
-| Vender productos                                |    ✅    |   ✅    |  ✅   |
-| Registrar devoluciones (alerta al admin)         |    ✅    |   ✅    |  ✅   |
-| Sumar existencias desde el teléfono (con registro) |  ❌    |   ✅    |  ✅   |
-| Cambiar foto de producto desde el teléfono       |    ❌    |   ✅    |  ✅   |
-| Eliminar usuarios sin historial                  |    ❌    |   ❌    |  ✅   |
-| Hacer corte de caja (contar y comparar)          |    ✅    |   ✅    |  ✅   |
-| Dar de alta/editar productos                     |    ❌    |   ✅    |  ✅   |
-| Elegir cliente al cobrar (aplica su descuento)   |    ✅    |   ✅    |  ✅   |
-| Dar de alta/editar/borrar clientes y su descuento |   ❌    |   ✅    |  ✅   |
-| Crear vendedores                                 |    ❌    |   ✅    |  ✅   |
-| Desactivar / cambiar contraseña de vendedores    |    ❌    |   ✅    |  ✅   |
-| Desactivar / cambiar contraseña de gerentes y admins |  ❌  |   ❌    |  ✅   |
-| Cambiar su propia contraseña                     |    ❌    |   ✅    |  ✅   |
-| Crear gerentes o administradores                 |    ❌    |   ❌    |  ✅   |
-| Configurar nombre/contacto/ticket de la tienda    |    ❌    |   ❌    |  ✅   |
-| Habilitar/configurar notificaciones Telegram      |    ❌    |   ❌    |  ✅   |
-| Ver logs globales de cortes y devoluciones        |    ❌    |   ❌    |  ✅   |
+Estos son los permisos iniciales de una tienda. 🔑 = pide que alguien con permiso de autorizar
+(gerente o administrador) escriba su usuario y contraseña en ese momento.
+
+| Acción | Vendedor | Gerente | Admin |
+|--------|:--------:|:-------:|:-----:|
+| Vender, abrir caja y registrar entradas de dinero | ✅ | ✅ | ✅ |
+| Elegir cliente al cobrar (aplica su descuento) | ✅ | ✅ | ✅ |
+| Dar descuentos manuales | 🔑 | ✅ | ✅ |
+| Cancelar el ticket o quitar productos | 🔑 | ✅ | ✅ |
+| Registrar devoluciones | 🔑 | ✅ | ✅ |
+| Registrar salidas de dinero | 🔑 | ✅ | ✅ |
+| Hacer corte de caja (contar y comparar) | 🔑 | ✅ | ✅ |
+| Autorizar las acciones de otros (🔑) | ❌ | ✅ | ✅ |
+| Dar de alta/editar productos, también desde el teléfono | ❌ | ✅ | ✅ |
+| Dar de alta/editar/borrar clientes y su descuento | ❌ | ✅ | ✅ |
+| Promociones y vales de despensa | ❌ | ✅ | ✅ |
+| Ver estadísticas | ❌ | ✅ | ✅ |
+| Crear y administrar vendedores | ❌ | ✅ | ✅ |
+| Cambiar su propia contraseña | ❌ | ✅ | ✅ |
+| Crear y administrar gerentes y administradores | ❌ | ❌ | ✅ |
+| Eliminar usuarios sin historial | ❌ | ❌ | ✅ |
+| Crear y editar roles | ❌ | ❌ | ✅ |
+| Configuración de la tienda, Telegram y actualizaciones | ❌ | ❌ | ✅ |
+| Ver los registros | ❌ | ❌ | ✅ |
+
+El administrador puede cambiar los permisos de cada rol, o crear roles nuevos, en **Usuarios →
+Roles…**; ahí también se decide qué acciones piden autorización. El administrador siempre los
+tiene todos.
+
+En un restaurante hay además tres roles: **Recepcionista** (los mismos permisos iniciales que
+Vendedor: asigna mesas y cobra), **Mesero** (atiende sus mesas) y **Cocinero** (ve los pedidos
+de cocina en el teléfono; no entra a la computadora).
 
 ## Atajos de teclado
 
@@ -207,7 +223,7 @@ Pensados para vender sin soltar el teclado ni el lector. Cada atajo está escrit
 
 | Tecla | Dónde | Hace |
 |-------|-------|------|
-| F1 / F2 / F3 | Siempre | Ventas / Devoluciones / Corte de caja |
+| F1 / F2 / F3 | Siempre | Ventas / Devoluciones / Corte de caja. Si no ves alguna, las demás se recorren: en restaurante, F2 es Corte de caja |
 | Enter | Ventas | Agrega el producto escaneado o buscado: siempre 1 pieza (a granel pide el peso) |
 | `3*` y escanear (o `3x`) | Ventas | Agrega 3 piezas de una vez (`*` del teclado numérico) |
 | Shift+clic | Ventas | Agrega un producto de la cuadrícula pidiendo cuántas piezas |
@@ -215,7 +231,8 @@ Pensados para vender sin soltar el teclado ni el lector. Cada atajo está escrit
 | F4 | Ventas | Cambia la cantidad de la línea elegida (o la última) |
 | Supr | Ventas | Quita la línea elegida (con el buscador vacío) |
 | F6 / F7 | Ventas | Descuento de la línea / elegir cliente |
-| F12 | Ventas | Cobrar; luego E efectivo (o Enter), T tarjeta, M mixto, Esc cancela |
+| F8 | Ventas | Crear un pedido o cotización |
+| F12 | Ventas | Cobrar; luego E efectivo (o Enter), T tarjeta, Q transferencia o QR, V vales, M mixto, Esc cancela |
 | Esc | Ventas | Borra la búsqueda |
 | Enter | Devoluciones | Del código pasa a la cantidad, y de ahí al motivo |
 | Ctrl+Enter | Devoluciones | Registra la devolución |
@@ -235,7 +252,7 @@ Cuánto tiempo se guarda cada cosa. Confirma los plazos con el contador de la ti
 **Bitácora de borrados.** Cada vez que alguien elimina un usuario, un cliente,
 una frase o un personaje del juego, queda anotado qué fue, quién lo borró y
 cuándo, en la misma transacción que el borrado: o pasan las dos cosas o
-ninguna. Se ve en **Logs → Log de borrados**. De los clientes solo se anota su
+ninguna. Se ve en **Registros → Borrados**. De los clientes solo se anota su
 número, no su nombre ni sus datos, porque si pidió que se borraran no deben
 quedarse ahí.
 
@@ -283,8 +300,7 @@ El acceso abre el programa de `build/`, así que sigue sirviendo después de
 recompilar; si mueves la carpeta, vuelve a compilar y a correrlo.
 
 El ejecutable crea automáticamente `pos.db` (SQLite) en `~/.local/share/OpenPOS/`
-(Windows: `%LOCALAPPDATA%\OpenPOS\`) la primera vez que se ejecuta, junto con un
-usuario administrador por defecto. Ahí vive todo (configuración, usuarios,
+(Windows: `%LOCALAPPDATA%\OpenPOS\`) la primera vez que se ejecuta. Ahí vive todo (configuración, usuarios,
 productos con sus imágenes, ventas), así que borrar `build/` o recompilar no
 pierde datos. Si venías de la versión anterior, que se llamaba QtPOS, la
 primera vez copia tu base de `~/.local/share/QtPOS/` y la clave del escáner
@@ -457,7 +473,7 @@ src/
                 (UserRepository, ProductRepository, SaleRepository,
                 StoreConfigRepository). Toda la SQL vive aquí.
   services/     Lógica que no es de UI ni de BD:
-                - PasswordUtil: hash SHA-256 + salt por usuario.
+                - PasswordUtil: hash PBKDF2-SHA256 + salt por usuario.
                 - SessionManager: usuario con sesión activa (singleton).
                 - BarcodeGenerator: genera Code39 dibujando barras a mano
                   (sin dependencias externas), para imprimir etiquetas
@@ -469,7 +485,7 @@ src/
                   (solo se configura desde la cuenta de Administrador).
                 - ScannerServer: recibe códigos de barras desde el teléfono
                   por la red local (ver "Escáner de teléfono").
-  ui/           Pantallas: LoginWindow, MainWindow (navegación según rol),
+  ui/           Pantallas: LoginWindow, MainWindow (navegación según permisos),
                 SalesWidget (POS), ReturnsWidget, CashCutWidget,
                 ProductManagementWidget, UserManagementWidget,
                 StoreConfigWidget, AdminLogsWidget.
@@ -479,11 +495,12 @@ tests/          Pruebas con QtTest (ctest).
 
 ## Permisos en el código
 
-Esto está reforzado en dos capas: `MainWindow::buildNavigationForRole()` solo
-agrega las secciones permitidas, y además `User` tiene helpers
-(`canManageProducts()`, `canCreateSellers()`, `canCreateAdmins()`,
-`canEditStoreConfig()`, `canManageUser()`) que puedes usar para validar en cualquier otro punto
-del código si lo extiendes.
+Cada acción es un bit de `Perm` (`models/User.h`) y cada rol guarda los suyos en la
+tabla `roles`. `MainWindow::buildNavigationForRole()` solo agrega las secciones
+permitidas. En el código se revisan con `User::has(Perm::X)`; las acciones con
+candado (`needsAuthorization()`) pasan por `Authorization::request()`, que pide el
+usuario y la contraseña de quien autoriza. Quién puede administrar a quién está en
+`canAssign()`, `canEditRole()` y `canManageUser()`.
 
 ## Cómo funciona cada parte clave
 
@@ -503,7 +520,7 @@ de vendedor, descripción de la tienda y detalle de descuentos.
 **Escáner de teléfono** (`services/ScannerServer`): al abrir la app se
 levanta un servidor en el puerto **8765** de la red local. La barra de estado
 solo dice que está activo y en qué IP; el **código de conexión** no se muestra
-ahí. Se ve únicamente en **Configuración de tienda → Escáner de teléfono**
+ahí. Se ve únicamente en **Configuración → Escáner de teléfono**
 (solo administrador), oculto hasta tocar **Mostrar**, junto con la IP local y
 el puerto. El código se genera la primera vez y se guarda en
 `~/.config/OpenPOS/OpenPOS.conf` (para cambiarlo, borra la línea `key=` de la
@@ -524,8 +541,7 @@ primera vez pregunta cuál, y se puede cambiar después sin perder datos:
   con otros teléfonos, y desinstalar la app puede borrarlos (no hay respaldo propio todavía).
 - **Como extensión de una PC**, lo que sigue.
 
-Para Android está la app **EscanerPOS** (repo `escaner`). Para configurarla,
-en el POS abre **Configuración de tienda → Escáner de teléfono → Mostrar
+Para configurarla, en el POS abre **Configuración → Escáner de teléfono → Mostrar
 código QR** (solo el administrador lo ve) y en la app toca **Configuración →
 Escanear código QR del POS**: toma la IP, el puerto, el código de conexión y
 la **huella** del certificado. También se pueden escribir a mano. Luego
@@ -552,28 +568,30 @@ del POS (modos arriba de ESCANEAR): **Inventario** (sumar existencias a un
 producto que ya existe), **Devolución** (igual que la pantalla Devoluciones,
 con aviso por Telegram) y **Foto** (foto del producto, reducida a 400 px).
 Todo queda a nombre de la persona con sesión: las devoluciones en su log, y
-las entradas de inventario en **Logs → Entradas de inventario**. **Inventario** y **Foto**
-solo aparecen con sesión de gerente o administrador (el vendedor ve Vender y
-Devolución), y el POS los rechaza igual si alguien los intenta. En **Vender**, un
+las entradas de inventario en **Registros → Entradas de inventario**. **Inventario** y **Foto**
+solo aparecen con permiso de editar productos, y el POS los rechaza igual si
+alguien los intenta. Si las devoluciones de ese rol piden autorización (como las
+del vendedor), se hacen en la caja: en el teléfono no hay quién autorice. En **Vender**, un
 código que no existe se avisa en el teléfono como no encontrado. La barra de estado del POS
 muestra cada acción hecha desde el teléfono. El flash se prende y apaga con el
 botón **Encender flash** dentro de la pantalla de escaneo.
 
 Rutas (ver `services/PhoneApi`), todas con `k=<clave>` y, salvo `/login`,
 `t=<token>`: `POST /login` (cuerpo `user=&pass=`), `POST /logout`,
-`GET /session`, `GET /scan`, `GET /product`, `POST /stock`, `POST /return`,
-`POST /photo` (cuerpo = imagen, máx. 4 MB).
+`GET /session`, `GET /search`, `GET /scan`, `GET /product`, `POST /stock`,
+`POST /return`, `POST /edit`, `POST /photo` (cuerpo = imagen, máx. 4 MB) y, en
+restaurante, `/menu`, `/mesas`, `/mesa…` y `/cocina…`.
 
 Sin la clave correcta se ignora el código, para que nadie más en el wifi
 agregue productos. Los códigos válidos son letras, números, `.`, `_` y `-`
 (hasta 64 caracteres). El teléfono y la computadora deben estar en la misma
 red; si el puerto está ocupado, la barra de estado lo indica.
 
-**Devoluciones**: `ReturnsWidget` busca el producto por código de barras,
-regresa la cantidad a inventario, y **siempre** queda en el log de
-devoluciones (`AdminLogsWidget`, visible solo para admin). Si Telegram está
-habilitado en la configuración de tienda, además se manda la alerta al chat
-del administrador.
+**Devoluciones**: `ReturnsWidget` busca la venta por su número y registra lo que
+se devuelve: vuelve a inventario o se marca como merma, y **siempre** queda en el
+registro de devoluciones (`AdminLogsWidget`). Con Telegram habilitado y
+**Avisarme por Telegram de cada devolución** marcado, además se avisa al chat del
+administrador.
 
 **Corte de caja**: es **por caja (computadora)**, no por usuario. Se abre una
 vez contando el fondo y sigue abierta aunque cambie quien cobra. `CashCutWidget`
@@ -596,7 +614,7 @@ la hoja. `LabelPrinter` las acomoda en cuadrícula, sin pasarse de los márgenes
 
 ## Pendientes antes de producción
 
-1. **Impresora térmica**: se elige en **Configuración de tienda →
+1. **Impresora térmica**: se elige en **Configuración →
    Impresora**, con el ancho del rollo (80, 58 mm u otro), y el ticket sale directo.
    Se imprime con el controlador del sistema: el corte de papel se activa en las
    opciones de ese controlador. El cajón de dinero conectado a esa impresora se

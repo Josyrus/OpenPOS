@@ -3,6 +3,7 @@
 #include <QCryptographicHash>
 #include <QTemporaryDir>
 #include <QSettings>
+#include <QTimer>
 #include "../src/database/include/DatabaseManager.h"
 #include "../src/database/include/ProductRepository.h"
 #include "../src/database/include/SaleRepository.h"
@@ -708,6 +709,16 @@ private slots:
         QCOMPARE(all[0].id, other.id); // el más reciente primero
         QCOMPARE(all[0].status, QString("cancelado"));
         QCOMPARE(all[0].items.size(), 2);
+    }
+
+    // Sin llavero, cada lectura esperaba procesando eventos, y Ventas se cerraba al mostrarse. Solo la primera puede esperar.
+    void secretWaitsOnlyOnce() {
+        DatabaseManager::secret("prueba/llavero");
+        bool eventsRan = false;
+        QTimer::singleShot(0, this, [&] { eventsRan = true; });
+        DatabaseManager::secret("prueba/llavero");
+        QVERIFY(!eventsRan);
+        QCoreApplication::processEvents();
     }
 
     void centralPasswordInKeychain() {

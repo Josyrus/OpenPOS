@@ -4,6 +4,7 @@
 #include "../services/include/SessionManager.h"
 #include "../services/include/TicketPrinter.h"
 #include "../services/include/Updater.h"
+#include "include/AboutWidget.h"
 #include "../services/include/Launcher.h"
 #include "include/CharactersWidget.h"
 #include "include/PromptsWidget.h"
@@ -467,8 +468,8 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     layout->addStretch();
     layout = addPage("device-mobile", QObject::tr("Escáner de teléfono"), Perm::CfgEscanerVer, Perm::CfgEscanerVer); // solo se consulta
 
-    // --- Escáner de teléfono: datos para la app EscanerPOS. El código va oculto hasta pedir verlo. ---
-    auto *scannerBox = new QGroupBox(QObject::tr("Escáner de teléfono (app EscanerPOS)"));
+    // --- Escáner de teléfono: datos para la app OpenPOS. El código va oculto hasta pedir verlo. ---
+    auto *scannerBox = new QGroupBox(QObject::tr("Escáner de teléfono (app OpenPOS)"));
     auto *scannerLayout = spaced(new QFormLayout(scannerBox));
     auto *ipLabel = new QLabel(ScannerServer::localIp());
     auto *portLabel = new QLabel(QString::number(ScannerServer::DefaultPort));
@@ -569,7 +570,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
         else QMessageBox::warning(this, QObject::tr("Sistema"), QObject::tr("No se pudo crear el acceso directo."));
     });
 
-    layout = addPage("refresh", QObject::tr("Actualizar"), Perm::CfgActualizar, Perm::CfgActualizar);
+    layout = addPage("refresh", QObject::tr("Actualizar", "instalar una versión nueva"), Perm::CfgActualizar, Perm::CfgActualizar);
     auto *updateBox = new QGroupBox(QObject::tr("Actualizar OpenPOS"));
     auto *updateLayout = new QVBoxLayout(updateBox);
     const bool supported = !Updater::assetSuffix().isEmpty();
@@ -605,7 +606,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     connect(updater, &Updater::failed, this, [this, updateBtn, updateLog](const QString &error) {
         updateBtn->setEnabled(true);
         updateLog->appendPlainText(error);
-        QMessageBox::warning(this, QObject::tr("Actualizar"), error);
+        QMessageBox::warning(this, QObject::tr("Actualizar", "instalar una versión nueva"), error);
     });
     connect(updater, &Updater::ready, this, [this, updateBtn](const QString &program, const QStringList &args) {
         updateBtn->setEnabled(true);
@@ -616,10 +617,13 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
         const QString question = QObject::tr("Listo. ¿Reiniciar OpenPOS ahora para usar la versión nueva?\n"
                                              "Si hay un ticket abierto en Ventas, se descarta.");
 #endif
-        if (QMessageBox::question(this, QObject::tr("Actualizar"), question) != QMessageBox::Yes) return;
+        if (QMessageBox::question(this, QObject::tr("Actualizar", "instalar una versión nueva"), question) != QMessageBox::Yes) return;
         if (QProcess::startDetached(program, args)) qApp->quit();
-        else QMessageBox::warning(this, QObject::tr("Actualizar"), QObject::tr("No se pudo abrir la versión nueva: ciérrala y ábrela a mano."));
+        else QMessageBox::warning(this, QObject::tr("Actualizar", "instalar una versión nueva"), QObject::tr("No se pudo abrir la versión nueva: ciérrala y ábrela a mano."));
     });
+
+    layout = addPage("file-text", QObject::tr("Acerca de"), 0, 0); // sin permiso propio: la ve quien entra a Configuración
+    layout->addWidget(new AboutWidget(), 1);
 
     for (int i = 0; i < sections->count(); ++i)
         if (!sections->item(i)->isHidden()) { sections->setCurrentRow(i); break; } // la primera que puede ver

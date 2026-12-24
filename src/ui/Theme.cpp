@@ -366,6 +366,7 @@ void Theme::apply(const QString &requested) {
     pal.setColor(QPalette::ToolTipBase, t["surface"]);
     pal.setColor(QPalette::ToolTipText, t["text"]);
     pal.setColor(QPalette::PlaceholderText, t["muted"]);
+    pal.setColor(QPalette::Link, t["accent-text"]);
     qApp->setPalette(pal);
 
     // Las flechas de style.qss (url(icons:…)) no pasan por Theme::icon: en el tema oscuro se usa una copia con trazo claro.

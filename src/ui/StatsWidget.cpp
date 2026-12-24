@@ -81,7 +81,7 @@ QHBoxLayout *periodRow(QWidget *owner, QDateEdit *from, QDateEdit *to, const std
     }
     top->addWidget(new QLabel(QObject::tr("Del")));
     top->addWidget(from);
-    top->addWidget(new QLabel("al"));
+    top->addWidget(new QLabel(QObject::tr("al")));
     top->addWidget(to);
     return top;
 }

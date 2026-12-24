@@ -1,6 +1,5 @@
 CRÉDITOS Y TECNOLOGÍAS DE TERCEROS
 OpenPOS (escritorio) y OpenPOS-App (Android)
-Se va llenando conforme se agrega algo nuevo. Para la documentación de créditos: copiar al final.
 
 == OpenPOS (escritorio) ==
 
