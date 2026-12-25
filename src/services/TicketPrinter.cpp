@@ -155,6 +155,10 @@ void drawTicket(Roll &roll, const Sale &sale, const StoreConfig &config) {
     }
 
     if (!config.contactInfo.isEmpty()) roll.text(small, config.contactInfo);
+    if (sale.reprint) roll.text(normal, QObject::tr("REIMPRESIÓN"));
+    // El número de una venta sin conexión no es el definitivo: impreso, llevaría a otra venta en una devolución.
+    if (sale.pending) roll.text(small, QObject::tr("Venta sin conexión: número pendiente"));
+    else if (sale.id > 0) roll.text(normal, QObject::tr("Venta #%1").arg(sale.id));
     roll.text(small, sale.timestamp.toString("dd/MM/yyyy HH:mm"));
     roll.text(small, QObject::tr("Vendedor: %1").arg(sale.sellerName));
     if (!sale.customerName.isEmpty()) {
@@ -207,7 +211,8 @@ void drawCardReceipt(Roll &roll, const Sale &sale, const StoreConfig &config) {
     roll.text(bold, config.storeName);
     roll.text(small, QObject::tr("COMPROBANTE DE PAGO CON TARJETA"));
     roll.text(small, QObject::tr("(copia del vendedor)"));
-    roll.text(small, sale.timestamp.toString("dd/MM/yyyy HH:mm") + (sale.id > 0 ? QObject::tr("  Venta #%1").arg(sale.id) : QString()));
+    if (sale.reprint) roll.text(small, QObject::tr("REIMPRESIÓN"));
+    roll.text(small, sale.timestamp.toString("dd/MM/yyyy HH:mm") + (sale.id > 0 && !sale.pending ? QObject::tr("  Venta #%1").arg(sale.id) : QString()));
     roll.text(small, QObject::tr("Vendedor: ") + sale.sellerName);
     if (!sale.customerName.isEmpty()) roll.text(small, QObject::tr("Cliente: ") + customerLine(sale));
     roll.y += 4;

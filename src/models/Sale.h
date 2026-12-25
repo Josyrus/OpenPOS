@@ -10,7 +10,7 @@ struct SaleItem {
     double quantity = 0.0;  // piezas o gramos
     double unitPrice = 0.0;
     double discount = 0.0;  // descuento en monto aplicado a esta línea
-    bool byWeight = false;  // solo en memoria (no se guarda): para mostrar gramos y precio por kg
+    bool byWeight = false;  // no se guarda (al leer una venta sale del producto): para mostrar gramos y precio por kg
     int tableItemId = -1;   // solo en memoria: línea de la cuenta de una mesa que se cobra con esta venta
     QString diner;          // solo en memoria: quién la pidió desde su teléfono (cuentas separadas)
     QString category;       // solo en memoria: para las promociones por categoría
@@ -38,6 +38,8 @@ struct Sale {
     double transferAmount = 0.0; // lo pagado por transferencia
                               // el resto (total - tarjeta - vales - transferencia) fue en efectivo y va a la caja
     double cashReceived = 0.0; // solo para el ticket: con cuánto pagó en efectivo (el cambio no se guarda)
+    bool pending = false;    // solo en memoria: hecha sin conexión y sin subir; su id es de la copia local y cambia al subirla
+    bool reprint = false;    // solo para el ticket: sale marcado como reimpresión
     QString voucherCode;     // vale de un solo uso aplicado (ya repartido en los descuentos de las líneas); se marca usado al guardar
 
     double total() const {

@@ -5,6 +5,8 @@
 #include "include/PromotionsWidget.h"
 #include "include/CustomerWidget.h"
 #include <QShortcut>
+#include <QCloseEvent>
+#include <QGuiApplication>
 #include "include/ReturnsWidget.h"
 #include "include/CashCutWidget.h"
 #include "include/ProductManagementWidget.h"
@@ -98,6 +100,13 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     userBtn->setToolTip(QObject::tr("%1 · %2\nCambiar de usuario").arg(user.fullName, user.roleTitle()));
     connect(userBtn, &QPushButton::clicked, this, &MainWindow::switchUser);
     topLayout->addWidget(userBtn);
+    auto *closeBtn = new QPushButton(QStringLiteral("✕"));
+    closeBtn->setObjectName("closeButton");
+    closeBtn->setCursor(Qt::PointingHandCursor);
+    closeBtn->setToolTip(QObject::tr("Cerrar programa"));
+    closeBtn->setAccessibleName(closeBtn->toolTip());
+    connect(closeBtn, &QPushButton::clicked, this, &QWidget::close);
+    topLayout->addWidget(closeBtn);
     root->addWidget(topBar);
 
     m_stack = new QStackedWidget();
@@ -192,7 +201,7 @@ void MainWindow::addTables() {
         auto *sales = m_stack->findChild<SalesWidget *>();
         if (!sales) return void(QMessageBox::information(this, table.name, QObject::tr("Cobra en la caja, con la sesión del recepcionista.")));
         if (!sales->loadTable(table, items))
-            return void(QMessageBox::warning(this, table.name, QObject::tr("Hay otra venta en el ticket de Ventas: cóbrala o vacíala primero.")));
+            return void(QMessageBox::warning(this, table.name, QObject::tr("Esa cuenta ya está en un ticket abierto en Ventas: cóbrala o vacíala ahí.")));
         m_nav->setCurrentRow(0);
     });
     addSection("building-store", QObject::tr("Mesas"), tables);
@@ -204,7 +213,7 @@ void MainWindow::addOrders() {
     connect(orders, &OrdersWidget::chargeRequested, this, [this](const Order &order) {
         auto *sales = m_stack->findChild<SalesWidget *>();
         if (!sales || !sales->loadOrder(order))
-            return void(QMessageBox::warning(this, QObject::tr("Pedidos"), QObject::tr("Hay otra venta en el ticket de Ventas: cóbrala o vacíala primero.")));
+            return void(QMessageBox::warning(this, QObject::tr("Pedidos"), QObject::tr("Ese pedido ya está en un ticket abierto en Ventas: cóbralo o vacíalo ahí.")));
         m_nav->setCurrentRow(0);
     });
     addSection("file-text", QObject::tr("Pedidos"), orders);
@@ -264,7 +273,7 @@ void MainWindow::switchUser() {
     auto *sales = m_stack->findChild<SalesWidget *>();
     if (sales && sales->hasPendingSale() &&
         QMessageBox::question(this, QObject::tr("Venta en curso"),
-                              QObject::tr("Hay productos en el ticket. Si cambias de usuario se descartarán.\n¿Continuar?"))
+                              QObject::tr("Hay productos en los tickets abiertos. Si cambias de usuario se descartarán.\n¿Continuar?"))
             != QMessageBox::Yes)
         return;
     // Descartar el ticket es cancelarlo: no se libra del permiso cambiando de usuario.
@@ -279,7 +288,22 @@ void MainWindow::switchUser() {
 
     auto *next = new MainWindow();
     next->setAttribute(Qt::WA_DeleteOnClose);
-    if (isMaximized()) next->showMaximized();
-    else { next->setGeometry(geometry()); next->show(); }
-    close(); // esta ventana tiene WA_DeleteOnClose
+    next->showFullScreen();
+    hide();
+    deleteLater(); // no close(): preguntaría si cerrar el programa
+}
+
+void MainWindow::closeEvent(QCloseEvent *event) {
+    auto *sales = m_stack->findChild<SalesWidget *>();
+    const bool open = sales && sales->hasPendingSale();
+    if (qApp->isSavingSession() && !open) return event->accept(); // se apaga la computadora y no hay nada que perder
+    QString text = QObject::tr("¿Cerrar OpenPOS?");
+    if (open) text = QObject::tr("Hay productos en los tickets abiertos: si cierras se descartarán.") + "\n\n" + text;
+    if (const int pending = DatabaseManager::instance().pendingSales(); pending > 0)
+        text = QObject::tr("%1 ventas aún no se suben a la base central. Están guardadas en esta caja y se subirán al volver a abrir.").arg(pending) + "\n\n" + text;
+    event->ignore();
+    if (QMessageBox::question(this, QObject::tr("Cerrar programa"), text, QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes) return;
+    // Descartar el ticket es cancelarlo: no se libra del permiso cerrando el programa.
+    if (open && !Authorization::request(this, Perm::Cancelar, QObject::tr("Descartar el ticket"))) return;
+    event->accept();
 }

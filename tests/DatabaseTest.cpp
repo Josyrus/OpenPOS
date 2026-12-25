@@ -162,6 +162,10 @@ private slots:
         QCOMPARE(ProductRepository::findById(p.id)->stock, 750.0);
         QCOMPARE(SaleRepository::salesForDay(QDate::currentDate()).size(), 1);
         QCOMPARE(sold(), 5.0);
+        // Para reimprimir: por peso sale del producto, si no el ticket diría "250 x $0.02".
+        QVERIFY(SaleRepository::findSale(s.id)->items[0].byWeight);
+        QVERIFY(!s.pending && !SaleRepository::findSale(s.id)->pending);
+        QVERIFY(SaleRepository::salesSince(QDate::currentDate().startOfDay()).first().items[0].byWeight);
 
         Sale card = s; // con tarjeta: no cuenta en el efectivo del corte; el cliente queda, el RFC no
         card.id = -1;
@@ -812,6 +816,8 @@ private slots:
         s.voucherCode = vouchers[0].code;
         QVERIFY(SaleRepository::create(s));
         QVERIFY(PromotionRepository::findVoucher(vouchers[0].code.toLower())->usedAt.isValid());
+        QCOMPARE(SaleRepository::findSale(s.id)->voucherCode, s.voucherCode); // sale en el ticket reimpreso
+        QVERIFY(!SaleRepository::findSale(s.id)->items[0].byWeight);          // "Varios": sin producto
         Sale copy = s;
         copy.uuid.clear();
         QVERIFY(!SaleRepository::create(copy));
@@ -1082,6 +1088,7 @@ private slots:
         s.sellerName = admin.fullName;
         s.items << SaleItem{before.id, before.title, 10, 0.02, 0, true};
         QVERIFY(SaleRepository::create(s));
+        QVERIFY(s.pending && SaleRepository::findSale(s.id)->pending); // su número aún no es el definitivo
         QCOMPARE(mgr.pendingSales(), 1);
         QCOMPARE(ProductRepository::findByBarcode("750111")->stock, before.stock - 10); // en la copia local
         ReturnRecord r;

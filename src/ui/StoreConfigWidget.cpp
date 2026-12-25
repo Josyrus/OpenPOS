@@ -618,7 +618,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
                                              "Si hay un ticket abierto en Ventas, se descarta.");
 #endif
         if (QMessageBox::question(this, QObject::tr("Actualizar", "instalar una versión nueva"), question) != QMessageBox::Yes) return;
-        if (QProcess::startDetached(program, args)) qApp->quit();
+        if (QProcess::startDetached(program, args)) qApp->exit(); // no quit(): ya confirmó, y MainWindow volvería a preguntar
         else QMessageBox::warning(this, QObject::tr("Actualizar", "instalar una versión nueva"), QObject::tr("No se pudo abrir la versión nueva: ciérrala y ábrela a mano."));
     });
 
@@ -756,10 +756,11 @@ StoreConfig StoreConfigWidget::formConfig() const {
     return cfg;
 }
 
-// Con una venta inventada que enseña cada parte: pieza, a granel, descuento y cambio.
+// Con una venta inventada que enseña cada parte: número, pieza, a granel, descuento y cambio.
 void StoreConfigWidget::onPreviewTicket() {
     const StoreConfig cfg = formConfig();
     Sale sale;
+    sale.id = 123;
     sale.timestamp = QDateTime::currentDateTime();
     sale.sellerName = SessionManager::instance().currentUser().fullName;
     sale.storeDescription = cfg.ticketDescription;

@@ -116,6 +116,7 @@ bool SaleRepository::create(Sale &sale) {
             cache.rollback();
             return false;
         }
+        sale.pending = true;
         return cache.commit();
     }
     mgr.begin();
@@ -191,6 +192,8 @@ static Sale fromSaleQuery(QSqlQuery &q) {
     s.cardAmount = q.value("card_amount").toDouble();
     s.valeAmount = q.value("vale_amount").toDouble();
     s.transferAmount = q.value("transfer_amount").toDouble();
+    s.voucherCode = q.value("voucher_code").toString();
+    s.pending = DatabaseManager::instance().isOffline();
     return s;
 }
 
@@ -344,7 +347,7 @@ static bool planReturn(QSqlDatabase &db, const ReturnRecord &ret, QVector<Return
     return true;
 }
 
-static SaleItem itemFromQuery(QSqlQuery &q) { // columnas: product_id, title, quantity, unit_price, discount, promotion_id
+static SaleItem itemFromQuery(QSqlQuery &q) { // columnas: product_id, title, quantity, unit_price, discount, promotion_id; y sold_by_weight
     SaleItem it;
     it.productId = q.value(0).isNull() ? -1 : q.value(0).toInt();
     it.title = q.value(1).toString();
@@ -352,6 +355,7 @@ static SaleItem itemFromQuery(QSqlQuery &q) { // columnas: product_id, title, qu
     it.unitPrice = q.value(3).toDouble();
     it.discount = q.value(4).toDouble();
     it.promotionId = q.value(5).isNull() ? -1 : q.value(5).toInt();
+    it.byWeight = q.value("sold_by_weight").toBool();
     return it;
 }
 
@@ -363,7 +367,8 @@ std::optional<Sale> SaleRepository::findSale(int saleId) {
     if (!q.exec() || !q.next()) return std::nullopt;
     Sale s = fromSaleQuery(q);
     QSqlQuery items(db);
-    items.prepare("SELECT product_id, title, quantity, unit_price, discount, promotion_id FROM sale_items WHERE sale_id = :id");
+    items.prepare("SELECT si.product_id, si.title, si.quantity, si.unit_price, si.discount, si.promotion_id, p.sold_by_weight "
+                  "FROM sale_items si LEFT JOIN products p ON p.id = si.product_id WHERE si.sale_id = :id ORDER BY si.id");
     items.bindValue(":id", saleId);
     if (!items.exec()) return std::nullopt;
     while (items.next()) s.items << itemFromQuery(items);
@@ -386,8 +391,9 @@ QVector<Sale> SaleRepository::salesSince(const QDateTime &since, const QDateTime
         result << fromSaleQuery(q);
     }
     QSqlQuery items(db);
-    items.prepare("SELECT si.product_id, si.title, si.quantity, si.unit_price, si.discount, si.promotion_id, si.sale_id "
-                  "FROM sale_items si JOIN sales s ON s.id = si.sale_id WHERE s.timestamp >= :since" + before("s."));
+    items.prepare("SELECT si.product_id, si.title, si.quantity, si.unit_price, si.discount, si.promotion_id, si.sale_id, p.sold_by_weight "
+                  "FROM sale_items si JOIN sales s ON s.id = si.sale_id LEFT JOIN products p ON p.id = si.product_id "
+                  "WHERE s.timestamp >= :since" + before("s.") + " ORDER BY si.id");
     items.bindValue(":since", since.toString(Qt::ISODate));
     if (until.isValid()) items.bindValue(":until", until.toString(Qt::ISODate));
     if (items.exec())

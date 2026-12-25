@@ -2,6 +2,7 @@
 #include "include/Theme.h"
 #include "include/SalesWidget.h"
 #include "include/TransferDialog.h"
+#include "include/SaleSearchDialog.h"
 #include "include/CashCutWidget.h"
 #include "../database/include/RestaurantRepository.h"
 #include "../database/include/ProductRepository.h"
@@ -44,6 +45,8 @@
 #include <QPlainTextEdit>
 #include <QRegularExpression>
 #include <QShortcut>
+#include <QSignalBlocker>
+#include <QTabBar>
 #include <QGroupBox>
 #include <QSpinBox>
 #include <QFormLayout>
@@ -234,8 +237,37 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
 
     m_ticketTitle = new QLabel(QObject::tr("Ticket"));
     m_ticketTitle->setObjectName("panelTitle");
-    m_ticketTitle->setContentsMargins(16, 14, 16, 10);
-    right->addWidget(m_ticketTitle);
+    m_ticketTitle->setWordWrap(true); // el nombre de la mesa puede ser largo y comparte el renglón
+    auto *reprintBtn = new QPushButton(Theme::icon("printer"), QObject::tr("Reimprimir (F9)"));
+    reprintBtn->setObjectName("small");
+    reprintBtn->setCursor(Qt::PointingHandCursor);
+    reprintBtn->setFocusPolicy(Qt::NoFocus); // el foco se queda en el campo del escáner
+    reprintBtn->setToolTip(QObject::tr("Volver a imprimir el ticket de una venta ya cobrada"));
+    reprintBtn->setVisible(SessionManager::instance().currentUser().has(Perm::Reimprimir));
+    auto *newBtn = new QPushButton(Theme::icon("plus"), QObject::tr("Nuevo (F5)"));
+    newBtn->setObjectName("small");
+    newBtn->setCursor(Qt::PointingHandCursor);
+    newBtn->setFocusPolicy(Qt::NoFocus);
+    newBtn->setToolTip(QObject::tr("Dejar este ticket en espera y empezar otro"));
+    connect(newBtn, &QPushButton::clicked, this, &SalesWidget::newTicket);
+    auto *titleRow = new QHBoxLayout();
+    titleRow->setContentsMargins(16, 14, 16, 10);
+    titleRow->setSpacing(6);
+    titleRow->addWidget(m_ticketTitle, 1);
+    titleRow->addWidget(newBtn);
+    titleRow->addWidget(reprintBtn);
+    right->addLayout(titleRow);
+
+    m_tabs = new QTabBar();
+    m_tabs->setAccessibleName(QObject::tr("Tickets abiertos"));
+    m_tabs->setExpanding(false);
+    m_tabs->setElideMode(Qt::ElideRight);
+    m_tabs->setUsesScrollButtons(true);
+    m_tabs->setFocusPolicy(Qt::NoFocus);
+    m_tabs->setCursor(Qt::PointingHandCursor);
+    right->addWidget(m_tabs);
+    connect(m_tabs, &QTabBar::currentChanged, this, &SalesWidget::switchTicket);
+    connect(new QShortcut(QKeySequence("Ctrl+Tab"), this), &QShortcut::activated, this, [this] { switchTicket((m_current + 1) % m_tickets.size()); });
 
     // Restaurante: el ticket es la cuenta de una mesa; lo que se agregue aquí se suma a esa cuenta al cobrar.
     m_tableRow = new QWidget();
@@ -252,6 +284,7 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
         const int id = m_tableCombo->currentData().toInt();
         const auto table = id < 0 ? std::nullopt : RestaurantRepository::billTable(id);
         if (!table || table->sessionId < 0) return setTableLines({}, {}); // "Elige mesa" o ya se cerró
+        if (table->sessionId != m_tableSession && showOpenTicket(table->sessionId, -1)) return;
         setTableLines(*table, RestaurantRepository::items(table->sessionId));
     });
 
@@ -381,14 +414,15 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     connect(discountBtn, &QPushButton::clicked, this, &SalesWidget::onApplyLineDiscount);
     connect(m_customerBtn, &QPushButton::clicked, this, &SalesWidget::onChooseCustomer);
     connect(m_orderBtn, &QPushButton::clicked, this, &SalesWidget::onCreateOrder);
+    connect(reprintBtn, &QPushButton::clicked, this, &SalesWidget::onReprint);
     setCustomer({}); // al final: también pinta el total
     connect(m_chargeBtn, &QPushButton::clicked, this, &SalesWidget::onFinishSale);
 
     // Atajos aparte del botón: QPushButton::setText borra el atajo del botón, y el de Cobrar y el de
     // Cliente cambian de texto. Solo responden mientras Ventas está a la vista (su padre es este widget).
     const std::pair<QKeySequence, QPushButton *> keys[] = {
-        {Qt::Key_F4, quantityBtn}, {Qt::Key_Delete, removeBtn}, {Qt::Key_F6, discountBtn},
-        {Qt::Key_F7, m_customerBtn}, {Qt::Key_F8, m_orderBtn}, {Qt::Key_F12, m_chargeBtn}};
+        {Qt::Key_F4, quantityBtn}, {Qt::Key_F5, newBtn}, {Qt::Key_Delete, removeBtn}, {Qt::Key_F6, discountBtn},
+        {Qt::Key_F7, m_customerBtn}, {Qt::Key_F8, m_orderBtn}, {Qt::Key_F9, reprintBtn}, {Qt::Key_F12, m_chargeBtn}};
     for (const auto &[key, button] : keys)
         connect(new QShortcut(key, this), &QShortcut::activated, button, &QPushButton::click);
 }
@@ -836,7 +870,8 @@ QByteArray SalesWidget::ticketJson() const {
 }
 
 bool SalesWidget::loadTable(const DiningTable &table, const QVector<TableItem> &items) {
-    if (!m_cart.isEmpty() || table.sessionId < 0 || items.isEmpty()) return false;
+    if (table.sessionId < 0 || items.isEmpty() || showOpenTicket(table.sessionId, -1)) return false;
+    newTicket(); // si el actual está vacío, se usa ese
     setTableLines(table, items);
     return true;
 }
@@ -898,6 +933,76 @@ void SalesWidget::updateTotalLabel() {
                            : m_orderId >= 0                             ? QObject::tr("Pedido %1").arg(m_orderId)
                                                                         : QObject::tr("Ticket"));
     m_orderBtn->setVisible(m_customer.id >= 0 && m_tableSession < 0 && m_orderId < 0); // un pedido se crea con un cliente
+    refreshTabs();
+}
+
+bool SalesWidget::hasPendingSale() const {
+    return !m_cart.isEmpty() || m_tickets.size() > 1; // los que esperan nunca están vacíos (ver switchTicket)
+}
+
+SalesWidget::Ticket SalesWidget::currentTicket() const {
+    return {m_tickets[m_current].number, m_cart, m_customer, m_customerDiner, m_tableSession, m_tableName, m_orderId, m_voucher};
+}
+
+void SalesWidget::newTicket() {
+    if (!m_cart.isEmpty()) {
+        Ticket t;
+        while (std::any_of(m_tickets.cbegin(), m_tickets.cend(), [&](const Ticket &o) { return o.number == t.number; })) ++t.number;
+        m_tickets.append(t);
+        switchTicket(m_tickets.size() - 1);
+    }
+    m_barcodeEdit->setFocus();
+}
+
+void SalesWidget::switchTicket(int index) {
+    if (index < 0 || index >= m_tickets.size() || index == m_current) return;
+    m_holdTimer->stop();
+    if (m_cart.isEmpty()) {
+        m_tickets.remove(m_current);
+        if (index > m_current) --index;
+    } else {
+        m_tickets[m_current] = currentTicket();
+    }
+    m_current = index;
+    const Ticket t = m_tickets[index];
+    m_cart = t.cart;
+    m_tableSession = t.tableSession;
+    m_tableName = t.tableName;
+    m_orderId = t.orderId;
+    m_voucher = t.voucher;
+    m_cartTable->setCurrentCell(-1, -1); // la línea elegida era del otro ticket
+    setCustomer(t.customer, t.customerDiner); // recalcula descuentos y repinta
+    refreshTables();
+    m_barcodeEdit->setFocus();
+}
+
+bool SalesWidget::showOpenTicket(int tableSession, int orderId) {
+    for (int i = 0; i < m_tickets.size(); ++i) {
+        const Ticket t = i == m_current ? currentTicket() : m_tickets[i];
+        if (t.cart.isEmpty() || !((tableSession >= 0 && t.tableSession == tableSession) || (orderId >= 0 && t.orderId == orderId))) continue;
+        switchTicket(i);
+        return true;
+    }
+    return false;
+}
+
+void SalesWidget::refreshTabs() {
+    const QSignalBlocker block(m_tabs); // aquí solo se pinta: no es el usuario cambiando de ticket
+    while (m_tabs->count() > m_tickets.size()) m_tabs->removeTab(m_tabs->count() - 1);
+    while (m_tabs->count() < m_tickets.size()) m_tabs->addTab(QString());
+    for (int i = 0; i < m_tickets.size(); ++i) {
+        const Ticket t = i == m_current ? currentTicket() : m_tickets[i];
+        double total = 0;
+        for (const SaleItem &it : t.cart) total += it.subtotal();
+        const QString name = t.tableSession >= 0 && !t.tableName.isEmpty() ? t.tableName
+                             : t.orderId >= 0                               ? QObject::tr("Pedido %1").arg(t.orderId)
+                             : t.customer.id >= 0                           ? t.customer.name
+                                                                            : QObject::tr("Ticket %1").arg(t.number);
+        m_tabs->setTabText(i, m_tabs->fontMetrics().elidedText(name, Qt::ElideRight, 110).replace('&', "&&"));
+        m_tabs->setTabToolTip(i, QString("%1 · $%2").arg(name.toHtmlEscaped()).arg(total, 0, 'f', 2));
+    }
+    m_tabs->setCurrentIndex(m_current);
+    m_tabs->setVisible(m_tickets.size() > 1);
 }
 
 void SalesWidget::onRemoveSelected() {
@@ -1187,6 +1292,17 @@ void SalesWidget::onFinishSale() {
                                              : QObject::tr("La venta se registró correctamente."));
 }
 
+void SalesWidget::onReprint() {
+    SaleSearchDialog dlg(this, true);
+    if (dlg.exec() == QDialog::Accepted
+        && Authorization::request(this, Perm::Reimprimir, QObject::tr("Reimprimir el ticket #%1").arg(dlg.saleId()))) {
+        Sale sale = dlg.sale();
+        sale.reprint = true;
+        TicketPrinter::printSaleTicket(sale, StoreConfigRepository::load(), this);
+    }
+    m_barcodeEdit->setFocus();
+}
+
 double SalesWidget::customerDiscount(const SaleItem &item) const {
     if (!m_customerDiner.isEmpty() && item.diner != m_customerDiner) return 0; // cuenta separada: no es lo suyo
     return qRound(item.quantity * item.unitPrice * m_customer.discount) / 100.0; // % del importe, a centavos
@@ -1373,7 +1489,8 @@ void SalesWidget::onCreateOrder() {
 }
 
 bool SalesWidget::loadOrder(const Order &order) {
-    if (!m_cart.isEmpty()) return false;
+    if (showOpenTicket(-1, order.id)) return false;
+    newTicket(); // si el actual está vacío, se usa ese
     for (const OrderItem &it : order.items) {
         SaleItem s;
         s.productId = it.productId;

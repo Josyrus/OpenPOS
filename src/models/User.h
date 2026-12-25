@@ -61,10 +61,11 @@ enum : qint64 {
     CfgDevolucionesVer = 1LL << 32, // política de devoluciones
     CfgDevoluciones = 1LL << 33,
     ValesDevolucion = 1LL << 34,    // reembolsar una devolución con un vale de despensa de la tienda
-    All = (1LL << 35) - 1,
+    Reimprimir = 1LL << 35,         // otra copia del ticket de una venta ya cobrada (pide autorización)
+    All = (1LL << 36) - 1,
     // Candado: cada rol marca qué permisos piden que alguien con Autorizar apruebe la acción. Estos van cerrados
     // al darlos por primera vez y en los roles de antes; los demás, abiertos.
-    Requieren = Descuentos | Cancelar | Devoluciones | Retiros | Corte,
+    Requieren = Descuentos | Cancelar | Devoluciones | Retiros | Corte | Reimprimir,
     // Los que pueden llevar candado. Sin él: Autorizar (no se autoriza a sí mismo), mesas y cocina (se usan desde el
     // teléfono, donde no hay quién autorice) y ver lo esperado (es un dato dentro del corte, no una acción).
     Lockable = All & ~(Autorizar | Mesas | Cocina | CorteEsperado),
@@ -82,6 +83,7 @@ inline const QList<Def> &defs() {
         {Ventas, "venta.cobrar", QT_TRANSLATE_NOOP("QObject", "Ventas y caja"), QT_TRANSLATE_NOOP("QObject", "Vender: cobrar tickets, abrir caja y registrar entradas")},
         {Descuentos, "venta.descuento", QT_TRANSLATE_NOOP("QObject", "Ventas y caja"), QT_TRANSLATE_NOOP("QObject", "Dar descuentos manuales")},
         {Cancelar, "venta.cancelar", QT_TRANSLATE_NOOP("QObject", "Ventas y caja"), QT_TRANSLATE_NOOP("QObject", "Cancelar el ticket o quitar productos")},
+        {Reimprimir, "venta.reimprimir", QT_TRANSLATE_NOOP("QObject", "Ventas y caja"), QT_TRANSLATE_NOOP("QObject", "Reimprimir tickets")},
         {Devoluciones, "venta.devolucion", QT_TRANSLATE_NOOP("QObject", "Ventas y caja"), QT_TRANSLATE_NOOP("QObject", "Hacer devoluciones")},
         {ValesDevolucion, "venta.devolucion.vale", QT_TRANSLATE_NOOP("QObject", "Ventas y caja"), QT_TRANSLATE_NOOP("QObject", "Reembolsar devoluciones con vale de despensa")},
         {Retiros, "caja.salida", QT_TRANSLATE_NOOP("QObject", "Ventas y caja"), QT_TRANSLATE_NOOP("QObject", "Registrar salidas de efectivo")},
@@ -130,7 +132,7 @@ inline qint64 withImplied(qint64 perms) {
 // permitía; al guardar se escriben también, para que una caja con una versión anterior siga entendiendo el rol.
 inline const QList<QPair<qint64, QString>> &legacyKeys() {
     static const QList<QPair<qint64, QString>> k{
-        {Ventas | Descuentos | Cancelar | Devoluciones | Retiros | Corte, "ventas"},
+        {Ventas | Descuentos | Cancelar | Devoluciones | Retiros | Corte | Reimprimir, "ventas"},
         {Mesas, "mesas"},
         {Cocina, "cocina"},
         {Productos | ProductosBaja | ProductosCsv | Clientes | ClientesBorrar | Promociones | MesasAdmin | Estadisticas | CfgJuegos | CfgJuegosVer, "productos"},

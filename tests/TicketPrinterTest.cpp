@@ -91,6 +91,22 @@ private slots:
         }
     }
 
+    // El número de venta sale en el ticket; el de una hecha sin conexión no, porque cambia al subirla.
+    void saleNumberOnTicket() {
+        Sale sale;
+        StoreConfig config;
+        const QImage none = TicketPrinter::previewSaleTicket(sale, config);
+        sale.id = 7;
+        const QImage seven = TicketPrinter::previewSaleTicket(sale, config);
+        sale.id = 8;
+        QVERIFY(seven.height() > none.height());
+        QVERIFY(TicketPrinter::previewSaleTicket(sale, config) != seven);
+        sale.pending = true;
+        const QImage pending = TicketPrinter::previewSaleTicket(sale, config);
+        sale.id = 7;
+        QCOMPARE(TicketPrinter::previewSaleTicket(sale, config), pending);
+    }
+
     void cardSaleAddsReceipt() {
         QVERIFY(!paper(1, 80, 2501).isEmpty());
     }

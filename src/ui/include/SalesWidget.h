@@ -20,17 +20,19 @@ class QComboBox;
 class QButtonGroup;
 class QHBoxLayout;
 class QScrollArea;
+class QTabBar;
 
 class SalesWidget : public QWidget {
     Q_OBJECT
 public:
     explicit SalesWidget(QWidget *parent = nullptr);
-    bool hasPendingSale() const { return !m_cart.isEmpty(); }
+    bool hasPendingSale() const; // en cualquiera de los tickets abiertos
     QByteArray ticketJson() const; // el ticket abierto, para mostrarlo en el teléfono
     // Pasa esas líneas de la cuenta de la mesa al ticket para cobrarlas aquí (todas, o las de una cuenta separada).
-    // Cuando ya no queda nada por cobrar, la mesa queda libre. false si hay otra venta en curso.
+    // Cuando ya no queda nada por cobrar, la mesa queda libre. Con otra venta en curso, abre otro ticket.
+    // false si esa mesa ya está en un ticket abierto (se cobraría dos veces): queda a la vista.
     bool loadTable(const DiningTable &table, const QVector<TableItem> &items);
-    // Pasa un pedido de Pedidos al ticket para cobrarlo; al cobrar queda completado. false si hay otra venta en curso.
+    // Pasa un pedido de Pedidos al ticket para cobrarlo; al cobrar queda completado. Lo demás, como loadTable.
     bool loadOrder(const Order &order);
 
 public slots:
@@ -43,6 +45,8 @@ private slots:
     void onApplyLineDiscount();
     void onChooseCustomer();
     void onCreateOrder(); // F8: el ticket, más lo personalizado que pida el cliente, se guarda como pedido y se imprime
+    void newTicket(); // F5: el actual queda en espera en su pestaña y se empieza otro
+    void onReprint(); // F9: busca una venta ya cobrada y vuelve a imprimir su ticket
     void onChangeQuantity(); // F4: de la línea elegida, o la última
 
 protected:
@@ -50,6 +54,21 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
+    // Un ticket abierto. El que está a la vista vive en los m_ de abajo; los demás esperan en m_tickets.
+    struct Ticket {
+        int number = 1;
+        QVector<SaleItem> cart;
+        Customer customer;
+        QString customerDiner;
+        int tableSession = -1;
+        QString tableName;
+        int orderId = -1;
+        std::optional<Voucher> voucher;
+    };
+    Ticket currentTicket() const;
+    void switchTicket(int index); // guarda el actual (si está vacío, su pestaña se quita) y muestra ese
+    bool showOpenTicket(int tableSession, int orderId); // si esa mesa o pedido ya está en un ticket, lo muestra
+    void refreshTabs();
     void loadProducts();
     void addProductToCart(const struct Product &product, bool askQuantity = false, int pieces = 1); // a granel pide el peso
     static std::pair<int, QString> splitQuantity(const QString &text); // "3*código" -> {3, "código"}
@@ -93,6 +112,9 @@ private:
     QString m_category;      // vacía = todas
     QString m_tableName;
 
+    QTabBar *m_tabs;         // solo a la vista con más de un ticket abierto
+    QVector<Ticket> m_tickets{Ticket{}}; // en el orden de las pestañas
+    int m_current = 0;       // cuál está a la vista
     QVector<SaleItem> m_cart;
     Customer m_customer; // id -1 = público en general
     QString m_customerDiner; // no vacío: el descuento del cliente solo aplica a las líneas de ese teléfono

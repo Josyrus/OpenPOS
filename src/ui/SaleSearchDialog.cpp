@@ -30,8 +30,8 @@ static QTableWidget *table(const QStringList &headers, int stretch) {
     return t;
 }
 
-SaleSearchDialog::SaleSearchDialog(QWidget *parent) : QDialog(parent) {
-    setWindowTitle(QObject::tr("Buscar venta"));
+SaleSearchDialog::SaleSearchDialog(QWidget *parent, bool reprint) : QDialog(parent), m_reprint(reprint) {
+    setWindowTitle(reprint ? QObject::tr("Reimprimir ticket") : QObject::tr("Buscar venta"));
     resize(900, 620);
     auto *layout = new QVBoxLayout(this);
 
@@ -59,7 +59,7 @@ SaleSearchDialog::SaleSearchDialog(QWidget *parent) : QDialog(parent) {
     m_salesTable->setAccessibleName(QObject::tr("Ventas"));
     layout->addWidget(m_salesTable, 3);
 
-    auto *itemsTitle = new QLabel(QObject::tr("Marca los productos que se devuelven:"));
+    auto *itemsTitle = new QLabel(reprint ? QObject::tr("Productos de la venta") : QObject::tr("Marca los productos que se devuelven:"));
     itemsTitle->setObjectName("hint");
     layout->addWidget(itemsTitle);
     m_itemsTable = table({QObject::tr("Producto"), QObject::tr("Cantidad"), QObject::tr("Pagado")}, 0);
@@ -71,7 +71,7 @@ SaleSearchDialog::SaleSearchDialog(QWidget *parent) : QDialog(parent) {
     buttons->addStretch();
     auto *cancel = new QPushButton(QObject::tr("Cancelar"));
     cancel->setCursor(Qt::PointingHandCursor);
-    m_useBtn = new QPushButton(QObject::tr("Usar esta venta"));
+    m_useBtn = new QPushButton(reprint ? QObject::tr("Reimprimir") : QObject::tr("Usar esta venta"));
     m_useBtn->setObjectName("primary");
     m_useBtn->setCursor(Qt::PointingHandCursor);
     m_useBtn->setDefault(true);
@@ -137,12 +137,14 @@ void SaleSearchDialog::showItems() {
     m_itemsTable->setRowCount(0);
     if (!picked) return;
     for (const SaleItem &it : m_sales[m_shown[row]].items) {
-        if (it.productId <= 0) continue; // "Varios" sin producto: no hay qué devolver al inventario
+        if (!m_reprint && it.productId <= 0) continue; // "Varios" sin producto: no hay qué devolver al inventario
         const int r = m_itemsTable->rowCount();
         m_itemsTable->insertRow(r);
         auto *title = new QTableWidgetItem(it.title);
-        title->setFlags(title->flags() | Qt::ItemIsUserCheckable);
-        title->setCheckState(Qt::Unchecked);
+        if (!m_reprint) {
+            title->setFlags(title->flags() | Qt::ItemIsUserCheckable);
+            title->setCheckState(Qt::Unchecked);
+        }
         title->setData(Qt::UserRole, it.productId);
         m_itemsTable->setItem(r, 0, title);
         m_itemsTable->setItem(r, 1, new QTableWidgetItem(QString::number(it.quantity, 'g', 6)));
@@ -155,7 +157,7 @@ void SaleSearchDialog::showItems() {
 void SaleSearchDialog::accept() {
     const int row = m_salesTable->currentRow();
     if (row < 0 || row >= m_shown.size()) return;
-    m_saleId = m_sales[m_shown[row]].id;
+    m_sale = m_sales[m_shown[row]];
     m_productIds.clear();
     for (int r = 0; r < m_itemsTable->rowCount(); ++r)
         if (m_itemsTable->item(r, 0)->checkState() == Qt::Checked) m_productIds.insert(m_itemsTable->item(r, 0)->data(Qt::UserRole).toInt());

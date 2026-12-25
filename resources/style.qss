@@ -151,6 +151,10 @@ QPushButton#userButton {
 }
 QPushButton#userButton:hover { background: rgba(255,255,255,0.28); }
 QPushButton#userButton:pressed { background: rgba(0,0,0,0.12); }
+/* ✕ de cerrar el programa: rojo, con la forma del botón de usuario */
+QPushButton#closeButton { background: @delete@; color: white; border: 1px solid rgba(255,255,255,0.35); border-radius: 16px; padding: 6px 14px; font-weight: bold; }
+QPushButton#closeButton:hover { background: @delete-hover@; }
+QPushButton#closeButton:pressed { background: @delete-pressed@; }
 
 /* Botón ☰ de la barra lateral (arriba a la izquierda) */
 QPushButton#navToggle { background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 4px; }

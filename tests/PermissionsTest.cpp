@@ -60,6 +60,7 @@ private slots:
     void legacyRolesExpand() {
         const qint64 vendedor = Perm::fromText("ventas");
         QVERIFY((vendedor & Perm::Requieren) == Perm::Requieren); // sigue devolviendo y cortando...
+        QVERIFY(vendedor & Perm::Reimprimir);
         QVERIFY(!(vendedor & Perm::Autorizar));                    // ...pero ahora con autorización
         QVERIFY(!(vendedor & Perm::CorteEsperado));                // el corte ciego sigue ciego
         const qint64 gerente = Perm::fromText("ventas,mesas,productos,usuarios");

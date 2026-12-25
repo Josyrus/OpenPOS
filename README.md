@@ -193,6 +193,7 @@ Estos son los permisos iniciales de una tienda. 🔑 = pide que alguien con perm
 | Elegir cliente al cobrar (aplica su descuento) | ✅ | ✅ | ✅ |
 | Dar descuentos manuales | 🔑 | ✅ | ✅ |
 | Cancelar el ticket o quitar productos | 🔑 | ✅ | ✅ |
+| Reimprimir el ticket de una venta | 🔑 | ✅ | ✅ |
 | Registrar devoluciones | 🔑 | ✅ | ✅ |
 | Registrar salidas de dinero | 🔑 | ✅ | ✅ |
 | Hacer corte de caja (contar y comparar) | 🔑 | ✅ | ✅ |
@@ -230,8 +231,10 @@ Pensados para vender sin soltar el teclado ni el lector. Cada atajo está escrit
 | ↑ ↓ | Ventas | Elige la línea del ticket |
 | F4 | Ventas | Cambia la cantidad de la línea elegida (o la última) |
 | Supr | Ventas | Quita la línea elegida (con el buscador vacío) |
+| F5 | Ventas | Dejar el ticket en espera y empezar otro; Ctrl+Tab pasa de uno a otro |
 | F6 / F7 | Ventas | Descuento de la línea / elegir cliente |
 | F8 | Ventas | Crear un pedido o cotización |
+| F9 | Ventas | Reimprimir el ticket de una venta ya cobrada |
 | F12 | Ventas | Cobrar; luego E efectivo (o Enter), T tarjeta, Q transferencia o QR, V vales, M mixto, Esc cancela |
 | Esc | Ventas | Borra la búsqueda |
 | Enter | Devoluciones | Del código pasa a la cantidad, y de ahí al motivo |

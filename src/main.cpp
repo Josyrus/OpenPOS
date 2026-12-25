@@ -112,7 +112,7 @@ int main(int argc, char *argv[]) {
 
     auto *mainWindow = new MainWindow(); // se reemplaza al cambiar de usuario
     mainWindow->setAttribute(Qt::WA_DeleteOnClose);
-    mainWindow->show();
+    mainWindow->showFullScreen(); // sin barra de título: se sale con ✕, arriba a la derecha
 
     return app.exec();
 }
