@@ -57,6 +57,9 @@ private slots:
         p.image = QByteArray("\x89PNG\x00\x01", 6);
         QVERIFY(ProductRepository::create(p));
         QVERIFY(ProductRepository::addStock(p, 500, admin));
+        QSqlQuery noId(DatabaseManager::instance().db());
+        QVERIFY(noId.exec("INSERT INTO custom_fields (name, type) VALUES ('Talla', 'texto')"));
+        QVERIFY(noId.exec(QString("INSERT INTO product_models (product_id, glb) VALUES (%1, X'676C54')").arg(p.id)));
         Sale s;
         s.timestamp = QDateTime::currentDateTime();
         s.userId = admin.id;
@@ -126,6 +129,8 @@ private slots:
         QCOMPARE(count("sale_items"), 1);
         QCOMPARE(count("returns"), 1);
         QCOMPARE(count("stock_entries"), 1);
+        QCOMPARE(count("custom_fields"), 1); // sin columna id, igual que product_models
+        QCOMPARE(count("product_models"), 1);
 
         QSqlQuery q(QSqlDatabase::database("verificar"));
         QVERIFY(q.exec("SELECT sold_by_weight, image, category, stock FROM products"));

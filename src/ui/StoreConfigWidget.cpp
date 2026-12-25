@@ -30,8 +30,11 @@
 #include <QPixmap>
 #include <QImage>
 #include <QPlainTextEdit>
+#include <QInputDialog>
 #include <QProcess>
+#include <QDesktopServices>
 #include <QDir>
+#include <QStandardPaths>
 #include <QFile>
 #include <QCoreApplication>
 #include <QApplication>
@@ -80,6 +83,20 @@ static QHBoxLayout *maskedRow(QLineEdit *edit) {
     return row;
 }
 
+static QStringList checkedNames(const QListWidget *list) {
+    QStringList checked;
+    for (int i = 0; i < list->count(); ++i)
+        if (list->item(i)->checkState() == Qt::Checked) checked << list->item(i)->text();
+    return checked;
+}
+
+// Tan alta como sus renglones: sin barra propia, la rueda siempre mueve la página.
+static void showAllRows(QListWidget *list) {
+    list->setSizeAdjustPolicy(QAbstractScrollArea::AdjustToContents);
+    list->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    list->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+}
+
 StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     // Autoguardado: espera a que el usuario deje de teclear para no escribir en la base a cada letra.
     m_autoSave = new QTimer(this);
@@ -110,10 +127,11 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     const User &me = SessionManager::instance().currentUser();
     auto addPage = [&](const QString &icon, const QString &name, qint64 view, qint64 edit) {
         auto *item = new QListWidgetItem(Theme::icon(icon), name);
-        item->setHidden(!me.has(view));
+        if (!me.has(view)) item->setFlags(Qt::NoItemFlags); // oculta no basta: al teclear su nombre en la lista se llegaba a ella
         // Alto fijo: si la lista se mide antes de aplicar el estilo, las filas salen encimadas.
         item->setSizeHint(QSize(0, 46));
         sections->addItem(item);
+        item->setHidden(!me.has(view)); // ya en la lista: antes de agregarlo, Qt lo ignora
         auto *scroll = new QScrollArea();
         scroll->setWidgetResizable(true);
         scroll->setFrameShape(QFrame::NoFrame);
@@ -125,7 +143,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
         auto *content = new QWidget();
         content->setAutoFillBackground(false);
         content->setEnabled(me.has(edit) && !me.needsAuthorization(edit));
-        content->setVisible(!me.needsAuthorization(view));
+        content->setVisible(me.has(view) && !me.needsAuthorization(view));
         // Candado: una vez por página (se guarda sola; pedirlo en cada cambio estorbaría).
         if (me.needsAuthorization(view) || (me.has(edit) && me.needsAuthorization(edit))) {
             auto *unlock = new QPushButton(Theme::icon("lock"), content->isVisible() ? QObject::tr("settings_authorize_edit") : QObject::tr("common_authorize_view"));
@@ -216,6 +234,15 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     form->addRow(QObject::tr("settings_customer_wifi"), m_wifiSsidEdit);
     m_wifiPassRow = maskedRow(m_wifiPasswordEdit);
     form->addRow(QObject::tr("settings_wifi_password"), m_wifiPassRow);
+    m_wifiBtn = new QPushButton(Theme::icon("device-mobile"), QObject::tr("settings_use_current_wifi"));
+    m_wifiBtn->setCursor(Qt::PointingHandCursor);
+    connect(m_wifiBtn, &QPushButton::clicked, this, &StoreConfigWidget::useCurrentWifi);
+    form->addRow("", m_wifiBtn);
+    m_firewallBtn = new QPushButton(QObject::tr("settings_open_ports"));
+    m_firewallBtn->setCursor(Qt::PointingHandCursor);
+    m_firewallBtn->setToolTip(QObject::tr("settings_open_ports_hint").arg(MenuServer::DefaultPort).arg(ScannerServer::DefaultPort));
+    connect(m_firewallBtn, &QPushButton::clicked, this, [this] { openPorts(); });
+    form->addRow("", m_firewallBtn);
     m_menu3dCheck = new QCheckBox(QObject::tr("settings_3d_dishes_model_products"));
     m_menu3dCheck->setCursor(Qt::PointingHandCursor);
     m_gameTruthCheck = new QCheckBox(QObject::tr("settings_truth_dare"));
@@ -239,11 +266,18 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     layout->addWidget(storeBox);
 
     m_menuBox = new QGroupBox(QObject::tr("settings_digital_menu"));
-    auto *menuLayout = new QVBoxLayout(m_menuBox);
+    auto *menuBoxLayout = new QVBoxLayout(m_menuBox);
+    m_menuCheck = new QCheckBox(QObject::tr("settings_digital_menu_ask"));
+    m_menuCheck->setCursor(Qt::PointingHandCursor);
+    menuBoxLayout->addWidget(m_menuCheck);
+    m_menuOptions = new QWidget(); // solo con la casilla marcada
+    menuBoxLayout->addWidget(m_menuOptions);
+    auto *menuLayout = new QVBoxLayout(m_menuOptions);
+    menuLayout->setContentsMargins(0, 0, 0, 0);
     menuLayout->addWidget(Theme::help(QObject::tr("settings_digital_menu_brief"), QObject::tr("settings_digital_menu_hint")));
     m_menuCategories = new QListWidget(); // se llena en showEvent: las categorías cambian en Productos
     m_menuCategories->setAccessibleName(QObject::tr("settings_digital_menu_brief"));
-    m_menuCategories->setMaximumHeight(170);
+    showAllRows(m_menuCategories);
     menuLayout->addWidget(m_menuCategories);
     m_menuQrBtn = new QPushButton(Theme::icon("device-mobile"), QObject::tr("settings_print_menu_qr"));
     connect(m_menuQrBtn, &QPushButton::clicked, this, &StoreConfigWidget::printMenuQr);
@@ -255,7 +289,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     barLayout->addWidget(Theme::help(QObject::tr("settings_bar_order_brief"), QObject::tr("settings_bar_order_hint")));
     m_prepCategories = new QListWidget();
     m_prepCategories->setAccessibleName(QObject::tr("settings_bar_order_brief"));
-    m_prepCategories->setMaximumHeight(170);
+    showAllRows(m_prepCategories);
     barLayout->addWidget(m_prepCategories);
     layout->addWidget(m_barBox);
 
@@ -307,42 +341,75 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     layout->addStretch();
     // Impresora y Pagos usan los permisos de Tienda y ticket, de donde salieron: nadie gana ni pierde acceso.
     layout = addPage("printer", QObject::tr("common_printer"), Perm::CfgTiendaVer, Perm::CfgTienda);
-    // Impresora del ticket: por computadora, como el tema; se guarda al elegir.
-    auto *printerBox = new QGroupBox(QObject::tr("settings_receipt_printer_computer"));
-    auto *printerForm = m_printerForm = spaced(new QFormLayout(printerBox));
+    // Un cuadro por impresora: para qué es y cómo imprime. Por computadora, como el tema; se guarda al elegir.
+    const auto note = [](const QString &text = QString()) {
+        auto *label = new QLabel(text);
+        label->setObjectName("hint");
+        label->setWordWrap(true);
+        return label;
+    };
+    // Ancho del rollo. Una impresora sin ancho propio empieza con el del ticket, y desde aquí cada una lleva el suyo.
+    const auto paperRow = [this](const QString &key) {
+        auto *row = new QWidget();
+        auto *box = new QHBoxLayout(row);
+        box->setContentsMargins(0, 0, 0, 0);
+        auto *combo = new QComboBox();
+        combo->setCursor(Qt::PointingHandCursor);
+        combo->setAccessibleName(QObject::tr("common_paper_width"));
+        combo->addItem(QObject::tr("settings_80_mm"), 80);
+        combo->addItem(QObject::tr("settings_58_mm"), 58);
+        combo->addItem(QObject::tr("common_other_more"));
+        auto *spin = new QSpinBox();
+        spin->setRange(TicketPrinter::MinPaper, TicketPrinter::MaxPaper);
+        spin->setSuffix(QObject::tr("common_mm"));
+        spin->setAccessibleName(QObject::tr("common_paper_width"));
+        int saved = QSettings().value(key).toInt();
+        if (saved <= 0) {
+            saved = QSettings().value("ticket/paper", 80).toInt();
+            QSettings().setValue(key, saved);
+        }
+        const int index = combo->findData(saved);
+        spin->setValue(index < 0 ? saved : 80);
+        combo->setCurrentIndex(index < 0 ? combo->count() - 1 : index);
+        box->addWidget(combo, 1);
+        box->addWidget(spin);
+        spin->setVisible(index < 0); // ya con padre: suelto abriría su propia ventana
+        const auto save = [key, combo, spin] {
+            const bool other = !combo->currentData().isValid();
+            spin->setVisible(other);
+            QSettings().setValue(key, other ? spin->value() : combo->currentData().toInt());
+        };
+        connect(combo, &QComboBox::currentIndexChanged, this, save);
+        connect(spin, &QSpinBox::valueChanged, this, save);
+        return row;
+    };
     m_printerCombo = new QComboBox();
     m_barPrinterCombo = new QComboBox();
-    m_barPrinterCombo->setCursor(Qt::PointingHandCursor);
-    const QString savedPrinter = QSettings().value("ticket/printer").toString();
-    QStringList savedPrinters{savedPrinter, QSettings().value("bar/printer").toString()};
-    savedPrinters.removeAll(QString());
-    savedPrinters.removeDuplicates();
+    m_kitchenPrinterCombo = new QComboBox();
+    m_labelPrinterCombo = new QComboBox();
+    m_cardPrinterCombo = new QComboBox();
+    QStringList savedPrinters;
+    for (const auto &[combo, key] : {std::pair{m_printerCombo, "ticket/printer"}, {m_barPrinterCombo, "bar/printer"}, {m_kitchenPrinterCombo, "kitchen/printer"},
+                                    {m_labelPrinterCombo, "print/etiqueta"}, {m_cardPrinterCombo, "print/tarjetas"}}) { // print/: la que PrintDialog trae puesta
+        combo->setCursor(Qt::PointingHandCursor);
+        const QString name = QSettings().value(key).toString();
+        if (!name.isEmpty() && !savedPrinters.contains(name)) savedPrinters << name;
+        connect(combo, &QComboBox::currentIndexChanged, this, [combo = combo, key = key] {
+            const QString name = combo->currentData().toString();
+            if (name.isEmpty()) QSettings().remove(key); // en print/, vacío sería "Guardar como PDF"
+            else QSettings().setValue(key, name);
+        });
+    }
     fillPrinters(savedPrinters); // las elegidas, mientras se buscan (eventFilter)
     m_printerCombo->installEventFilter(this);
-    m_printerCombo->setCursor(Qt::PointingHandCursor);
-    auto *paperCombo = new QComboBox();
-    paperCombo->setCursor(Qt::PointingHandCursor);
-    paperCombo->addItem(QObject::tr("settings_80_mm"), 80);
-    paperCombo->addItem(QObject::tr("settings_58_mm"), 58);
-    paperCombo->addItem(QObject::tr("common_other_more"));
-    auto *paperSpin = new QSpinBox();
-    paperSpin->setRange(TicketPrinter::MinPaper, TicketPrinter::MaxPaper);
-    paperSpin->setSuffix(QObject::tr("common_mm"));
-    paperSpin->setAccessibleName(QObject::tr("common_paper_width"));
-    const int savedPaper = QSettings().value("ticket/paper", 80).toInt();
-    paperSpin->setValue(savedPaper);
-    const int paperIndex = paperCombo->findData(savedPaper);
-    paperCombo->setCurrentIndex(paperIndex < 0 ? paperCombo->count() - 1 : paperIndex);
-    if (paperIndex >= 0) paperSpin->hide();
+
+    auto *printerBox = new QGroupBox(QObject::tr("settings_receipt_printer_computer"));
+    auto *printerForm = spaced(new QFormLayout(printerBox));
+    auto *ticketHow = note(), *barHow = note();
+    printerForm->addRow(note(QObject::tr("settings_ticket_printer_use")));
     printerForm->addRow(QObject::tr("common_printer_label"), m_printerCombo);
-    printerForm->addRow(QObject::tr("settings_bar_printer"), m_barPrinterCombo);
-    connect(m_barPrinterCombo, &QComboBox::currentIndexChanged, this, [this] {
-        QSettings().setValue("bar/printer", m_barPrinterCombo->currentData().toString());
-    });
-    printerForm->addRow(QObject::tr("common_paper_width"), paperCombo);
-    printerForm->addRow(QString(), paperSpin);
-    auto *printerHint = Theme::help(QObject::tr("settings_printer_brief"), QObject::tr("settings_printer_selected_receipts_orders_vouchers"));
-    printerForm->addRow(printerHint);
+    printerForm->addRow(QObject::tr("common_paper_width"), paperRow("ticket/paper"));
+    printerForm->addRow(ticketHow);
     auto *drawerCheck = new QCheckBox(QObject::tr("settings_open_cash_drawer_cash_payments"));
     drawerCheck->setChecked(QSettings().value("ticket/drawer").toBool());
     auto *drawerBtn = new QPushButton(QObject::tr("settings_test_drawer"));
@@ -366,16 +433,38 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
             QMessageBox::warning(this, QObject::tr("common_cash_drawer"), QObject::tr("settings_command_could_not_sent_printer"));
     });
     addPreviewButton();
-    connect(m_printerCombo, &QComboBox::currentIndexChanged, this, [this] {
-        QSettings().setValue("ticket/printer", m_printerCombo->currentData().toString());
-    });
-    const auto savePaper = [paperCombo, paperSpin] {
-        const bool other = !paperCombo->currentData().isValid();
-        paperSpin->setVisible(other);
-        QSettings().setValue("ticket/paper", other ? paperSpin->value() : paperCombo->currentData().toInt());
+
+    m_barPrinterBox = new QGroupBox(QObject::tr("settings_bar_printer")); // solo si algo se prepara (updateMenuRows)
+    auto *barPrinterForm = spaced(new QFormLayout(m_barPrinterBox));
+    auto *barPaper = paperRow("bar/paper");
+    barPrinterForm->addRow(note(QObject::tr("settings_bar_printer_use")));
+    barPrinterForm->addRow(QObject::tr("common_printer_label"), m_barPrinterCombo);
+    barPrinterForm->addRow(QObject::tr("common_paper_width"), barPaper);
+    barPrinterForm->addRow(barHow);
+    layout->addWidget(m_barPrinterBox);
+    const auto updateHow = [this, ticketHow, barHow, barPrinterForm, barPaper] {
+        const bool ticket = !m_printerCombo->currentData().toString().isEmpty(), bar = !m_barPrinterCombo->currentData().toString().isEmpty();
+        ticketHow->setText(ticket ? QObject::tr("settings_printer_direct") : QObject::tr("settings_printer_asks"));
+        barHow->setText(bar ? QObject::tr("settings_printer_direct") : ticket ? QObject::tr("settings_printer_like_ticket") : QObject::tr("settings_printer_asks"));
+        barPrinterForm->setRowVisible(barPaper, bar); // en la del ticket, el rollo es el del ticket
     };
-    connect(paperCombo, &QComboBox::currentIndexChanged, this, savePaper);
-    connect(paperSpin, &QSpinBox::valueChanged, this, savePaper);
+    for (QComboBox *combo : {m_printerCombo, m_barPrinterCombo}) connect(combo, &QComboBox::currentIndexChanged, this, updateHow);
+    updateHow();
+
+    m_kitchenPrinterBox = new QGroupBox(QObject::tr("settings_kitchen_printer")); // solo en restaurante
+    auto *kitchenForm = spaced(new QFormLayout(m_kitchenPrinterBox));
+    kitchenForm->addRow(note(QObject::tr("settings_kitchen_printer_use")));
+    kitchenForm->addRow(QObject::tr("common_printer_label"), m_kitchenPrinterCombo);
+    kitchenForm->addRow(QObject::tr("common_paper_width"), paperRow("kitchen/paper"));
+    kitchenForm->addRow(note(QObject::tr("settings_printer_direct")));
+    layout->addWidget(m_kitchenPrinterBox);
+
+    auto *otherBox = new QGroupBox(QObject::tr("settings_other_printing"));
+    auto *otherForm = spaced(new QFormLayout(otherBox));
+    otherForm->addRow(QObject::tr("settings_label_printer"), m_labelPrinterCombo);
+    otherForm->addRow(QObject::tr("settings_card_printer"), m_cardPrinterCombo);
+    otherForm->addRow(note(QObject::tr("settings_other_printing_use")));
+    layout->addWidget(otherBox);
 
     layout->addStretch();
     layout = addPage("cash-register", QObject::tr("settings_payments_page"), Perm::CfgTiendaVer, Perm::CfgTienda);
@@ -707,7 +796,32 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
         else QMessageBox::warning(this, QObject::tr("settings_update"), QObject::tr("settings_could_not_open_new_version"));
     });
 
-    layout = addPage("file-text", QObject::tr("settings_about"), 0, 0); // sin permiso propio: la ve quien entra a Configuración
+    layout = addPage("help-circle", QObject::tr("settings_help"), 0, 0); // sin permiso propio: la ven todos
+    auto *helpBox = new QGroupBox(QObject::tr("settings_guide"));
+    auto *helpLayout = new QVBoxLayout(helpBox);
+    auto *helpHint = new QLabel(QObject::tr("settings_guide_hint"));
+    helpHint->setWordWrap(true);
+    helpHint->setObjectName("hint");
+    auto *guideBtn = new QPushButton(Theme::icon("file-text"), QObject::tr("settings_guide_open"));
+    guideBtn->setCursor(Qt::PointingHandCursor);
+    helpLayout->addWidget(helpHint);
+    helpLayout->addWidget(guideBtn, 0, Qt::AlignLeft);
+    layout->addWidget(helpBox);
+    layout->addStretch();
+    connect(guideBtn, &QPushButton::clicked, this, [this] {
+        // Solo hay en español y en inglés. El lector de PDF no ve los recursos: se copia afuera.
+        const QString language = QSettings().value("ui/language", "es").toString() == "es" ? "es" : "en";
+        const QString dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+        const QString path = QString("%1/OpenPOS-%2-%3.pdf").arg(dir, OPENPOS_VERSION, language);
+        QDir().mkpath(dir);
+        QFile::remove(path); // por si quedó a medias; si está abierto en Windows no se borra y se usa ese
+        QFile::copy(":/instructivo/" + language + ".pdf", path);
+        QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner); // de un recurso sale de solo lectura
+        if (!QFile::exists(path) || !QDesktopServices::openUrl(QUrl::fromLocalFile(path)))
+            QMessageBox::warning(this, QObject::tr("settings_guide"), QObject::tr("settings_guide_not_opened"));
+    });
+
+    layout = addPage("exclamation-circle", QObject::tr("settings_about"), 0, 0); // sin permiso propio, como Ayuda: la ven todos
     layout->addWidget(new AboutWidget(), 1);
 
     for (int i = 0; i < sections->count(); ++i)
@@ -764,17 +878,21 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     for (QComboBox *c : {m_typeCombo, m_menuDesignCombo, m_logoPlaceCombo})
         connect(c, &QComboBox::currentIndexChanged, this, schedule);
 
+    // Encendido = con alguna categoría marcada: la casilla las marca o las quita todas, y recuerda las que había.
+    connect(m_menuCheck, &QCheckBox::toggled, this, [this, schedule](bool on) {
+        const QSignalBlocker block(m_menuCategories);
+        if (!on) m_menuBefore = checkedNames(m_menuCategories);
+        for (int i = 0; i < m_menuCategories->count(); ++i) {
+            QListWidgetItem *item = m_menuCategories->item(i);
+            item->setCheckState(on && (m_menuBefore.isEmpty() || m_menuBefore.contains(item->text())) ? Qt::Checked : Qt::Unchecked);
+        }
+        updateMenuRows();
+        schedule();
+    });
     for (QListWidget *list : {m_menuCategories, m_prepCategories})
         connect(list, &QListWidget::itemChanged, this, [this, schedule] { updateMenuRows(); schedule(); });
     connect(m_typeCombo, &QComboBox::currentIndexChanged, this, &StoreConfigWidget::updateMenuRows);
     updateMenuRows();
-}
-
-static QStringList checkedNames(const QListWidget *list) {
-    QStringList checked;
-    for (int i = 0; i < list->count(); ++i)
-        if (list->item(i)->checkState() == Qt::Checked) checked << list->item(i)->text();
-    return checked;
 }
 
 static void fillCategories(QListWidget *list, const QStringList &saved) {
@@ -797,7 +915,10 @@ void StoreConfigWidget::updateMenuRows() {
     m_storeForm->setRowVisible(m_wifiPassRow, restaurant || counterMenu);
     m_menuBox->setVisible(!restaurant);
     m_barBox->setVisible(!restaurant);
-    m_printerForm->setRowVisible(m_barPrinterCombo, !restaurant && !checkedNames(m_prepCategories).isEmpty());
+    m_barPrinterBox->setVisible(!restaurant && !checkedNames(m_prepCategories).isEmpty());
+    m_kitchenPrinterBox->setVisible(restaurant);
+    m_storeForm->setRowVisible(m_wifiBtn, restaurant || counterMenu);
+    m_menuOptions->setVisible(m_menuCheck->isChecked());
     m_menuQrBtn->setEnabled(counterMenu);
 }
 
@@ -806,17 +927,76 @@ void StoreConfigWidget::showEvent(QShowEvent *event) {
     if (event->spontaneous()) return; // solo volvió de estar minimizada
     const StoreConfig cfg = StoreConfigRepository::load();
     fillCategories(m_menuCategories, cfg.menuCategories);
+    {
+        const QSignalBlocker block(m_menuCheck);
+        m_menuCheck->setChecked(!cfg.menuCategories.isEmpty());
+    }
     fillCategories(m_prepCategories, cfg.prepCategories);
     updateMenuRows();
 }
 
+// Pone en el wifi de clientes la red de esta computadora. false si no se pudo, falta la contraseña o no se quiso.
+bool StoreConfigWidget::useCurrentWifi() {
+    const QString title = QObject::tr("settings_use_current_wifi");
+    const MenuServer::Wifi wifi = MenuServer::currentWifi();
+    if (wifi.ssid.isEmpty()) {
+        QMessageBox::information(this, title, QObject::tr("settings_no_current_wifi"));
+        return false;
+    }
+    // El QR le da a cualquiera la contraseña de esa red, que suele ser la de las cajas: que lo decida sabiéndolo.
+    if (QMessageBox::question(this, title, QObject::tr("settings_use_current_wifi_question").arg(wifi.ssid)) != QMessageBox::Yes) return false;
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    const QString password = MenuServer::wifiPassword(wifi);
+    QApplication::restoreOverrideCursor();
+    m_wifiSsidEdit->setText(wifi.ssid);
+    m_wifiPasswordEdit->setText(password); // también vacía: la de otra red no sirve
+    m_autoSave->start();
+    if (!password.isEmpty()) return true;
+    QMessageBox::information(this, title, QObject::tr("settings_current_wifi_no_password").arg(wifi.ssid));
+    m_wifiPasswordEdit->setFocus();
+    return false;
+}
+
 void StoreConfigWidget::printMenuQr() {
+    if (m_wifiSsidEdit->text().trimmed().isEmpty() && !useCurrentWifi()) return;
     const StoreConfig cfg = formConfig();
-    if (cfg.wifiSsid.isEmpty())
-        return void(QMessageBox::information(this, QObject::tr("settings_digital_menu"), QObject::tr("tables_first_enter_customer_wifi_store")));
     DiningTable card; // la misma tarjeta de las mesas, con "Menú" en vez del nombre de la mesa
     card.name = QObject::tr("ticket_menu");
     TicketPrinter::printTableCards({card}, {MenuServer::counterUrl()}, cfg, this);
+}
+
+void StoreConfigWidget::openPorts(const QString &password) {
+    m_firewallBtn->setEnabled(false); // hasta que se conteste la contraseña
+    auto *proc = new QProcess(this);
+    proc->setProcessChannelMode(QProcess::MergedChannels);
+    const auto finish = [this, proc, asked = !password.isEmpty()](bool ok, int code) {
+        const QString output = QString::fromLocal8Bit(proc->readAll()).trimmed();
+        proc->deleteLater();
+        m_firewallBtn->setEnabled(true);
+        const QString title = QObject::tr("settings_open_ports");
+#ifndef Q_OS_WIN
+        // Escritorios como Hyprland o Sway pueden no tener ventana de contraseña: se pide aquí y va a sudo. No se guarda.
+        if (!asked && (code == -1 || output.contains("No authentication agent"))) {
+            const QString typed = QInputDialog::getText(this, title, QObject::tr("settings_ports_password"), QLineEdit::Password);
+            if (!typed.isEmpty()) openPorts(typed);
+            return;
+        }
+#endif
+        if (ok) QMessageBox::information(this, title, QObject::tr("settings_ports_opened").arg(MenuServer::DefaultPort).arg(ScannerServer::DefaultPort));
+        else if (code == MenuServer::NoFirewall) QMessageBox::information(this, title, QObject::tr("settings_ports_no_firewall").arg(MenuServer::DefaultPort).arg(ScannerServer::DefaultPort));
+        else QMessageBox::warning(this, title, QObject::tr("settings_ports_not_opened").arg(MenuServer::DefaultPort).arg(ScannerServer::DefaultPort) + "\n\n" + output);
+    };
+    connect(proc, &QProcess::errorOccurred, this, [finish](QProcess::ProcessError e) {
+        if (e == QProcess::FailedToStart) finish(false, -1);
+    });
+    connect(proc, &QProcess::finished, this, [finish](int code, QProcess::ExitStatus status) {
+        finish(status == QProcess::NormalExit && code == 0, status == QProcess::NormalExit ? code : -1);
+    });
+    auto [program, args] = MenuServer::firewallCommand();
+    if (password.isEmpty()) return proc->start(program, args);
+    proc->start("sudo", QStringList{"-S", "-k", "-p", "", "--"} + args.mid(1)); // lo mismo, sin la opción de pkexec
+    proc->write(password.toUtf8() + '\n'); // por la entrada: en los argumentos la vería cualquier programa
+    proc->closeWriteChannel();
 }
 
 bool StoreConfigWidget::eventFilter(QObject *obj, QEvent *event) {
@@ -841,6 +1021,9 @@ void StoreConfigWidget::fillPrinters(const QStringList &names) {
     };
     fill(m_printerCombo, "ticket/printer", QObject::tr("settings_ask_every_time_preview"));
     fill(m_barPrinterCombo, "bar/printer", QObject::tr("settings_bar_printer_same"));
+    fill(m_kitchenPrinterCombo, "kitchen/printer", QObject::tr("settings_kitchen_printer_default"));
+    fill(m_labelPrinterCombo, "print/etiqueta", QObject::tr("settings_printer_choose_later"));
+    fill(m_cardPrinterCombo, "print/tarjetas", QObject::tr("settings_printer_choose_later"));
 }
 
 void StoreConfigWidget::hideEvent(QHideEvent *event) {
@@ -937,6 +1120,7 @@ void StoreConfigWidget::onSave() {
     const bool ok = StoreConfigRepository::save(formConfig());
     m_saveStatus->setText(ok ? QObject::tr("common_saved") : QObject::tr("settings_could_not_save_settings"));
     m_saveStatus->setStyleSheet(ok ? QString() : QStringLiteral("color: #c0392b; font-weight: bold;"));
+    if (ok) emit saved();
 }
 
 void StoreConfigWidget::onTestTelegram() {

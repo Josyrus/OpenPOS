@@ -101,6 +101,9 @@ private slots:
         QCOMPARE(height("barra-pan.pdf"), plain); // el pan no ocupa renglón
         for (SaleItem &it : sale.items) it.note = "leche de almendra";
         QVERIFY(height("barra-notas.pdf") > plain);
+        printer.setOutputFileName(dir.filePath("barra-58.pdf")); // el ancho elegido en la ventana de imprimir
+        QVERIFY(TicketPrinter::paintBarOrder(printer, sale, {"Cafetería"}, 58));
+        QCOMPARE(qRound(printer.pageLayout().fullRect(QPageLayout::Millimeter).width()), 58);
     }
 
     // La vista previa de Configuración: del ancho del rollo a 203 ppp, y con todo el ticket dentro (abajo queda papel en blanco).

@@ -31,14 +31,15 @@ namespace TicketPrinter {
     void printOrder(const Order &order, const StoreConfig &config, QWidget *parentWidget = nullptr);
     // Comprobante de una entrada o salida de inventario: los movimientos de un mismo folio.
     void printStockEntries(const QVector<StockEntry> &entries, const StoreConfig &config, QWidget *parentWidget = nullptr);
-    // Comanda para cocina, directo a la impresora predeterminada (sin diálogo: llega desde el teléfono del mesero).
+    // Comanda para cocina, directo a la de Configuración (QSettings kitchen/printer) o la predeterminada (sin diálogo: llega desde el teléfono del mesero).
     // Sin productos es el aviso de mesa abierta con sus comensales. false si no hay impresora o falló.
     bool printKitchenOrder(const DiningTable &table, const QVector<TableItem> &items);
     // Comanda de la barra (modo tienda): lo de la venta que está en esas categorías, con el número del ticket del cliente.
-    // A la impresora de Configuración → Impresora (QSettings bar/printer); sin elegir, la del ticket o la predeterminada.
+    // A la impresora de Configuración → Impresora (QSettings bar/printer); sin elegir, la del ticket; sin ninguna, con la ventana
+    // de imprimir y su vista previa.
     // Sin nada que preparar no imprime. false si había algo y no se pudo.
-    bool printBarOrder(const Sale &sale, const QStringList &categories);
-    bool paintBarOrder(QPrinter &printer, const Sale &sale, const QStringList &categories);
+    bool printBarOrder(const Sale &sale, const QStringList &categories, QWidget *parentWidget = nullptr);
+    bool paintBarOrder(QPrinter &printer, const Sale &sale, const QStringList &categories, int paper = 0); // mm; 0 = el de Configuración
     // Busca la impresora de comandas por adelantado (tarda ~1 s), para que la primera comanda no haga esperar.
     void prepareKitchenPrinter();
     // Tarjeta para cada mesa: QR del wifi de clientes y QR de su menú (urls en el mismo orden que tables).

@@ -30,6 +30,8 @@
 #include <QBuffer>
 #include <utility>
 #include <QSignalBlocker>
+#include <QShortcut>
+#include <algorithm>
 #include <QPainter>
 #include <QComboBox>
 #include <QInputDialog>
@@ -470,6 +472,11 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     m_labelsBtn = new QPushButton(Theme::icon("tag"), QString());
     m_labelsBtn->setToolTip(QObject::tr("products_labels_products_ticked_table"));
     ioRow->addWidget(m_labelsBtn);
+    m_deleteMarkedBtn = new QPushButton();
+    Theme::makeDanger(m_deleteMarkedBtn);
+    m_deleteMarkedBtn->setCursor(Qt::PointingHandCursor);
+    m_deleteMarkedBtn->setToolTip(QObject::tr("products_delete_marked_hint"));
+    ioRow->addWidget(m_deleteMarkedBtn);
     ioRow->addStretch();
     ioRow->addWidget(importBtn);
     ioRow->addWidget(exportBtn);
@@ -506,8 +513,13 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     connect(chooseImageBtn, &QPushButton::clicked, this, &ProductManagementWidget::onChooseImage);
     connect(printLabelBtn, &QPushButton::clicked, this, &ProductManagementWidget::onPrintLabel);
     connect(m_activeBtn, &QPushButton::clicked, this, &ProductManagementWidget::onToggleActive);
-    Theme::makeDelete(m_deleteBtn, m_table);
     connect(m_deleteBtn, &QPushButton::clicked, this, &ProductManagementWidget::onDelete);
+    connect(m_deleteMarkedBtn, &QPushButton::clicked, this, &ProductManagementWidget::onDeleteMarked);
+    // Supr en la tabla: los marcados; sin marcas, el que está abierto.
+    connect(new QShortcut(QKeySequence(Qt::Key_Delete), m_table, nullptr, nullptr, Qt::WidgetWithChildrenShortcut), &QShortcut::activated, this, [this] {
+        QPushButton *b = m_markedIds.isEmpty() ? m_deleteBtn : m_deleteMarkedBtn;
+        if (b->isVisible()) b->click();
+    });
     connect(newCategoryBtn, &QPushButton::clicked, this, &ProductManagementWidget::onNewCategory);
     connect(manageCategoriesBtn, &QPushButton::clicked, this, &ProductManagementWidget::onManageCategories);
     connect(addFieldBtn, &QPushButton::clicked, this, &ProductManagementWidget::onAddCustomField);
@@ -519,14 +531,26 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
         if (item->column() != 0) return;
         m_boxToggled = true;
         const int id = item->text().toInt();
-        if (item->checkState() == Qt::Checked) m_labelIds.insert(id);
-        else m_labelIds.remove(id);
-        updateLabelsButton();
+        if (item->checkState() == Qt::Checked) m_markedIds.insert(id);
+        else m_markedIds.remove(id);
+        updateMarkedButtons();
     });
+    connect(m_table, &QTableWidget::itemPressed, this, [this] { m_boxToggled = false; }); // la casilla cambia al soltar
     connect(m_table, &QTableWidget::itemClicked, this, [this](QTableWidgetItem *item) {
-        // Marcar casillas para etiquetas no es salir del producto: sigue abierto, con sus cambios.
-        if (std::exchange(m_boxToggled, false) && item->column() == 0 && formState() != m_loaded) return selectEditing();
-        onRowSelected();
+        const bool box = m_boxToggled && item->column() == 0;
+        if (QApplication::keyboardModifiers() & (Qt::ShiftModifier | Qt::ControlModifier)) {
+            if (box) item->setCheckState(item->isSelected() ? Qt::Checked : Qt::Unchecked); // la selección ya la había marcado
+            return;
+        }
+        if (!box) return onRowSelected();
+        // La casilla suma o quita solo ese producto; con cambios sin guardar, el formulario sigue en el suyo.
+        m_rangeIds = {item->text().toInt()};
+        if (formState() != m_loaded) return selectEditing();
+        openSelected();
+    });
+    connect(new QShortcut(QKeySequence(Qt::Key_Escape), m_table, nullptr, nullptr, Qt::WidgetWithChildrenShortcut), &QShortcut::activated, this, [this] {
+        m_table->clearSelection();
+        markSelected(); // sin nada resaltado no hay señal, pero puede haber casillas marcadas
     });
 
     refreshTable();
@@ -717,12 +741,12 @@ void ProductManagementWidget::onPrintLabel() {
     showLabelDialog({formToProduct()}, StoreConfigRepository::load().storeName, this);
 }
 
-// Los marcados con la casilla; sin marcas, las filas resaltadas (Ctrl o Mayús + clic).
+// Los marcados con la casilla; sin marcas, la fila resaltada.
 void ProductManagementWidget::onPrintLabels() {
     QVector<Product> chosen;
     for (int row = 0; row < m_table->rowCount(); ++row) { // en el orden en que se ven
         const int id = m_table->item(row, 0)->text().toInt();
-        if (m_labelIds.isEmpty() ? !m_table->selectionModel()->isRowSelected(row) : !m_labelIds.contains(id)) continue;
+        if (m_markedIds.isEmpty() ? !m_table->selectionModel()->isRowSelected(row) : !m_markedIds.contains(id)) continue;
         if (const auto p = ProductRepository::findById(id)) chosen.append(*p);
     }
     if (chosen.isEmpty()) {
@@ -732,8 +756,33 @@ void ProductManagementWidget::onPrintLabels() {
     showLabelDialog(chosen, StoreConfigRepository::load().storeName, this);
 }
 
-void ProductManagementWidget::updateLabelsButton() {
-    m_labelsBtn->setText(m_labelIds.isEmpty() ? QObject::tr("common_print_labels") : QObject::tr("products_print_labels").arg(m_labelIds.size()));
+void ProductManagementWidget::updateMarkedButtons() {
+    m_labelsBtn->setText(m_markedIds.isEmpty() ? QObject::tr("common_print_labels") : QObject::tr("products_print_labels").arg(m_markedIds.size()));
+    m_deleteMarkedBtn->setText(QObject::tr("products_delete_marked").arg(m_markedIds.size()));
+    m_deleteMarkedBtn->setVisible(!m_markedIds.isEmpty() && SessionManager::instance().currentUser().has(Perm::ProductosBaja));
+}
+
+// Las casillas siguen a la selección: un clic marca solo ese producto; Mayús o Ctrl suman o quitan. true = se eligen varios.
+bool ProductManagementWidget::markSelected() {
+    QSet<int> selected;
+    for (const QModelIndex &i : m_table->selectionModel()->selectedRows()) selected.insert(i.data().toInt());
+    const bool modifier = QApplication::keyboardModifiers() & (Qt::ShiftModifier | Qt::ControlModifier);
+    // Al presionar en la primera columna aún no se sabe si es la casilla, que conserva las demás: lo decide itemClicked.
+    if (!modifier && selected.size() == 1 && m_table->currentColumn() == 0 && QApplication::mouseButtons() != Qt::NoButton) return false;
+    const QSet<int> removed = (modifier ? m_rangeIds : m_markedIds) - selected;
+    const QSet<int> added = modifier ? selected - m_rangeIds : selected;
+    m_rangeIds = selected;
+    const QSignalBlocker block(m_table); // itemChanged es para el clic en la casilla
+    for (int row = 0; row < m_table->rowCount(); ++row) {
+        QTableWidgetItem *item = m_table->item(row, 0);
+        const int id = item->text().toInt();
+        if (added.contains(id)) item->setCheckState(Qt::Checked);
+        else if (removed.contains(id)) item->setCheckState(Qt::Unchecked);
+    }
+    m_markedIds.subtract(removed);
+    m_markedIds.unite(added);
+    updateMarkedButtons();
+    return modifier || selected.size() > 1;
 }
 
 void ProductManagementWidget::onToggleActive() {
@@ -765,6 +814,65 @@ void ProductManagementWidget::onDelete() {
     }
     refreshTable();
     onNew();
+}
+
+void ProductManagementWidget::onDeleteMarked() {
+    if (m_markedIds.isEmpty() || !Authorization::request(this, Perm::ProductosBaja, QObject::tr("products_auth_delete"))) return;
+    const auto bullets = [](const QStringList &names) {
+        return "• " + names.mid(0, 15).join("\n• ") + (names.size() > 15 ? "\n…" : "");
+    };
+    QVector<QPair<int, QString>> chosen;
+    QStringList names;
+    for (int row = 0; row < m_table->rowCount(); ++row) { // en el orden en que se ven
+        const int id = m_table->item(row, 0)->text().toInt();
+        if (!m_markedIds.contains(id)) continue;
+        chosen.append({id, m_table->item(row, 1 + ProductCsv::Title)->text()});
+        names << chosen.last().second;
+    }
+    if (!Theme::confirmDelete(this, QObject::tr("products_delete_marked").arg(chosen.size()),
+                              QObject::tr("products_delete_marked_question").arg(chosen.size()).arg(bullets(names))))
+        return;
+
+    // Los compuestos primero: un componente no se puede borrar mientras exista el compuesto que lo usa.
+    const QSet<int> composites = ProductRepository::compositeIds();
+    std::stable_partition(chosen.begin(), chosen.end(), [&](const auto &p) { return composites.contains(p.first); });
+    QMap<QString, QStringList> kept; // motivo -> productos que no se pudieron eliminar
+    QVector<int> canDisable;
+    int deleted = 0;
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    for (const auto &[id, title] : std::as_const(chosen)) {
+        QString error;
+        if (ProductRepository::remove(id, SessionManager::instance().currentUser(), &error)) {
+            ++deleted;
+            continue;
+        }
+        kept[error] << title;
+        if (const auto p = ProductRepository::findById(id); p && p->active) canDisable << id;
+    }
+    QApplication::restoreOverrideCursor();
+
+    if (!kept.isEmpty()) {
+        QString text = QObject::tr("products_marked_deleted_count").arg(deleted).arg(chosen.size());
+        for (auto it = kept.cbegin(); it != kept.cend(); ++it) text += "\n\n" + it.key() + "\n" + bullets(it.value());
+        if (canDisable.isEmpty()) {
+            QMessageBox::warning(this, QObject::tr("common_cannot_delete"), text);
+        } else if (QMessageBox::question(this, QObject::tr("common_cannot_delete"),
+                                         text + "\n\n" + QObject::tr("products_marked_disable_instead").arg(canDisable.size())) == QMessageBox::Yes) {
+            bool ok = true;
+            for (int id : std::as_const(canDisable)) {
+                if (!ProductRepository::setActive(id, false)) {
+                    ok = false;
+                    continue;
+                }
+                m_markedIds.remove(id);
+                if (id == m_editingId) m_editingActive = false; // si no, guardar el formulario lo reactivaría
+            }
+            if (!ok) QMessageBox::critical(this, QObject::tr("common_error"), QObject::tr("products_could_not_change_product_status"));
+        }
+    }
+    refreshTable();
+    if (m_editingId > 0 && !ProductRepository::findById(m_editingId)) onNew(); // el que estaba abierto se eliminó
+    else updateMode();
 }
 
 void ProductManagementWidget::onMoveStock(bool out) {
@@ -821,12 +929,17 @@ QVariantList ProductManagementWidget::formState() const {
 
 void ProductManagementWidget::selectEditing() {
     const QSignalBlocker block(m_table);
+    m_rangeIds = {m_editingId};
     m_table->clearSelection();
     for (int row = 0; row < m_table->rowCount(); ++row)
         if (m_table->item(row, 0)->text().toInt() == m_editingId) return m_table->selectRow(row);
 }
 
 void ProductManagementWidget::onRowSelected() {
+    if (!markSelected()) openSelected(); // eligiendo varios, el formulario se queda como está
+}
+
+void ProductManagementWidget::openSelected() {
     int row = m_table->currentRow();
     if (row < 0 || m_table->selectedItems().isEmpty()) return; // clearSelection() deja currentRow
     int id = m_table->item(row, 0)->text().toInt();
@@ -844,7 +957,11 @@ void ProductManagementWidget::onRowSelected() {
         ask.setDefaultButton(stay); // Enter o Esc por descuido no pierden nada
         ask.setEscapeButton(stay);
         ask.exec();
-        if (ask.clickedButton() != discard) return selectEditing();
+        if (ask.clickedButton() != discard) {
+            selectEditing();
+            markSelected();
+            return;
+        }
     }
     auto productOpt = ProductRepository::findById(id);
     if (productOpt.has_value()) loadIntoForm(productOpt.value());
@@ -863,7 +980,8 @@ void ProductManagementWidget::refreshTable() {
     QStringList headers = {QObject::tr("products_id")};
     for (const char *f : ProductCsv::FieldKeys) headers.append(QObject::tr(f)); // mismos nombres que el diálogo de importar
     headers += customNames;
-    const QSet<int> marked = std::exchange(m_labelIds, {}); // se vuelven a marcar abajo los que sigan existiendo
+    m_rangeIds.clear(); // la selección se pierde al rehacer la tabla
+    const QSet<int> marked = std::exchange(m_markedIds, {}); // se vuelven a marcar abajo los que sigan existiendo
     const QSignalBlocker block(m_table);
     m_table->setSortingEnabled(false); // si no, cada setItem reacomoda las filas a medio llenar
     m_table->clear();
@@ -898,9 +1016,9 @@ void ProductManagementWidget::refreshTable() {
             if (numeric && isNumber) item->setData(Qt::UserRole, n);
             else if (keys[c].isValid()) item->setData(Qt::UserRole, keys[c]);
             if (!p.active) item->setForeground(palette().color(QPalette::PlaceholderText)); // desactivado: atenuado
-            if (c == 0) { // casilla: imprimir su etiqueta
+            if (c == 0) { // casilla: imprimir su etiqueta o eliminarlo con otros
                 item->setCheckState(marked.contains(p.id) ? Qt::Checked : Qt::Unchecked);
-                if (marked.contains(p.id)) m_labelIds.insert(p.id);
+                if (marked.contains(p.id)) m_markedIds.insert(p.id);
             }
             m_table->setItem(i, c, item);
         }
@@ -909,7 +1027,7 @@ void ProductManagementWidget::refreshTable() {
         for (const QString &name : p.custom.keys()) ensureCustomField(name);
     }
     for (const QString &name : m_customTypes.keys()) ensureCustomField(name); // también los que aún no usa ningún producto
-    updateLabelsButton();
+    updateMarkedButtons();
     m_table->setSortingEnabled(true); // reaplica el orden que el usuario había elegido
     m_table->resizeColumnsToContents();
     for (int c = 0; c < m_table->columnCount(); ++c) // como Excel: anchos al contenido, sin columnas kilométricas

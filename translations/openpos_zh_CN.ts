@@ -14,6 +14,31 @@
         <translation>查看新功能</translation>
     </message>
     <message>
+        <location filename="../src/ui/WhatsNew.cpp" line="1"/>
+        <source>whatsnew_fixes_title</source>
+        <translation>界面调整和修复</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp" line="1"/>
+        <source>whatsnew_fixes_text</source>
+        <translation>商品：按 Shift 或 Ctrl 勾选多个并一起删除。
+打印机按用途分开设置。
+修复了向中央数据库迁移数据的问题。
+使用指南（英文）位于“设置 → 帮助”。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp" line="1"/>
+        <source>whatsnew_store_fixes_title</source>
+        <translation>商店改进</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp" line="1"/>
+        <source>whatsnew_store_fixes_text</source>
+        <translation>取消整张小票更清晰。
+勾选即可启用数字菜单，并可使用当前 Wi-Fi。
+吧台制作单预览。</translation>
+    </message>
+    <message>
         <location filename="../src/ui/AboutWidget.cpp" line="44"/>
         <source>about_android_app</source>
         <translation>Android 应用：</translation>
@@ -2861,6 +2886,33 @@
         <translation>删除字段“%1”及其在所有商品中的值？此操作无法撤销。</translation>
     </message>
     <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1"/>
+        <source>products_delete_marked</source>
+        <translation>删除已勾选 (%1)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1"/>
+        <source>products_delete_marked_hint</source>
+        <translation>Del 键。按 Shift 或 Ctrl 可勾选多个，Esc 取消。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1"/>
+        <source>products_delete_marked_question</source>
+        <translation>删除 %1 个商品？此操作无法撤销。
+
+%2</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1"/>
+        <source>products_marked_deleted_count</source>
+        <translation>已删除 %1 个，共 %2 个。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1"/>
+        <source>products_marked_disable_instead</source>
+        <translation>停用其余商品（%1 个）？</translation>
+    </message>
+    <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="758"/>
         <source>products_delete_product</source>
         <translation>删除商品</translation>
@@ -3841,6 +3893,16 @@
         <location filename="../src/ui/ReturnsWidget.cpp" line="452"/>
         <source>returns_cancel_whole_receipt</source>
         <translation>取消整张小票</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ReturnsWidget.cpp" line="1"/>
+        <source>returns_whole_receipt_selected</source>
+        <translation>✔ 已选择整张小票 · 撤销</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ReturnsWidget.cpp" line="1"/>
+        <source>returns_cancel_receipt_ctrl_enter</source>
+        <translation>取消小票 (Ctrl+Enter)</translation>
     </message>
     <message>
         <location filename="../src/ui/ReturnsWidget.cpp" line="468"/>
@@ -4824,6 +4886,11 @@
         <translation>备注（可选）</translation>
     </message>
     <message>
+        <location filename="../src/ui/SalesWidget.cpp" line="1"/>
+        <source>sell_bar_order_when</source>
+        <translation>收款时打印。</translation>
+    </message>
+    <message>
         <location filename="../src/ui/SalesWidget.cpp" line="1582"/>
         <source>sell_item_line</source>
         <translation>%1 × %2 — $%3</translation>
@@ -5372,6 +5439,31 @@ Esc 清除搜索</translation>
         <translation>关于</translation>
     </message>
     <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_help</source>
+        <translation>帮助</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_guide</source>
+        <translation>使用指南</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_guide_hint</source>
+        <translation>逐步介绍如何使用 OpenPOS。英文版，无需联网。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_guide_open</source>
+        <translation>打开使用指南</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_guide_not_opened</source>
+        <translation>无法打开。请安装 PDF 阅读器后重试。</translation>
+    </message>
+    <message>
         <location filename="../src/ui/AboutWidget.cpp" line="51"/>
         <source>settings_about_credits</source>
         <translation>致谢</translation>
@@ -5560,6 +5652,71 @@ Esc 清除搜索</translation>
         <translation>与小票相同</translation>
     </message>
     <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_ticket_printer_use</source>
+        <translation>小票、订单、代金券和库存。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_printer_direct</source>
+        <translation>直接打印。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_printer_asks</source>
+        <translation>显示预览。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_printer_like_ticket</source>
+        <translation>使用小票打印机。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_bar_printer_use</source>
+        <translation>收款时打印需要制作的商品。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_kitchen_printer</source>
+        <translation>厨房打印机（本计算机）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_kitchen_printer_use</source>
+        <translation>餐桌点单。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_kitchen_printer_default</source>
+        <translation>系统默认打印机</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_other_printing</source>
+        <translation>标签和二维码卡片</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_other_printing_use</source>
+        <translation>使用此打印机显示预览。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_label_printer</source>
+        <translation>商品标签：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_card_printer</source>
+        <translation>二维码卡片：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_printer_choose_later</source>
+        <translation>打印时选择</translation>
+    </message>
+    <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="938"/>
         <source>settings_could_not_save_settings</source>
         <translation>无法保存设置。</translation>
@@ -5661,12 +5818,67 @@ Esc 清除搜索</translation>
     <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="243"/>
         <source>settings_digital_menu_hint</source>
-        <translation>顾客用手机扫码打开，仅供浏览，请在柜台点单。未勾选任何分类时为关闭。开启或关闭后，请重新登录。</translation>
+        <translation>顾客用手机扫码打开，仅供浏览，请在柜台点单。未勾选任何分类时为关闭。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_digital_menu_ask</source>
+        <translation>启用数字菜单</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_use_current_wifi</source>
+        <translation>使用当前网络</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_no_current_wifi</source>
+        <translation>未连接 Wi-Fi，请手动输入。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_use_current_wifi_question</source>
+        <translation>使用“%1”？扫描二维码的人将加入本收银机所在的网络。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_current_wifi_no_password</source>
+        <translation>缺少“%1”的密码，请手动输入。</translation>
     </message>
     <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="248"/>
         <source>settings_print_menu_qr</source>
         <translation>打印菜单二维码</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_open_ports</source>
+        <translation>在防火墙中开放端口</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_open_ports_hint</source>
+        <translation>让手机可以访问菜单（%1）和应用（%2）。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_ports_opened</source>
+        <translation>端口 %1 和 %2 已开放。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_ports_no_firewall</source>
+        <translation>未找到支持的防火墙。如使用其他防火墙，请开放端口 %1 和 %2（TCP）。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_ports_not_opened</source>
+        <translation>端口 %1 和 %2 未开放。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_ports_password</source>
+        <translation>本机密码：</translation>
     </message>
     <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="255"/>
@@ -5692,12 +5904,7 @@ Esc 清除搜索</translation>
     <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="338"/>
         <source>settings_bar_printer</source>
-        <translation>吧台打印机：</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="344"/>
-        <source>settings_printer_brief</source>
-        <translation>选择打印机后，直接打印，不显示预览。</translation>
+        <translation>吧台打印机（本计算机）</translation>
     </message>
     <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="349"/>
@@ -5929,11 +6136,6 @@ Esc 清除搜索</translation>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="384"/>
         <source>settings_print_business_copy_paid_card</source>
         <translation>打印商家联</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="344"/>
-        <source>settings_printer_selected_receipts_orders_vouchers</source>
-        <translation>选定打印机后，小票、订单和代金券将直接打印，不显示预览。厨房单使用系统默认打印机，并采用相同宽度。</translation>
     </message>
     <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="387"/>

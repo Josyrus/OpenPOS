@@ -51,6 +51,11 @@ int paperWidth() {
     const int mm = QSettings().value("ticket/paper").toInt();
     return mm < TicketPrinter::MinPaper || mm > TicketPrinter::MaxPaper ? 80 : mm;
 }
+// El de otra impresora (bar/paper, kitchen/paper); sin elegir, el del ticket.
+int paperWidth(const QString &key) {
+    const int mm = QSettings().value(key).toInt();
+    return mm < TicketPrinter::MinPaper || mm > TicketPrinter::MaxPaper ? paperWidth() : mm;
+}
 
 QFont mono(int px, bool bold = false) {
     QFont f("Monospace");
@@ -455,12 +460,20 @@ void printVouchers(const QVector<Voucher> &vouchers, const StoreConfig &config, 
 }
 
 // Buscar la impresora tarda ~1 s (lo pregunta al sistema): se busca una vez y se reusa, así el teléfono no espera en cada comanda.
-// shortcut: si cambian la impresora predeterminada con el POS abierto, se nota al volver a iniciar sesión.
+// shortcut: si cambian la predeterminada del sistema con el POS abierto, se nota al volver a iniciar sesión.
 static QPrinter &kitchenPrinter() {
     static QPrinter printer(QPrinter::HighResolution);
     return printer;
 }
-void prepareKitchenPrinter() { kitchenPrinter(); }
+// Pone la elegida en Configuración (kitchen/printer); sin elegir, la predeterminada. false si no está disponible.
+static bool useKitchenPrinter() {
+    QPrinter &printer = kitchenPrinter();
+    static const QString systemDefault = printer.printerName();
+    const QString chosen = QSettings().value("kitchen/printer").toString(), name = chosen.isEmpty() ? systemDefault : chosen;
+    if (printer.printerName() != name) printer.setPrinterName(name); // si ya no existe, Qt pone otra: se compara abajo
+    return printer.isValid() && printer.printerName() == name;
+}
+void prepareKitchenPrinter() { useKitchenPrinter(); }
 
 QImage logo(const QString &path) {
     const QImage img(path);
@@ -473,7 +486,7 @@ QImage logo(const QString &path) {
 }
 
 bool printKitchenOrder(const DiningTable &table, const QVector<TableItem> &items) {
-    if (!kitchenPrinter().isValid()) return false; // no hay impresora instalada
+    if (!useKitchenPrinter()) return false;
     return paintRoll(kitchenPrinter(), {[&](Roll &roll) {
         const QFont big = mono(18, true), normal = mono(13);
         roll.text(big, QObject::tr("ticket_guests").arg(table.name).arg(table.guests));
@@ -484,7 +497,7 @@ bool printKitchenOrder(const DiningTable &table, const QVector<TableItem> &items
             roll.text(big, QString("%1  %2").arg(it.quantity, 0, 'g', 6).arg(it.title), Qt::AlignLeft);
             if (!it.note.isEmpty()) roll.text(normal, "   -> " + it.note, Qt::AlignLeft);
         }
-    }});
+    }}, paperWidth("kitchen/paper"));
 }
 
 static QVector<SaleItem> toPrepare(const Sale &sale, const QStringList &categories) {
@@ -493,18 +506,23 @@ static QVector<SaleItem> toPrepare(const Sale &sale, const QStringList &categori
     return items;
 }
 
-bool printBarOrder(const Sale &sale, const QStringList &categories) {
+bool printBarOrder(const Sale &sale, const QStringList &categories, QWidget *parentWidget) {
     if (toPrepare(sale, categories).isEmpty()) return true; // antes de buscar la impresora, que tarda
     QString name = QSettings().value("bar/printer").toString();
     if (name.isEmpty()) name = QSettings().value("ticket/printer").toString();
-    if (!name.isEmpty() && QPrinterInfo::printerInfo(name).isNull()) return false;
     QPrinter printer(QPrinter::HighResolution);
-    if (!name.isEmpty()) printer.setPrinterName(name);
+    if (name.isEmpty()) {
+        int width = paperWidth();
+        showPrintDialog(printer, QObject::tr("settings_bar_order"), "bar", &width,
+                        [&](QPrinter &p) { return paintBarOrder(p, sale, categories, width); }, parentWidget);
+        return true; // cerrarla sin imprimir es decisión del cajero, no una falla
+    }
+    if (QPrinterInfo::printerInfo(name).isNull()) return false;
+    printer.setPrinterName(name);
     return printer.isValid() && paintBarOrder(printer, sale, categories);
 }
 
-// shortcut: usa el ancho de papel del ticket; si la barra tiene un rollo de otro ancho, hará falta su propio ajuste.
-bool paintBarOrder(QPrinter &printer, const Sale &sale, const QStringList &categories) {
+bool paintBarOrder(QPrinter &printer, const Sale &sale, const QStringList &categories, int paper) {
     const QVector<SaleItem> items = toPrepare(sale, categories);
     if (items.isEmpty()) return true;
     return paintRoll(printer, {[&](Roll &roll) {
@@ -520,7 +538,7 @@ bool paintBarOrder(QPrinter &printer, const Sale &sale, const QStringList &categ
             roll.text(big, QString("%1  %2").arg(Product::quantityText(it.quantity, it.byWeight), it.title), Qt::AlignLeft);
             if (!it.note.isEmpty()) roll.text(normal, "   -> " + it.note, Qt::AlignLeft);
         }
-    }});
+    }}, paper > 0 ? paper : QSettings().value("bar/printer").toString().isEmpty() ? paperWidth() : paperWidth("bar/paper"));
 }
 
 } // namespace TicketPrinter

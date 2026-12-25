@@ -113,7 +113,7 @@ QSpinBox::down-arrow, QDoubleSpinBox::down-arrow { image: url(icons:chevron-down
 QCheckBox::indicator:checked { background: @accent@; border: 1px solid @accent-hover@; border-radius: 3px; }
 /* Casillas dentro de tablas (productos a devolver): con borde, para que la vacía se vea también en oscuro. */
 QTableView#checkTable::indicator { width: 15px; height: 15px; background: @surface@; border: 1px solid @field-border@; border-radius: 3px; }
-QTableView#checkTable::indicator:checked { background: @accent@; border-color: @accent-hover@; }
+QTableView#checkTable::indicator:checked, QTableView#checkTable::indicator:checked:disabled { background: @accent@; border-color: @accent-hover@; }
 QTableView#checkTable::indicator:disabled { background: @header@; }
 
 /* ---- Tablas ---- */

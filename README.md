@@ -26,6 +26,8 @@ con una app de Android y un menú con código QR para los clientes.
   credenciales en Windows, GNOME Keyring o KWallet en Linux): el token se captura en cada caja.
 - **Idiomas:** español, inglés, portugués, francés y chino.
 
+El instructivo con capturas está en **Configuración → Ayuda** (en español e inglés, sin internet).
+
 ## Descargar e instalar
 
 Las versiones listas para instalar están en
@@ -202,6 +204,7 @@ Estos son los permisos iniciales de una tienda. 🔑 = pide que alguien con perm
 | Acción | Vendedor | Gerente | Admin |
 |--------|:--------:|:-------:|:-----:|
 | Vender, abrir caja y registrar entradas de dinero | ✅ | ✅ | ✅ |
+| Ver la Ayuda (instructivo) y Acerca de, en Configuración | ✅ | ✅ | ✅ |
 | Elegir cliente al cobrar (aplica su descuento) | ✅ | ✅ | ✅ |
 | Dar descuentos manuales | 🔑 | ✅ | ✅ |
 | Cancelar el ticket o quitar productos | 🔑 | ✅ | ✅ |
@@ -252,6 +255,9 @@ Pensados para vender sin soltar el teclado ni el lector. Cada atajo está escrit
 | Esc | Ventas | Borra la búsqueda |
 | Enter | Devoluciones | Del código pasa a la cantidad, y de ahí al motivo |
 | Ctrl+Enter | Devoluciones | Registra la devolución |
+| Shift+clic / Ctrl+clic | Productos | Marca varios productos a la vez; un clic normal marca solo ese y la casilla suma o quita uno |
+| Esc | Productos | Con el foco en la tabla, quita todas las marcas |
+| Supr | Productos | Elimina los marcados o, sin marcas, el que está abierto |
 
 ## Retención de datos
 
@@ -328,7 +334,17 @@ primera vez copia tu base de `~/.local/share/QtPOS/` y la clave del escáner
 Cambia `VERSION`. Si trae novedades, agrega sus pantallas a la lista `News` de
 `src/ui/WhatsNew.cpp`: cada caja las muestra una vez al actualizar, y se pueden volver a ver en
 **Configuración → Acerca de → Ver novedades**. También salen, en español, en las notas del
-Release (para verlas antes: `node scripts/release_notes.js 1.1.0`). Luego haz commit y sube un tag con ese número:
+Release (para verlas antes: `node scripts/release_notes.js 1.1.1`).
+
+El instructivo se escribe en el repo `OpenPOS-Page` (`instructivo/*.tex`; la versión está en `estilo.tex`).
+Al cambiarlo, corre `pdflatex` dos veces y copia aquí los PDF reducidos (de 4 MB a 1 MB):
+
+```bash
+gs -q -dBATCH -dNOPAUSE -sDEVICE=pdfwrite -dPDFSETTINGS=/ebook -sColorConversionStrategy=LeaveColorUnchanged \
+  -sOutputFile=resources/instructivo/es.pdf ../OpenPOS-Page/instructivo/instructivo.pdf   # en.pdf ← manual.pdf
+```
+
+Luego haz commit y sube un tag con ese número:
 
 ```bash
 git tag v1.0.4 && git push origin v1.0.4
@@ -623,15 +639,17 @@ quien puede vender, atender o administrar mesas, o cocina. Tras 5 contraseñas m
 entra desde el teléfono por 30 segundos.
 
 **Menú digital en una tienda** (por ejemplo, una panadería con cafetería que atiende en
-mostrador): en **Configuración → Tienda y ticket → Menú digital** marca las categorías que
-salen, escribe el wifi de clientes y vuelve a iniciar sesión; luego usa **Imprimir QR del menú**. Es el
+mostrador): en **Configuración → Tienda y ticket → Menú digital** marca la casilla,
+elige las categorías que salen y escribe el wifi de clientes (o **Usar mi red actual**); se enciende al momento. Si los teléfonos no
+entran, usa **Abrir los puertos en el firewall** (abre el 8080 del menú y el 8765 del
+escáner y la app; pide la contraseña de administrador). Luego usa **Imprimir QR del menú**. Es el
 mismo QR para todas las mesas y solo sirve para consultar: se pide y se paga en caja. El QR lleva la
 IP de esa computadora: resérvala en el módem para que no cambie, o habrá que imprimirlo de nuevo.
 
 **Comanda de barra en una tienda**: en **Configuración → Tienda y ticket → Comanda de barra** marca las
 categorías que se preparan. Al cobrar, lo de esas categorías sale en un papel aparte con el número de venta; con
 **F10** se le pone nombre y notas ("leche de almendra"). Si la barra tiene su propia impresora, elígela en
-**Configuración → Impresora**, en cada caja. Si se pierde, **F9** la reimprime: sale marcada como reimpresión.
+**Configuración → Impresora**, en cada caja; sin ninguna elegida, sale una vista previa. Si se pierde, **F9** la reimprime: sale marcada como reimpresión.
 
 **QR de las mesas**: el enlace sirve mientras no se renueve. En **Mesas → Renovar QR** se
 cambian todos a la vez y se imprimen los nuevos; los anteriores dejan de funcionar. El menú
@@ -648,7 +666,7 @@ se devuelve: vuelve a inventario o se marca como merma, y **siempre** queda en e
 registro de devoluciones (`AdminLogsWidget`). Con Telegram habilitado y
 **Devoluciones** marcado en Configuración → Telegram → Qué avisar, además se avisa al chat del
 administrador; si el aviso no llega, queda como pendiente y se puede reenviar.
-**Cancelar el ticket completo** (casilla bajo el número de venta) devuelve de una vez
+**Cancelar el ticket completo** (botón que sale al encontrar el ticket) devuelve de una vez
 todo lo que queda del ticket, también lo cobrado como "Varios": se guarda todo o
 nada, con los mismos plazos y permiso que cualquier devolución, y manda un solo aviso.
 Al terminar imprime el ticket otra vez, marcado como cancelado y con lo reembolsado;
@@ -697,6 +715,9 @@ devolvió de más o no está en el ticket).
 **Imprimir etiquetas**: cuántas de cada uno, qué datos llevan, su tamaño y el de
 la hoja. `LabelPrinter` las acomoda en cuadrícula, sin pasarse de los márgenes.
 
+**Eliminar varios productos**: márcalos igual y usa **Eliminar marcados**. Los que tienen ventas u otro
+historial no se borran: se ofrece desactivarlos.
+
 ## Pendientes antes de producción
 
 1. **Impresora térmica**: se elige en **Configuración →
@@ -704,6 +725,9 @@ la hoja. `LabelPrinter` las acomoda en cuadrícula, sin pasarse de los márgenes
    Se imprime con el controlador del sistema: el corte de papel se activa en las
    opciones de ese controlador. El cajón de dinero conectado a esa impresora se
    abre en cada cobro con efectivo si se marca ahí mismo (comando ESC/POS).
+   La comanda de barra (tienda) y la de cocina (restaurante) pueden tener ahí su propia
+   impresora y su ancho. La de etiquetas y la de tarjetas
+   con QR también se eligen ahí, pero siempre abren la vista previa.
 2. **Validación de permisos "en profundidad"**: ahora mismo la navegación
    oculta las secciones no permitidas, pero si quieres blindarlo más (por si
    alguien manipula la UI), conviene revalidar el rol también dentro de cada

@@ -1489,6 +1489,10 @@ void SalesWidget::onBarOrder() {
         form->addRow(QString("%1  %2").arg(Product::quantityText(it.quantity, it.byWeight), it.title), note);
         notes.insert(i, note);
     }
+    auto *when = new QLabel(QObject::tr("sell_bar_order_when"));
+    when->setObjectName("hint");
+    when->setWordWrap(true);
+    form->addRow(when);
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
     connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
@@ -1503,7 +1507,7 @@ void SalesWidget::onBarOrder() {
 }
 
 void SalesWidget::printBarOrder(const Sale &sale, const StoreConfig &config) {
-    while (!config.restaurant && !TicketPrinter::printBarOrder(sale, config.prepCategories))
+    while (!config.restaurant && !TicketPrinter::printBarOrder(sale, config.prepCategories, this))
         if (QMessageBox::warning(this, QObject::tr("settings_bar_order"), QObject::tr("sell_bar_order_not_printed"),
                                  QMessageBox::Retry | QMessageBox::Ignore, QMessageBox::Retry) != QMessageBox::Retry) break;
 }

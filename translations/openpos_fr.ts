@@ -14,6 +14,31 @@
         <translation>Voir les nouveautés</translation>
     </message>
     <message>
+        <location filename="../src/ui/WhatsNew.cpp" line="1"/>
+        <source>whatsnew_fixes_title</source>
+        <translation>Retouches visuelles et corrections</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp" line="1"/>
+        <source>whatsnew_fixes_text</source>
+        <translation>Produits : cochez-en plusieurs avec Maj ou Ctrl et supprimez-les ensemble.
+Imprimantes séparées par usage.
+Transfert des données vers la base centrale corrigé.
+Le guide (en anglais) est dans Configuration → Aide.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp" line="1"/>
+        <source>whatsnew_store_fixes_title</source>
+        <translation>Améliorations pour votre magasin</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp" line="1"/>
+        <source>whatsnew_store_fixes_text</source>
+        <translation>Annuler un ticket entier est plus clair.
+Le menu numérique s’active avec une case et peut utiliser votre wifi actuel.
+Aperçu de la commande du bar.</translation>
+    </message>
+    <message>
         <location filename="../src/ui/AboutWidget.cpp" line="44"/>
         <source>about_android_app</source>
         <translation>Application Android :</translation>
@@ -2861,6 +2886,33 @@ Mis à jour : %2</translation>
         <translation>Supprimer le champ « %1 » et sa valeur dans TOUS les produits ? Action irréversible.</translation>
     </message>
     <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1"/>
+        <source>products_delete_marked</source>
+        <translation>Supprimer les cochés (%1)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1"/>
+        <source>products_delete_marked_hint</source>
+        <translation>Suppr. Cochez-en plusieurs avec Maj ou Ctrl ; Échap les décoche.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1"/>
+        <source>products_delete_marked_question</source>
+        <translation>Supprimer %1 produits ? Cette action est irréversible.
+
+%2</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1"/>
+        <source>products_marked_deleted_count</source>
+        <translation>%1 sur %2 supprimés.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1"/>
+        <source>products_marked_disable_instead</source>
+        <translation>Désactiver les autres (%1) ?</translation>
+    </message>
+    <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="758"/>
         <source>products_delete_product</source>
         <translation>Supprimer le produit</translation>
@@ -3841,6 +3893,16 @@ Le ticket annulé sera imprimé. Il est recommandé de récupérer le ticket d&a
         <location filename="../src/ui/ReturnsWidget.cpp" line="452"/>
         <source>returns_cancel_whole_receipt</source>
         <translation>Annuler tout le ticket</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ReturnsWidget.cpp" line="1"/>
+        <source>returns_whole_receipt_selected</source>
+        <translation>✔ Tout le ticket sélectionné · Retirer</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ReturnsWidget.cpp" line="1"/>
+        <source>returns_cancel_receipt_ctrl_enter</source>
+        <translation>Annuler le ticket (Ctrl+Entrée)</translation>
     </message>
     <message>
         <location filename="../src/ui/ReturnsWidget.cpp" line="468"/>
@@ -4824,6 +4886,11 @@ Remise : $%1</translation>
         <translation>Note (facultatif)</translation>
     </message>
     <message>
+        <location filename="../src/ui/SalesWidget.cpp" line="1"/>
+        <source>sell_bar_order_when</source>
+        <translation>S’imprime à l’encaissement.</translation>
+    </message>
+    <message>
         <location filename="../src/ui/SalesWidget.cpp" line="1582"/>
         <source>sell_item_line</source>
         <translation>%1 × %2 — $%3</translation>
@@ -5372,6 +5439,31 @@ Combien valent les bons remis par le client ?</translation>
         <translation>À propos</translation>
     </message>
     <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_help</source>
+        <translation>Aide</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_guide</source>
+        <translation>Guide</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_guide_hint</source>
+        <translation>Comment utiliser OpenPOS, étape par étape. En anglais, sans internet.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_guide_open</source>
+        <translation>Ouvrir le guide</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_guide_not_opened</source>
+        <translation>Impossible de l’ouvrir. Installez un lecteur PDF et réessayez.</translation>
+    </message>
+    <message>
         <location filename="../src/ui/AboutWidget.cpp" line="51"/>
         <source>settings_about_credits</source>
         <translation>Crédits</translation>
@@ -5560,6 +5652,71 @@ Combien valent les bons remis par le client ?</translation>
         <translation>La même que le ticket</translation>
     </message>
     <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_ticket_printer_use</source>
+        <translation>Tickets, commandes, bons et stock.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_printer_direct</source>
+        <translation>Imprime directement.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_printer_asks</source>
+        <translation>Affiche un aperçu.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_printer_like_ticket</source>
+        <translation>Utilise celle du ticket.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_bar_printer_use</source>
+        <translation>Ce qui se prépare, à l’encaissement.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_kitchen_printer</source>
+        <translation>Imprimante de la cuisine (cet ordinateur)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_kitchen_printer_use</source>
+        <translation>Commandes des tables.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_kitchen_printer_default</source>
+        <translation>Celle par défaut du système</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_other_printing</source>
+        <translation>Étiquettes et cartes avec QR</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_other_printing_use</source>
+        <translation>Affiche un aperçu avec cette imprimante.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_label_printer</source>
+        <translation>Étiquettes de produits :</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_card_printer</source>
+        <translation>Cartes avec QR :</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_printer_choose_later</source>
+        <translation>Choisir à l’impression</translation>
+    </message>
+    <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="938"/>
         <source>settings_could_not_save_settings</source>
         <translation>Impossible d&apos;enregistrer la configuration.</translation>
@@ -5661,12 +5818,67 @@ Un ticket ouvert dans Ventes sera perdu.</translation>
     <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="243"/>
         <source>settings_digital_menu_hint</source>
-        <translation>Le client l’ouvre sur son téléphone avec un QR, uniquement pour consulter : on commande au comptoir. Sans catégorie cochée, il est désactivé. Après l’avoir activé ou désactivé, reconnectez-vous.</translation>
+        <translation>Le client l’ouvre sur son téléphone avec un QR, uniquement pour consulter : on commande au comptoir. Sans catégorie cochée, il est désactivé.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_digital_menu_ask</source>
+        <translation>Activer le menu numérique</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_use_current_wifi</source>
+        <translation>Utiliser mon réseau actuel</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_no_current_wifi</source>
+        <translation>Aucun wifi connecté. Saisissez-le à la main.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_use_current_wifi_question</source>
+        <translation>Utiliser &quot;%1&quot; ? Toute personne qui scanne le QR rejoindra le même réseau que cette caisse.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_current_wifi_no_password</source>
+        <translation>Il manque le mot de passe de &quot;%1&quot;. Saisissez-le à la main.</translation>
     </message>
     <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="248"/>
         <source>settings_print_menu_qr</source>
         <translation>Imprimer le QR du menu</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_open_ports</source>
+        <translation>Ouvrir les ports dans le pare-feu</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_open_ports_hint</source>
+        <translation>Pour que les téléphones accèdent au menu (%1) et à l’application (%2).</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_ports_opened</source>
+        <translation>Ports %1 et %2 ouverts.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_ports_no_firewall</source>
+        <translation>Aucun pare-feu compatible trouvé. Si vous en utilisez un autre, ouvrez les ports %1 et %2 (TCP).</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_ports_not_opened</source>
+        <translation>Les ports %1 et %2 n’ont pas été ouverts.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_ports_password</source>
+        <translation>Mot de passe de cet ordinateur :</translation>
     </message>
     <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="255"/>
@@ -5692,12 +5904,7 @@ Un ticket ouvert dans Ventes sera perdu.</translation>
     <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="338"/>
         <source>settings_bar_printer</source>
-        <translation>Imprimante du bar :</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="344"/>
-        <source>settings_printer_brief</source>
-        <translation>Avec une imprimante choisie, imprime sans aperçu.</translation>
+        <translation>Imprimante du bar (cet ordinateur)</translation>
     </message>
     <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="349"/>
@@ -5929,11 +6136,6 @@ S&apos;il y a un ticket ouvert dans Ventes, il est abandonné.</translation>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="384"/>
         <source>settings_print_business_copy_paid_card</source>
         <translation>Imprimer une copie pour le commerce</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="344"/>
-        <source>settings_printer_selected_receipts_orders_vouchers</source>
-        <translation>Avec une imprimante choisie, les tickets, commandes et bons s&apos;impriment directement, sans aperçu. Les bons de cuisine sortent sur l&apos;imprimante par défaut du système, avec cette même largeur.</translation>
     </message>
     <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="387"/>

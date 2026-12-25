@@ -37,6 +37,7 @@ private slots:
     void onExport();
     void onToggleActive();
     void onDelete();
+    void onDeleteMarked(); // los de la casilla; los que tienen historial se pueden desactivar
     void onModel3d();
     void onMoveStock(bool out);
 
@@ -45,7 +46,9 @@ private:
     Product formToProduct() const;
     QVariantList formState() const; // todo lo capturado, para saber si cambió desde m_loaded
     void selectEditing();           // resalta en la tabla el producto del formulario, sin volver a cargarlo
-    void updateLabelsButton();
+    void updateMarkedButtons();
+    bool markSelected(); // marca las casillas de las filas elegidas
+    void openSelected(); // la fila actual, en el formulario
     void updateMode(); // ajusta textos según se cree o edite
     void showImage();  // vista previa de m_image
     void setCategory(const QString &name); // la agrega a la lista si es nueva
@@ -92,8 +95,10 @@ private:
     QPushButton *m_newBarcodeBtn;
     QPushButton *m_labelsBtn;
     QVariantList m_loaded;     // formState() al cargar el producto o vaciar el formulario
-    bool m_boxToggled = false; // el clic en curso solo marcó o desmarcó una casilla de etiquetas
-    QSet<int> m_labelIds; // productos con la casilla marcada, para imprimir sus etiquetas
+    bool m_boxToggled = false; // el clic en curso solo marcó o desmarcó una casilla
+    QSet<int> m_markedIds; // productos con la casilla marcada: para etiquetas o eliminarlos
+    QSet<int> m_rangeIds;  // las filas elegidas la última vez: con Mayús o Ctrl solo se cambia la diferencia
+    QPushButton *m_deleteMarkedBtn;
     QPushButton *m_deleteBtn;
     QPushButton *m_activeBtn;
     bool m_editingActive = true;

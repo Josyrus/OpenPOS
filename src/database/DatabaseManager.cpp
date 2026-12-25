@@ -397,7 +397,8 @@ QString DatabaseManager::copyTable(QSqlDatabase src, QSqlDatabase dst, const QSt
     }
 
     // Los id se copiaron tal cual: en PostgreSQL la secuencia debe seguir después del mayor o el próximo INSERT choca.
-    if (dst.driverName() != "QPSQL" || t == "store_config") return {};
+    // custom_fields y product_models no tienen id.
+    if (dst.driverName() != "QPSQL" || t == "store_config" || !to.contains("id")) return {};
     QSqlQuery seq(dst);
     if (!seq.exec(QString("SELECT setval(pg_get_serial_sequence('%1', 'id'), COALESCE(MAX(id), 1), MAX(id) IS NOT NULL) FROM %1").arg(t)))
         return seq.lastError().text();

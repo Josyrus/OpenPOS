@@ -12,7 +12,6 @@
 #include "../models/StoredText.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
-#include <QCheckBox>
 #include <QLineEdit>
 #include <QDoubleSpinBox>
 #include <QComboBox>
@@ -105,10 +104,12 @@ ReturnsWidget::ReturnsWidget(QWidget *parent) : QWidget(parent) {
     m_saleInfo = fieldLabel(QString());
     m_saleInfo->setWordWrap(true);
     f->addWidget(m_saleInfo);
-    m_wholeCheck = new QCheckBox(QObject::tr("returns_cancel_whole_receipt"));
-    m_wholeCheck->setCursor(Qt::PointingHandCursor);
-    m_wholeCheck->setToolTip(QObject::tr("returns_customer_returns_everything_whatever_left"));
-    f->addWidget(m_wholeCheck);
+    m_wholeBtn = new QPushButton(QObject::tr("returns_cancel_whole_receipt")); // sale al encontrar el ticket
+    m_wholeBtn->setObjectName("chip");
+    m_wholeBtn->setCheckable(true);
+    m_wholeBtn->setCursor(Qt::PointingHandCursor);
+    m_wholeBtn->setToolTip(QObject::tr("returns_customer_returns_everything_whatever_left"));
+    f->addWidget(m_wholeBtn);
 
     // Los productos de la venta: se marcan los que se devuelven, con cuánto. Escanear uno lo marca.
     f->addWidget(fieldLabel(QObject::tr("returns_products_return")));
@@ -181,11 +182,11 @@ ReturnsWidget::ReturnsWidget(QWidget *parent) : QWidget(parent) {
     auto *clearBtn = new QPushButton(QObject::tr("returns_clear_esc"));
     clearBtn->setCursor(Qt::PointingHandCursor);
     Theme::makeDanger(clearBtn); // el rojo de borrar de toda la app
-    auto *registerBtn = new QPushButton(Theme::icon("receipt-refund-w"), QObject::tr("returns_register_return_ctrl_enter"));
-    registerBtn->setObjectName("primary");
-    registerBtn->setCursor(Qt::PointingHandCursor);
+    m_registerBtn = new QPushButton(Theme::icon("receipt-refund-w"), QObject::tr("returns_register_return_ctrl_enter"));
+    m_registerBtn->setObjectName("primary");
+    m_registerBtn->setCursor(Qt::PointingHandCursor);
     buttons->addWidget(clearBtn);
-    buttons->addWidget(registerBtn, 1);
+    buttons->addWidget(m_registerBtn, 1);
     f->addLayout(buttons);
     outer->addWidget(form);
 
@@ -251,14 +252,14 @@ ReturnsWidget::ReturnsWidget(QWidget *parent) : QWidget(parent) {
         m_lines[item->row()].spin->setEnabled(item->checkState() == Qt::Checked);
         updateAmount();
     });
-    connect(m_wholeCheck, &QCheckBox::toggled, this, &ReturnsWidget::setWhole);
+    connect(m_wholeBtn, &QPushButton::toggled, this, &ReturnsWidget::setWhole);
     connect(m_typeGroup, &QButtonGroup::idClicked, this, &ReturnsWidget::updateAmount);
     // El destino decide los motivos: lo que vuelve a stock está bien (error de cobro u otro); la merma es lo que
     // no se puede vender (caducado, dañado u otro). Los que no aplican no se muestran.
     connect(m_destGroup, &QButtonGroup::idClicked, this, &ReturnsWidget::syncReasons);
     connect(m_reasonGroup, &QButtonGroup::idClicked, m_reasonEdit, qOverload<>(&QWidget::setFocus));
     connect(clearBtn, &QPushButton::clicked, this, &ReturnsWidget::clearForm);
-    connect(registerBtn, &QPushButton::clicked, this, &ReturnsWidget::registerReturn);
+    connect(m_registerBtn, &QPushButton::clicked, this, &ReturnsWidget::registerReturn);
     for (const QKeySequence &key : {QKeySequence("Ctrl+Return"), QKeySequence("Ctrl+Enter")})
         connect(new QShortcut(key, this, nullptr, nullptr, Qt::WidgetWithChildrenShortcut), &QShortcut::activated, this, &ReturnsWidget::registerReturn);
     connect(new QShortcut(QKeySequence(Qt::Key_Escape), form, nullptr, nullptr, Qt::WidgetWithChildrenShortcut),
@@ -282,8 +283,8 @@ void ReturnsWidget::searchSale(const QSet<int> &checked) {
     m_sale = SaleRepository::findSale(m_saleIdEdit->text().remove('#').trimmed().toInt());
     m_lines.clear();
     m_itemsTable->setRowCount(0);
-    m_wholeCheck->setChecked(false);
-    m_wholeCheck->setEnabled(m_sale.has_value());
+    m_wholeBtn->setChecked(false);
+    m_wholeBtn->setVisible(m_sale.has_value());
     m_saleInfo->show();
     if (!m_sale) {
         m_saleInfo->setText(QObject::tr("returns_sale_not_exist"));
@@ -351,6 +352,8 @@ void ReturnsWidget::setWhole(bool on) {
     }
     m_itemsTable->setEnabled(!on);
     m_barcodeEdit->setEnabled(!on);
+    m_wholeBtn->setText(on ? QObject::tr("returns_whole_receipt_selected") : QObject::tr("returns_cancel_whole_receipt"));
+    m_registerBtn->setText(on ? QObject::tr("returns_cancel_receipt_ctrl_enter") : QObject::tr("returns_register_return_ctrl_enter"));
     updateAmount();
 }
 
@@ -390,7 +393,7 @@ bool ReturnsWidget::plan(QVector<ReturnRecord> *returns, QVector<QVector<ReturnR
     base.userId = me.id;
     base.sellerName = me.fullName;
     base.timestamp = QDateTime::currentDateTime();
-    if (m_wholeCheck->isChecked()) {
+    if (m_wholeBtn->isChecked()) {
         base.productTitle = QObject::tr("returns_whole_receipt");
         base.reason += " — " + StoredText::saveReason(QObject::tr("returns_whole_receipt_canceled")); // al final: Estadísticas agrupa por lo que va antes del guion
         QVector<ReturnRecord> planned;
@@ -440,7 +443,7 @@ void ReturnsWidget::registerReturn() {
         return void(QMessageBox::warning(this, QObject::tr("common_missing_information"), QObject::tr("returns_check_products_being_returned")));
     if (!m_reasonGroup->checkedButton() && m_reasonEdit->text().trimmed().isEmpty())
         return void(QMessageBox::warning(this, QObject::tr("common_missing_information"), QObject::tr("returns_enter_reason_return")));
-    const bool whole = m_wholeCheck->isChecked();
+    const bool whole = m_wholeBtn->isChecked();
     if (whole) {
         double total = 0;
         QStringList list;
@@ -513,8 +516,8 @@ void ReturnsWidget::clearForm() {
     m_sale.reset();
     m_lines.clear();
     m_itemsTable->setRowCount(0);
-    m_wholeCheck->setChecked(false);
-    m_wholeCheck->setEnabled(false);
+    m_wholeBtn->setChecked(false);
+    m_wholeBtn->hide();
     m_saleIdEdit->clear();
     m_saleInfo->hide();
     m_barcodeEdit->clear();

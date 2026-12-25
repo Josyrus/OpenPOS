@@ -2,6 +2,9 @@
     <qresource prefix="/">
         <file>style.qss</file>
         <file alias="icon.svg">../icon.svg</file>
+        <!-- Instructivo (Configuración → Ayuda): sale de OpenPOS-Page/instructivo, ver "Publicar una versión" en README.md -->
+        <file>instructivo/es.pdf</file>
+        <file>instructivo/en.pdf</file>
         <file alias="CREDITOS.txt">../CREDITOS.txt</file>
         <!-- Menú web de clientes (modo restaurante): lo sirve MenuServer -->
         <file>web/index.html</file>
@@ -32,6 +35,8 @@
         <file>icons/nav-stats.svg</file>
         <file>icons/filter.svg</file>
         <file>icons/info.svg</file>
+        <file>icons/help-circle.svg</file>
+        <file>icons/exclamation-circle.svg</file>
         <file>icons/nav-orders.svg</file>
         <file>icons/nav-logs.svg</file>
         <file>icons/nav-tables.svg</file>

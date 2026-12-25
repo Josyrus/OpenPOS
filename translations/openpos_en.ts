@@ -14,6 +14,31 @@
         <translation>What’s new</translation>
     </message>
     <message>
+        <location filename="../src/ui/WhatsNew.cpp" line="1"/>
+        <source>whatsnew_fixes_title</source>
+        <translation>Visual tweaks and fixes</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp" line="1"/>
+        <source>whatsnew_fixes_text</source>
+        <translation>Products: check several with Shift or Ctrl and delete them together.
+Printers separated by use.
+Fixed moving data to the central database.
+The user guide is in Settings → Help.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp" line="1"/>
+        <source>whatsnew_store_fixes_title</source>
+        <translation>Improvements for your store</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp" line="1"/>
+        <source>whatsnew_store_fixes_text</source>
+        <translation>Canceling a whole receipt is clearer.
+The digital menu turns on with a checkbox and can use your current wifi.
+Bar slip preview.</translation>
+    </message>
+    <message>
         <location filename="../src/ui/AboutWidget.cpp" line="44"/>
         <source>about_android_app</source>
         <translation>Android app:</translation>
@@ -2861,6 +2886,33 @@ Updated: %2</translation>
         <translation>Delete the field &quot;%1&quot; and its value in ALL products? This cannot be undone.</translation>
     </message>
     <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1"/>
+        <source>products_delete_marked</source>
+        <translation>Delete checked (%1)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1"/>
+        <source>products_delete_marked_hint</source>
+        <translation>Del. Check several with Shift or Ctrl; Esc clears them.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1"/>
+        <source>products_delete_marked_question</source>
+        <translation>Delete %1 products? This cannot be undone.
+
+%2</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1"/>
+        <source>products_marked_deleted_count</source>
+        <translation>%1 of %2 deleted.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="1"/>
+        <source>products_marked_disable_instead</source>
+        <translation>Disable the rest (%1)?</translation>
+    </message>
+    <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="758"/>
         <source>products_delete_product</source>
         <translation>Delete product</translation>
@@ -3841,6 +3893,16 @@ The canceled receipt will be printed. Collecting the original receipt is recomme
         <location filename="../src/ui/ReturnsWidget.cpp" line="452"/>
         <source>returns_cancel_whole_receipt</source>
         <translation>Cancel the whole receipt</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ReturnsWidget.cpp" line="1"/>
+        <source>returns_whole_receipt_selected</source>
+        <translation>✔ Whole receipt selected · Undo</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ReturnsWidget.cpp" line="1"/>
+        <source>returns_cancel_receipt_ctrl_enter</source>
+        <translation>Cancel receipt (Ctrl+Enter)</translation>
     </message>
     <message>
         <location filename="../src/ui/ReturnsWidget.cpp" line="468"/>
@@ -4824,6 +4886,11 @@ Discount: $%1</translation>
         <translation>Note (optional)</translation>
     </message>
     <message>
+        <location filename="../src/ui/SalesWidget.cpp" line="1"/>
+        <source>sell_bar_order_when</source>
+        <translation>Prints when you charge.</translation>
+    </message>
+    <message>
         <location filename="../src/ui/SalesWidget.cpp" line="1582"/>
         <source>sell_item_line</source>
         <translation>%1 × %2 — $%3</translation>
@@ -5372,6 +5439,31 @@ How much do the customer&apos;s vouchers add up to?</translation>
         <translation>About</translation>
     </message>
     <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_help</source>
+        <translation>Help</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_guide</source>
+        <translation>User guide</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_guide_hint</source>
+        <translation>How to use OpenPOS, step by step. No internet needed.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_guide_open</source>
+        <translation>Open user guide</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_guide_not_opened</source>
+        <translation>It could not be opened. Install a PDF reader and try again.</translation>
+    </message>
+    <message>
         <location filename="../src/ui/AboutWidget.cpp" line="51"/>
         <source>settings_about_credits</source>
         <translation>Credits</translation>
@@ -5560,6 +5652,71 @@ How much do the customer&apos;s vouchers add up to?</translation>
         <translation>Same as the receipt</translation>
     </message>
     <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_ticket_printer_use</source>
+        <translation>Receipts, orders, vouchers and stock.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_printer_direct</source>
+        <translation>Prints directly.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_printer_asks</source>
+        <translation>Shows a preview.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_printer_like_ticket</source>
+        <translation>Uses the receipt printer.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_bar_printer_use</source>
+        <translation>What gets prepared, when charging.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_kitchen_printer</source>
+        <translation>Kitchen printer (this computer)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_kitchen_printer_use</source>
+        <translation>Table orders.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_kitchen_printer_default</source>
+        <translation>The system default</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_other_printing</source>
+        <translation>Labels and QR cards</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_other_printing_use</source>
+        <translation>Shows a preview with this printer.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_label_printer</source>
+        <translation>Product labels:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_card_printer</source>
+        <translation>QR cards:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_printer_choose_later</source>
+        <translation>Choose when printing</translation>
+    </message>
+    <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="938"/>
         <source>settings_could_not_save_settings</source>
         <translation>Could not save the settings.</translation>
@@ -5661,12 +5818,67 @@ Any open ticket in Sales will be discarded.</translation>
     <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="243"/>
         <source>settings_digital_menu_hint</source>
-        <translation>Customers open it on their phone with a QR code, only to browse: they order at the counter. With no category checked, it is off. After turning it on or off, sign in again.</translation>
+        <translation>Customers open it on their phone with a QR code, only to browse: they order at the counter. With no category checked, it is off.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_digital_menu_ask</source>
+        <translation>Turn on digital menu</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_use_current_wifi</source>
+        <translation>Use my current network</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_no_current_wifi</source>
+        <translation>No wifi connected. Type it by hand.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_use_current_wifi_question</source>
+        <translation>Use &quot;%1&quot;? Anyone who scans the QR code will join the same network as this register.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_current_wifi_no_password</source>
+        <translation>The password for &quot;%1&quot; is missing. Type it by hand.</translation>
     </message>
     <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="248"/>
         <source>settings_print_menu_qr</source>
         <translation>Print menu QR code</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_open_ports</source>
+        <translation>Open the ports in the firewall</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_open_ports_hint</source>
+        <translation>Lets phones reach the menu (%1) and the app (%2).</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_ports_opened</source>
+        <translation>Ports %1 and %2 are open.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_ports_no_firewall</source>
+        <translation>No supported firewall was found. If you use another one, open ports %1 and %2 (TCP).</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_ports_not_opened</source>
+        <translation>Ports %1 and %2 were not opened.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
+        <source>settings_ports_password</source>
+        <translation>Password for this computer:</translation>
     </message>
     <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="255"/>
@@ -5692,12 +5904,7 @@ Any open ticket in Sales will be discarded.</translation>
     <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="338"/>
         <source>settings_bar_printer</source>
-        <translation>Bar printer:</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="344"/>
-        <source>settings_printer_brief</source>
-        <translation>With a printer chosen, prints without a preview.</translation>
+        <translation>Bar printer (this computer)</translation>
     </message>
     <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="349"/>
@@ -5929,11 +6136,6 @@ If there is an open ticket in Sales, it is discarded.</translation>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="384"/>
         <source>settings_print_business_copy_paid_card</source>
         <translation>Print a business copy</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/StoreConfigWidget.cpp" line="344"/>
-        <source>settings_printer_selected_receipts_orders_vouchers</source>
-        <translation>With a printer selected, receipts, orders and vouchers print directly, without a preview. Kitchen orders go to the system default printer, at this same width.</translation>
     </message>
     <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="387"/>

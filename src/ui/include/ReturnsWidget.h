@@ -4,13 +4,13 @@
 #include <optional>
 #include "../../models/Sale.h"
 
-class QCheckBox;
 class QLineEdit;
 class QDoubleSpinBox;
 class QTableWidget;
 class QLabel;
 class QComboBox;
 class QButtonGroup;
+class QPushButton;
 
 // Devoluciones: a la izquierda se registra (venta → productos a devolver, tipo, destino, reembolso y motivo);
 // a la derecha, lo de hoy y el historial con filtros.
@@ -49,7 +49,7 @@ private:
 
     QLineEdit *m_saleIdEdit;
     QLabel *m_saleInfo;
-    QCheckBox *m_wholeCheck; // cancelar el ticket: se devuelve todo lo que queda, de una vez
+    QPushButton *m_wholeBtn; // cancelar el ticket: se devuelve todo lo que queda, de una vez
     QLineEdit *m_barcodeEdit;
     QTableWidget *m_itemsTable;
     QButtonGroup *m_typeGroup;   // id 1 = falla, 0 = política de la tienda
@@ -59,6 +59,7 @@ private:
     QLineEdit *m_reasonEdit;
     QLabel *m_amountLabel;
     QLabel *m_amountError;
+    QPushButton *m_registerBtn;
 
     QLabel *m_todayCount;
     QLabel *m_todayAmount;

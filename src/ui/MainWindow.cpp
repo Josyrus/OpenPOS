@@ -150,13 +150,25 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         status += tls ? QObject::tr("main_phone_scanner_unavailable_port_use")
                       : QObject::tr("main_phone_scanner_unavailable") + tlsError;
     }
-    if (const StoreConfig cfg = StoreConfigRepository::load(); cfg.restaurant || !cfg.menuCategories.isEmpty()) {
-        auto *menu = new MenuServer(this);
-        status += menu->listen(QHostAddress::Any, MenuServer::DefaultPort)
-                      ? QObject::tr("main_customer_menu_http").arg(ScannerServer::localIp()).arg(MenuServer::DefaultPort)
-                      : QObject::tr("main_customer_menu_unavailable_port_use").arg(MenuServer::DefaultPort);
-    }
     statusBar()->addWidget(new QLabel(status)); // widget, no mensaje: reaparece tras los avisos temporales
+
+    auto *menu = new MenuServer(this);
+    auto *menuStatus = new QLabel();
+    statusBar()->addWidget(menuStatus);
+    const auto updateMenu = [menu, menuStatus] {
+        const StoreConfig cfg = StoreConfigRepository::load();
+        if (!cfg.restaurant && cfg.menuCategories.isEmpty()) {
+            menu->close();
+            menuStatus->clear();
+            return;
+        }
+        menuStatus->setText(menu->isListening() || menu->listen(QHostAddress::Any, MenuServer::DefaultPort)
+                                ? QObject::tr("main_customer_menu_http").arg(ScannerServer::localIp()).arg(MenuServer::DefaultPort)
+                                : QObject::tr("main_customer_menu_unavailable_port_use").arg(MenuServer::DefaultPort));
+    };
+    updateMenu();
+    // Marcar categorías en Configuración enciende o apaga el menú al momento, sin volver a iniciar sesión.
+    if (auto *config = m_stack->findChild<StoreConfigWidget *>()) connect(config, &StoreConfigWidget::saved, this, updateMenu);
 
     connect(&TelegramService::instance(), &TelegramService::failed, this, [this](const QString &error) {
         statusBar()->showMessage(QObject::tr("main_telegram_notice_not_sent") + error, 20000);
@@ -261,11 +273,8 @@ void MainWindow::buildNavigationForRole() {
     if (on("clientes") && any(Perm::Clientes | Perm::ClientesBorrar)) addSection("address-book", QObject::tr("common_customers"), new CustomerWidget());
     if (on("promociones") && user.has(Perm::Promociones)) addSection("discount", QObject::tr("common_promotions"), new PromotionsWidget());
     if (any(Perm::Usuarios | Perm::UsuariosBorrar | Perm::Roles)) addSection("users", QObject::tr("main_users"), new UserManagementWidget());
-    // Solo las subsecciones que puede ver; las de solo lectura, sin poder cambiarlas.
-    const qint64 configViews = Perm::CfgTiendaVer | Perm::CfgIdiomaVer | Perm::CfgTelegramVer | Perm::CfgEscanerVer | Perm::CfgActualizar
-                               | (restaurant ? 0 : Perm::CfgDevolucionesVer)
-                               | (restaurant ? Perm::CfgJuegosVer : 0);
-    if (any(configViews)) addSection("settings", QObject::tr("common_settings"), new StoreConfigWidget());
+    // Para todos, por la Ayuda. Adentro, solo las subsecciones que puede ver; las de solo lectura, sin poder cambiarlas.
+    addSection("settings", QObject::tr("common_settings"), new StoreConfigWidget());
     if (on("registros") && user.has(Perm::Registros)) addSection("nav-logs", QObject::tr("common_logs"),
                    Authorization::gate(Perm::Registros, QObject::tr("perm_logs"), [] { return new AdminLogsWidget(); }));
 

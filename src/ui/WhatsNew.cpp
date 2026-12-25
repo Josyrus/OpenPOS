@@ -21,6 +21,8 @@ struct Page {
 };
 // Al publicar una versión con novedades, agrega aquí sus pantallas; si solo corrige errores, no hace falta.
 const Page News[] = {
+    {"1.1.1", "package", QT_TRANSLATE_NOOP("QObject", "whatsnew_fixes_title"), QT_TRANSLATE_NOOP("QObject", "whatsnew_fixes_text"), false},
+    {"1.1.1", "receipt-refund", QT_TRANSLATE_NOOP("QObject", "whatsnew_store_fixes_title"), QT_TRANSLATE_NOOP("QObject", "whatsnew_store_fixes_text"), true},
     {"1.1.0", "shopping-cart", QT_TRANSLATE_NOOP("QObject", "whatsnew_sales_title"), QT_TRANSLATE_NOOP("QObject", "whatsnew_sales_text"), false},
     {"1.1.0", "package", QT_TRANSLATE_NOOP("QObject", "whatsnew_stock_title"), QT_TRANSLATE_NOOP("QObject", "whatsnew_stock_text"), false},
     {"1.1.0", "receipt-refund", QT_TRANSLATE_NOOP("QObject", "whatsnew_returns_title"), QT_TRANSLATE_NOOP("QObject", "whatsnew_returns_text"), true},

@@ -21,6 +21,9 @@ class StoreConfigWidget : public QWidget {
 public:
     explicit StoreConfigWidget(QWidget *parent = nullptr);
 
+signals:
+    void saved();
+
 protected:
     bool eventFilter(QObject *obj, QEvent *event) override; // busca impresoras al verse su sección
     void hideEvent(QHideEvent *event) override;
@@ -50,15 +53,26 @@ private:
     // Menú digital del modo tienda: categorías marcadas = las que salen; ninguna = apagado.
     QGroupBox *m_menuBox;
     QListWidget *m_menuCategories;
+    QCheckBox *m_menuCheck;
+    QWidget *m_menuOptions;
+    QStringList m_menuBefore; // las marcadas al apagarlo, por si se vuelve a encender
+    QPushButton *m_wifiBtn;
+    bool useCurrentWifi();
     QPushButton *m_menuQrBtn;
     QFormLayout *m_storeForm;
     QHBoxLayout *m_wifiPassRow;
     QGroupBox *m_barBox;          // comanda de barra: categorías que se preparan
     QListWidget *m_prepCategories;
-    QFormLayout *m_printerForm;
+    QGroupBox *m_barPrinterBox;
+    QGroupBox *m_kitchenPrinterBox;
+    QComboBox *m_kitchenPrinterCombo; // por computadora
+    QComboBox *m_labelPrinterCombo;
+    QComboBox *m_cardPrinterCombo;
     QComboBox *m_barPrinterCombo; // por computadora
     void updateMenuRows(); // qué campos del menú se ven según el tipo de negocio
     void printMenuQr();
+    QPushButton *m_firewallBtn;
+    void openPorts(const QString &password = {}); // en el firewall; con contraseña si el escritorio no tiene con qué pedirla
     QCheckBox *m_menu3dCheck;
     QComboBox *m_menuDesignCombo;
     QCheckBox *m_gameTruthCheck;
