@@ -1,5 +1,7 @@
 #include "include/StoreConfigRepository.h"
 #include "include/DatabaseManager.h"
+#include <QJsonArray>
+#include <QJsonDocument>
 #include <QSqlQuery>
 #include <QDebug>
 #include <QSqlError>
@@ -31,9 +33,17 @@ StoreConfig StoreConfigRepository::load() {
         cfg.menu3d = q.value("menu_3d").toBool();
         const QString design = q.value("menu_design").toString();
         if (StoreConfig::MenuDesigns.contains(design)) cfg.menuDesign = design; // otro valor: el predeterminado
+        const auto names = [&q](const char *column) {
+            QStringList result;
+            for (const QJsonValue &c : QJsonDocument::fromJson(q.value(column).toString().toUtf8()).array()) result << c.toString();
+            return result;
+        };
+        cfg.menuCategories = names("menu_categories");
+        cfg.prepCategories = names("prep_categories");
         cfg.gameTruth = q.value("game_truth").toBool();
         cfg.gameGuess = q.value("game_guess").toBool();
         cfg.blindCut = q.value("blind_cut").toBool();
+        cfg.paymentCopy = q.value("payment_copy").toBool();
         cfg.returnDays = qMax(0, q.value("return_days").toInt());
         cfg.notifyReturns = q.value("notify_returns").toBool();
         for (const QString &s : q.value("hidden_sections").toString().split(',', Qt::SkipEmptyParts))
@@ -70,9 +80,12 @@ bool StoreConfigRepository::save(const StoreConfig &config) {
             codi_payload = :codi,
             menu_3d = :m3,
             menu_design = :md,
+            menu_categories = :mc,
+            prep_categories = :prep,
             game_truth = :gt,
             game_guess = :gg,
             blind_cut = :bc,
+            payment_copy = :pcopy,
             return_days = :rd,
             notify_returns = :nr,
             hidden_sections = :hs,
@@ -96,9 +109,14 @@ bool StoreConfigRepository::save(const StoreConfig &config) {
     q.bindValue(":codi", config.codiPayload);
     q.bindValue(":m3", config.menu3d);
     q.bindValue(":md", StoreConfig::MenuDesigns.contains(config.menuDesign) ? config.menuDesign : StoreConfig::MenuDesigns.first());
+    // JSON y no separadas por comas: el nombre de una categoría puede llevar comas.
+    const auto json = [](const QStringList &names) { return QString::fromUtf8(QJsonDocument(QJsonArray::fromStringList(names)).toJson(QJsonDocument::Compact)); };
+    q.bindValue(":mc", json(config.menuCategories));
+    q.bindValue(":prep", json(config.prepCategories));
     q.bindValue(":gt", config.gameTruth);
     q.bindValue(":gg", config.gameGuess);
     q.bindValue(":bc", config.blindCut);
+    q.bindValue(":pcopy", config.paymentCopy);
     q.bindValue(":rd", qMax(0, config.returnDays));
     q.bindValue(":nr", config.notifyReturns);
     QStringList hidden;

@@ -11,7 +11,10 @@ permissions:
   contents: write  # para crear el Release y subirle archivos
 
 jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
   build:
+    needs: tests
     runs-on: ubuntu-24.04
     env:
       APPIMAGE_EXTRACT_AND_RUN: 1  # no depender de FUSE en el runner
@@ -64,5 +67,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$TAG" --title "OpenPOS $TAG" --generate-notes 2>/dev/null || true
+          # Primero las novedades de WhatsNew.cpp; debajo, la lista de cambios que arma GitHub.
+          node scripts/release_notes.js "${TAG#v}" > notas.md
+          gh release create "$TAG" --title "OpenPOS $TAG" --notes-file notas.md --generate-notes 2>/dev/null || true
           gh release upload "$TAG" OpenPOS-*.AppImage --clobber

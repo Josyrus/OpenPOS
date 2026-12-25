@@ -8,7 +8,12 @@ class QLabel;
 class QCheckBox;
 class QComboBox;
 class QSpinBox;
+class QPushButton;
 class QTimer;
+class QFormLayout;
+class QGroupBox;
+class QHBoxLayout;
+class QListWidget;
 struct StoreConfig;
 
 class StoreConfigWidget : public QWidget {
@@ -19,6 +24,7 @@ public:
 protected:
     bool eventFilter(QObject *obj, QEvent *event) override; // busca impresoras al verse su sección
     void hideEvent(QHideEvent *event) override;
+    void showEvent(QShowEvent *event) override;
 
 private slots:
     void onSave();
@@ -41,10 +47,23 @@ private:
     QLabel *m_codiPreview;
     QString m_codiPayload;
     void setCodiPayload(const QString &payload); // vacío = sin QR
+    // Menú digital del modo tienda: categorías marcadas = las que salen; ninguna = apagado.
+    QGroupBox *m_menuBox;
+    QListWidget *m_menuCategories;
+    QPushButton *m_menuQrBtn;
+    QFormLayout *m_storeForm;
+    QHBoxLayout *m_wifiPassRow;
+    QGroupBox *m_barBox;          // comanda de barra: categorías que se preparan
+    QListWidget *m_prepCategories;
+    QFormLayout *m_printerForm;
+    QComboBox *m_barPrinterCombo; // por computadora
+    void updateMenuRows(); // qué campos del menú se ven según el tipo de negocio
+    void printMenuQr();
     QCheckBox *m_menu3dCheck;
     QComboBox *m_menuDesignCombo;
     QCheckBox *m_gameTruthCheck;
     QCheckBox *m_gameGuessCheck;
+    QCheckBox *m_paymentCopyCheck;
     QCheckBox *m_blindCutCheck;
     QSpinBox *m_returnDaysSpin;
     QCheckBox *m_notifyReturnsCheck;

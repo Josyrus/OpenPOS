@@ -3,6 +3,7 @@
 #include "../database/include/RoleRepository.h"
 #include "../database/include/StoreConfigRepository.h"
 #include "../services/include/SessionManager.h"
+#include "../models/StoredText.h"
 #include <QCheckBox>
 #include <QDialogButtonBox>
 #include <QFormLayout>
@@ -19,13 +20,13 @@
 #include <QToolButton>
 
 RolesDialog::RolesDialog(QWidget *parent) : QDialog(parent) {
-    setWindowTitle(QObject::tr("Roles"));
+    setWindowTitle(QObject::tr("roles_title"));
     auto *layout = new QHBoxLayout(this);
 
     auto *left = new QVBoxLayout();
     m_list = new QListWidget();
     left->addWidget(m_list, 1);
-    auto *add = new QPushButton(Theme::icon("plus"), QObject::tr("Nuevo rol"));
+    auto *add = new QPushButton(Theme::icon("plus"), QObject::tr("roles_new"));
     left->addWidget(add);
     layout->addLayout(left);
 
@@ -33,9 +34,9 @@ RolesDialog::RolesDialog(QWidget *parent) : QDialog(parent) {
     auto *form = new QFormLayout();
     m_name = new QLineEdit();
     m_name->setMaxLength(40);
-    form->addRow(QObject::tr("Nombre:"), m_name);
+    form->addRow(QObject::tr("common_name_label"), m_name);
     right->addLayout(form);
-    right->addWidget(new QLabel(QObject::tr("Permisos:")));
+    right->addWidget(new QLabel(QObject::tr("roles_permissions")));
     m_restaurant = StoreConfigRepository::load().restaurant;
     const User &me = SessionManager::instance().currentUser();
     // Un grupo por tema, desplazable: son muchos permisos para una columna.
@@ -74,11 +75,11 @@ RolesDialog::RolesDialog(QWidget *parent) : QDialog(parent) {
             lock->setAutoRaise(true);
             lock->setCursor(Qt::PointingHandCursor);
             lock->setIconSize(QSize(18, 18));
-            lock->setAccessibleName(QObject::tr("Pedir autorización: %1").arg(Perm::label(d.bit)));
+            lock->setAccessibleName(QObject::tr("roles_require_authorization").arg(Perm::label(d.bit)));
             const auto paint = [lock](bool closed) {
                 lock->setIcon(Theme::icon(closed ? "lock" : "lock-open"));
-                lock->setToolTip(closed ? QObject::tr("Con candado: cada vez pide la autorización de alguien con \"Autorizar\". Clic para quitarlo.")
-                                        : QObject::tr("Sin candado: se hace sin autorización. Clic para pedirla."));
+                lock->setToolTip(closed ? QObject::tr("roles_locked_every_time_asks_authorization")
+                                        : QObject::tr("roles_unlocked_done_without_authorization_click"));
             };
             paint(false);
             connect(lock, &QToolButton::toggled, lock, paint);
@@ -95,15 +96,12 @@ RolesDialog::RolesDialog(QWidget *parent) : QDialog(parent) {
     }
     permsLayout->addStretch();
     right->addWidget(scroll, 1);
-    auto *hint = new QLabel(QObject::tr("El administrador siempre tiene todos los permisos. El candado cerrado pide la autorización de "
-                                        "alguien con \"Autorizar\" cada vez que se hace esa acción; quien tiene \"Autorizar\" no la pide. "
-                                        "Editar una sección de la configuración incluye verla. Un rol con solo cocina entra únicamente desde la app del teléfono."));
-    hint->setWordWrap(true);
+    auto *hint = Theme::help(QObject::tr("roles_brief"), QObject::tr("roles_administrator_always_every_permission_closed"));
     right->addWidget(hint);
     auto *buttons = new QHBoxLayout();
-    m_status = new QLabel(QObject::tr("Los cambios se guardan solos."));
+    m_status = new QLabel(QObject::tr("common_changes_saved_automatically"));
     m_status->setWordWrap(true);
-    auto *removeBtn = m_removeBtn = new QPushButton(Theme::icon("trash"), QObject::tr("Eliminar rol"));
+    auto *removeBtn = m_removeBtn = new QPushButton(Theme::icon("trash"), QObject::tr("roles_delete"));
     buttons->addWidget(m_status, 1);
     Theme::makeDelete(removeBtn, m_list); // en la lista de roles; en el nombre, Supr borra letras
     buttons->addWidget(removeBtn);
@@ -132,7 +130,7 @@ void RolesDialog::reload(int selectId) {
     m_list->clear();
     int row = selectId < 0 ? 0 : -1;
     for (const UserRole &r : RoleRepository::forStore(m_restaurant)) {
-        auto *item = new QListWidgetItem(r.name);
+        auto *item = new QListWidgetItem(StoredText::showRole(r.name));
         item->setData(Qt::UserRole, r.id);
         item->setData(Qt::UserRole + 1, QVariant::fromValue<qint64>(r.perms));
         item->setData(Qt::UserRole + 2, QVariant::fromValue<qint64>(r.locked));
@@ -161,12 +159,12 @@ void RolesDialog::showRole() {
         it.value()->setChecked(locked & it.key());
         it.value()->setEnabled(editable && m_grantable.value(it.key()) && (perms & it.key()));
     }
-    m_status->setText(editable ? QObject::tr("Los cambios se guardan solos.") : QObject::tr("Solo lectura: no puedes cambiar este rol."));
+    m_status->setText(editable ? QObject::tr("common_changes_saved_automatically") : QObject::tr("roles_read_cannot_change_role"));
     m_status->setStyleSheet(QString());
 }
 
 void RolesDialog::save() {
-    UserRole role{m_currentId, m_name->text()};
+    UserRole role{m_currentId, StoredText::saveRole(m_name->text())};
     const QListWidgetItem *current = m_list->currentItem();
     if (m_currentId >= 0 && current) { // los ocultos se conservan, con su candado
         role.perms = current->data(Qt::UserRole + 1).toLongLong() & m_hidden;
@@ -180,14 +178,14 @@ void RolesDialog::save() {
     for (auto it = m_locks.cbegin(); it != m_locks.cend(); ++it) it.value()->setEnabled(role.perms & it.key());
     const User &me = SessionManager::instance().currentUser();
     if (!me.canEditRole(role.perms, role.locked, role.id)) {
-        m_status->setText(me.locksCovered(role.perms, role.locked) ? QObject::tr("No puedes dar permisos que tú no tienes.")
-                                                                   : QObject::tr("No puedes quitar el candado a lo que tú mismo haces con autorización."));
+        m_status->setText(me.locksCovered(role.perms, role.locked) ? QObject::tr("roles_cannot_grant_permissions_not")
+                                                                   : QObject::tr("roles_cannot_unlock_what_yourself_authorization"));
         m_status->setStyleSheet(QStringLiteral("color: #c0392b; font-weight: bold;"));
         return;
     }
     // Sin ventanas emergentes: con autoguardado saldrían a medio escribir. El aviso queda en rojo y no se guarda.
-    const QString error = role.perms == 0 ? QObject::tr("Elige al menos un permiso.") : RoleRepository::save(role);
-    m_status->setText(error.isEmpty() ? QObject::tr("Guardado ✓") : error);
+    const QString error = role.perms == 0 ? QObject::tr("roles_pick_one") : RoleRepository::save(role);
+    m_status->setText(error.isEmpty() ? QObject::tr("common_saved") : error);
     m_status->setStyleSheet(error.isEmpty() ? QString() : QStringLiteral("color: #c0392b; font-weight: bold;"));
     if (!error.isEmpty()) return;
     // Actualizar la fila en su lugar, sin recargar la lista: no mueve el cursor mientras se escribe.
@@ -203,7 +201,7 @@ void RolesDialog::save() {
         m_list->blockSignals(false);
         m_currentId = role.id;
     }
-    item->setText(role.name);
+    item->setText(StoredText::showRole(role.name));
     item->setData(Qt::UserRole + 1, QVariant::fromValue<qint64>(role.perms));
     item->setData(Qt::UserRole + 2, QVariant::fromValue<qint64>(role.locked));
 }
@@ -226,10 +224,10 @@ void RolesDialog::remove() {
                                                               item->data(Qt::UserRole + 2).toLongLong(), id)) return;
     const int users = RoleRepository::usersWith(id);
     if (users != 0)
-        return void(QMessageBox::warning(this, QObject::tr("Roles"),
-            QObject::tr("%1 usuario(s) tienen este rol. Cámbiales el rol antes de eliminarlo.").arg(users)));
-    if (!Theme::confirmDelete(this, QObject::tr("Eliminar rol"), QObject::tr("¿Eliminar el rol %1?").arg(item->text()))) return;
+        return void(QMessageBox::warning(this, QObject::tr("roles_title"),
+            QObject::tr("roles_in_use").arg(users)));
+    if (!Theme::confirmDelete(this, QObject::tr("roles_delete"), QObject::tr("roles_delete_role").arg(item->text()))) return;
     if (!RoleRepository::remove(id, SessionManager::instance().currentUser()))
-        QMessageBox::warning(this, QObject::tr("Roles"), QObject::tr("No se pudo eliminar el rol."));
+        QMessageBox::warning(this, QObject::tr("roles_title"), QObject::tr("roles_could_not_delete_role"));
     reload();
 }

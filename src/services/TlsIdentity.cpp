@@ -1,4 +1,5 @@
 #include "include/TlsIdentity.h"
+#include <QObject>
 #include <QFile>
 #include <QCryptographicHash>
 #include <functional>
@@ -57,28 +58,27 @@ bool load(const QString &dir, QSslCertificate *cert, QSslKey *key, QString *erro
     if (!certFile.exists() || !keyFile.exists()) {
         QByteArray certPem, keyPem;
         if (!generate(&certPem, &keyPem)) {
-            *error = "No se pudo crear el certificado del escáner (OpenSSL)";
+            *error = QObject::tr("scanner_could_not_create_certificate");
             return false;
         }
         // La llave privada solo la lee este usuario: con ella cualquiera se haría pasar por el POS.
         if (!keyFile.open(QIODevice::WriteOnly) || !keyFile.setPermissions(QFile::ReadOwner | QFile::WriteOwner)
             || keyFile.write(keyPem) != keyPem.size() || !certFile.open(QIODevice::WriteOnly)
             || certFile.write(certPem) != certPem.size()) {
-            *error = "No se pudo guardar el certificado del escáner en " + dir;
+            *error = QObject::tr("scanner_could_not_save_certificate").arg(dir);
             return false;
         }
         keyFile.close();
         certFile.close();
     }
     if (!certFile.open(QIODevice::ReadOnly) || !keyFile.open(QIODevice::ReadOnly)) {
-        *error = "No se pudo leer el certificado del escáner en " + dir;
+        *error = QObject::tr("scanner_could_not_read_certificate").arg(dir);
         return false;
     }
     *cert = QSslCertificate(certFile.readAll(), QSsl::Pem);
     *key = QSslKey(keyFile.readAll(), QSsl::Ec, QSsl::Pem);
     if (cert->isNull() || key->isNull()) {
-        *error = "El certificado del escáner está dañado: borra scanner-cert.pem y scanner-key.pem en " + dir
-                 + " y vuelve a configurar los teléfonos";
+        *error = QObject::tr("scanner_certificate_damaged").arg(dir);
         return false;
     }
     return true;

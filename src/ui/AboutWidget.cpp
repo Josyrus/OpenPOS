@@ -1,10 +1,12 @@
 #include "include/AboutWidget.h"
+#include "include/WhatsNew.h"
 #include <QFile>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QIcon>
 #include <QLabel>
 #include <QPlainTextEdit>
+#include <QPushButton>
 #include <QVBoxLayout>
 
 AboutWidget::AboutWidget(QWidget *parent) : QWidget(parent) {
@@ -12,7 +14,7 @@ AboutWidget::AboutWidget(QWidget *parent) : QWidget(parent) {
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(14);
 
-    auto *aboutBox = new QGroupBox(QObject::tr("Acerca de OpenPOS"));
+    auto *aboutBox = new QGroupBox(QObject::tr("about_about_openpos"));
     auto *aboutLayout = new QVBoxLayout(aboutBox);
     auto *logo = new QLabel();
     logo->setPixmap(QIcon(":/icon.svg").pixmap(72, 72));
@@ -22,10 +24,13 @@ AboutWidget::AboutWidget(QWidget *parent) : QWidget(parent) {
     title->setObjectName("pageTitle");
     title->setAlignment(Qt::AlignCenter);
     aboutLayout->addWidget(title);
-    auto *about = new QLabel(QObject::tr("Punto de venta gratuito para tiendas y restaurantes.\nSoftware libre con licencia GPL v3 o posterior."));
+    auto *about = new QLabel(QObject::tr("about_free_point_sale_shops_restaurants"));
     about->setObjectName("hint");
     about->setAlignment(Qt::AlignCenter);
     aboutLayout->addWidget(about);
+    auto *news = new QPushButton(QObject::tr("whatsnew_view"));
+    connect(news, &QPushButton::clicked, this, [this] { WhatsNew::showAll(this); });
+    aboutLayout->addWidget(news, 0, Qt::AlignCenter);
 
     auto *links = new QFormLayout();
     const auto addLink = [links](const QString &name, const QString &address) {
@@ -34,16 +39,16 @@ AboutWidget::AboutWidget(QWidget *parent) : QWidget(parent) {
         link->setOpenExternalLinks(true);
         links->addRow(name, link);
     };
-    addLink(QObject::tr("Página web:"), "josyrus.github.io/OpenPOS-Page");
-    addLink(QObject::tr("Código en GitHub:"), "github.com/Josyrus/OpenPOS");
-    addLink(QObject::tr("App de Android:"), "github.com/Josyrus/OpenPOS-app");
+    addLink(QObject::tr("about_website"), "josyrus.github.io/OpenPOS-Page");
+    addLink(QObject::tr("about_code_github"), "github.com/Josyrus/OpenPOS");
+    addLink(QObject::tr("about_android_app"), "github.com/Josyrus/OpenPOS-app");
     // Al publicarse: addLink("F-Droid:", "f-droid.org/packages/com.josyrus.openpos")
-    links->addRow("F-Droid:", new QLabel(QObject::tr("Próximamente")));
-    addLink(QObject::tr("Autor (josyrus):"), "github.com/Josyrus");
+    links->addRow("F-Droid:", new QLabel(QObject::tr("settings_about_soon")));
+    addLink(QObject::tr("about_author_josyrus"), "github.com/Josyrus");
     aboutLayout->addLayout(links);
     layout->addWidget(aboutBox);
 
-    auto *creditsBox = new QGroupBox(QObject::tr("Créditos"));
+    auto *creditsBox = new QGroupBox(QObject::tr("settings_about_credits"));
     auto *creditsLayout = new QVBoxLayout(creditsBox);
     QFile file(":/CREDITOS.txt");
     auto *credits = new QPlainTextEdit(file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString());

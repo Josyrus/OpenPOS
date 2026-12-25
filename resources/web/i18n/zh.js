@@ -55,7 +55,7 @@ TEXTS.zh = {
   "ORDER.SERVED_TITLE": "已点菜品",
   "ORDER.TOTAL": "合计：",
 
-  "COMMON.NO_CONNECTION": "无连接：请确认仍连着餐厅的 Wi-Fi。",
+  "COMMON.NO_CONNECTION": "无连接：请确认仍连着本店的 Wi-Fi。",
 
   "ORDER.PHONE": "手机",
   "ORDER.ADDED": "{0} × {1} 已加入订单",

@@ -3,6 +3,7 @@
 #include "include/TablesWidget.h"
 #include "../database/include/RestaurantRepository.h"
 #include "../database/include/SaleRepository.h"
+#include "../models/StoredText.h"
 #include <QMap>
 #include <QSet>
 #include <functional>
@@ -61,7 +62,8 @@ static QProgressBar *bar(int value, int max, const QString &color) {
 
 QHBoxLayout *periodRow(QWidget *owner, QDateEdit *from, QDateEdit *to, const std::function<void()> &refresh) {
     auto *top = new QHBoxLayout();
-    for (const auto &[label, days] : {std::pair{QObject::tr("Hoy"), 0}, std::pair{QObject::tr("7 días"), 7}, std::pair{QObject::tr("30 días"), 30}}) {
+    top->addWidget(Theme::filterMark());
+    for (const auto &[label, days] : {std::pair{QObject::tr("common_today"), 0}, std::pair{QObject::tr("stats_7_days"), 7}, std::pair{QObject::tr("stats_30_days"), 30}}) {
         auto *b = new QPushButton(label);
         b->setObjectName("chip");
         b->setCursor(Qt::PointingHandCursor);
@@ -79,9 +81,9 @@ QHBoxLayout *periodRow(QWidget *owner, QDateEdit *from, QDateEdit *to, const std
         d->setCursor(Qt::PointingHandCursor);
         QObject::connect(d, &QDateEdit::dateChanged, owner, refresh);
     }
-    top->addWidget(new QLabel(QObject::tr("Del")));
+    top->addWidget(new QLabel(QObject::tr("stats_from")));
     top->addWidget(from);
-    top->addWidget(new QLabel(QObject::tr("al")));
+    top->addWidget(new QLabel(QObject::tr("common_to")));
     top->addWidget(to);
     return top;
 }
@@ -111,7 +113,7 @@ StatsWidget::StatsWidget(QWidget *parent) : QWidget(parent) {
     auto *outer = new QVBoxLayout(this);
     outer->setContentsMargins(24, 16, 24, 8);
     auto *top = new QHBoxLayout();
-    auto *title = new QLabel(QObject::tr("Estadísticas"));
+    auto *title = new QLabel(QObject::tr("common_statistics"));
     title->setObjectName("pageTitle");
     top->addWidget(title);
     top->addStretch();
@@ -137,7 +139,7 @@ StatsWidget::StatsWidget(QWidget *parent) : QWidget(parent) {
     m_heat = new QGridLayout();
     m_heat->setSpacing(8);
     m_heat->setAlignment(Qt::AlignLeft | Qt::AlignTop);
-    layout->addWidget(card(QObject::tr("Mesas más usadas"), m_heat, QObject::tr("Más oscuro = se ocupó más veces. Mismo acomodo que la pantalla Mesas.")));
+    layout->addWidget(card(QObject::tr("stats_most_used_tables"), m_heat, QObject::tr("stats_darker_occupied_more_times_same")));
 
     auto *row = new QHBoxLayout();
     row->setSpacing(16);
@@ -145,18 +147,16 @@ StatsWidget::StatsWidget(QWidget *parent) : QWidget(parent) {
     m_dishes->setHorizontalSpacing(12);
     m_dishes->setVerticalSpacing(10);
     m_dishes->setColumnStretch(1, 1);
-    row->addWidget(card(QObject::tr("Platillos más pedidos (top %1)").arg(TopDishes), m_dishes), 1);
+    row->addWidget(card(QObject::tr("stats_most_ordered_dishes_top").arg(TopDishes), m_dishes), 1);
     m_waiters = new QVBoxLayout();
     m_waiters->setSpacing(12);
-    row->addWidget(card(QObject::tr("Ranking de meseros"), m_waiters,
-                        QObject::tr("Puntaje de 0 a 100: la mitad son sus estrellas y la otra mitad las mesas y clientes que atendió, "
-                        "comparado con quien más atendió. Con pocas calificaciones, las estrellas cuentan como 3 hasta que "
-                        "lleguen más: una sola de 5 no le gana a muchas de 4.8.")), 1);
+    row->addWidget(card(QObject::tr("stats_waiter_ranking"), m_waiters,
+                        QObject::tr("stats_score_0_100_half_stars")), 1);
     layout->addLayout(row);
 
     m_comments = new QVBoxLayout();
     m_comments->setSpacing(8);
-    layout->addWidget(card(QObject::tr("Comentarios de los clientes"), m_comments));
+    layout->addWidget(card(QObject::tr("stats_customer_comments"), m_comments));
     layout->addStretch();
 }
 
@@ -184,11 +184,11 @@ void StatsWidget::refresh() {
     for (const WaiterRating &r : comments) starSum += r.stars;
     const QString avg = comments.isEmpty() ? "—" : QString::number(double(starSum) / comments.size(), 'f', 1) + " ★";
     const std::tuple<QString, QString, QString> kpis[] = {
-        {QObject::tr("Mesas atendidas"), QString::number(visits), QObject::tr("veces que se ocupó una mesa")},
-        {QObject::tr("Clientes"), QString::number(guests), QObject::tr("comensales registrados al abrir la mesa")},
-        {QObject::tr("Calificación promedio"), avg, QObject::tr("%1 calificaciones").arg(comments.size())},
-        {QObject::tr("Platillo más pedido"), dishes.isEmpty() ? "—" : dishes.first().title,
-         dishes.isEmpty() ? QString() : QObject::tr("%1 pedidos").arg(dishes.first().quantity, 0, 'g', 6)}};
+        {QObject::tr("stats_tables_served"), QString::number(visits), QObject::tr("stats_times_table_occupied")},
+        {QObject::tr("common_customers"), QString::number(guests), QObject::tr("stats_guests_recorded_opening_table")},
+        {QObject::tr("stats_average_rating"), avg, QObject::tr("stats_ratings").arg(comments.size())},
+        {QObject::tr("stats_most_ordered_dish"), dishes.isEmpty() ? "—" : dishes.first().title,
+         dishes.isEmpty() ? QString() : QObject::tr("stats_orders").arg(dishes.first().quantity, 0, 'g', 6)}};
     int col = 0;
     for (const auto &[label, value, note] : kpis) m_summary->addWidget(kpiCard(label, value, note), 0, col++);
 
@@ -198,14 +198,14 @@ void StatsWidget::refresh() {
         const double heat = max ? double(u.visits) / max : 0; // 0 = nada, 1 = la más usada
         const QColor color = QColor::fromRgbF(1.0 - 0.1 * heat, 0.95 - 0.6 * heat, 0.88 - 0.88 * heat); // crema -> naranja oscuro
         // El número va escrito: se entiende sin distinguir colores.
-        auto *cell = new QLabel(QObject::tr("%1\n%2 %3 · %4 clientes").arg(u.name).arg(u.visits).arg(u.visits == 1 ? QObject::tr("vez") : QObject::tr("veces")).arg(u.guests));
+        auto *cell = new QLabel(QObject::tr("stats_customers").arg(u.name).arg(u.visits).arg(u.visits == 1 ? QObject::tr("stats_time") : QObject::tr("stats_times")).arg(u.guests));
         cell->setAlignment(Qt::AlignCenter);
         cell->setFixedSize(TablesWidget::CellWidth, 64);
         cell->setStyleSheet(QString("background: %1; color: %2; border-radius: 10px; font-weight: bold;")
                                 .arg(color.name(), heat > 0.55 ? "white" : "#1f2a24"));
         m_heat->addWidget(cell, i / TablesWidget::Columns, i % TablesWidget::Columns);
     }
-    if (usage.isEmpty()) m_heat->addWidget(new QLabel(QObject::tr("No hay mesas.")), 0, 0);
+    if (usage.isEmpty()) m_heat->addWidget(new QLabel(QObject::tr("stats_no_tables")), 0, 0);
 
     // ---- Platillos: nombre, barra y cantidad ----
     const double top = dishes.isEmpty() ? 1 : dishes.first().quantity;
@@ -218,26 +218,26 @@ void StatsWidget::refresh() {
         m_dishes->addWidget(bar(qRound(d.quantity), qRound(top), Theme::color("accent").name()), i, 1);
         m_dishes->addWidget(count, i, 2);
     }
-    if (dishes.isEmpty()) m_dishes->addWidget(new QLabel(QObject::tr("Sin pedidos en estas fechas.")), 0, 0);
+    if (dishes.isEmpty()) m_dishes->addWidget(new QLabel(QObject::tr("stats_no_orders_dates")), 0, 0);
 
     // ---- Meseros: posición, nombre, puntaje con barra y el detalle debajo ----
     for (int i = 0; i < waiters.size(); ++i) {
         const WaiterStat &w = waiters[i];
         auto *head = new QHBoxLayout();
         auto *name = new QLabel(QString("<b>%1.</b> %2").arg(i + 1).arg(w.name));
-        auto *score = new QLabel(QObject::tr("<b>%1</b> pts").arg(w.score, 0, 'f', 0));
+        auto *score = new QLabel(QObject::tr("stats_b_b_pts").arg(w.score, 0, 'f', 0));
         head->addWidget(name, 1);
         head->addWidget(score);
-        auto *detail = new QLabel(QObject::tr("%1 mesas · %2 clientes · %3")
+        auto *detail = new QLabel(QObject::tr("stats_tables_customers")
                                       .arg(w.tables).arg(w.guests)
-                                      .arg(w.ratings ? QObject::tr("%1 ★ (%2 calificaciones)").arg(w.avgStars, 0, 'f', 1).arg(w.ratings)
-                                                     : QObject::tr("sin calificaciones")));
+                                      .arg(w.ratings ? QObject::tr("stats_ratings_value").arg(w.avgStars, 0, 'f', 1).arg(w.ratings)
+                                                     : QObject::tr("stats_no_ratings")));
         detail->setObjectName("hint");
         m_waiters->addLayout(head);
         m_waiters->addWidget(bar(qRound(w.score), 100, Theme::color(i == 0 ? "accent" : "selection").name()));
         m_waiters->addWidget(detail);
     }
-    if (waiters.isEmpty()) m_waiters->addWidget(new QLabel(QObject::tr("No hay meseros.")));
+    if (waiters.isEmpty()) m_waiters->addWidget(new QLabel(QObject::tr("stats_no_waiters")));
 
     // ---- Comentarios: estrellas, texto y quién/cuándo ----
     int shown = 0;
@@ -245,8 +245,7 @@ void StatsWidget::refresh() {
         if (r.comment.isEmpty()) continue; // solo estrellas: ya cuentan en el promedio y el ranking
         if (shown++ == MaxComments) break;
         const QDateTime when = QDateTime::fromString(r.date, Qt::ISODate);
-        auto *line = new QLabel(QObject::tr("<span style='color:%1; font-size:13pt'>%2</span>&nbsp;&nbsp;%3<br>"
-                                        "<span style='color:%6'>%4 · %5</span>")
+        auto *line = new QLabel(QObject::tr("stats_span_style_color_font_size")
                                     .arg(r.stars >= 4 ? "#f9a825" : r.stars == 3 ? "#8a968f" : "#e53935", stars(r.stars),
                                          r.comment.toHtmlEscaped(), r.waiter.toHtmlEscaped(),
                                          when.isValid() ? when.toString("dd/MM/yyyy HH:mm") : r.date.toHtmlEscaped(), Theme::color("muted").name()));
@@ -255,7 +254,7 @@ void StatsWidget::refresh() {
         line->setObjectName("commentRow");
         m_comments->addWidget(line);
     }
-    if (shown == 0) m_comments->addWidget(new QLabel(QObject::tr("Sin comentarios en estas fechas.")));
+    if (shown == 0) m_comments->addWidget(new QLabel(QObject::tr("stats_no_comments_dates")));
 }
 
 // ======================= Devoluciones =======================
@@ -264,7 +263,7 @@ ReturnStatsWidget::ReturnStatsWidget(QWidget *parent) : QWidget(parent) {
     auto *outer = new QVBoxLayout(this);
     outer->setContentsMargins(24, 16, 24, 8);
     auto *top = new QHBoxLayout();
-    auto *title = new QLabel(QObject::tr("Estadísticas de devoluciones"));
+    auto *title = new QLabel(QObject::tr("stats_returns_statistics"));
     title->setObjectName("pageTitle");
     top->addWidget(title);
     top->addStretch();
@@ -296,12 +295,12 @@ ReturnStatsWidget::ReturnStatsWidget(QWidget *parent) : QWidget(parent) {
     m_products = grid();
     m_reasons = grid();
     m_sellers = grid();
-    layout->addWidget(card(QObject::tr("Productos más devueltos (top %1)").arg(TopDishes), m_products,
-                           QObject::tr("Muchas devoluciones de un producto pueden ser un proveedor o un lote malo.")));
+    layout->addWidget(card(QObject::tr("stats_most_returned_products_top").arg(TopDishes), m_products,
+                           QObject::tr("stats_many_returns_one_product_may")));
     auto *row = new QHBoxLayout();
     row->setSpacing(16);
-    row->addWidget(card(QObject::tr("Motivos"), m_reasons), 1);
-    row->addWidget(card(QObject::tr("Por cajero"), m_sellers, QObject::tr("Quién registró la devolución.")), 1);
+    row->addWidget(card(QObject::tr("stats_reasons"), m_reasons), 1);
+    row->addWidget(card(QObject::tr("stats_cashier"), m_sellers, QObject::tr("stats_registered_return")), 1);
     layout->addLayout(row);
     layout->addStretch();
 }
@@ -331,12 +330,13 @@ static void fillBars(QGridLayout *grid, const QMap<QString, Tally> &data, int li
 
 // "Falla: Dañado — se rompió" -> "Dañado". Lo escrito a mano (sin píldora) cuenta como "Otro".
 static QString reasonOf(QString reason) {
-    for (const char *prefix : {"Falla: ", "Política de la tienda: "})
-        if (reason.startsWith(prefix)) reason.remove(0, int(qstrlen(prefix)));
+    for (const char *prefix : {StoredText::Defect, StoredText::Policy})
+        if (reason.startsWith(prefix)) reason.remove(0, QString(prefix).size()); // letras, no bytes: "í" ocupa dos
     const QString chip = reason.section(QString::fromUtf8(" — "), 0, 0).trimmed();
-    for (const QString &known : {QObject::tr("Caducado"), QObject::tr("Dañado"), QObject::tr("Error de cobro")})
-        if (chip == known) return chip;
-    return QObject::tr("Otro");
+    const QString shown = StoredText::showReason(chip); // las de antes pudieron guardarse ya traducidas
+    for (const QString &known : {QObject::tr("returns_expired"), QObject::tr("returns_damaged"), QObject::tr("returns_charge_error")})
+        if (shown == known) return known;
+    return QObject::tr("common_other");
 }
 
 void ReturnStatsWidget::refresh() {
@@ -351,7 +351,7 @@ void ReturnStatsWidget::refresh() {
         ++count;
         amount += r.refund;
         if (!r.restock) shrink += r.refund;
-        if (r.reason.startsWith("Falla: ")) ++defects;
+        if (r.reason.startsWith(StoredText::Defect)) ++defects;
         tickets.insert(r.saleId);
         for (auto *map : {&products, &reasons, &sellers}) {
             Tally &t = (*map)[map == &products ? r.productTitle : map == &reasons ? reasonOf(r.reason) : r.sellerName];
@@ -360,15 +360,15 @@ void ReturnStatsWidget::refresh() {
         }
     }
     const std::tuple<QString, QString, QString> kpis[] = {
-        {QObject::tr("Devoluciones"), QString::number(count), QObject::tr("de %1 tickets").arg(tickets.size())},
-        {QObject::tr("Monto devuelto"), QString("$%1").arg(amount, 0, 'f', 2), QObject::tr("reembolsado a clientes")},
-        {QObject::tr("Pérdida por merma"), QString("$%1").arg(shrink, 0, 'f', 2), QObject::tr("no volvió al inventario")},
-        {QObject::tr("Por falla"), count ? QString("%1%").arg(qRound(100.0 * defects / count)) : "—",
-         QObject::tr("%1 por falla · %2 por política").arg(defects).arg(count - defects)}};
+        {QObject::tr("common_returns"), QString::number(count), QObject::tr("stats_tickets").arg(tickets.size())},
+        {QObject::tr("stats_amount_refunded"), QString("$%1").arg(amount, 0, 'f', 2), QObject::tr("stats_refunded_customers")},
+        {QObject::tr("stats_shrinkage_loss"), QString("$%1").arg(shrink, 0, 'f', 2), QObject::tr("stats_not_go_back_stock")},
+        {QObject::tr("stats_defective"), count ? QString("%1%").arg(qRound(100.0 * defects / count)) : "—",
+         QObject::tr("stats_defective_policy").arg(defects).arg(count - defects)}};
     int col = 0;
     for (const auto &[label, value, note] : kpis) m_summary->addWidget(kpiCard(label, value, note), 0, col++);
 
-    const QString none = QObject::tr("Sin devoluciones en estas fechas.");
+    const QString none = QObject::tr("stats_no_returns_dates");
     fillBars(m_products, products, TopDishes, Theme::color("accent").name(), none);
     fillBars(m_reasons, reasons, 4, Theme::color("danger").name(), none);
     fillBars(m_sellers, sellers, 10, Theme::color("selection").name(), none);

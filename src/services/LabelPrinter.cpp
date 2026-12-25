@@ -34,7 +34,7 @@ void LabelPrinter::draw(QPainter &painter, const QRectF &area, double mm, const 
     if (o.store && !storeName.isEmpty()) rows.append({12, storeName, false});
     if (o.title) rows.append({17, p.title, true});
     if (o.category && !p.category.isEmpty()) rows.append({12, p.category, false});
-    if (o.price) rows.append({22, QString("$ %1%2").arg(p.soldByWeight ? p.price * 1000 : p.price, 0, 'f', 2).arg(p.soldByWeight ? QObject::tr(" /kg") : ""), true});
+    if (o.price) rows.append({22, QString("$ %1%2").arg(p.soldByWeight ? p.price * 1000 : p.price, 0, 'f', 2).arg(p.soldByWeight ? QObject::tr("common_per_kg") : ""), true});
     if (o.bars) rows.append({40, QString(), false});
     if (o.number) rows.append({12, p.barcode, false});
     double total = 0;

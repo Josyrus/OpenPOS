@@ -3,6 +3,8 @@
 #include "../services/include/SessionManager.h"
 #include "include/ProductManagementWidget.h"
 #include "include/LabelDialog.h"
+#include "include/StockDialog.h"
+#include "../models/StoredText.h"
 #include <QFile>
 #include "../database/include/StoreConfigRepository.h"
 #include "../database/include/ProductRepository.h"
@@ -42,6 +44,7 @@
 #include <functional>
 #include <QKeyEvent>
 #include <QTimer>
+#include <QTranslator>
 #include <QDateEdit>
 #include <QDate>
 #include <QMenu>
@@ -50,11 +53,35 @@
 #include <qnamespace.h>
 
 namespace {
+// Los nombres que puede llevar la columna de un campo fijo en un CSV: en español y como los exporta cada idioma.
+const QStringList &columnNames(int field) {
+    static const QVector<QStringList> names = [] {
+        QVector<QStringList> all;
+        for (const QString &name : ProductCsv::FieldNames) all << QStringList{name};
+        for (const char *language : {"en", "fr", "pt", "zh_CN"})
+            if (QTranslator t; t.load(QString(":/i18n/openpos_") + language))
+                for (int i = 0; i < all.size(); ++i) all[i] << t.translate("QObject", ProductCsv::FieldKeys[i]);
+        return all;
+    }();
+    return names[field];
+}
+
+bool isFixedColumn(const QString &name) {
+    for (int i = 0; i < ProductCsv::FieldNames.size(); ++i)
+        if (columnNames(i).contains(name, Qt::CaseInsensitive)) return true;
+    return false;
+}
+
+// Lo guardado siempre es "Sí" o "No"; en pantalla y en el CSV va en el idioma elegido.
+QString yesNoText(const QString &saved) {
+    return saved == QStringLiteral("Sí") ? QObject::tr("common_yes") : saved == QStringLiteral("No") ? QObject::tr("common_no") : saved;
+}
+
 QString typeLabel(const QString &type) {
-    if (type == "numero") return QObject::tr("Número");
-    if (type == "fecha") return QObject::tr("Fecha");
-    if (type == "sino") return QObject::tr("Sí/No");
-    return QObject::tr("Texto");
+    if (type == "numero") return QObject::tr("products_number");
+    if (type == "fecha") return QObject::tr("common_date");
+    if (type == "sino") return QObject::tr("products_yes_no");
+    return QObject::tr("products_text");
 }
 
 // Control de un campo personalizado según su tipo. Todos aceptan "vacío".
@@ -62,7 +89,7 @@ QWidget *makeCustomEditor(const QString &type) {
     if (type == "numero") {
         auto *e = new QLineEdit();
         e->setValidator(new QRegularExpressionValidator(QRegularExpression("^-?\\d*([.,]\\d*)?$"), e));
-        e->setPlaceholderText(QObject::tr("Número"));
+        e->setPlaceholderText(QObject::tr("products_number"));
         return e;
     }
     if (type == "fecha") {
@@ -71,15 +98,15 @@ QWidget *makeCustomEditor(const QString &type) {
         d->setCursor(Qt::PointingHandCursor);
         d->setDisplayFormat("dd/MM/yyyy");
         d->setMinimumDate(QDate(1900, 1, 1));
-        d->setSpecialValueText(QObject::tr("Sin fecha")); // la fecha mínima se muestra así y se guarda vacía
+        d->setSpecialValueText(QObject::tr("products_no_date")); // la fecha mínima se muestra así y se guarda vacía
         d->setDate(d->minimumDate());
         return d;
     }
     if (type == "sino") {
         auto *c = new QComboBox();
-        c->addItem(QObject::tr("—"), QString());
-        c->addItem(QObject::tr("Sí"), QStringLiteral("Sí"));
-        c->addItem(QObject::tr("No"), QStringLiteral("No"));
+        c->addItem(QObject::tr("products_no_value"), QString());
+        c->addItem(QObject::tr("common_yes"), QStringLiteral("Sí"));
+        c->addItem(QObject::tr("common_no"), QStringLiteral("No"));
         c->setCursor(Qt::PointingHandCursor);
         return c;
     }
@@ -110,13 +137,13 @@ class EditableLabel : public QLabel {
 public:
     EditableLabel(const QString &name, std::function<void(const QString &)> onRename)
         : QLabel(name + ":"), m_name(name), m_onRename(std::move(onRename)) {
-        setToolTip(QObject::tr("Doble clic para renombrar el campo"));
+        setToolTip(QObject::tr("products_double_click_rename_field"));
         setCursor(Qt::IBeamCursor);
     }
     void startEditing() {
         if (m_editor) return;
         m_editor = new QLineEdit(m_name, this);
-        m_editor->setAccessibleName(QObject::tr("Nuevo nombre de %1").arg(m_name));
+        m_editor->setAccessibleName(QObject::tr("products_new_name_value").arg(m_name));
         m_editor->resize(qMax(width(), 140), m_editor->sizeHint().height());
         m_editor->selectAll();
         m_editor->show();
@@ -223,12 +250,12 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     form->setVerticalSpacing(10);
 
     m_barcodeEdit = new QLineEdit();
-    m_barcodeEdit->setPlaceholderText(QObject::tr("Vacío = se genera automáticamente"));
+    m_barcodeEdit->setPlaceholderText(QObject::tr("products_empty_generated_automatically"));
     // Solo al editar: en uno nuevo basta dejarlo vacío. Llena el campo; se guarda con "Guardar cambios".
     m_newBarcodeBtn = new QPushButton(Theme::icon("refresh"), QString());
-    m_newBarcodeBtn->setToolTip(QObject::tr("Generar otro código de barras. Al guardar, las etiquetas con el código anterior dejan de servir."));
+    m_newBarcodeBtn->setToolTip(QObject::tr("products_generate_another_barcode_once_saved"));
     m_newBarcodeBtn->setCursor(Qt::PointingHandCursor);
-    m_newBarcodeBtn->setAccessibleName(QObject::tr("Generar otro código de barras"));
+    m_newBarcodeBtn->setAccessibleName(QObject::tr("products_generate_another_barcode"));
     connect(m_newBarcodeBtn, &QPushButton::clicked, this, [this] { m_barcodeEdit->setText(ProductRepository::generateUniqueBarcode()); });
     auto *barcodeRow = new QHBoxLayout();
     barcodeRow->addWidget(m_barcodeEdit, 1);
@@ -239,66 +266,66 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     // Categoría como enum: solo de la lista o creando una nueva con "+", nunca texto libre.
     m_categoryCombo = new QComboBox();
     m_categoryCombo->setCursor(Qt::PointingHandCursor);
-    m_categoryCombo->addItem(QObject::tr("(Sin categoría)"), QString());
+    m_categoryCombo->addItem(QObject::tr("products_no_category"), QString());
     auto *newCategoryBtn = new QPushButton(Theme::icon("plus"), QString());
-    newCategoryBtn->setToolTip(QObject::tr("Nueva categoría"));
+    newCategoryBtn->setToolTip(QObject::tr("products_new_category"));
     newCategoryBtn->setCursor(Qt::PointingHandCursor);
-    newCategoryBtn->setAccessibleName(QObject::tr("Nueva categoría"));
+    newCategoryBtn->setAccessibleName(QObject::tr("products_new_category"));
     auto *categoryRow = new QHBoxLayout();
     categoryRow->addWidget(m_categoryCombo, 1);
     categoryRow->addWidget(newCategoryBtn);
     auto *manageCategoriesBtn = new QPushButton(Theme::icon("settings"), QString());
-    manageCategoriesBtn->setToolTip(QObject::tr("Renombrar o borrar categorías"));
+    manageCategoriesBtn->setToolTip(QObject::tr("products_rename_delete_categories"));
     manageCategoriesBtn->setCursor(Qt::PointingHandCursor);
-    manageCategoriesBtn->setAccessibleName(QObject::tr("Administrar categorías"));
+    manageCategoriesBtn->setAccessibleName(QObject::tr("products_manage_categories"));
     categoryRow->addWidget(manageCategoriesBtn);
     m_priceSpin = new QDoubleSpinBox();
     m_priceSpin->setCursor(Qt::PointingHandCursor);
     m_priceSpin->setRange(0, 999999);
     m_priceSpin->setDecimals(2);
     m_priceSpin->setPrefix("$ ");
-    m_soldByWeightCheck = new QCheckBox(QObject::tr("Se vende por gramos (peso)"));
+    m_soldByWeightCheck = new QCheckBox(QObject::tr("products_sold_grams_weight"));
     m_soldByWeightCheck->setCursor(Qt::PointingHandCursor);
-    m_trackStockCheck = new QCheckBox(QObject::tr("Controlar inventario"));
+    m_trackStockCheck = new QCheckBox(QObject::tr("products_track_stock"));
     m_trackStockCheck->setCursor(Qt::PointingHandCursor);
-    m_trackStockCheck->setToolTip(QObject::tr("Avisa cuando una venta deja las existencias en el mínimo crítico o por debajo"));
+    m_trackStockCheck->setToolTip(QObject::tr("products_warns_sale_leaves_stock_below"));
     m_minStockSpin = new QDoubleSpinBox();
     m_minStockSpin->setCursor(Qt::PointingHandCursor);
     m_minStockSpin->setRange(0, 9999999);
     m_minStockSpin->setDecimals(3);
-    m_minStockSpin->setAccessibleName(QObject::tr("Existencias mínimas"));
-    m_minStockSpin->setToolTip(QObject::tr("Al llegar a esta cantidad se avisa al cajero y, si está activado, al administrador por Telegram"));
+    m_minStockSpin->setAccessibleName(QObject::tr("products_minimum_stock"));
+    m_minStockSpin->setToolTip(QObject::tr("products_stock_reaches_amount_cashier_warned"));
     m_stockSpin = new QDoubleSpinBox();
     m_stockSpin->setCursor(Qt::PointingHandCursor);
-    m_stockSpin->setRange(0, 9999999);
+    m_stockSpin->setRange(-9999999, 9999999); // negativas: se vendió sin existencias
     m_stockSpin->setDecimals(3);
 
-    form->addRow(QObject::tr("Código de barras:"), barcodeRow);
-    form->addRow(QObject::tr("Título:"), m_titleEdit);
-    form->addRow(QObject::tr("Descripción (opcional):"), m_descriptionEdit);
-    form->addRow(QObject::tr("Categoría:"), categoryRow);
+    form->addRow(QObject::tr("products_barcode"), barcodeRow);
+    form->addRow(QObject::tr("products_title_label"), m_titleEdit);
+    form->addRow(QObject::tr("products_description_optional"), m_descriptionEdit);
+    form->addRow(QObject::tr("common_category_label"), categoryRow);
 
     // Compuesto: primero se buscan los productos que lo forman; el precio es su suma más un extra opcional.
-    m_compositeSwitch = new ToggleSwitch(QObject::tr("Producto compuesto"));
+    m_compositeSwitch = new ToggleSwitch(QObject::tr("products_bundle_product"));
     m_compositeSwitch->setCursor(Qt::PointingHandCursor);
-    m_compositeSwitch->setToolTip(QObject::tr("Hecho de otros productos: al venderlo descuenta las existencias de cada uno"));
+    m_compositeSwitch->setToolTip(QObject::tr("products_made_other_products_selling_deducts"));
     m_compositePanel = new QWidget();
     m_compositePanel->setToolTip(m_compositeSwitch->toolTip());
     auto *compositeLayout = new QVBoxLayout(m_compositePanel);
     compositeLayout->setContentsMargins(0, 0, 0, 0);
     m_componentSearch = new QLineEdit();
-    m_componentSearch->setPlaceholderText(QObject::tr("Buscar producto por nombre o código de barras…  (Enter: agregar)"));
+    m_componentSearch->setPlaceholderText(QObject::tr("common_search_product_name_barcode_enter"));
     m_componentSearch->addAction(Theme::icon("search"), QLineEdit::LeadingPosition);
     m_componentSearch->setClearButtonEnabled(true);
-    m_componentSearch->setAccessibleName(QObject::tr("Buscar producto para agregar al compuesto"));
+    m_componentSearch->setAccessibleName(QObject::tr("products_search_product_add_bundle"));
     auto *completer = new QCompleter(new QStandardItemModel(this), this);
     completer->setCaseSensitivity(Qt::CaseInsensitive);
     completer->setFilterMode(Qt::MatchContains); // "coca" encuentra "Refresco Coca-Cola"; también parte del código
     completer->setMaxVisibleItems(10);
     m_componentSearch->setCompleter(completer);
     m_componentTable = new QTableWidget(0, 5);
-    m_componentTable->setHorizontalHeaderLabels({QObject::tr("Producto"), QObject::tr("Precio"), QObject::tr("Cantidad"),
-                                                 QObject::tr("Subtotal"), QString()});
+    m_componentTable->setHorizontalHeaderLabels({QObject::tr("common_product"), QObject::tr("common_price"), QObject::tr("common_quantity"),
+                                                 QObject::tr("products_subtotal"), QString()});
     m_componentTable->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
     m_componentTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
     m_componentTable->verticalHeader()->hide();
@@ -306,19 +333,19 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     m_componentTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_componentTable->setSelectionMode(QAbstractItemView::NoSelection);
     m_componentTable->setFixedHeight(150);
-    m_componentTable->setAccessibleName(QObject::tr("Productos que forman el compuesto"));
+    m_componentTable->setAccessibleName(QObject::tr("products_products_make_up_bundle"));
     m_componentSumLabel = new QLabel();
     m_extraSpin = new QDoubleSpinBox();
     m_extraSpin->setCursor(Qt::PointingHandCursor);
     m_extraSpin->setRange(0, 999999);
     m_extraSpin->setPrefix("$ ");
-    m_extraSpin->setAccessibleName(QObject::tr("Extra sobre la suma"));
-    m_extraSpin->setToolTip(QObject::tr("Opcional: lo que se cobra de más sobre la suma (preparación, empaque…)"));
+    m_extraSpin->setAccessibleName(QObject::tr("products_extra_over_sum"));
+    m_extraSpin->setToolTip(QObject::tr("products_optional_what_charged_top_sum"));
     m_compositePriceLabel = new QLabel();
     m_compositePriceLabel->setObjectName("panelTitle");
     auto *sumRow = new QHBoxLayout();
     sumRow->addWidget(m_componentSumLabel);
-    sumRow->addWidget(new QLabel(QObject::tr("+ Extra:")));
+    sumRow->addWidget(new QLabel(QObject::tr("products_extra")));
     sumRow->addWidget(m_extraSpin);
     sumRow->addStretch();
     compositeLayout->addWidget(m_componentSearch);
@@ -326,8 +353,8 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     compositeLayout->addLayout(sumRow);
     compositeLayout->addWidget(m_compositePriceLabel, 0, Qt::AlignRight); // en su línea: junto a la suma no cabía
     // Ancho reservado para montos grandes: el formulario no se ensancha solo cuando el texto crece.
-    m_componentSumLabel->setMinimumWidth(m_componentSumLabel->fontMetrics().horizontalAdvance(QObject::tr("Suma de productos: $%1").arg("99999.99")));
-    m_compositePriceLabel->setText(QObject::tr("Precio de venta: $%1").arg("99999.99"));
+    m_componentSumLabel->setMinimumWidth(m_componentSumLabel->fontMetrics().horizontalAdvance(QObject::tr("products_sum_products").arg("99999.99")));
+    m_compositePriceLabel->setText(QObject::tr("products_sale_price_value").arg("99999.99"));
     m_compositePriceLabel->setMinimumWidth(m_compositePriceLabel->sizeHint().width());
     m_compositePanel->hide();
     form->addRow(m_compositeSwitch);
@@ -350,48 +377,48 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
         updateCompositePrice();
     });
 
-    form->addRow(QObject::tr("Precio de venta:"), m_priceSpin);
+    form->addRow(QObject::tr("products_sale_price"), m_priceSpin);
     connect(m_soldByWeightCheck, &QCheckBox::toggled, this, [this, form](bool byWeight) {
-        static_cast<QLabel *>(form->labelForField(m_priceSpin))->setText(byWeight ? QObject::tr("Precio por kg:") : QObject::tr("Precio de venta:"));
+        static_cast<QLabel *>(form->labelForField(m_priceSpin))->setText(byWeight ? QObject::tr("products_price_per_kg") : QObject::tr("products_sale_price"));
     });
     form->addRow(m_soldByWeightCheck);
     form->addRow(m_trackStockCheck);
-    form->addRow(QObject::tr("Existencias:"), m_stockSpin);
-    form->addRow(QObject::tr("Existencias mínimas:"), m_minStockSpin);
+    form->addRow(QObject::tr("products_stock"), m_stockSpin);
+    form->addRow(QObject::tr("products_minimum_stock_label"), m_minStockSpin);
     // El mínimo solo importa si se controla el inventario: sin la casilla, ni se ve.
     form->setRowVisible(m_minStockSpin, false);
     connect(m_trackStockCheck, &QCheckBox::toggled, this, [form, this](bool on) { form->setRowVisible(m_minStockSpin, on); });
     // Garantía: la casilla activa los días; por ley no menos de Product::MinWarrantyDays.
-    m_warrantyCheck = new QCheckBox(QObject::tr("Tiene garantía"));
+    m_warrantyCheck = new QCheckBox(QObject::tr("products_warranty"));
     m_warrantyCheck->setCursor(Qt::PointingHandCursor);
-    m_warrantyCheck->setToolTip(QObject::tr("La devolución por falla se acepta hasta los días de la garantía"));
+    m_warrantyCheck->setToolTip(QObject::tr("products_returns_defects_accepted_warranty_days"));
     m_warrantyDaysSpin = new QSpinBox();
     m_warrantyDaysSpin->setCursor(Qt::PointingHandCursor);
     m_warrantyDaysSpin->setRange(Product::MinWarrantyDays, 3650);
-    m_warrantyDaysSpin->setAccessibleName(QObject::tr("Días de garantía"));
-    m_warrantyDaysSpin->setToolTip(QObject::tr("Días naturales desde la venta; por ley, mínimo %1").arg(Product::MinWarrantyDays));
+    m_warrantyDaysSpin->setAccessibleName(QObject::tr("products_warranty_days"));
+    m_warrantyDaysSpin->setToolTip(QObject::tr("products_calendar_days_sale_law_least").arg(Product::MinWarrantyDays));
     form->addRow(m_warrantyCheck);
-    form->addRow(QObject::tr("Días de garantía:"), m_warrantyDaysSpin);
+    form->addRow(QObject::tr("products_warranty_days_label"), m_warrantyDaysSpin);
     form->setRowVisible(m_warrantyDaysSpin, false);
     connect(m_warrantyCheck, &QCheckBox::toggled, this, [form, this](bool on) { form->setRowVisible(m_warrantyDaysSpin, on); });
     formLayout->addLayout(form);
     // Los campos personalizados van en el mismo formulario: en uno aparte sus etiquetas no se alineaban.
     m_customForm = form;
-    auto *addFieldBtn = new QPushButton(Theme::icon("plus"), QObject::tr("Agregar campo personalizado"));
+    auto *addFieldBtn = new QPushButton(Theme::icon("plus"), QObject::tr("products_add_custom_field"));
     auto *fieldRow = new QHBoxLayout();
     fieldRow->addWidget(addFieldBtn, 1);
     formLayout->addLayout(fieldRow);
 
     auto *imageRow = new QHBoxLayout();
-    m_imagePreview = new QLabel(QObject::tr("Sin imagen"));
+    m_imagePreview = new QLabel(QObject::tr("products_no_image"));
     m_imagePreview->setFixedSize(100, 100);
     m_imagePreview->setAlignment(Qt::AlignCenter);
     m_imagePreview->setObjectName("imagePreview");
-    auto *chooseImageBtn = new QPushButton(Theme::icon("photo"), QObject::tr("Elegir imagen (opcional)"));
+    auto *chooseImageBtn = new QPushButton(Theme::icon("photo"), QObject::tr("products_choose_image_optional"));
     imageRow->addWidget(m_imagePreview);
     imageRow->addWidget(chooseImageBtn);
     if (StoreConfigRepository::load().restaurant) { // el cliente gira el platillo en el menú web
-        auto *modelBtn = new QPushButton(QObject::tr("Modelo 3D…"));
+        auto *modelBtn = new QPushButton(QObject::tr("products_3d_model_more"));
         imageRow->addWidget(modelBtn);
         connect(modelBtn, &QPushButton::clicked, this, &ProductManagementWidget::onModel3d);
     }
@@ -400,11 +427,11 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     auto *btnRow = new QHBoxLayout();
     m_newBtn = new QPushButton(Theme::icon("plus"), QString());
     m_saveBtn = new QPushButton(Theme::icon("device-floppy-w"), QString());
-    auto *printLabelBtn = new QPushButton(Theme::icon("tag"), QObject::tr("Imprimir etiqueta"));
+    auto *printLabelBtn = new QPushButton(Theme::icon("tag"), QObject::tr("printers_print_label"));
     m_saveBtn->setObjectName("primary");
     // Con historial solo se desactiva: las ventas pasadas apuntan al producto. Eliminar es para el que nunca se usó.
     m_activeBtn = new QPushButton();
-    m_deleteBtn = new QPushButton(QObject::tr("Eliminar"));
+    m_deleteBtn = new QPushButton(QObject::tr("common_delete"));
     Theme::makeDanger(m_deleteBtn); // aquí: si ya se le aplicó el estilo, el color no cambia
     btnRow->addWidget(m_newBtn);
     btnRow->addWidget(m_saveBtn);
@@ -438,14 +465,31 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     mainLayout->addWidget(formScroll, 1);
     auto *tableSide = new QVBoxLayout();
     auto *ioRow = new QHBoxLayout();
-    auto *importBtn = new QPushButton(QObject::tr("Importar desde Excel (CSV)"));
-    auto *exportBtn = new QPushButton(QObject::tr("Exportar a Excel (CSV)"));
+    auto *importBtn = new QPushButton(QObject::tr("products_import_excel_csv"));
+    auto *exportBtn = new QPushButton(QObject::tr("products_export_excel_csv"));
     m_labelsBtn = new QPushButton(Theme::icon("tag"), QString());
-    m_labelsBtn->setToolTip(QObject::tr("Etiquetas de los productos marcados en la tabla"));
+    m_labelsBtn->setToolTip(QObject::tr("products_labels_products_ticked_table"));
     ioRow->addWidget(m_labelsBtn);
     ioRow->addStretch();
     ioRow->addWidget(importBtn);
     ioRow->addWidget(exportBtn);
+    auto *stockRow = new QHBoxLayout();
+    auto *stockInBtn = new QPushButton(Theme::icon("plus"), QObject::tr("common_stock_entry"));
+    stockInBtn->setToolTip(QObject::tr("products_adds_stock_find_each_product"));
+    auto *stockOutBtn = new QPushButton(Theme::icon("package"), QObject::tr("common_stock_out"));
+    stockOutBtn->setToolTip(QObject::tr("products_build_ticket_what_leaves_without"));
+    auto *stockLogBtn = new QPushButton(Theme::icon("file-text"), QObject::tr("common_stock_history"));
+    for (QPushButton *b : {stockInBtn, stockOutBtn, stockLogBtn}) {
+        if (!SessionManager::instance().currentUser().has(Perm::Productos)) b->hide();
+        stockRow->addWidget(b);
+    }
+    stockRow->addStretch();
+    connect(stockInBtn, &QPushButton::clicked, this, [this] { onMoveStock(false); });
+    connect(stockOutBtn, &QPushButton::clicked, this, [this] { onMoveStock(true); });
+    connect(stockLogBtn, &QPushButton::clicked, this, [this] {
+        if (Authorization::request(this, Perm::Productos, QObject::tr("products_view_stock_history"))) showStockHistory(this);
+    });
+    tableSide->addLayout(stockRow);
     tableSide->addLayout(ioRow);
     tableSide->addWidget(m_table);
     mainLayout->addLayout(tableSide, 2);
@@ -494,15 +538,15 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
 
 void ProductManagementWidget::updateMode() {
     bool editing = m_editingId > 0;
-    m_modeLabel->setText(editing ? QObject::tr("Editando: %1%2").arg(m_titleEdit->text(), m_editingActive ? "" : QObject::tr(" (desactivado)"))
-                                 : QObject::tr("Nuevo producto"));
+    m_modeLabel->setText(editing ? QObject::tr("products_editing").arg(m_titleEdit->text(), m_editingActive ? "" : QObject::tr("products_disabled"))
+                                 : QObject::tr("products_new_product"));
     m_newBarcodeBtn->setVisible(editing && SessionManager::instance().currentUser().has(Perm::Productos));
     for (QPushButton *b : {m_activeBtn, m_deleteBtn}) b->setVisible(editing && SessionManager::instance().currentUser().has(Perm::ProductosBaja));
-    m_activeBtn->setText(m_editingActive ? QObject::tr("Desactivar") : QObject::tr("Reactivar"));
-    m_activeBtn->setToolTip(m_editingActive ? QObject::tr("Ya no aparece en ventas; se conserva en el historial") : QObject::tr("Vuelve a aparecer en ventas"));
-    m_saveBtn->setText(editing ? QObject::tr("Guardar cambios") : QObject::tr("Crear producto"));
-    m_newBtn->setText(editing ? QObject::tr("Cancelar edición") : QObject::tr("Limpiar"));
-    m_newBtn->setToolTip(editing ? QObject::tr("Descarta los cambios y vuelve a crear un producto nuevo") : QObject::tr("Vacía el formulario"));
+    m_activeBtn->setText(m_editingActive ? QObject::tr("products_disable") : QObject::tr("products_enable"));
+    m_activeBtn->setToolTip(m_editingActive ? QObject::tr("products_no_longer_appears_sales_kept") : QObject::tr("products_appears_sales_again"));
+    m_saveBtn->setText(editing ? QObject::tr("products_save_changes") : QObject::tr("products_create_product"));
+    m_newBtn->setText(editing ? QObject::tr("products_cancel_editing") : QObject::tr("products_clear"));
+    m_newBtn->setToolTip(editing ? QObject::tr("products_discards_changes_goes_back_creating") : QObject::tr("products_clears_form"));
 }
 
 void ProductManagementWidget::onNew() {
@@ -544,6 +588,7 @@ void ProductManagementWidget::loadIntoForm(const Product &p) {
     m_priceSpin->setValue(p.soldByWeight ? p.price * 1000 : p.price); // por peso: la BD guarda precio por gramo
     m_trackStockCheck->setChecked(p.trackStock);
     m_stockSpin->setValue(p.stock);
+    m_loadedStock = m_stockSpin->value();
     m_minStockSpin->setValue(p.minStock);
     m_warrantyCheck->setChecked(p.warrantyDays > 0);
     m_warrantyDaysSpin->setValue(p.warrantyDays > 0 ? p.warrantyDays : Product::MinWarrantyDays);
@@ -579,50 +624,58 @@ Product ProductManagementWidget::formToProduct() const {
 }
 
 void ProductManagementWidget::onSave() {
-    if (!Authorization::request(this, Perm::Productos, QObject::tr("Guardar un producto"))) return;
+    if (!Authorization::request(this, Perm::Productos, QObject::tr("products_save_product"))) return;
     Product p = formToProduct();
     for (auto it = p.custom.begin(); it != p.custom.end(); ++it) { // forma canónica: "1,5" se guarda 1.5
         QString error;
         it.value() = ProductCsv::normalizeCustom(m_customTypes.value(it.key(), "texto"), it.value().toString(), &error);
         if (!error.isEmpty())
-            return void(QMessageBox::warning(this, QObject::tr("Dato inválido"), QObject::tr("%1: %2").arg(it.key(), error)));
+            return void(QMessageBox::warning(this, QObject::tr("products_invalid_value"), QObject::tr("products_name_value").arg(it.key(), error)));
     }
     if (p.title.isEmpty()) {
-        QMessageBox::warning(this, QObject::tr("Falta información"), QObject::tr("El título del producto es obligatorio."));
+        QMessageBox::warning(this, QObject::tr("common_missing_information"), QObject::tr("products_product_title_required"));
         return;
     }
     if (m_compositeSwitch->isChecked() && formComponents().isEmpty())
-        return void(QMessageBox::warning(this, QObject::tr("Producto compuesto"),
-                                         QObject::tr("Busca y agrega al menos un producto, o apaga \"Producto compuesto\".")));
+        return void(QMessageBox::warning(this, QObject::tr("products_bundle_product"),
+                                         QObject::tr("products_search_add_least_one_product")));
     if (p.price <= 0) {
-        QMessageBox::warning(this, QObject::tr("Precio inválido"), QObject::tr("El precio de venta debe ser mayor a cero."));
+        QMessageBox::warning(this, QObject::tr("products_invalid_price"), QObject::tr("products_sale_price_must_greater_zero"));
         return;
     }
 
     const bool created = p.id <= 0;
     bool ok;
     if (!created) {
-        ok = ProductRepository::update(p);
+        const auto stored = ProductRepository::findById(p.id);
+        const double before = stored ? stored->stock : p.stock;
+        if (p.stock == m_loadedStock) p.stock = before; // pudo venderse mientras se editaba
+        auto &mgr = DatabaseManager::instance();
+        mgr.begin();
+        ok = ProductRepository::update(p)
+             && ProductRepository::logStockEdit(p, before, StoredText::saveReason(QObject::tr("products_adjustment_editing_product")), SessionManager::instance().currentUser());
+        if (ok) ok = mgr.commit();
+        else mgr.rollback();
     } else {
         ok = ProductRepository::create(p);
     }
 
     if (!ok) {
-        QMessageBox::critical(this, QObject::tr("Error"), QObject::tr("No se pudo guardar el producto (¿código de barras duplicado?)."));
+        QMessageBox::critical(this, QObject::tr("common_error"), QObject::tr("products_could_not_save_product_duplicate"));
         return;
     }
     QString error;
     const QVector<ProductComponent> components = formComponents();
     if ((!components.isEmpty() || ProductRepository::compositeIds().contains(p.id))
         && !ProductRepository::setComposite(p.id, components, m_extraSpin->value(), &error)) {
-        QMessageBox::warning(this, QObject::tr("Compuesto"), error);
+        QMessageBox::warning(this, QObject::tr("common_composite"), error);
         m_editingId = p.id; // el producto sí quedó guardado
         refreshTable();
         return;
     }
     p = ProductRepository::findById(p.id).value_or(p); // precio recalculado
 
-    QMessageBox::information(this, QObject::tr("Guardado"), QObject::tr("Producto guardado. Código de barras: %1").arg(p.barcode));
+    QMessageBox::information(this, QObject::tr("settings_saved"), QObject::tr("products_product_saved_barcode").arg(p.barcode));
     refreshTable();
     if (created) { // vacío y listo para capturar el siguiente
         onNew();
@@ -633,11 +686,11 @@ void ProductManagementWidget::onSave() {
 }
 
 void ProductManagementWidget::onChooseImage() {
-    QString path = QFileDialog::getOpenFileName(this, QObject::tr("Elegir imagen"), QString(), QObject::tr("Imágenes (*.png *.jpg *.jpeg *.bmp)"));
+    QString path = QFileDialog::getOpenFileName(this, QObject::tr("settings_choose_image"), QString(), QObject::tr("common_images_png_jpg_jpeg_bmp"));
     if (path.isEmpty()) return;
     QImage img(path);
     if (img.isNull()) {
-        QMessageBox::warning(this, QObject::tr("Imagen inválida"), QObject::tr("No se pudo leer esa imagen."));
+        QMessageBox::warning(this, QObject::tr("products_invalid_image"), QObject::tr("products_could_not_read_image"));
         return;
     }
     m_image = ProductRepository::encodeImage(img);
@@ -649,7 +702,7 @@ void ProductManagementWidget::showImage() {
     pix.loadFromData(m_image);
     if (pix.isNull()) {
         m_imagePreview->setPixmap(QPixmap());
-        m_imagePreview->setText(QObject::tr("Sin imagen"));
+        m_imagePreview->setText(QObject::tr("products_no_image"));
     } else {
         m_imagePreview->setPixmap(pix.scaled(100, 100, Qt::KeepAspectRatio, Qt::SmoothTransformation));
     }
@@ -657,7 +710,7 @@ void ProductManagementWidget::showImage() {
 
 void ProductManagementWidget::onPrintLabel() {
     if (m_barcodeEdit->text().trimmed().isEmpty()) {
-        QMessageBox::information(this, QObject::tr("Falta código"), QObject::tr("Guarda el producto primero para generar su código de barras."));
+        QMessageBox::information(this, QObject::tr("products_missing_code"), QObject::tr("products_save_product_first_generate_barcode"));
         return;
     }
 
@@ -673,25 +726,25 @@ void ProductManagementWidget::onPrintLabels() {
         if (const auto p = ProductRepository::findById(id)) chosen.append(*p);
     }
     if (chosen.isEmpty()) {
-        QMessageBox::information(this, QObject::tr("Imprimir etiquetas"), QObject::tr("Marca en la tabla la casilla de los productos que quieras etiquetar."));
+        QMessageBox::information(this, QObject::tr("common_print_labels"), QObject::tr("products_tick_box_products_want_label"));
         return;
     }
     showLabelDialog(chosen, StoreConfigRepository::load().storeName, this);
 }
 
 void ProductManagementWidget::updateLabelsButton() {
-    m_labelsBtn->setText(m_labelIds.isEmpty() ? QObject::tr("Imprimir etiquetas") : QObject::tr("Imprimir etiquetas (%1)").arg(m_labelIds.size()));
+    m_labelsBtn->setText(m_labelIds.isEmpty() ? QObject::tr("common_print_labels") : QObject::tr("products_print_labels").arg(m_labelIds.size()));
 }
 
 void ProductManagementWidget::onToggleActive() {
-    if (m_editingId <= 0 || !Authorization::request(this, Perm::ProductosBaja, QObject::tr("Dar de baja o reactivar un producto"))) return;
+    if (m_editingId <= 0 || !Authorization::request(this, Perm::ProductosBaja, QObject::tr("products_deactivate_reactivate_product"))) return;
     const bool activate = !m_editingActive;
-    if (!activate && QMessageBox::question(this, QObject::tr("Desactivar producto"),
-            QObject::tr("¿Desactivar \"%1\"? Ya no aparecerá en ventas, pero se conserva en el historial y puedes reactivarlo.")
+    if (!activate && QMessageBox::question(this, QObject::tr("products_disable_product"),
+            QObject::tr("products_disable_no_longer_appear_sales")
                 .arg(m_titleEdit->text())) != QMessageBox::Yes)
         return;
     if (!ProductRepository::setActive(m_editingId, activate)) {
-        QMessageBox::critical(this, QObject::tr("Error"), QObject::tr("No se pudo cambiar el estado del producto."));
+        QMessageBox::critical(this, QObject::tr("common_error"), QObject::tr("products_could_not_change_product_status"));
         return;
     }
     m_editingActive = activate;
@@ -700,28 +753,39 @@ void ProductManagementWidget::onToggleActive() {
 }
 
 void ProductManagementWidget::onDelete() {
-    if (m_editingId <= 0 || !Authorization::request(this, Perm::ProductosBaja, QObject::tr("Eliminar un producto"))) return;
+    if (m_editingId <= 0 || !Authorization::request(this, Perm::ProductosBaja, QObject::tr("products_auth_delete"))) return;
     const auto product = ProductRepository::findById(m_editingId); // el nombre guardado, no el que se esté escribiendo
-    if (!product || !Theme::confirmDelete(this, QObject::tr("Eliminar producto"),
-                                          QObject::tr("¿Eliminar \"%1\"? También se borran sus promociones. No se puede deshacer.").arg(product->title)))
+    if (!product || !Theme::confirmDelete(this, QObject::tr("products_delete_product"),
+                                          QObject::tr("products_delete_promotions_deleted_too_cannot").arg(product->title)))
         return;
     QString error;
     if (!ProductRepository::remove(product->id, SessionManager::instance().currentUser(), &error)) {
-        QMessageBox::warning(this, QObject::tr("No se puede eliminar"), error);
+        QMessageBox::warning(this, QObject::tr("common_cannot_delete"), error);
         return;
     }
     refreshTable();
     onNew();
 }
 
+void ProductManagementWidget::onMoveStock(bool out) {
+    if (!Authorization::request(this, Perm::Productos, out ? QObject::tr("products_record_stock_out") : QObject::tr("products_record_stock")))
+        return;
+    const bool clean = formState() == m_loaded;
+    if (!showStockDialog(out, this)) return;
+    refreshTable();
+    if (m_editingId <= 0) return;
+    selectEditing();
+    if (const auto p = ProductRepository::findById(m_editingId); p && clean) loadIntoForm(*p); // con cambios a medias no se tocan
+}
+
 void ProductManagementWidget::onModel3d() {
     if (m_editingId < 0)
-        return void(QMessageBox::information(this, QObject::tr("Modelo 3D"), QObject::tr("Elige o guarda primero el producto.")));
+        return void(QMessageBox::information(this, QObject::tr("products_3d_model"), QObject::tr("products_choose_save_product_first")));
     const bool has = !ProductRepository::model(m_editingId).isEmpty();
     if (has) {
-        QMessageBox ask(QMessageBox::Question, QObject::tr("Modelo 3D"), QObject::tr("Este platillo ya tiene modelo 3D."), QMessageBox::Cancel, this);
-        QPushButton *replace = ask.addButton(QObject::tr("Reemplazar…"), QMessageBox::AcceptRole);
-        QPushButton *remove = ask.addButton(QObject::tr("Quitar"), QMessageBox::DestructiveRole);
+        QMessageBox ask(QMessageBox::Question, QObject::tr("products_3d_model"), QObject::tr("products_dish_already_3d_model"), QMessageBox::Cancel, this);
+        QPushButton *replace = ask.addButton(QObject::tr("products_replace"), QMessageBox::AcceptRole);
+        QPushButton *remove = ask.addButton(QObject::tr("common_remove"), QMessageBox::DestructiveRole);
         ask.exec();
         if (ask.clickedButton() == remove) {
             ProductRepository::setModel(m_editingId, {});
@@ -729,19 +793,19 @@ void ProductManagementWidget::onModel3d() {
         }
         if (ask.clickedButton() != replace) return;
     }
-    const QString path = QFileDialog::getOpenFileName(this, QObject::tr("Modelo 3D del platillo"), QString(), QObject::tr("glTF binario (*.glb)"));
+    const QString path = QFileDialog::getOpenFileName(this, QObject::tr("products_3d_model_dish"), QString(), QObject::tr("products_binary_gltf_glb"));
     if (path.isEmpty()) return;
     QFile f(path);
     constexpr qint64 MaxSize = 20 * 1024 * 1024; // lo descarga cada teléfono por el wifi del local
     if (f.size() > MaxSize)
-        return void(QMessageBox::warning(this, QObject::tr("Modelo 3D"), QObject::tr("El modelo pesa más de 20 MB: redúcelo (menos polígonos, texturas más chicas).")));
-    if (!f.open(QIODevice::ReadOnly)) return void(QMessageBox::warning(this, QObject::tr("Modelo 3D"), QObject::tr("No se pudo leer el archivo.")));
+        return void(QMessageBox::warning(this, QObject::tr("products_3d_model"), QObject::tr("products_model_larger_20_mb_reduce")));
+    if (!f.open(QIODevice::ReadOnly)) return void(QMessageBox::warning(this, QObject::tr("products_3d_model"), QObject::tr("products_could_not_read_file")));
     const QByteArray glb = f.readAll();
     if (!glb.startsWith("glTF")) // cabecera de un .glb
-        return void(QMessageBox::warning(this, QObject::tr("Modelo 3D"), QObject::tr("No es un archivo .glb válido.")));
+        return void(QMessageBox::warning(this, QObject::tr("products_3d_model"), QObject::tr("products_not_valid_glb_file")));
     if (!ProductRepository::setModel(m_editingId, glb))
-        return void(QMessageBox::critical(this, QObject::tr("Modelo 3D"), QObject::tr("No se pudo guardar el modelo.")));
-    QMessageBox::information(this, QObject::tr("Modelo 3D"), QObject::tr("Modelo guardado. Se ve en el menú de clientes si está activado \"Platillos en 3D\"."));
+        return void(QMessageBox::critical(this, QObject::tr("products_3d_model"), QObject::tr("products_could_not_save_model")));
+    QMessageBox::information(this, QObject::tr("products_3d_model"), QObject::tr("products_model_saved_shows_customer_menu"));
 }
 
 QVariantList ProductManagementWidget::formState() const {
@@ -771,12 +835,12 @@ void ProductManagementWidget::onRowSelected() {
         // Con el botón aún presionado, la pregunta se comería el soltar (y la casilla no se marcaría): se espera a itemClicked.
         if (QApplication::mouseButtons() != Qt::NoButton) return;
         const QString name = m_titleEdit->text().trimmed();
-        QMessageBox ask(QMessageBox::Warning, QObject::tr("Cambios sin guardar"),
-                        m_editingId > 0 ? QObject::tr("Hay cambios sin guardar en \"%1\". Si abres otro producto se perderán.").arg(name)
-                                        : QObject::tr("El producto nuevo no se ha guardado. Si abres otro producto se perderá lo que escribiste."),
+        QMessageBox ask(QMessageBox::Warning, QObject::tr("products_unsaved_changes"),
+                        m_editingId > 0 ? QObject::tr("products_unsaved_changes_lost_open_another").arg(name)
+                                        : QObject::tr("products_new_product_not_saved_what"),
                         QMessageBox::NoButton, this);
-        QPushButton *stay = ask.addButton(QObject::tr("Seguir editando"), QMessageBox::RejectRole);
-        QPushButton *discard = ask.addButton(QObject::tr("Descartar cambios"), QMessageBox::DestructiveRole);
+        QPushButton *stay = ask.addButton(QObject::tr("products_keep_editing"), QMessageBox::RejectRole);
+        QPushButton *discard = ask.addButton(QObject::tr("products_discard_changes"), QMessageBox::DestructiveRole);
         ask.setDefaultButton(stay); // Enter o Esc por descuido no pierden nada
         ask.setEscapeButton(stay);
         ask.exec();
@@ -796,8 +860,8 @@ void ProductManagementWidget::refreshTable() {
         for (const QString &name : p.custom.keys())
             if (!customNames.contains(name)) customNames.append(name);
     customNames.sort(Qt::CaseInsensitive);
-    QStringList headers = {QObject::tr("ID")};
-    for (const QString &f : ProductCsv::FieldNames) headers.append(QObject::tr(f.toUtf8())); // mismos nombres que el diálogo de importar
+    QStringList headers = {QObject::tr("products_id")};
+    for (const char *f : ProductCsv::FieldKeys) headers.append(QObject::tr(f)); // mismos nombres que el diálogo de importar
     headers += customNames;
     const QSet<int> marked = std::exchange(m_labelIds, {}); // se vuelven a marcar abajo los que sigan existiendo
     const QSignalBlocker block(m_table);
@@ -811,7 +875,7 @@ void ProductManagementWidget::refreshTable() {
         const auto &p = products[i];
         QStringList cells = QStringList{QString::number(p.id)} + ProductCsv::fields(p);
         for (int f : {ProductCsv::SoldByWeight, ProductCsv::TrackStock, ProductCsv::Active}) // el CSV siempre dice Sí/No
-            cells[1 + f] = QObject::tr(cells[1 + f].toUtf8());
+            cells[1 + f] = yesNoText(cells[1 + f]);
         QVector<QVariant> keys(cells.size());
         for (const QString &name : customNames) {
             QString v = p.custom.value(name).toString();
@@ -822,7 +886,7 @@ void ProductManagementWidget::refreshTable() {
                     continue;
                 }
             keys.append(QVariant());
-            cells.append(m_customTypes.value(name) == "sino" && !v.isEmpty() ? QObject::tr(v.toUtf8()) : v);
+            cells.append(m_customTypes.value(name) == "sino" && !v.isEmpty() ? yesNoText(v) : v);
         }
         for (int c = 0; c < cells.size(); ++c) {
             auto *item = new SortItem(cells[c].simplified()); // la descripción puede traer saltos de línea
@@ -878,7 +942,7 @@ void ProductManagementWidget::addComponentRow(int productId, double quantity) {
     // shortcut: un componente que se desactivó ya no se muestra y al guardar sale del compuesto; avisar si llega a confundir.
     if (!c) return;
     if (productId == m_editingId)
-        return void(QMessageBox::warning(this, QObject::tr("Producto compuesto"), QObject::tr("Un producto no puede formarse de sí mismo.")));
+        return void(QMessageBox::warning(this, QObject::tr("products_bundle_product"), QObject::tr("products_product_cannot_made_itself")));
     const double step = c->soldByWeight ? 0.1 : 1; // a granel en kg
     for (int row = 0; row < m_componentTable->rowCount(); ++row) // ya está: se suma uno más
         if (m_componentTable->item(row, 0)->data(Qt::UserRole).toInt() == productId) {
@@ -893,24 +957,24 @@ void ProductManagementWidget::addComponentRow(int productId, double quantity) {
     name->setToolTip(c->barcode);
     m_componentTable->setItem(row, 0, name);
     const double unitPrice = c->soldByWeight ? c->price * 1000 : c->price;
-    auto *price = new QTableWidgetItem(QString("$%1%2").arg(unitPrice, 0, 'f', 2).arg(c->soldByWeight ? QObject::tr(" /kg") : QString()));
+    auto *price = new QTableWidgetItem(QString("$%1%2").arg(unitPrice, 0, 'f', 2).arg(c->soldByWeight ? QObject::tr("common_per_kg") : QString()));
     price->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
     m_componentTable->setItem(row, 1, price);
     auto *qty = new QDoubleSpinBox();
     qty->setCursor(Qt::PointingHandCursor);
-    qty->setAccessibleName(QObject::tr("Cantidad de %1").arg(c->title));
+    qty->setAccessibleName(QObject::tr("common_quantity_value").arg(c->title));
     qty->setDecimals(c->soldByWeight ? 3 : 0);
     qty->setRange(c->soldByWeight ? 0.001 : 1, 9999);
     qty->setSingleStep(step);
-    qty->setSuffix(c->soldByWeight ? QObject::tr(" kg") : QObject::tr(" pzas"));
+    qty->setSuffix(c->soldByWeight ? QObject::tr("common_kg") : QObject::tr("common_pcs"));
     qty->setValue(quantity > 0 ? (c->soldByWeight ? quantity / 1000 : quantity) : step); // la BD guarda gramos
     m_componentTable->setCellWidget(row, 2, qty);
     auto *subtotal = new QTableWidgetItem();
     subtotal->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
     m_componentTable->setItem(row, 3, subtotal);
     auto *remove = new QPushButton(QStringLiteral("×"));
-    remove->setToolTip(QObject::tr("Quitar %1").arg(c->title));
-    remove->setAccessibleName(QObject::tr("Quitar %1").arg(c->title));
+    remove->setToolTip(QObject::tr("common_remove_value").arg(c->title));
+    remove->setAccessibleName(QObject::tr("common_remove_value").arg(c->title));
     m_componentTable->setCellWidget(row, 4, remove);
     connect(qty, &QDoubleSpinBox::valueChanged, this, &ProductManagementWidget::updateCompositePrice);
     connect(remove, &QPushButton::clicked, this, [this, remove] {
@@ -957,8 +1021,8 @@ void ProductManagementWidget::updateCompositePrice() {
             if (m_componentTable->item(row, 0)->data(Qt::UserRole).toInt() == c.productId)
                 m_componentTable->item(row, 3)->setText(QString("$%1").arg(subtotal, 0, 'f', 2));
     }
-    m_componentSumLabel->setText(QObject::tr("Suma de productos: $%1").arg(sum, 0, 'f', 2));
-    m_compositePriceLabel->setText(QObject::tr("Precio de venta: $%1").arg(sum + m_extraSpin->value(), 0, 'f', 2));
+    m_componentSumLabel->setText(QObject::tr("products_sum_products").arg(sum, 0, 'f', 2));
+    m_compositePriceLabel->setText(QObject::tr("products_sale_price_value").arg(sum + m_extraSpin->value(), 0, 'f', 2));
     if (m_compositeSwitch->isChecked()) m_priceSpin->setValue(sum + m_extraSpin->value());
 }
 
@@ -968,7 +1032,7 @@ void ProductManagementWidget::setCategory(const QString &name) {
 }
 
 void ProductManagementWidget::onNewCategory() {
-    const QString name = QInputDialog::getText(this, QObject::tr("Nueva categoría"), QObject::tr("Nombre de la categoría:")).trimmed();
+    const QString name = QInputDialog::getText(this, QObject::tr("products_new_category"), QObject::tr("products_category_name")).trimmed();
     if (name.isEmpty()) return;
     // Evita "Bebidas" y "bebidas" como dos categorías distintas.
     for (int i = 1; i < m_categoryCombo->count(); ++i)
@@ -992,14 +1056,14 @@ void ProductManagementWidget::ensureCustomField(const QString &name, int at) {
     lay->addWidget(edit, 1);
     auto *typeBtn = new QPushButton(typeLabel(type));
     typeBtn->setObjectName("customType");
-    typeBtn->setToolTip(QObject::tr("Tipo de dato (cambiarlo convierte el valor en todos los productos) o renombrar el campo"));
-    typeBtn->setAccessibleName(QObject::tr("Tipo de %1").arg(name));
+    typeBtn->setToolTip(QObject::tr("products_data_type_changing_converts_value"));
+    typeBtn->setAccessibleName(QObject::tr("products_type").arg(name));
     auto *menu = new QMenu(typeBtn);
     for (const QString &t : ProductCsv::CustomTypes)
         menu->addAction(typeLabel(t), this, [this, name, t] { changeCustomFieldType(name, t); });
     menu->addSeparator();
     auto *label = new EditableLabel(name, [this, name](const QString &to) { renameCustomField(name, to); });
-    menu->addAction(QObject::tr("Renombrar campo"), label, &EditableLabel::startEditing);
+    menu->addAction(QObject::tr("products_rename_field"), label, &EditableLabel::startEditing);
     typeBtn->setMenu(menu);
     int widest = 0; // mismo ancho con cualquier tipo: así todos los campos personalizados quedan parejos
     for (const QString &t : ProductCsv::CustomTypes) {
@@ -1010,8 +1074,8 @@ void ProductManagementWidget::ensureCustomField(const QString &name, int at) {
     typeBtn->setFixedWidth(widest);
     typeBtn->setCursor(Qt::PointingHandCursor);
     auto *removeBtn = new QPushButton(QStringLiteral("×"));
-    removeBtn->setToolTip(QObject::tr("Eliminar el campo \"%1\"").arg(name));
-    removeBtn->setAccessibleName(QObject::tr("Eliminar campo %1").arg(name));
+    removeBtn->setToolTip(QObject::tr("products_delete_field_question").arg(name));
+    removeBtn->setAccessibleName(QObject::tr("products_delete_field_value").arg(name));
     removeBtn->setCursor(Qt::PointingHandCursor);
     removeBtn->setFixedWidth(removeBtn->sizeHint().height()); // cuadrado
     connect(removeBtn, &QPushButton::clicked, this, [this, name] { removeCustomField(name); });
@@ -1026,12 +1090,12 @@ void ProductManagementWidget::ensureCustomField(const QString &name, int at) {
 void ProductManagementWidget::renameCustomField(const QString &name, const QString &to) {
     if (to.isEmpty() || to == name || !m_customEdits.contains(name)) return;
     // Ni uno de los campos fijos ni otro personalizado: sus valores se mezclarían.
-    bool taken = ProductCsv::FieldNames.contains(to, Qt::CaseInsensitive);
+    bool taken = isFixedColumn(to);
     for (const QString &other : m_customEdits.keys())
         taken = taken || (other != name && other.compare(to, Qt::CaseInsensitive) == 0);
-    if (taken) return void(QMessageBox::warning(this, QObject::tr("Renombrar campo"), QObject::tr("Ya existe un campo llamado \"%1\".").arg(to)));
+    if (taken) return void(QMessageBox::warning(this, QObject::tr("products_rename_field"), QObject::tr("products_field_named_already_exists").arg(to)));
     if (!ProductRepository::renameCustomField(name, to))
-        return void(QMessageBox::critical(this, QObject::tr("Renombrar campo"), QObject::tr("No se pudo renombrar; no se cambió ningún producto.")));
+        return void(QMessageBox::critical(this, QObject::tr("products_rename_field"), QObject::tr("products_could_not_rename_no_product")));
 
     // El renglón se rehace en el mismo lugar (sus botones llevan el nombre), conservando lo capturado.
     const QString value = customValue(m_customEdits.take(name));
@@ -1063,13 +1127,13 @@ void ProductManagementWidget::changeCustomFieldType(const QString &name, const Q
         }
     }
     if (!lost.isEmpty()
-        && QMessageBox::question(this, QObject::tr("Cambiar tipo"),
-               QObject::tr("%1 producto(s) tienen en \"%2\" valores que no son %3 y se borrarán:\n\n%4%5\n\n¿Cambiar el tipo de todos modos?")
+        && QMessageBox::question(this, QObject::tr("products_change_type"),
+               QObject::tr("products_product_values_not_erased_change")
                    .arg(lost.size()).arg(name, typeLabel(type).toLower(), lost.mid(0, 10).join('\n'), lost.size() > 10 ? "\n…" : ""))
                != QMessageBox::Yes)
         return;
     if (!ProductRepository::changeCustomFieldType(name, type, values))
-        return void(QMessageBox::critical(this, QObject::tr("Cambiar tipo"), QObject::tr("No se pudo cambiar el tipo; no se cambió ningún producto.")));
+        return void(QMessageBox::critical(this, QObject::tr("products_change_type"), QObject::tr("products_could_not_change_type_no")));
     m_customTypes[name] = type;
 
     // El control nuevo conserva lo que hay en el formulario, convertido (si no cabe, queda vacío).
@@ -1088,86 +1152,90 @@ void ProductManagementWidget::changeCustomFieldType(const QString &name, const Q
 }
 
 void ProductManagementWidget::onAddCustomField() {
-    const QString name = QInputDialog::getText(this, QObject::tr("Campo personalizado"),
-                                               QObject::tr("Nombre del campo (ej. Marca, Proveedor).\nSe guarda al guardar el producto:")).trimmed();
+    const QString name = QInputDialog::getText(this, QObject::tr("products_custom_field"),
+                                               QObject::tr("products_field_name_e_g_brand")).trimmed();
     if (name.isEmpty()) return;
-    if (ProductCsv::FieldNames.contains(name, Qt::CaseInsensitive)) {
-        QMessageBox::warning(this, QObject::tr("Campo existente"), QObject::tr("Ese campo ya existe en todos los productos."));
+    if (isFixedColumn(name)) {
+        QMessageBox::warning(this, QObject::tr("products_existing_field"), QObject::tr("products_field_already_exists_all_products"));
         return;
     }
     if (m_customEdits.contains(name)) return m_customEdits[name]->setFocus(); // ya existe: conserva su tipo
     QStringList labels;
     for (const QString &t : ProductCsv::CustomTypes) labels << typeLabel(t);
     bool ok = false;
-    const QString label = QInputDialog::getItem(this, QObject::tr("Campo personalizado"), QObject::tr("Tipo de dato de \"%1\":").arg(name), labels, 0, false, &ok);
+    const QString label = QInputDialog::getItem(this, QObject::tr("products_custom_field"), QObject::tr("products_data_type").arg(name), labels, 0, false, &ok);
     if (!ok) return;
     const QString type = ProductCsv::CustomTypes[labels.indexOf(label)];
     if (!ProductRepository::setCustomFieldType(name, type))
-        return void(QMessageBox::critical(this, QObject::tr("Campo personalizado"), QObject::tr("No se pudo guardar el campo.")));
+        return void(QMessageBox::critical(this, QObject::tr("products_custom_field"), QObject::tr("products_could_not_save_field")));
     m_customTypes[name] = type;
     ensureCustomField(name);
     m_customEdits[name]->setFocus();
 }
 
 void ProductManagementWidget::removeCustomField(const QString &name) {
-    if (!Theme::confirmDelete(this, QObject::tr("Eliminar campo"),
-                              QObject::tr("¿Eliminar el campo \"%1\" y su valor en TODOS los productos? No se puede deshacer.").arg(name)))
+    if (!Theme::confirmDelete(this, QObject::tr("products_delete_field"),
+                              QObject::tr("products_delete_field_value_all_products").arg(name)))
         return;
     if (!ProductRepository::removeCustomField(name))
-        return void(QMessageBox::critical(this, QObject::tr("Eliminar campo"), QObject::tr("No se pudo eliminar; no se cambió ningún producto.")));
+        return void(QMessageBox::critical(this, QObject::tr("products_delete_field"), QObject::tr("products_could_not_delete_no_product")));
     m_customEdits.remove(name);
     m_customForm->removeRow(m_customRows.take(name)); // borra la etiqueta y el renglón (control, tipo y ×)
     m_customTypes.remove(name);
 }
 
 void ProductManagementWidget::onExport() {
-    if (!Authorization::request(this, Perm::ProductosCsv, QObject::tr("Exportar productos"))) return;
-    const QString path = QFileDialog::getSaveFileName(this, QObject::tr("Exportar productos"), "productos.csv", QObject::tr("CSV (*.csv)"));
+    if (!Authorization::request(this, Perm::ProductosCsv, QObject::tr("products_export_products"))) return;
+    const QString path = QFileDialog::getSaveFileName(this, QObject::tr("products_export_products"), "productos.csv", QObject::tr("products_csv_csv"));
     if (path.isEmpty()) return;
     const QStringList custom = m_customEdits.keys();
     const auto products = ProductRepository::all(false);
-    QVector<QStringList> rows{ProductCsv::FieldNames + custom};
+    QStringList header; // en el idioma de la pantalla; al importar se reconoce el de cualquiera (columnNames)
+    for (const char *key : ProductCsv::FieldKeys) header << QObject::tr(key);
+    QVector<QStringList> rows{header + custom};
     for (const Product &p : products) {
         QStringList row = ProductCsv::fields(p);
-        for (const QString &name : custom) row << p.custom.value(name).toString();
+        for (int f : {ProductCsv::SoldByWeight, ProductCsv::TrackStock, ProductCsv::Active}) row[f] = yesNoText(row[f]);
+        for (const QString &name : custom) {
+            const QString v = p.custom.value(name).toString();
+            row << (m_customTypes.value(name) == "sino" ? yesNoText(v) : v);
+        }
         rows << row;
     }
     QFile f(path);
     // El BOM hace que Excel lea los acentos como UTF-8.
     if (!f.open(QIODevice::WriteOnly) || f.write("\xEF\xBB\xBF" + ProductCsv::toCsv(rows).toUtf8()) < 0) {
-        QMessageBox::critical(this, QObject::tr("Error"), QObject::tr("No se pudo guardar el archivo."));
+        QMessageBox::critical(this, QObject::tr("common_error"), QObject::tr("products_could_not_save_file"));
         return;
     }
-    QMessageBox::information(this, QObject::tr("Exportado"), QObject::tr("Se exportaron %1 productos.").arg(products.size()));
+    QMessageBox::information(this, QObject::tr("products_exported"), QObject::tr("products_products_exported").arg(products.size()));
 }
 
 void ProductManagementWidget::onImport() {
-    if (!Authorization::request(this, Perm::ProductosCsv, QObject::tr("Importar productos"))) return;
-    const QString path = QFileDialog::getOpenFileName(this, QObject::tr("Importar productos"), QString(), QObject::tr("CSV (*.csv *.txt)"));
+    if (!Authorization::request(this, Perm::ProductosCsv, QObject::tr("products_import_products"))) return;
+    const QString path = QFileDialog::getOpenFileName(this, QObject::tr("products_import_products"), QString(), QObject::tr("products_csv_csv_txt"));
     if (path.isEmpty()) return;
     QFile f(path);
     if (!f.open(QIODevice::ReadOnly)) {
-        QMessageBox::warning(this, QObject::tr("Error"), QObject::tr("No se pudo abrir el archivo."));
+        QMessageBox::warning(this, QObject::tr("common_error"), QObject::tr("common_could_not_open_file"));
         return;
     }
     QVector<QStringList> rows = ProductCsv::parse(ProductCsv::decode(f.readAll()));
     if (rows.size() < 2) {
-        QMessageBox::information(this, QObject::tr("Archivo vacío"), QObject::tr("El archivo no tiene productos debajo de la cabecera."));
+        QMessageBox::information(this, QObject::tr("products_empty_file"), QObject::tr("products_file_no_products_below_header"));
         return;
     }
     const QStringList headers = rows.takeFirst();
 
     // Vista previa del archivo; encima de cada columna, un combo con el campo al que va (las ignoradas se ven opacas).
     QDialog dlg(this);
-    dlg.setWindowTitle(QObject::tr("Importar productos"));
+    dlg.setWindowTitle(QObject::tr("products_import_products"));
     auto *lay = new QVBoxLayout(&dlg);
     // Todos los productos, con barra vertical para recorrerlos.
     // shortcut: tope de 5000 filas en la vista previa (la importación sí lleva todas); si hacen falta más, usar un modelo propio en vez de QTableWidget.
     const int previewRows = qMin<int>(rows.size(), 5000);
-    auto *intro = new QLabel(QObject::tr("Elige arriba de cada columna a qué campo va. Si el código de barras ya existe, el producto se actualiza; si no, se crea.\n"
-                                         "Las columnas nuevas se agregan como campos personalizados. El precio de productos por peso es por kg.\n"
-                                         "Vista previa: %1 de %2 filas.").arg(previewRows).arg(rows.size()));
-    intro->setWordWrap(true);
+    auto *intro = Theme::help(QObject::tr("products_import_brief").arg(previewRows).arg(rows.size()),
+                              QObject::tr("products_choose_above_each_column_field").arg(previewRows).arg(rows.size()));
     lay->addWidget(intro);
 
     auto *table = new QTableWidget(previewRows, headers.size());
@@ -1189,18 +1257,18 @@ void ProductManagementWidget::onImport() {
     QStringList headerLabels;
     for (int c = 0; c < headers.size(); ++c) {
         const QString h = headers[c].trimmed();
-        headerLabels << (h.isEmpty() ? QObject::tr("Columna %1").arg(c + 1) : h);
+        headerLabels << (h.isEmpty() ? QObject::tr("products_column").arg(c + 1) : h);
         auto *cb = new QComboBox(hh->viewport());
         cb->setCursor(Qt::PointingHandCursor);
-        cb->setAccessibleName(QObject::tr("Campo para la columna %1").arg(headerLabels.last()));
-        cb->addItem(QObject::tr("(Ignorar)"));
-        for (int i = 0; i < ProductCsv::FieldNames.size(); ++i) cb->addItem(QObject::tr(ProductCsv::FieldNames[i].toUtf8()), i);
+        cb->setAccessibleName(QObject::tr("products_field_column").arg(headerLabels.last()));
+        cb->addItem(QObject::tr("products_ignore"));
+        for (int i = 0; i < ProductCsv::FieldNames.size(); ++i) cb->addItem(QObject::tr(ProductCsv::FieldKeys[i]), i);
         for (const QString &name : custom)
-            cb->addItem(QObject::tr("%1 (%2)").arg(name, typeLabel(m_customTypes.value(name, "texto"))), name);
+            cb->addItem(QObject::tr("products").arg(name, typeLabel(m_customTypes.value(name, "texto"))), name);
         for (int i = 1; i < cb->count(); ++i) {
             const QVariant d = cb->itemData(i);
-            const QString name = d.typeId() == QMetaType::QString ? d.toString() : ProductCsv::FieldNames[d.toInt()];
-            if (name.compare(h, Qt::CaseInsensitive) == 0) cb->setCurrentIndex(i);
+            const QStringList names = d.typeId() == QMetaType::QString ? QStringList{d.toString()} : columnNames(d.toInt());
+            if (names.contains(h, Qt::CaseInsensitive)) cb->setCurrentIndex(i);
         }
         // Columna que no es de ningún campo: se importa como campo personalizado nuevo (se puede cambiar a Ignorar).
         // Una opción por tipo; queda elegido el que se adivina de sus valores (todos números, todas fechas o todos sí/no).
@@ -1209,7 +1277,7 @@ void ProductManagementWidget::onImport() {
             for (const QStringList &row : std::as_const(rows)) column << row.value(c);
             const QString guessed = ProductCsv::guessType(column);
             for (const QString &type : ProductCsv::CustomTypes) {
-                cb->addItem(QObject::tr("Nuevo campo (%1)").arg(typeLabel(type)), h); // el nombre ya está en la cabecera
+                cb->addItem(QObject::tr("products_new_field").arg(typeLabel(type)), h); // el nombre ya está en la cabecera
                 cb->setItemData(cb->count() - 1, type, TypeRole);
                 if (type == guessed) cb->setCurrentIndex(cb->count() - 1);
             }
@@ -1227,10 +1295,10 @@ void ProductManagementWidget::onImport() {
                 QString error;
                 ProductCsv::normalizeCustom(type, item->text(), &error);
                 item->setForeground(error.isEmpty() ? fg : Theme::color("danger"));
-                item->setToolTip(error.isEmpty() ? QString() : QObject::tr("Este valor se dejará vacío: %1").arg(error));
+                item->setToolTip(error.isEmpty() ? QString() : QObject::tr("products_value_left_empty").arg(error));
                 bad += !error.isEmpty();
             }
-            cb->setToolTip(bad ? QObject::tr("%1\n%2 valores no son de este tipo (en rojo): el producto se importa con ese campo vacío").arg(cb->currentText()).arg(bad)
+            cb->setToolTip(bad ? QObject::tr("products_values_not_type_red_product").arg(cb->currentText()).arg(bad)
                                : cb->currentText());
         };
         connect(cb, &QComboBox::currentIndexChanged, &dlg, dim);
@@ -1254,7 +1322,7 @@ void ProductManagementWidget::onImport() {
     lay->addWidget(table, 1);
     dlg.resize(qMin(1000, window()->width() - 40), qMin(560, window()->height() - 40));
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-    buttons->button(QDialogButtonBox::Ok)->setText(QObject::tr("Importar"));
+    buttons->button(QDialogButtonBox::Ok)->setText(QObject::tr("products_import"));
     connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
     lay->addWidget(buttons);
@@ -1271,7 +1339,7 @@ void ProductManagementWidget::onImport() {
         if (t.typeId() == QMetaType::Int && t.toInt() == ProductCsv::Title) hasTitle = true;
     }
     if (barcodeCol < 0 && !hasTitle) {
-        QMessageBox::warning(this, QObject::tr("Faltan columnas"), QObject::tr("Asigna al menos la columna de Título o la de Código de barras."));
+        QMessageBox::warning(this, QObject::tr("products_missing_columns"), QObject::tr("products_map_least_title_column_barcode"));
         return;
     }
 
@@ -1293,47 +1361,49 @@ void ProductManagementWidget::onImport() {
         QString err = ProductCsv::applyRow(p, rows[r], targets, m_customTypes, &warnings);
         // En PostgreSQL una fila fallida aborta toda la transacción: cada fila en su savepoint.
         QSqlQuery(db).exec("SAVEPOINT fila");
-        if (err.isEmpty() && !(existing ? ProductRepository::update(p) : ProductRepository::create(p))) {
-            err = QObject::tr("no se pudo guardar (¿código de barras repetido?)");
+        if (err.isEmpty() && !(existing ? ProductRepository::update(p)
+                                              && ProductRepository::logStockEdit(p, existing->stock, StoredText::saveReason(QObject::tr("products_product_import")),
+                                                                                 SessionManager::instance().currentUser())
+                                        : ProductRepository::create(p))) {
+            err = QObject::tr("products_could_not_save_duplicate_barcode");
             QSqlQuery(db).exec("ROLLBACK TO SAVEPOINT fila");
         }
         QSqlQuery(db).exec("RELEASE SAVEPOINT fila");
-        if (!err.isEmpty()) errors << QObject::tr("Fila %1: %2").arg(r + 2).arg(err);
+        if (!err.isEmpty()) errors << QObject::tr("products_row").arg(r + 2).arg(err);
         else {
             existing ? ++updated : ++created;
-            for (const QString &w : std::as_const(warnings)) emptied << QObject::tr("Fila %1: %2").arg(r + 2).arg(w);
+            for (const QString &w : std::as_const(warnings)) emptied << QObject::tr("products_row").arg(r + 2).arg(w);
         }
     }
     DatabaseManager::instance().commit();
     refreshTable();
     onNew();
 
-    QString msg = QObject::tr("Creados: %1\nActualizados: %2").arg(created).arg(updated);
+    QString msg = QObject::tr("products_created_updated").arg(created).arg(updated);
     if (!errors.isEmpty())
-        msg += QObject::tr("\n\nSe omitieron %1 filas:\n%2%3").arg(errors.size())
+        msg += QObject::tr("products_rows_skipped").arg(errors.size())
                    .arg(errors.mid(0, 15).join('\n'), errors.size() > 15 ? "\n…" : "");
     if (!emptied.isEmpty())
-        msg += QObject::tr("\n\nSe importaron, pero %1 valores no eran del tipo de su campo y se dejaron vacíos "
-                           "(si el producto ya existía, conserva el que tenía):\n%2%3").arg(emptied.size())
+        msg += QObject::tr("products_imported_but_values_not_field").arg(emptied.size())
                    .arg(emptied.mid(0, 15).join('\n'), emptied.size() > 15 ? "\n…" : "");
-    QMessageBox::information(this, QObject::tr("Importación terminada"), msg);
+    QMessageBox::information(this, QObject::tr("products_import_finished"), msg);
 }
 
 void ProductManagementWidget::onManageCategories() {
-    if (!Authorization::request(this, Perm::Productos, QObject::tr("Administrar las categorías"))) return;
+    if (!Authorization::request(this, Perm::Productos, QObject::tr("products_auth_manage_categories"))) return;
     QDialog dlg(this);
-    dlg.setWindowTitle(QObject::tr("Categorías"));
+    dlg.setWindowTitle(QObject::tr("products_categories"));
     auto *lay = new QVBoxLayout(&dlg);
     auto *list = new QListWidget();
     auto fill = [list] { list->clear(); list->addItems(ProductRepository::categories()); };
     fill();
     lay->addWidget(list);
     auto *row = new QHBoxLayout();
-    auto *renameBtn = new QPushButton(QObject::tr("Renombrar"));
+    auto *renameBtn = new QPushButton(QObject::tr("products_rename_category"));
     renameBtn->setCursor(Qt::PointingHandCursor);
-    auto *deleteBtn = new QPushButton(Theme::icon("trash"), QObject::tr("Borrar"));
+    auto *deleteBtn = new QPushButton(Theme::icon("trash"), QObject::tr("users_delete"));
     deleteBtn->setCursor(Qt::PointingHandCursor);
-    auto *closeBtn = new QPushButton(QObject::tr("Cerrar"));
+    auto *closeBtn = new QPushButton(QObject::tr("sell_close"));
     closeBtn->setCursor(Qt::PointingHandCursor);
     row->addWidget(renameBtn);
     Theme::makeDelete(deleteBtn, &dlg);
@@ -1346,12 +1416,12 @@ void ProductManagementWidget::onManageCategories() {
     connect(renameBtn, &QPushButton::clicked, &dlg, [&] {
         if (!list->currentItem()) return;
         const QString old = list->currentItem()->text();
-        QString name = QInputDialog::getText(&dlg, QObject::tr("Renombrar categoría"), QObject::tr("Nuevo nombre:"), QLineEdit::Normal, old).trimmed();
+        QString name = QInputDialog::getText(&dlg, QObject::tr("products_rename_category_title"), QObject::tr("products_new_name"), QLineEdit::Normal, old).trimmed();
         if (name.isEmpty() || name == old) return;
         for (const QString &c : ProductRepository::categories()) // nombre de otra existente: se unen en esa
             if (c != old && c.compare(name, Qt::CaseInsensitive) == 0) name = c;
         if (!ProductRepository::renameCategory(old, name)) {
-            QMessageBox::critical(&dlg, QObject::tr("Error"), QObject::tr("No se pudo renombrar la categoría."));
+            QMessageBox::critical(&dlg, QObject::tr("common_error"), QObject::tr("products_could_not_rename_category"));
             return;
         }
         if (m_categoryCombo->currentData().toString() == old) setCategory(name);
@@ -1361,11 +1431,11 @@ void ProductManagementWidget::onManageCategories() {
     connect(deleteBtn, &QPushButton::clicked, &dlg, [&] {
         if (!list->currentItem()) return;
         const QString old = list->currentItem()->text();
-        if (!Theme::confirmDelete(&dlg, QObject::tr("Borrar categoría"),
-                                  QObject::tr("¿Borrar \"%1\"? Sus productos quedan sin categoría.").arg(old)))
+        if (!Theme::confirmDelete(&dlg, QObject::tr("products_delete_category"),
+                                  QObject::tr("products_delete_products_no_category").arg(old)))
             return;
         if (!ProductRepository::renameCategory(old, QString())) {
-            QMessageBox::critical(&dlg, QObject::tr("Error"), QObject::tr("No se pudo borrar la categoría."));
+            QMessageBox::critical(&dlg, QObject::tr("common_error"), QObject::tr("products_could_not_delete_category"));
             return;
         }
         if (m_categoryCombo->currentData().toString() == old) setCategory(QString());

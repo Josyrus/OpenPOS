@@ -7,5 +7,6 @@ class MenuServer : public QTcpServer {
 public:
     static constexpr quint16 DefaultPort = 8080;
     explicit MenuServer(QObject *parent = nullptr);
+    static QString counterUrl(); // modo tienda: el mismo QR para todos
     static QString tableUrl(int tableId, const QString &key); // lo que va en el QR de la mesa
 };

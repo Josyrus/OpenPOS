@@ -49,7 +49,7 @@ bool showPrintDialog(QPrinter &printer, const QString &title, const QString &kin
 
     auto *printers = new QComboBox();
     for (const QString &name : QPrinterInfo::availablePrinterNames()) printers->addItem(name, name);
-    printers->addItem(QObject::tr("Guardar como PDF"), QString());
+    printers->addItem(QObject::tr("print_save_as_pdf"), QString());
     // La última usada; si no, la predeterminada; si tampoco hay, la primera (vacío sería "Guardar como PDF").
     const QString last = QSettings().value(key, QPrinterInfo::defaultPrinterName()).toString();
     printers->setCurrentIndex(last.isEmpty() && !QSettings().contains(key) ? 0 : qMax(0, printers->findData(last)));
@@ -59,26 +59,26 @@ bool showPrintDialog(QPrinter &printer, const QString &title, const QString &kin
     sizes->setObjectName("paperSize");
     auto *custom = new QLineEdit(QSettings().value(customKey).toString());
     custom->setObjectName("customPaper");
-    custom->setPlaceholderText(QObject::tr("Ancho x alto en mm, ej. 50 x 30"));
+    custom->setPlaceholderText(QObject::tr("print_width_height_hint"));
     custom->setToolTip(custom->placeholderText());
     custom->setAccessibleName(custom->placeholderText());
     custom->setMinimumWidth(custom->fontMetrics().horizontalAdvance(custom->placeholderText()) + 24);
     auto *width = new QSpinBox();
     width->setObjectName("rollWidth");
     width->setRange(TicketPrinter::MinPaper, TicketPrinter::MaxPaper);
-    width->setSuffix(QObject::tr(" mm"));
-    width->setAccessibleName(QObject::tr("Ancho del papel:"));
-    auto *landscape = new QCheckBox(QObject::tr("Girar el papel"));
+    width->setSuffix(QObject::tr("common_mm"));
+    width->setAccessibleName(QObject::tr("common_paper_width"));
+    auto *landscape = new QCheckBox(QObject::tr("print_rotate_paper"));
     auto *print = new QPushButton();
     print->setObjectName("primary");
     print->setDefault(true);
-    auto *cancel = new QPushButton(QObject::tr("Cancelar"));
+    auto *cancel = new QPushButton(QObject::tr("common_cancel"));
 
     auto *form = new QFormLayout();
     form->setRowWrapPolicy(QFormLayout::WrapAllRows);
-    form->addRow(QObject::tr("Impresora:"), printers);
-    form->addRow(QObject::tr("Copias:"), copies);
-    if (!fixedPaper) form->addRow(paper ? QObject::tr("Papel:") : QObject::tr("Ancho del papel:"), sizes);
+    form->addRow(QObject::tr("common_printer_label"), printers);
+    form->addRow(QObject::tr("print_copies"), copies);
+    if (!fixedPaper) form->addRow(paper ? QObject::tr("print_paper") : QObject::tr("common_paper_width"), sizes);
     if (paper) {
         form->addRow(custom);
         form->addRow(landscape);
@@ -89,8 +89,8 @@ bool showPrintDialog(QPrinter &printer, const QString &title, const QString &kin
         form->addRow(width);
         delete custom;
         delete landscape;
-        for (int mm : {80, 58}) sizes->addItem(QObject::tr("%1 mm").arg(mm), mm);
-        sizes->addItem(QObject::tr("Otro…"));
+        for (int mm : {80, 58}) sizes->addItem(QObject::tr("print_millimeters").arg(mm), mm);
+        sizes->addItem(QObject::tr("common_other_more"));
         width->setValue(*rollWidth);
         const int index = sizes->findData(*rollWidth);
         sizes->setCurrentIndex(index < 0 ? sizes->count() - 1 : index);
@@ -126,10 +126,10 @@ bool showPrintDialog(QPrinter &printer, const QString &title, const QString &kin
         printer.setOutputFormat(name.isEmpty() ? QPrinter::PdfFormat : QPrinter::NativeFormat);
         if (!name.isEmpty()) printer.setPrinterName(name);
         copies->setEnabled(!name.isEmpty());
-        print->setText(name.isEmpty() ? QObject::tr("Guardar PDF…") : QObject::tr("Imprimir"));
+        print->setText(name.isEmpty() ? QObject::tr("print_save_pdf") : QObject::tr("common_print"));
         if (paper) { // los tamaños que ofrece esa impresora, además del propio del documento
             const QSignalBlocker block(sizes);
-            const QString other = QObject::tr("Otro…");
+            const QString other = QObject::tr("common_other_more");
             const QString chosen = sizes->count() == 0 && !custom->text().isEmpty() ? other : sizes->currentText();
             sizes->clear();
             sizes->addItem(original.name(), QVariant::fromValue(original));
@@ -154,15 +154,15 @@ bool showPrintDialog(QPrinter &printer, const QString &title, const QString &kin
         if (dlg.result() == QDialog::Accepted) return; // un segundo Enter en cola imprimiría dos veces
         const QString name = printers->currentData().toString();
         if (name.isEmpty()) {
-            QString file = QFileDialog::getSaveFileName(&dlg, QObject::tr("Guardar como PDF"), title + ".pdf", "PDF (*.pdf)");
+            QString file = QFileDialog::getSaveFileName(&dlg, QObject::tr("print_save_as_pdf"), title + ".pdf", "PDF (*.pdf)");
             if (file.isEmpty()) return;
             printer.setOutputFileName(file);
         } else {
             printer.setCopyCount(copies->value());
         }
         if (!paint(printer)) { // la ventana sigue abierta para elegir otra
-            QMessageBox::warning(&dlg, title, name.isEmpty() ? QObject::tr("No se pudo guardar el PDF.")
-                                                             : QObject::tr("No se pudo imprimir en \"%1\". Revisa que esté conectada o elige otra.").arg(name));
+            QMessageBox::warning(&dlg, title, name.isEmpty() ? QObject::tr("print_pdf_could_not_saved")
+                                                             : QObject::tr("print_could_not_print_check_connected").arg(name));
             return;
         }
         QSettings().setValue(key, name);

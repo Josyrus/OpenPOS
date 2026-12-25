@@ -21,6 +21,8 @@
 #include <QPushButton>
 #include <QShortcut>
 #include <QStyle>
+#include <QToolButton>
+#include <QToolTip>
 #include <QVBoxLayout>
 
 namespace {
@@ -28,8 +30,8 @@ namespace {
 struct Base {
     bool dark;
     QColor window, surface, header, alt, border, fieldBorder, divider, text, muted, disabled, scroll, scrollHover, danger;
-    QColor success, warning; // botones de cantidad y descuento: salen de la paleta del tema (palette())
-    QColor customer, order;  // botones de cliente y crear pedido: los tonos más lejanos a los demás (apart())
+    QColor warning;                  // avisos amarillos: sale del acento (turn())
+    QColor success, customer, order; // botones de cantidad, cliente y pedido: solo si los trae el tema personalizado
 };
 const Base Light{false, "#f4f6f5", "#ffffff", "#f7f9f8", "#fafcfb", "#e3e8e5", "#d3dbd6", "#eef1ef",
                  "#1f2a24", "#5b6a62", "#9aa59f", "#c9d2cc", "#a9b5ad", "#c62828", {}, {}, {}, {}};
@@ -37,17 +39,24 @@ const Base Dark{true, "#0f1311", "#181d1b", "#1f2522", "#1c2220", "#36403b", "#4
                 "#f1f5f2", "#b4c2ba", "#6b7871", "#46514b", "#5d6a63", "#ef6f6f", {}, {}, {}, {}};
 
 // El color va aparte de claro/oscuro: cualquiera sirve en los dos.
-// quantity/discount: a cuántos grados del acento están los colores de Cantidad y Descuento.
+// warning: a cuántos grados del acento está el color de los avisos.
 // Tríada: 120 y 240. Tétrada (cuadrado): dos de 90, 180 y 270; se evita el que cae en rojo (se confunde con Quitar).
 struct Entry {
-    const char *name;
+    const char *name;  // se guarda en la configuración: no se traduce
+    const char *label; // clave del nombre en pantalla
     const char *accent;
-    int quantity, discount;
+    int warning;
 };
-// El primero es el de fábrica.
-const Entry Themes[] = {{"Naranja", "#ef6c00", 90, 180},        {"Rojo", "#d32f2f", 120, 240},  {"Verde", "#43a047", 90, 270},
-                        {"Verde azulado", "#0f766e", 120, 240}, {"Azul", "#1e5aa8", 90, 180},   {"Morado", "#5e35b1", 120, 240},
-                        {"Vino", "#8e2443", 120, 240},          {"Grafito", "#37474f", 90, 180}};
+// El primero es el de fábrica. Todo acento lleva texto blanco encima: contraste mínimo 4.5:1.
+const Entry Themes[] = {
+    {"Naranja", QT_TRANSLATE_NOOP("QObject", "theme_orange"), "#c05700", 180},
+    {"Rojo", QT_TRANSLATE_NOOP("QObject", "theme_red"), "#d32f2f", 240},
+    {"Verde", QT_TRANSLATE_NOOP("QObject", "theme_green"), "#38853b", 270},
+    {"Verde azulado", QT_TRANSLATE_NOOP("QObject", "theme_teal"), "#0f766e", 240},
+    {"Azul", QT_TRANSLATE_NOOP("QObject", "theme_blue"), "#1e5aa8", 180},
+    {"Morado", QT_TRANSLATE_NOOP("QObject", "theme_purple"), "#5e35b1", 240},
+    {"Vino", QT_TRANSLATE_NOOP("QObject", "theme_wine"), "#8e2443", 240},
+    {"Grafito", QT_TRANSLATE_NOOP("QObject", "theme_graphite"), "#37474f", 180}};
 
 QColor mix(const QColor &a, const QColor &b, double t) { // t de a sobre b
     return QColor::fromRgbF(a.redF() * t + b.redF() * (1 - t), a.greenF() * t + b.greenF() * (1 - t),
@@ -72,35 +81,6 @@ QColor tone(const QColor &c, double target) {
 QColor turn(const QColor &c, int deg, double target) {
     const double h = std::fmod(qMax(0.0f, c.hslHueF()) + deg / 360.0, 1.0);
     return tone(QColor::fromHslF(h, c.hslSaturationF(), 0.5), target);
-}
-
-// Qué tan distintos ve el ojo dos colores (distancia en OKLab). Los grados del círculo engañan: dos verdes a 40° se confunden.
-double difference(const QColor &x, const QColor &y) {
-    struct Lab { double l, a, b; };
-    const auto lab = [](const QColor &c) -> Lab {
-        const auto f = [](double v) { return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4); };
-        const double r = f(c.redF()), g = f(c.greenF()), b = f(c.blueF());
-        const double l = std::cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
-        const double m = std::cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
-        const double s = std::cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
-        return {0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
-                0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s};
-    };
-    const Lab p = lab(x), q = lab(y);
-    return std::hypot(p.l - q.l, p.a - q.a, p.b - q.b);
-}
-
-// El color más distinto de los que ya se usan, para que el botón no se confunda con ninguno. Lleva texto blanco (5:1).
-QColor apart(const QVector<QColor> &used) {
-    QColor best;
-    double bestGap = -1;
-    for (int h = 0; h < 360; h += 10) {
-        const QColor c = tone(QColor::fromHslF(h / 360.0, 0.6, 0.5), 0.16); // saturación fija: con la de Grafito todos se verían grises
-        double gap = 1;
-        for (const QColor &u : used) gap = qMin(gap, difference(c, u));
-        if (gap > bestGap) best = c, bestGap = gap;
-    }
-    return best;
 }
 
 const Entry &find(const QString &name) {
@@ -129,11 +109,8 @@ QHash<QString, QColor> tokens(const QString &name) {
     Base b = Theme::dark() ? Dark : Light;
     const bool custom = name == Theme::Custom && customFile();
     QColor base = custom ? (b.dark ? customFile()->dark : customFile()->light).accent : QColor(find(name).accent);
-    // Paleta: cantidad y descuento son los otros colores de la tríada o tétrada del acento. Cantidad lleva texto
-    // blanco (luminancia 0.16: 5:1); descuento, texto oscuro (0.40: 6:1). El personalizado es tríada.
-    const Entry &e = find(name);
-    b.success = turn(base, custom ? 120 : e.quantity, 0.16);
-    b.warning = turn(base, custom ? 240 : e.discount, 0.40);
+    // Los avisos llevan otro color de la tríada o tétrada del acento, con texto oscuro (luminancia 0.40: 6:1).
+    b.warning = turn(base, custom ? 240 : find(name).warning, 0.40);
     // Con un acento rojo, Cobrar y Eliminar se confundirían: Eliminar pasa a gris oscuro.
     const int gap = qAbs(base.hslHue() - b.danger.hslHue()) % 360;
     QColor remove = base.hslSaturation() > 100 && qMin(gap, 360 - gap) < 20 ? QColor("#4f5b62") : b.danger;
@@ -157,9 +134,6 @@ QHash<QString, QColor> tokens(const QString &name) {
         }
         base = c.accent;
     }
-    // Al final: dependen de los demás, también de los que trajo el archivo.
-    if (!b.customer.isValid()) b.customer = apart(QVector<QColor>{base, b.success, b.warning, b.danger} + (b.order.isValid() ? QVector<QColor>{b.order} : QVector<QColor>{}));
-    if (!b.order.isValid()) b.order = apart({base, b.success, b.warning, b.danger, b.customer});
     const QColor accent = b.dark ? tone(base, 0.20) : base;
     // Los tonos del acento salen del propio acento: un tema nuevo es una línea en Themes.
     // Hover y texto del acento se separan del fondo: más oscuros sobre claro, más claros sobre oscuro.
@@ -203,19 +177,30 @@ QHash<QString, QColor> tokens(const QString &name) {
             {"scroll", b.scroll},
             {"scroll-hover", b.scrollHover}};
 }
+
+// En Ventas solo llevan color Cobrar y lo que borra. Cantidad, descuento, cliente y pedido, solo si su dueño
+// se lo puso en el tema personalizado.
+bool tinted(const QString &kind) {
+    if (kind == "danger") return true;
+    if (Theme::current() != Theme::Custom || !customFile()) return false;
+    const ThemeColors &c = Theme::dark() ? customFile()->dark : customFile()->light;
+    return (kind == "success" ? c.success : kind == "warning" ? c.warning : kind == "customer" ? c.customer : c.order).isValid();
+}
 } // namespace
 
 namespace {
 // Ícono que se dibuja cada vez con el color de texto del tema vigente: al cambiar de tema basta con repintar.
 class ThemedIconEngine : public QIconEngine {
 public:
-    explicit ThemedIconEngine(const QString &name) : m_name(name) {}
-    QIconEngine *clone() const override { return new ThemedIconEngine(m_name); }
+    explicit ThemedIconEngine(const QString &name, const QString &kind = {}) : m_name(name), m_kind(kind) {}
+    QIconEngine *clone() const override { return new ThemedIconEngine(m_name, m_kind); }
     void paint(QPainter *painter, const QRect &rect, QIcon::Mode mode, QIcon::State state) override {
         painter->drawPixmap(rect, pixmap(rect.size() * painter->device()->devicePixelRatioF(), mode, state));
     }
     QPixmap pixmap(const QSize &size, QIcon::Mode mode, QIcon::State) override {
-        const QColor ink = Theme::color(mode == QIcon::Disabled ? "disabled" : "text");
+        const bool colored = !m_kind.isEmpty() && mode != QIcon::Disabled && tinted(m_kind); // como el texto de su botón
+        const QColor ink = colored && m_kind != "warning" ? QColor(Qt::white)
+                                                          : Theme::color(mode == QIcon::Disabled ? "disabled" : colored ? "warning-text" : "text");
         const QString key = QString("%1/%2x%3/%4").arg(m_name).arg(size.width()).arg(size.height()).arg(ink.name());
         if (const auto it = m_cache.constFind(key); it != m_cache.cend()) return *it;
         QFile file(":/icons/" + m_name + ".svg");
@@ -232,21 +217,21 @@ public:
         return m_cache[key] = QPixmap::fromImage(reader.read());
     }
 private:
-    QString m_name;
+    QString m_name, m_kind; // m_kind: el del botón (ver tint); vacío = un ícono suelto
     QHash<QString, QPixmap> m_cache;
 };
 } // namespace
 
 QIcon Theme::icon(const QString &name) { return QIcon(new ThemedIconEngine(name)); }
 
-void Theme::tint(QPushButton *button, const char *kind) {
+void Theme::tint(QPushButton *button, const char *kind, const QString &iconName) {
+    button->setIcon(QIcon(new ThemedIconEngine(iconName, kind)));
     button->setProperty("kind", kind); // propiedad y no objectName: el botón conserva su tamaño ("small", "cancel")
     button->setCursor(Qt::PointingHandCursor);
 }
 
 void Theme::makeDanger(QPushButton *button) {
-    tint(button, "danger");
-    button->setIcon(icon("trash-w"));
+    tint(button, "danger", "trash");
 }
 
 void Theme::makeDelete(QPushButton *button, QWidget *scope) {
@@ -256,6 +241,40 @@ void Theme::makeDelete(QPushButton *button, QWidget *scope) {
     auto *shortcut = new QShortcut(QKeySequence(Qt::Key_Delete), scope);
     shortcut->setContext(Qt::WidgetWithChildrenShortcut);
     QObject::connect(shortcut, &QShortcut::activated, button, [button] { if (button->isVisible() && button->isEnabled()) button->click(); });
+}
+
+QWidget *Theme::help(const QString &brief, const QString &full) {
+    auto *box = new QWidget();
+    auto *row = new QHBoxLayout(box);
+    row->setContentsMargins(0, 0, 0, 0);
+    row->setSpacing(4);
+    auto *label = new QLabel(brief);
+    label->setObjectName("hint");
+    auto *more = new QToolButton();
+    more->setObjectName("helpButton");
+    more->setIcon(icon("info"));
+    more->setIconSize(QSize(18, 18));
+    more->setCursor(Qt::PointingHandCursor);
+    more->setFocusPolicy(Qt::TabFocus); // con clic no quita el foco del campo del escáner
+    more->setToolTip("<qt>" + full.toHtmlEscaped().replace("\n", "<br>") + "</qt>"); // con formato, Qt parte los renglones
+    more->setAccessibleName(QObject::tr("common_more_information"));
+    more->setAccessibleDescription(full);
+    QObject::connect(more, &QToolButton::clicked, more, [more] { QToolTip::showText(more->mapToGlobal(QPoint(0, more->height())), more->toolTip(), more); });
+    row->addWidget(label);
+    row->addWidget(more);
+    row->addStretch();
+    return box;
+}
+
+QWidget *Theme::filterMark() {
+    auto *mark = new QToolButton();
+    mark->setObjectName("filterMark");
+    mark->setIcon(icon("filter"));
+    mark->setIconSize(QSize(18, 18));
+    mark->setFocusPolicy(Qt::NoFocus);
+    mark->setAttribute(Qt::WA_TransparentForMouseEvents); // solo señala: los filtros están a su lado
+    mark->setAccessibleName(QObject::tr("common_filter"));
+    return mark;
 }
 
 bool Theme::confirmDelete(QWidget *parent, const QString &title, const QString &text, const QString &action) {
@@ -285,8 +304,8 @@ bool Theme::confirmDelete(QWidget *parent, const QString &title, const QString &
     body->addLayout(texts, 1);
     layout->addLayout(body);
     auto *buttons = new QHBoxLayout();
-    auto *cancel = new QPushButton(QObject::tr("Cancelar (Esc)"));
-    auto *remove = new QPushButton(action.isEmpty() ? QObject::tr("Eliminar") : action);
+    auto *cancel = new QPushButton(QObject::tr("common_cancel_esc"));
+    auto *remove = new QPushButton(action.isEmpty() ? QObject::tr("common_delete") : action);
     makeDanger(remove);
     for (QPushButton *b : {cancel, remove}) b->setCursor(Qt::PointingHandCursor);
     cancel->setDefault(true); // Enter por descuido no borra; Esc cierra el diálogo y también cancela
@@ -301,6 +320,8 @@ bool Theme::confirmDelete(QWidget *parent, const QString &title, const QString &
 }
 
 const char *const Theme::Custom = "Personalizado";
+
+QString Theme::label(const QString &name) { return name == Custom ? QObject::tr("theme_custom") : QObject::tr(find(name).label); }
 
 QStringList Theme::names() {
     QStringList out;
@@ -318,8 +339,8 @@ QString Theme::customName() { return customFile() ? customFile()->name : QString
 
 QString Theme::loadCustom(const QString &path) {
     QFile f(path);
-    if (!f.open(QFile::ReadOnly)) return QObject::tr("No se pudo abrir el archivo.");
-    if (f.size() > ThemeFile::MaxBytes) return QObject::tr("El archivo es muy grande para ser un tema.");
+    if (!f.open(QFile::ReadOnly)) return QObject::tr("common_could_not_open_file");
+    if (f.size() > ThemeFile::MaxBytes) return QObject::tr("theme_err_too_big");
     const QByteArray json = f.readAll();
     QString error;
     auto parsed = ThemeFile::parse(json, colorsOf(Light, Themes[0].accent), colorsOf(Dark, Themes[0].accent), &error);
@@ -398,6 +419,8 @@ void Theme::apply(const QString &requested) {
     QFile qss(":/style.qss");
     if (!qss.open(QFile::ReadOnly)) return;
     QString css = QString::fromUtf8(qss.readAll());
+    for (const QString kind : {"success", "warning", "customer", "order"}) // sin color propio, su regla no aplica: botón normal
+        if (!tinted(kind)) css.replace("[kind=\"" + kind + "\"]", "[kind=\"" + kind + "-off\"]");
     for (auto it = t.begin(); it != t.end(); ++it) css.replace('@' + it.key() + '@', it.value().name());
     Q_ASSERT_X(!css.contains(QRegularExpression("@[a-z-]+@")), "Theme::apply", "ficha sin color en style.qss");
     qApp->setStyleSheet(css);

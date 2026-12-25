@@ -1,6 +1,7 @@
 #include "include/RestaurantRepository.h"
 #include "include/DatabaseManager.h"
 #include "include/UserRepository.h"
+#include <QObject>
 #include <QSet>
 #include <QDate>
 #include <QDateTime>
@@ -180,30 +181,35 @@ bool RestaurantRepository::setWaitingOrder(int tableId, const QJsonArray &lines)
     return q.exec();
 }
 
-bool RestaurantRepository::addItems(int sessionId, const QVector<TableItem> &items) {
-    auto &mgr = DatabaseManager::instance();
-    if (items.isEmpty() || !mgr.begin()) return false;
+// Agrega líneas a una visita abierta, en la transacción del que llama; saleId >= 0: ya cobradas en esa venta.
+static bool insertItems(int sessionId, const QVector<TableItem> &items, int saleId) {
     const QString now = QDateTime::currentDateTime().toString(Qt::ISODate);
     for (const TableItem &it : items) {
-        QSqlQuery q(mgr.db());
-        q.prepare("INSERT INTO table_items (session_id, product_id, title, quantity, unit_price, note, diner, created_at) "
-                  "SELECT :s, :p, :t, :q, :u, :n, :d, :at WHERE EXISTS "
+        QSqlQuery q(DatabaseManager::instance().db());
+        q.prepare("INSERT INTO table_items (session_id, product_id, title, quantity, unit_price, note, diner, created_at, paid_sale_id) "
+                  "SELECT :s, :p, :t, :q, :u, :n, :d, :at, :paid WHERE EXISTS "
                   "(SELECT 1 FROM table_sessions WHERE id = :s2 AND status <> 'cerrada')");
         q.bindValue(":s", sessionId);
-        q.bindValue(":p", it.productId);
+        q.bindValue(":p", it.productId > 0 ? QVariant(it.productId) : QVariant(QMetaType::fromType<int>()));
         q.bindValue(":t", it.title);
         q.bindValue(":q", it.quantity);
         q.bindValue(":u", it.unitPrice);
         q.bindValue(":n", it.note);
         q.bindValue(":d", it.diner.isEmpty() ? QVariant(QMetaType::fromType<QString>()) : QVariant(it.diner));
         q.bindValue(":at", now);
+        q.bindValue(":paid", saleId >= 0 ? QVariant(saleId) : QVariant(QMetaType::fromType<int>()));
         q.bindValue(":s2", sessionId);
-        if (!q.exec() || q.numRowsAffected() != 1) {
-            mgr.rollback();
-            return false;
-        }
+        if (!q.exec() || q.numRowsAffected() != 1) return false;
     }
-    return mgr.commit();
+    return true;
+}
+
+bool RestaurantRepository::addItems(int sessionId, const QVector<TableItem> &items) {
+    auto &mgr = DatabaseManager::instance();
+    if (items.isEmpty() || !mgr.begin()) return false;
+    if (insertItems(sessionId, items, -1)) return mgr.commit();
+    mgr.rollback();
+    return false;
 }
 
 QVector<TableItem> RestaurantRepository::kitchenItems(int sessionId) {
@@ -374,11 +380,14 @@ bool RestaurantRepository::unjoin(int tableId) {
     return mgr.commit();
 }
 
-bool RestaurantRepository::pay(int sessionId, const QVector<int> &itemIds, int saleId) {
-    for (int id : itemIds)
-        if (!run("UPDATE table_items SET paid_sale_id = ? WHERE id = ? AND session_id = ? AND paid_sale_id IS NULL",
-                 {saleId, id, sessionId}))
-            return false;
+bool RestaurantRepository::pay(int sessionId, const QVector<int> &itemIds, int saleId, const QVector<TableItem> &extra) {
+    QSqlQuery q(DatabaseManager::instance().db());
+    for (int id : itemIds) {
+        q.prepare("UPDATE table_items SET paid_sale_id = ? WHERE id = ? AND session_id = ? AND paid_sale_id IS NULL");
+        for (int v : {saleId, id, sessionId}) q.addBindValue(v);
+        if (!q.exec() || q.numRowsAffected() != 1) return false; // otra caja ya cobró esa línea
+    }
+    if (!insertItems(sessionId, extra, saleId)) return false;
     return !items(sessionId).isEmpty() || close(sessionId, saleId);
 }
 
@@ -442,6 +451,8 @@ QString RestaurantRepository::qrKey(int tableId) {
     const QString key = randomKey();
     return run("UPDATE dining_tables SET qr_key = ? WHERE id = ?", {key, tableId}) ? key : QString();
 }
+
+bool RestaurantRepository::renewQrKeys() { return run("UPDATE dining_tables SET qr_key = NULL", {}); }
 
 bool RestaurantRepository::checkKey(int tableId, const QString &key) {
     if (key.size() < 16) return false;
@@ -669,15 +680,15 @@ QByteArray RestaurantRepository::characterPhoto(int id) {
 
 QString RestaurantRepository::saveCharacter(int id, const QString &name, const QByteArray &photo) {
     const QString clean = name.simplified();
-    if (clean.isEmpty() || clean.size() > 30) return "El nombre debe tener de 1 a 30 letras.";
+    if (clean.isEmpty() || clean.size() > 30) return QObject::tr("characters_name_length");
     if (id < 0) {
-        if (photo.isEmpty()) return "Elige una foto.";
-        if (characters().size() >= MaxCharacters) return QString("Ya hay %1 personajes: es el máximo del tablero.").arg(MaxCharacters);
-        return run("INSERT INTO game_characters (name, photo) VALUES (?, ?)", {clean, photo}) ? QString() : "No se pudo guardar.";
+        if (photo.isEmpty()) return QObject::tr("characters_photo_required");
+        if (characters().size() >= MaxCharacters) return QObject::tr("characters_maximum").arg(MaxCharacters);
+        return run("INSERT INTO game_characters (name, photo) VALUES (?, ?)", {clean, photo}) ? QString() : QObject::tr("common_could_not_save");
     }
     const bool ok = photo.isEmpty() ? run("UPDATE game_characters SET name = ? WHERE id = ?", {clean, id})
                                     : run("UPDATE game_characters SET name = ?, photo = ? WHERE id = ?", {clean, photo, id});
-    return ok ? QString() : "No se pudo guardar.";
+    return ok ? QString() : QObject::tr("common_could_not_save");
 }
 
 bool RestaurantRepository::removeCharacter(int id, const User &by) {
@@ -693,13 +704,13 @@ QVector<GamePrompt> RestaurantRepository::prompts() {
 
 QString RestaurantRepository::savePrompt(int id, const QString &kind, const QString &text) {
     const QString clean = text.simplified();
-    if (kind != "verdad" && kind != "reto") return "Tipo no válido.";
-    if (clean.isEmpty() || clean.size() > 200) return "La frase debe tener de 1 a 200 letras.";
-    if (id >= 0) return run("UPDATE game_prompts SET text = ? WHERE id = ?", {clean, id}) ? QString() : "No se pudo guardar.";
+    if (kind != "verdad" && kind != "reto") return QObject::tr("prompts_invalid_type");
+    if (clean.isEmpty() || clean.size() > 200) return QObject::tr("prompts_length");
+    if (id >= 0) return run("UPDATE game_prompts SET text = ? WHERE id = ?", {clean, id}) ? QString() : QObject::tr("common_could_not_save");
     int count = 0;
     for (const GamePrompt &p : prompts()) count += p.kind == kind;
-    if (count >= MaxPrompts) return QString("Ya hay %1: es el máximo.").arg(MaxPrompts);
-    return run("INSERT INTO game_prompts (kind, text) VALUES (?, ?)", {kind, clean}) ? QString() : "No se pudo guardar.";
+    if (count >= MaxPrompts) return QObject::tr("prompts_maximum").arg(MaxPrompts);
+    return run("INSERT INTO game_prompts (kind, text) VALUES (?, ?)", {kind, clean}) ? QString() : QObject::tr("common_could_not_save");
 }
 
 bool RestaurantRepository::removePrompt(int id, const User &by) {

@@ -20,13 +20,13 @@ static constexpr int MaxLabels = 2000; // shortcut: la vista previa dibuja todas
 
 void showLabelDialog(const QVector<Product> &products, const QString &storeName, QWidget *parent) {
     QDialog dlg(parent);
-    dlg.setWindowTitle(QObject::tr("Imprimir etiquetas"));
+    dlg.setWindowTitle(QObject::tr("common_print_labels"));
     QSettings settings;
     settings.beginGroup("labels");
 
     // Cuántas de cada producto: − X +
     auto *table = new QTableWidget(int(products.size()), 2);
-    table->setHorizontalHeaderLabels({QObject::tr("Producto"), QObject::tr("Etiquetas")});
+    table->setHorizontalHeaderLabels({QObject::tr("common_product"), QObject::tr("printers_labels")});
     table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
     table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
     table->verticalHeader()->hide();
@@ -46,7 +46,7 @@ void showLabelDialog(const QVector<Product> &products, const QString &storeName,
         count->setButtonSymbols(QAbstractSpinBox::NoButtons);
         count->setAlignment(Qt::AlignCenter);
         count->setMinimumWidth(56);
-        count->setAccessibleName(QObject::tr("Etiquetas de %1").arg(title));
+        count->setAccessibleName(QObject::tr("labels_labels_value").arg(title));
         auto *cell = new QWidget();
         auto *cellLayout = new QHBoxLayout(cell);
         cellLayout->setContentsMargins(6, 4, 6, 4);
@@ -57,7 +57,7 @@ void showLabelDialog(const QVector<Product> &products, const QString &storeName,
             b->setAutoDefault(false);
             b->setAutoRepeat(true); // mantenerlo presionado sigue contando
             b->setCursor(Qt::PointingHandCursor);
-            b->setAccessibleName(delta < 0 ? QObject::tr("Quitar una etiqueta de %1").arg(title) : QObject::tr("Agregar una etiqueta de %1").arg(title));
+            b->setAccessibleName(delta < 0 ? QObject::tr("labels_remove_one_label").arg(title) : QObject::tr("labels_add_one_label").arg(title));
             QObject::connect(b, &QPushButton::clicked, count, [count, delta] { count->stepBy(delta); });
             cellLayout->addWidget(b);
             if (delta < 0) cellLayout->addWidget(count);
@@ -68,7 +68,7 @@ void showLabelDialog(const QVector<Product> &products, const QString &storeName,
 
     // Qué datos llevan
     LabelOptions o;
-    auto *dataBox = new QGroupBox(QObject::tr("Datos de la etiqueta"));
+    auto *dataBox = new QGroupBox(QObject::tr("labels_label_contents"));
     auto *dataLayout = new QVBoxLayout(dataBox);
     QVector<QPair<QCheckBox *, bool *>> checks;
     const auto addCheck = [&](QVBoxLayout *to, const char *key, const QString &text, bool *value) {
@@ -79,12 +79,12 @@ void showLabelDialog(const QVector<Product> &products, const QString &storeName,
         checks.append({check, value});
         return check;
     };
-    addCheck(dataLayout, "title", QObject::tr("Nombre del producto"), &o.title);
-    addCheck(dataLayout, "price", QObject::tr("Precio"), &o.price);
-    addCheck(dataLayout, "bars", QObject::tr("Código de barras"), &o.bars);
-    addCheck(dataLayout, "number", QObject::tr("Número del código"), &o.number);
-    addCheck(dataLayout, "category", QObject::tr("Categoría"), &o.category);
-    addCheck(dataLayout, "store", QObject::tr("Nombre de la tienda"), &o.store);
+    addCheck(dataLayout, "title", QObject::tr("labels_product_name"), &o.title);
+    addCheck(dataLayout, "price", QObject::tr("common_price"), &o.price);
+    addCheck(dataLayout, "bars", QObject::tr("common_barcode"), &o.bars);
+    addCheck(dataLayout, "number", QObject::tr("labels_barcode_number"), &o.number);
+    addCheck(dataLayout, "category", QObject::tr("common_category"), &o.category);
+    addCheck(dataLayout, "store", QObject::tr("labels_store_name"), &o.store);
 
     // Hoja y tamaño
     const auto mmSpin = [&](const char *key, double min, double max, double value) {
@@ -92,31 +92,31 @@ void showLabelDialog(const QVector<Product> &products, const QString &storeName,
         spin->setObjectName(key);
         spin->setDecimals(1);
         spin->setRange(min, max);
-        spin->setSuffix(QObject::tr(" mm"));
+        spin->setSuffix(QObject::tr("common_mm"));
         spin->setValue(settings.value(key, value).toDouble());
         return spin;
     };
     auto *sheet = new QComboBox();
     sheet->setObjectName("sheet");
-    sheet->addItem(QObject::tr("Rollo de etiquetas (una por una)"), QSizeF());
-    sheet->addItem(QObject::tr("Carta (216 x 279 mm)"), QSizeF(215.9, 279.4));
-    sheet->addItem(QObject::tr("Oficio (216 x 340 mm)"), QSizeF(215.9, 340));
-    sheet->addItem(QObject::tr("A4 (210 x 297 mm)"), QSizeF(210, 297));
-    sheet->addItem(QObject::tr("Otro…"));
+    sheet->addItem(QObject::tr("labels_label_roll_one_one"), QSizeF());
+    sheet->addItem(QObject::tr("labels_letter_216_x_279_mm"), QSizeF(215.9, 279.4));
+    sheet->addItem(QObject::tr("labels_mexican_legal_216_x_340"), QSizeF(215.9, 340));
+    sheet->addItem(QObject::tr("labels_a4_210_x_297_mm"), QSizeF(210, 297));
+    sheet->addItem(QObject::tr("common_other_more"));
     sheet->setCurrentIndex(qBound(0, settings.value("sheet", 1).toInt(), sheet->count() - 1));
     auto *sheetW = mmSpin("sheetWidth", 50, 1000, 100), *sheetH = mmSpin("sheetHeight", 50, 1000, 150);
     auto *margin = mmSpin("margin", 3, 50, 10), *gap = mmSpin("gap", 0, 20, 2);
     auto *width = mmSpin("width", MinWidth, 1000, 50), *height = mmSpin("height", MinHeight, 1000, 30);
-    auto *sizeBox = new QGroupBox(QObject::tr("Hoja y tamaño"));
+    auto *sizeBox = new QGroupBox(QObject::tr("labels_sheet_size"));
     auto *form = new QFormLayout(sizeBox);
-    form->addRow(QObject::tr("Tamaño de la hoja:"), sheet);
-    form->addRow(QObject::tr("Ancho de la hoja:"), sheetW);
-    form->addRow(QObject::tr("Alto de la hoja:"), sheetH);
-    form->addRow(QObject::tr("Margen de la hoja:"), margin);
-    form->addRow(QObject::tr("Ancho de la etiqueta:"), width);
-    form->addRow(QObject::tr("Alto de la etiqueta:"), height);
-    form->addRow(QObject::tr("Separación:"), gap);
-    auto *cut = addCheck(nullptr, "cutLines", QObject::tr("Líneas para recortar"), &o.cutLines);
+    form->addRow(QObject::tr("labels_sheet_size_label"), sheet);
+    form->addRow(QObject::tr("labels_sheet_width"), sheetW);
+    form->addRow(QObject::tr("labels_sheet_height"), sheetH);
+    form->addRow(QObject::tr("labels_sheet_margin"), margin);
+    form->addRow(QObject::tr("labels_label_width"), width);
+    form->addRow(QObject::tr("labels_label_height"), height);
+    form->addRow(QObject::tr("labels_spacing"), gap);
+    auto *cut = addCheck(nullptr, "cutLines", QObject::tr("labels_cutting_lines"), &o.cutLines);
     form->addRow(cut);
     auto *limit = new QLabel();
     limit->setObjectName("hint");
@@ -125,9 +125,9 @@ void showLabelDialog(const QVector<Product> &products, const QString &storeName,
     auto *summary = new QLabel();
     summary->setObjectName("labelSummary");
     summary->setWordWrap(true);
-    auto *cancel = new QPushButton(QObject::tr("Cancelar"));
+    auto *cancel = new QPushButton(QObject::tr("common_cancel"));
     cancel->setAutoDefault(false);
-    auto *next = new QPushButton(QObject::tr("Continuar"));
+    auto *next = new QPushButton(QObject::tr("labels_continue"));
     next->setObjectName("primary");
     next->setDefault(true);
 
@@ -162,7 +162,7 @@ void showLabelDialog(const QVector<Product> &products, const QString &storeName,
         const double maxW = onSheet ? o.sheet.width() - 2 * margin->value() : 300, maxH = onSheet ? o.sheet.height() - 2 * margin->value() : 300;
         width->setMaximum(std::floor(maxW * 10 + 1e-6) / 10);
         height->setMaximum(std::floor(maxH * 10 + 1e-6) / 10);
-        limit->setText(QObject::tr("Máximo con esta hoja: %1 x %2 mm").arg(width->maximum(), 0, 'f', 1).arg(height->maximum(), 0, 'f', 1));
+        limit->setText(QObject::tr("labels_maximum_sheet_x_mm").arg(width->maximum(), 0, 'f', 1).arg(height->maximum(), 0, 'f', 1));
         o.margin = margin->value();
         o.gap = gap->value();
         o.label = {width->value(), height->value()};
@@ -178,14 +178,14 @@ void showLabelDialog(const QVector<Product> &products, const QString &storeName,
         const QSize g = LabelPrinter::grid(o);
         const int per = g.width() * g.height();
         QString problem;
-        if (total == 0) problem = QObject::tr("Pon al menos una etiqueta.");
-        else if (total > MaxLabels) problem = QObject::tr("Son %1 etiquetas; el máximo por impresión es %2.").arg(total).arg(MaxLabels);
-        else if (!o.title && !o.price && !o.bars && !o.number && !o.category && !o.store) problem = QObject::tr("Elige al menos un dato para la etiqueta.");
-        else if (!tooNarrow.isEmpty()) problem = QObject::tr("El código de barras de \"%1\" no cabe a este ancho y el lector no lo leería. Haz la etiqueta más ancha o quita el código de barras.").arg(tooNarrow);
+        if (total == 0) problem = QObject::tr("labels_add_least_one_label");
+        else if (total > MaxLabels) problem = QObject::tr("labels_labels_maximum_per_print").arg(total).arg(MaxLabels);
+        else if (!o.title && !o.price && !o.bars && !o.number && !o.category && !o.store) problem = QObject::tr("labels_choose_least_one_item_label");
+        else if (!tooNarrow.isEmpty()) problem = QObject::tr("labels_barcode_not_fit_width_scanner").arg(tooNarrow);
         next->setEnabled(problem.isEmpty() && per > 0);
         summary->setText(!problem.isEmpty() ? problem
-                         : onSheet          ? QObject::tr("Etiquetas: %1 · Por hoja: %2 · Hojas: %3").arg(total).arg(per).arg((total + per - 1) / qMax(1, per))
-                                            : QObject::tr("Etiquetas: %1").arg(total));
+                         : onSheet          ? QObject::tr("labels_labels_per_sheet_sheets").arg(total).arg(per).arg((total + per - 1) / qMax(1, per))
+                                            : QObject::tr("labels_labels").arg(total));
         updating = false;
     };
     for (QSpinBox *c : std::as_const(counts)) QObject::connect(c, &QSpinBox::valueChanged, &dlg, update);
@@ -203,7 +203,7 @@ void showLabelDialog(const QVector<Product> &products, const QString &storeName,
         for (QDoubleSpinBox *s : {sheetW, sheetH, margin, gap, width, height}) settings.setValue(s->objectName(), s->value());
         settings.setValue("sheet", sheet->currentIndex());
         QPrinter printer(QPrinter::HighResolution);
-        if (showPrintDialog(printer, QObject::tr("Imprimir etiquetas"), "etiqueta", nullptr,
+        if (showPrintDialog(printer, QObject::tr("common_print_labels"), "etiqueta", nullptr,
                             [&](QPrinter &p) { return LabelPrinter::paint(p, jobs, o, storeName); }, &dlg, true))
             dlg.accept(); // si cancela la vista previa, vuelve aquí a corregir
     });

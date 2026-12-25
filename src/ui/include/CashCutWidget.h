@@ -1,6 +1,8 @@
 #pragma once
 #include <QWidget>
 #include <QMap>
+#include <QVector>
+#include "../../models/Sale.h"
 
 class QLabel;
 class QDoubleSpinBox;
@@ -18,6 +20,7 @@ public:
 private slots:
     void onDoCut();
     void refreshHistory();
+    void showCut(); // el corte elegido en el historial, completo
 
 private:
     void loadTotals(); // ventas y movimientos de esta caja desde que se abrió; estado de la caja
@@ -46,6 +49,12 @@ private:
     class QGroupBox *m_totalBox;
     QLineEdit *m_notesEdit;
     QTableWidget *m_historyTable;
+    QVector<CashCut> m_cuts;      // los que muestra el historial, en el mismo orden
+    int m_historyOffset = 0;      // desde cuál; 0 = el más reciente
+    QLabel *m_pageLabel;          // "1–50 de 123"
+    QPushButton *m_newerBtn;
+    QPushButton *m_olderBtn;
+    QPushButton *m_viewCutBtn;
     QTableWidget *m_sellersTable; // cuánto cobró cada usuario en este turno
     QString m_sellers;            // lo mismo en un renglón, como queda en el corte
     QMap<QWidget *, QLabel *> m_captions; // etiqueta de cada valor, para ocultarlas juntas

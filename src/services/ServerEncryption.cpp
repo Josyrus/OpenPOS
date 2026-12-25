@@ -1,5 +1,6 @@
 #include "include/ServerEncryption.h"
 #include "include/TlsIdentity.h"
+#include <QObject>
 #include <QSqlDatabase>
 #include <QSqlQuery>
 #include <QSqlError>
@@ -70,11 +71,11 @@ static Result run(QSqlDatabase &db, const Request &r) {
     static const QRegularExpression name("^[A-Za-z0-9_]+$");
     static const QRegularExpression net("^[0-9]{1,3}(\\.[0-9]{1,3}){3}/[0-9]{1,2}$");
     if (!name.match(r.database).hasMatch() || !name.match(r.dbUser).hasMatch()) {
-        res.error = "La base y el usuario solo pueden tener letras, números y _.";
+        res.error = QObject::tr("server_names_letters_only");
         return res;
     }
     if (!net.match(r.network).hasMatch()) {
-        res.error = "Escribe la red de las cajas así: 192.168.1.0/24";
+        res.error = QObject::tr("server_network_format");
         return res;
     }
 
@@ -91,36 +92,35 @@ static Result run(QSqlDatabase &db, const Request &r) {
             return res;
         };
         if (!db.open()) {
-            res.error = "No se pudo entrar como " + r.superUser + ":\n" + db.lastError().text()
-                        + "\n\nHazlo en la computadora del servidor, con servidor = localhost.";
+            res.error = QObject::tr("server_could_not_sign_in").arg(r.superUser, db.lastError().text());
             return res;
         }
         if (value(q, "SELECT rolsuper FROM pg_roles WHERE rolname = current_user") != "true")
-            return fail(r.superUser + " no es superusuario de PostgreSQL (usa postgres)");
+            return fail(QObject::tr("server_not_superuser").arg(r.superUser));
 
         const QString data = value(q, "SHOW data_directory");
         const QString hba = value(q, "SHOW hba_file");
         const QString crt = data + "/openpos-server.crt", key = data + "/openpos-server.key";
-        if (data.isEmpty() || hba.isEmpty()) return fail("No se pudo leer la configuración del servidor");
+        if (data.isEmpty() || hba.isEmpty()) return fail(QObject::tr("server_could_not_read_settings"));
 
         // 1. Certificado: si ya hay uno se reutiliza, así las cajas no tienen que volver a confirmar la huella.
         QString pem = value(q, "SELECT pg_read_file(" + literal(crt) + ", 0, 100000, true)");
         if (pem.isEmpty() || value(q, "SELECT (pg_stat_file(" + literal(key) + ", true)).size IS NOT NULL") != "true") {
             QByteArray certPem, keyPem;
-            if (!TlsIdentity::generate(&certPem, &keyPem)) return fail("No se pudo crear el certificado");
+            if (!TlsIdentity::generate(&certPem, &keyPem)) return fail(QObject::tr("server_could_not_create_certificate"));
             // La llave queda solo para el servicio de PostgreSQL: crea sus archivos sin permisos para otros.
             if (!writeServerFile(q, key, QString(keyPem).split('\n'), true) || !writeServerFile(q, crt, QString(certPem).split('\n')))
-                return fail("No se pudo guardar el certificado en " + data);
+                return fail(QObject::tr("server_could_not_save_certificate").arg(data));
             pem = certPem;
         }
         const QSslCertificate cert(pem.toUtf8(), QSsl::Pem);
-        if (cert.isNull()) return fail("El certificado " + crt + " está dañado; bórralo y vuelve a intentar");
+        if (cert.isNull()) return fail(QObject::tr("server_certificate_damaged").arg(crt));
 
         // 2. Cifrado encendido. ALTER SYSTEM no toca postgresql.conf (va a postgresql.auto.conf).
         for (const QString &sql : QStringList{"ALTER SYSTEM SET ssl = on", "ALTER SYSTEM SET ssl_cert_file = " + literal(crt),
                                    "ALTER SYSTEM SET ssl_key_file = " + literal(key),
                                    QString("ALTER SYSTEM SET ssl_min_protocol_version = 'TLSv1.2'"), QString("SELECT pg_reload_conf()")})
-            if (!q.exec(sql)) return fail("No se pudo activar el cifrado");
+            if (!q.exec(sql)) return fail(QObject::tr("server_could_not_enable_encryption"));
         QThread::msleep(1500); // la recarga es asíncrona
         // SHOW ssl dice "on" aunque no haya podido cargar el certificado: se comprueba entrando cifrado.
         bool encrypted = false;
@@ -135,23 +135,23 @@ static Result run(QSqlDatabase &db, const Request &r) {
             encrypted = check.open();
         }
         QSqlDatabase::removeDatabase("openpos-preparar-revisa");
-        if (!encrypted) return fail("PostgreSQL no cargó el certificado (revisa su registro); no se cambió quién puede entrar");
+        if (!encrypted) return fail(QObject::tr("server_certificate_not_loaded"));
 
         // 3. pg_hba.conf, con copia: si el resultado tiene errores se regresa la copia y no se recarga.
         QStringList before = value(q, "SELECT pg_read_file(" + literal(hba) + ")").split('\n');
         if (!before.isEmpty() && before.last().isEmpty()) before.removeLast(); // el salto final, no una línea
         res.hbaBackup = hba + ".antes-openpos-" + QDateTime::currentDateTime().toString("yyyyMMddHHmmss");
-        if (!writeServerFile(q, res.hbaBackup, before)) return fail("No se pudo respaldar " + hba);
-        if (!writeServerFile(q, hba, hardenHba(before, r.database, r.dbUser, r.network))) return fail("No se pudo escribir " + hba);
+        if (!writeServerFile(q, res.hbaBackup, before)) return fail(QObject::tr("server_could_not_back_up_file").arg(hba));
+        if (!writeServerFile(q, hba, hardenHba(before, r.database, r.dbUser, r.network))) return fail(QObject::tr("server_could_not_write_file").arg(hba));
         if (value(q, "SELECT count(*) FROM pg_hba_file_rules WHERE error IS NOT NULL") != "0") {
             writeServerFile(q, hba, before);
-            return fail("El pg_hba.conf resultante tenía errores; se dejó como estaba");
+            return fail(QObject::tr("server_hba_had_errors"));
         }
-        if (!q.exec("SELECT pg_reload_conf()")) return fail("No se pudo recargar la configuración");
+        if (!q.exec("SELECT pg_reload_conf()")) return fail(QObject::tr("server_could_not_reload"));
 
         // 4. Escuchar en la red: solo surte efecto al reiniciar el servicio.
         if (value(q, "SHOW listen_addresses") != "*") {
-            if (!q.exec("ALTER SYSTEM SET listen_addresses = '*'")) return fail("No se pudo abrir PostgreSQL a la red");
+            if (!q.exec("ALTER SYSTEM SET listen_addresses = '*'")) return fail(QObject::tr("server_could_not_open_network"));
             res.needsRestart = true;
         }
         res.serverCert = cert.toPem();

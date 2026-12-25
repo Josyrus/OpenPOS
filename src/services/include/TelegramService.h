@@ -27,6 +27,8 @@ public:
     // Avisa al admin de una devolución (si Telegram está habilitado y él lo pidió en la política de devoluciones) y la
     // marca como notificada. Si el aviso no llega queda pendiente, para reenviarla desde el historial.
     static void notifyReturn(const ReturnRecord &ret);
+    // Un solo aviso por el ticket cancelado, no uno por producto (Telegram limita los mensajes por minuto a un grupo).
+    static void notifySaleCancelled(const QVector<ReturnRecord> &rows);
     // Avisa al admin que un producto llegó a su mínimo crítico de existencias (si Telegram está habilitado).
     static void notifyLowStock(const Product &product);
     static void notifyCashMovement(const CashMovement &movement); // apertura, entrada o salida de efectivo

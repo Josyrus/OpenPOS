@@ -45,6 +45,8 @@ MenuServer::MenuServer(QObject *parent) : QTcpServer(parent) {
     });
 }
 
+QString MenuServer::counterUrl() { return QString("http://%1:%2/").arg(ScannerServer::localIp()).arg(DefaultPort); }
+
 QString MenuServer::tableUrl(int tableId, const QString &key) {
     return QString("http://%1:%2/?mesa=%3&k=%4").arg(ScannerServer::localIp()).arg(DefaultPort).arg(tableId).arg(key);
 }

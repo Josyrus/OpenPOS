@@ -55,7 +55,7 @@ TEXTS.es = {
   "ORDER.SERVED_TITLE": "Lo que llevan",
   "ORDER.TOTAL": "Total:",
 
-  "COMMON.NO_CONNECTION": "Sin conexión: revisa que sigas en el wifi del restaurante.",
+  "COMMON.NO_CONNECTION": "Sin conexión: revisa que sigas en el wifi del local.",
 
   "ORDER.PHONE": "Teléfono",
   "ORDER.ADDED": "{0} × {1} en tu pedido",

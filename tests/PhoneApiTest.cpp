@@ -1,4 +1,5 @@
 #include <QTest>
+#include "SpanishTexts.h"
 #include <QTemporaryDir>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -50,6 +51,7 @@ private slots:
     }
 
     void initTestCase() {
+        installSpanishTexts();
         QCoreApplication::setOrganizationName("OpenPOSTest");
         QCoreApplication::setApplicationName("PhoneApiTest");
         DatabaseManager::saveCentral({});
@@ -266,7 +268,12 @@ private slots:
             if (x.name == "Mesa 9") id = x.id;
         const QString key = RestaurantRepository::qrKey(id);
         QCOMPARE(RestaurantRepository::qrKey(id), key); // no cambia: el QR impreso sigue sirviendo
-        const QString auth = QString("mesa=%1&k=%2").arg(id).arg(key);
+        QVERIFY(RestaurantRepository::checkKey(id, key));
+        QVERIFY(RestaurantRepository::renewQrKeys());
+        QVERIFY(!RestaurantRepository::checkKey(id, key)); // el QR de antes ya no sirve
+        const QString renewed = RestaurantRepository::qrKey(id);
+        QVERIFY(renewed != key && RestaurantRepository::checkKey(id, renewed));
+        const QString auth = QString("mesa=%1&k=%2").arg(id).arg(renewed);
         auto client = [&](const QString &method, const QString &path, const QString &extra = {}, const QByteArray &body = {}) {
             return CustomerApi::handle(method, path, QUrlQuery(auth + extra), body);
         };
@@ -469,6 +476,49 @@ private slots:
         cfg.restaurant = false;
         QVERIFY(StoreConfigRepository::save(cfg));
         QCOMPARE(client("GET", "/api/menu").status, 404); // comercio: no hay menú web
+
+        // Comercio con menú digital: sin mesa, solo consulta y solo las categorías elegidas.
+        const auto browse = [](const QString &path, const QString &query = {}) { return CustomerApi::handle("GET", path, QUrlQuery(query), {}); };
+        QCOMPARE(browse("/api/menu").status, 404); // apagado
+        Product latte, bag, cookies;
+        latte.barcode = "750901"; latte.title = "Latte"; latte.category = "Café, té"; latte.price = 45; latte.image = "foto-latte";
+        bag.barcode = "750902"; bag.title = "Bolsa"; bag.category = "Varios"; bag.price = 2; bag.image = "foto-bolsa";
+        cookies.barcode = "750903"; cookies.title = "Galletas"; cookies.category = "Café, té"; cookies.price = 0.12; cookies.soldByWeight = true;
+        QVERIFY(ProductRepository::create(latte) && ProductRepository::create(bag) && ProductRepository::create(cookies));
+        cfg.menuCategories = cfg.prepCategories = QStringList{"Café, té"}; // con coma: no debe partirse
+        QVERIFY(StoreConfigRepository::save(cfg));
+        QCOMPARE(StoreConfigRepository::load().menuCategories, cfg.menuCategories);
+        const QJsonArray menu = QJsonDocument::fromJson(browse("/api/menu").body).array();
+        QCOMPARE(menu.size(), 2); // sin la bolsa
+        for (const QJsonValue &v : menu)
+            if (v.toObject().value("title") == "Galletas") QCOMPARE(v.toObject().value("price").toDouble(), 120.0); // por kilo
+        QCOMPARE(browse("/api/local").status, 200);
+        QCOMPARE(browse("/img", "code=750901").status, 200);
+        QCOMPARE(browse("/img", "code=750902").status, 404); // fuera del menú: tampoco su foto
+        QCOMPARE(CustomerApi::handle("POST", "/api/preorden", QUrlQuery(), two).status, 404); // no se pide desde el teléfono
+        QCOMPARE(client("GET", "/api/menu").status, 404); // el QR de una mesa ya no sirve
+        // Lo que hace falta para reimprimir la comanda de barra se guarda con la venta.
+        Sale coffee;
+        coffee.timestamp = QDateTime::currentDateTime();
+        coffee.userId = UserRepository::findByUsername("admin")->id;
+        coffee.sellerName = "Administrador";
+        coffee.orderName = "Ana";
+        coffee.items = {SaleItem{latte.id, "Latte", 1, 45}, SaleItem{bag.id, "Bolsa", 1, 2}};
+        coffee.items[0].note = "leche de almendra";
+        QVERIFY(SaleRepository::create(coffee));
+        const auto found = SaleRepository::findSale(coffee.id);
+        QCOMPARE(found->orderName, QString("Ana"));
+        QCOMPARE(found->items[0].note, QString("leche de almendra"));
+        QCOMPARE(found->items[0].category, QString("Café, té"));
+        QVERIFY(found->items[1].note.isEmpty());
+        for (const Sale &s : SaleRepository::salesSince(coffee.timestamp.addSecs(-60)))
+            if (s.id == coffee.id) QCOMPARE(s.items[0].note, QString("leche de almendra")); // de aquí la toma la ventana F9
+
+        QVERIFY(ProductRepository::renameCategory("Café, té", "Cafetería")); // el menú sigue a la categoría renombrada
+        QCOMPARE(StoreConfigRepository::load().menuCategories, QStringList{"Cafetería"});
+        QCOMPARE(StoreConfigRepository::load().prepCategories, QStringList{"Cafetería"}); // y la comanda de barra
+        QVERIFY(ProductRepository::renameCategory("Cafetería", QString()));
+        QVERIFY(StoreConfigRepository::load().menuCategories.isEmpty());
     }
 
     // Una sola calificación de 5 no le gana a muchas de 4.8 con el mismo trabajo.
@@ -617,9 +667,30 @@ private slots:
         QVERIFY(QJsonDocument::fromJson(call("GET", "/cocina", "t=" + cook + mesa).body).object().value("items").toArray()[0].toObject().value("done").toBool());
     }
 
+    // Sin ventas, mesas ni cocina no entra a las mesas; y al cambiar su contraseña, su teléfono sale.
+    void tablesNeedPermissionAndPasswordChangeLogsOut() {
+        QSqlQuery q(DatabaseManager::instance().db());
+        QVERIFY(q.exec("INSERT INTO roles (name, permissions) VALUES ('Almacén', 'cliente.editar') RETURNING id") && q.next());
+        User luz;
+        luz.username = "luz";
+        luz.fullName = "Luz";
+        luz.roleId = q.value(0).toInt();
+        q.finish();
+        QVERIFY(UserRepository::create(luz, "clave 3"));
+        const QString t = login("luz", "clave 3");
+        QCOMPARE(call("GET", "/session", "t=" + t).status, 200);
+        for (const char *path : {"/mesas", "/menu", "/mesa", "/cocina"}) QCOMPARE(call("GET", path, "t=" + t).status, 403);
+        QCOMPARE(call("POST", "/mesa/abrir", "t=" + t + "&id=1&guests=1").status, 403);
+
+        QVERIFY(UserRepository::changePassword(UserRepository::findByUsername("luz")->id, "clave 4"));
+        QCOMPARE(call("GET", "/session", "t=" + t).status, 401);
+        QCOMPARE(call("GET", "/session", "t=" + login("luz", "clave 4")).status, 200);
+    }
+
     void locksAfterFiveWrongPasswords() {
         int status = 0;
         for (int i = 0; i < 5; ++i) {
+            if (i == 4) QVERIFY(!login("ana", "clave+ 1").isEmpty()); // entrar con la propia no borra los fallos
             login("admin", "mala", &status);
             QCOMPARE(status, 401);
         }

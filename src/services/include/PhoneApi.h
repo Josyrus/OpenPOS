@@ -15,7 +15,7 @@
 //                                                  type=politica sin falla, si no por falla)
 //   POST /photo?code=            cuerpo = imagen; solo gerente o admin
 // Modo restaurante: cada mesero usa su propio teléfono sin estar en la computadora, así que /session, /search
-// y las rutas de mesa solo piden un token válido. Actúan a nombre de quien inició sesión en ese teléfono.
+// y las rutas de mesa solo piden un token válido (y las de mesa, permiso de vender, de mesas o de cocina). Actúan a nombre de quien inició sesión en ese teléfono.
 //   GET  /menu                   [{"code","title","price","category","thumb"}] lo que se puede pedir en mesa
 //   GET  /mesas                  [{"id","name","seats","status","waiter","guests","total","mine","joinedTo","joinedToName"}]
 //   Una mesa juntada (joinedTo >= 0) se atiende con la cuenta de la otra: las rutas de abajo usan esa.
@@ -32,7 +32,7 @@
 namespace PhoneApi {
 // Imprime la comanda; la pone la ventana principal (las pruebas no imprimen). Devuelve si se imprimió.
 void setKitchenPrinter(std::function<bool(const DiningTable &, const QVector<TableItem> &)> print);
-// Antes de cualquier ruta: 401 sin sesión válida, 409 si quien está en la computadora es otra persona.
+// Antes de cualquier ruta: 401 sin sesión válida (o si ya cambió su contraseña), 409 si quien está en la computadora es otra persona.
 std::optional<ScannerServer::Reply> guard(const QString &path, const QUrlQuery &query);
 ScannerServer::Reply handle(const QString &method, const QString &path, const QUrlQuery &query, const QByteArray &body);
 }

@@ -40,7 +40,8 @@ public:
     // Separa una mesa juntada: queda libre y sus comensales dejan de contarse. Lo ya pedido sigue en la cuenta de la otra.
     static bool unjoin(int tableId);
     // Cuentas separadas: marca esas líneas como cobradas en saleId; si ya no queda nada por cobrar, libera las mesas.
-    static bool pay(int sessionId, const QVector<int> &itemIds, int saleId);
+    // extra: lo que se agregó en caja; se suma a la cuenta ya cobrado. Va en la transacción del que llama.
+    static bool pay(int sessionId, const QVector<int> &itemIds, int saleId, const QVector<TableItem> &extra = {});
     static bool close(int sessionId, int saleId); // libera la mesa y las juntadas; saleId -1 = se fueron sin consumir
 
     // Por qué no se aceptó un pedido: clave y texto en español con %1 para el teléfono (ver ScannerServer::message).
@@ -54,6 +55,7 @@ public:
 
     // Menú web: la clave del QR de la mesa (se crea la primera vez). Cambiarla invalida el QR impreso.
     static QString qrKey(int tableId);
+    static bool renewQrKeys(); // todas las mesas: los QR impresos dejan de servir y qrKey crea claves nuevas
     static bool checkKey(int tableId, const QString &key);
     static QVector<TableRequest> requests(int sessionId); // sin atender, más viejas primero
     // false si es otro tipo, o si ya hay demasiadas sin atender (no se puede llenar la pantalla del mesero).

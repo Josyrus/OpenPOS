@@ -10,7 +10,6 @@ public:
         failures = 0;
         until.setRemainingTime(30000);
     }
-    void reset() { failures = 0; }
 private:
     int failures = 0;
     QDeadlineTimer until; // sin plazo: ya vencido

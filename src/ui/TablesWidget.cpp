@@ -27,35 +27,47 @@
 TablesWidget::TablesWidget(QWidget *parent) : QWidget(parent) {
     auto *layout = new QVBoxLayout(this);
     auto *top = new QHBoxLayout();
-    auto *title = new QLabel(QObject::tr("Mesas"));
-    QFont f = title->font(); f.setBold(true); f.setPointSize(13); title->setFont(f);
+    auto *title = new QLabel(QObject::tr("common_tables"));
+    title->setObjectName("pageTitle");
     top->addWidget(title);
     top->addStretch();
-    top->addWidget(new QLabel(QObject::tr("Gris: libre   ·   Rojo: ocupada   ·   Amarillo: pide servicio   ·   Verde: pide la cuenta")));
+    top->addWidget(new QLabel(QObject::tr("tables_grey_free_red_occupied_yellow")));
     if (SessionManager::instance().currentUser().has(Perm::MesasAdmin)) {
-        auto *add = new QPushButton(Theme::icon("plus"), QObject::tr("Agregar mesa"));
+        auto *add = new QPushButton(Theme::icon("plus"), QObject::tr("tables_add"));
         connect(add, &QPushButton::clicked, this, [this] {
-            if (!Authorization::request(this, Perm::MesasAdmin, QObject::tr("Agregar una mesa"))) return;
+            if (!Authorization::request(this, Perm::MesasAdmin, QObject::tr("tables_add_table"))) return;
             bool ok;
-            const QString name = QInputDialog::getText(this, QObject::tr("Agregar mesa"), QObject::tr("Nombre de la mesa:"), QLineEdit::Normal,
-                                                       QObject::tr("Mesa %1").arg(RestaurantRepository::tables().size() + 1), &ok);
+            const QString name = QInputDialog::getText(this, QObject::tr("tables_add"), QObject::tr("tables_table_name"), QLineEdit::Normal,
+                                                       QObject::tr("tables_default_name").arg(RestaurantRepository::tables().size() + 1), &ok);
             if (!ok || name.trimmed().isEmpty()) return;
-            const int seats = QInputDialog::getInt(this, QObject::tr("Agregar mesa"), QObject::tr("Sillas:"), 4, 1, 50, 1, &ok);
-            if (ok && !RestaurantRepository::addTable(name, seats)) QMessageBox::critical(this, QObject::tr("Error"), QObject::tr("No se pudo agregar la mesa."));
+            const int seats = QInputDialog::getInt(this, QObject::tr("tables_add"), QObject::tr("tables_seats"), 4, 1, 50, 1, &ok);
+            if (ok && !RestaurantRepository::addTable(name, seats)) QMessageBox::critical(this, QObject::tr("common_error"), QObject::tr("tables_could_not_add_table"));
             refresh();
         });
         top->addWidget(add);
-        auto *qr = new QPushButton(Theme::icon("device-mobile"), QObject::tr("Imprimir QR de mesas"));
-        connect(qr, &QPushButton::clicked, this, [this] {
+        auto *qr = new QPushButton(Theme::icon("device-mobile"), QObject::tr("tables_print_table_qr_codes"));
+        const auto printCards = [this](bool renew) {
             const StoreConfig cfg = StoreConfigRepository::load();
             if (cfg.wifiSsid.isEmpty())
-                return void(QMessageBox::information(this, QObject::tr("QR de mesas"), QObject::tr("Primero escribe el wifi de clientes en Configuración de tienda.")));
+                return void(QMessageBox::information(this, QObject::tr("tables_table_qr_codes"), QObject::tr("tables_first_enter_customer_wifi_store")));
+            if (renew) {
+                if (QMessageBox::question(this, QObject::tr("tables_renew_qr_codes"),
+                                          QObject::tr("tables_printed_qr_codes_every_table")) != QMessageBox::Yes
+                    || !Authorization::request(this, Perm::MesasAdmin, QObject::tr("tables_renew_table_qr_codes"))) return;
+                if (!RestaurantRepository::renewQrKeys())
+                    return void(QMessageBox::critical(this, QObject::tr("common_error"), QObject::tr("tables_qr_codes_could_not_renewed")));
+            }
             const QVector<DiningTable> tables = RestaurantRepository::tables();
             QStringList urls;
             for (const DiningTable &t : tables) urls << MenuServer::tableUrl(t.id, RestaurantRepository::qrKey(t.id));
             if (!tables.isEmpty()) TicketPrinter::printTableCards(tables, urls, cfg, this);
-        });
+        };
+        connect(qr, &QPushButton::clicked, this, [printCards] { printCards(false); });
         top->addWidget(qr);
+        auto *renewBtn = new QPushButton(QObject::tr("tables_renew_qr_codes"));
+        renewBtn->setToolTip(QObject::tr("tables_changes_key_every_table_anyone"));
+        connect(renewBtn, &QPushButton::clicked, this, [printCards] { printCards(true); });
+        top->addWidget(renewBtn);
     }
     layout->addLayout(top);
     m_grid = new QGridLayout();
@@ -87,7 +99,7 @@ void TablesWidget::refresh() {
         }
         m_cells.clear();
         m_ids = ids;
-        if (tables.isEmpty()) m_grid->addWidget(new QLabel(QObject::tr("No hay mesas. Un gerente o administrador puede agregarlas.")), 0, 0);
+        if (tables.isEmpty()) m_grid->addWidget(new QLabel(QObject::tr("tables_none")), 0, 0);
         for (int i = 0; i < tables.size(); ++i) {
             auto *btn = new QPushButton();
             btn->setFixedSize(CellWidth, 120); // todas iguales, con o sin mesero o cadena
@@ -121,13 +133,14 @@ void TablesWidget::refresh() {
         const bool service = t.pendingRequests > 0;
         // El estado va escrito además del color: se entiende sin distinguir colores.
         // Lo preordenado ya suma a la vista (para no ver $0 con pedido), pero aparte: se cobra hasta confirmarlo.
-        const QString unconfirmed = t.pendingTotal > 0 ? QObject::tr("\n($%1 por confirmar)").arg(t.pendingTotal, 0, 'f', 2) : QString();
-        const QString text = t.waiting ? QObject::tr("%1\nEspera mesero\n$%2").arg(t.name).arg(t.pendingTotal, 0, 'f', 2) + unconfirmed
-                             : t.sessionId < 0 ? QObject::tr("%1\nLibre · %2 sillas").arg(t.name).arg(t.seats)
-                             : t.joinedToId >= 0 ? QObject::tr("%1\nUnida a %2").arg(t.name, t.joinedToName)
-                             : QObject::tr("%1\n%2\n%3 · %4/%5\n$%6").arg(t.name, service ? QObject::tr("Pide servicio") : t.status == "cuenta" ? QObject::tr("Pide la cuenta") : QObject::tr("Ocupada"),
+        const QString unconfirmed = t.pendingTotal > 0 ? QObject::tr("tables_confirm").arg(t.pendingTotal, 0, 'f', 2) : QString();
+        const QString text = t.waiting ? QObject::tr("tables_waiting_waiter").arg(t.name).arg(t.pendingTotal, 0, 'f', 2) + unconfirmed
+                             : t.sessionId < 0 ? QObject::tr("tables_free_seats").arg(t.name).arg(t.seats)
+                             : t.joinedToId >= 0 ? QObject::tr("tables_joined").arg(t.name, t.joinedToName)
+                             : QObject::tr("tables_tile").arg(t.name, service ? QObject::tr("tables_asks_service") : t.status == "cuenta" ? QObject::tr("tables_asks_bill") : QObject::tr("tables_occupied"),
                                                                    t.waiterName).arg(t.guests).arg(t.seats).arg(t.total + t.pendingTotal, 0, 'f', 2) + unconfirmed;
-        const QString color = t.waiting ? "#1e88e5" : service ? "#f9a825" : t.status == "cuenta" ? "#43a047" : t.sessionId >= 0 ? "#e53935" : "#9e9e9e";
+        // Con texto blanco encima (el amarillo, oscuro): contraste mínimo 4.5:1.
+        const QString color = t.waiting ? "#1976d2" : service ? "#f9a825" : t.status == "cuenta" ? "#38853b" : t.sessionId >= 0 ? "#d32f2f" : "#757575";
         const QString style = QString("QPushButton { background: %1; color: %2; font-weight: bold; border-radius: 10px; }")
                                   .arg(color, service && !t.waiting ? "#1f2a24" : "white"); // texto oscuro sobre amarillo: se lee
         const QStringList chain = chains.value(t.joinedToId >= 0 ? t.joinedToId : t.id);
@@ -166,8 +179,8 @@ void TablesWidget::assign(const DiningTable &table) {
     guests->setCursor(Qt::PointingHandCursor);
     guests->setRange(1, table.seats);
     guests->setValue(qMin(2, table.seats));
-    form->addRow(QObject::tr("Mesero:"), waiter);
-    form->addRow(QObject::tr("Comensales (máx. %1):").arg(table.seats), guests);
+    form->addRow(QObject::tr("tables_waiter"), waiter);
+    form->addRow(QObject::tr("tables_guests_max").arg(table.seats), guests);
     // Mesa azul: el cliente ya pidió desde su teléfono; al asignarla le llega al mesero como preorden.
     QVector<TableItem> waiting;
     RestaurantRepository::parseOrder(QJsonDocument::fromJson(RestaurantRepository::waitingOrder(table.id).toUtf8()).array(), &waiting);
@@ -178,15 +191,15 @@ void TablesWidget::assign(const DiningTable &table) {
         auto *order = new QLabel(waitingLines.join("\n"));
         order->setWordWrap(true);
         order->setTextFormat(Qt::PlainText); // lo escribió el cliente
-        form->addRow(QObject::tr("Pedido en espera:"), order);
+        form->addRow(QObject::tr("tables_waiting_order"), order);
     }
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Cancel);
-    buttons->addButton(QObject::tr("Asignar y avisar a cocina"), QDialogButtonBox::AcceptRole);
+    buttons->addButton(QObject::tr("tables_assign_notify_kitchen"), QDialogButtonBox::AcceptRole);
     if (table.waiting) // también si ya no se puede leer (productos dados de baja): igual se puede descartar
-        connect(buttons->addButton(QObject::tr("Descartar pedido en espera"), QDialogButtonBox::ResetRole), &QPushButton::clicked, &dlg,
+        connect(buttons->addButton(QObject::tr("tables_discard_waiting_order"), QDialogButtonBox::ResetRole), &QPushButton::clicked, &dlg,
                 [&dlg] { dlg.done(3); });
     QPushButton *remove = SessionManager::instance().currentUser().has(Perm::MesasAdmin)
-                              ? buttons->addButton(QObject::tr("Quitar mesa"), QDialogButtonBox::DestructiveRole) : nullptr;
+                              ? buttons->addButton(QObject::tr("tables_remove"), QDialogButtonBox::DestructiveRole) : nullptr;
     connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
     if (remove) connect(remove, &QPushButton::clicked, &dlg, [&dlg] { dlg.done(2); });
@@ -194,27 +207,27 @@ void TablesWidget::assign(const DiningTable &table) {
 
     const int result = dlg.exec();
     if (result == 3) {
-        if (QMessageBox::question(this, table.name, QObject::tr("¿Descartar el pedido que hizo el cliente de %1 desde su teléfono?").arg(table.name))
+        if (QMessageBox::question(this, table.name, QObject::tr("tables_discard_order_customer_placed_phone").arg(table.name))
                 == QMessageBox::Yes &&
             !RestaurantRepository::setWaitingOrder(table.id, {}))
-            QMessageBox::warning(this, table.name, QObject::tr("No se pudo descartar; vuelve a intentar."));
+            QMessageBox::warning(this, table.name, QObject::tr("tables_could_not_discard_try_again"));
         return;
     }
     if (result == 2) {
-        if (QMessageBox::question(this, QObject::tr("Quitar mesa"), QObject::tr("¿Quitar %1 del plano?").arg(table.name)) == QMessageBox::Yes &&
-            Authorization::request(this, Perm::MesasAdmin, QObject::tr("Quitar una mesa")) && !RestaurantRepository::removeTable(table.id))
-            QMessageBox::warning(this, QObject::tr("Quitar mesa"), QObject::tr("No se pudo quitar: la mesa está ocupada."));
+        if (QMessageBox::question(this, QObject::tr("tables_remove"), QObject::tr("tables_remove_floor_plan").arg(table.name)) == QMessageBox::Yes &&
+            Authorization::request(this, Perm::MesasAdmin, QObject::tr("tables_remove_table")) && !RestaurantRepository::removeTable(table.id))
+            QMessageBox::warning(this, QObject::tr("tables_remove"), QObject::tr("tables_remove_failed"));
         return;
     }
     if (result != QDialog::Accepted) return;
     if (waiters.isEmpty())
-        return void(QMessageBox::warning(this, table.name, QObject::tr("No hay meseros: crea usuarios con rol Mesero en Usuarios.")));
+        return void(QMessageBox::warning(this, table.name, QObject::tr("tables_no_waiters_create_users_waiter")));
     if (RestaurantRepository::open(table.id, waiters[waiter->currentIndex()], guests->value()) < 0) {
-        QMessageBox::warning(this, table.name, QObject::tr("La mesa ya no está libre: alguien la abrió desde un teléfono."));
+        QMessageBox::warning(this, table.name, QObject::tr("tables_table_no_longer_free_someone"));
         return;
     }
     if (const auto opened = RestaurantRepository::table(table.id); opened && !TicketPrinter::printKitchenOrder(*opened, {}))
-        QMessageBox::warning(this, table.name, QObject::tr("Mesa asignada, pero no se pudo imprimir el aviso a cocina."));
+        QMessageBox::warning(this, table.name, QObject::tr("tables_table_assigned_but_kitchen_notice"));
 }
 
 void TablesWidget::showBill(const DiningTable &table) {
@@ -225,9 +238,9 @@ void TablesWidget::showBill(const DiningTable &table) {
     QStringList joined;
     for (const DiningTable &t : RestaurantRepository::tables())
         if (t.joinedToId == table.id) joined << t.name;
-    layout->addWidget(new QLabel(QObject::tr("%1%2 · %3\nMesero: %4 · %5 comensales")
+    layout->addWidget(new QLabel(QObject::tr("tables_waiter_guests")
                                      .arg(table.name, joined.isEmpty() ? "" : " + " + joined.join(" + "),
-                                          table.status == "cuenta" ? QObject::tr("pide la cuenta") : QObject::tr("ocupada"), table.waiterName)
+                                          table.status == "cuenta" ? QObject::tr("tables_status_asks_bill") : QObject::tr("tables_status_occupied"), table.waiterName)
                                      .arg(table.guests)));
     // Lo que pidió el cliente desde el menú web.
     const QVector<TableRequest> requests = RestaurantRepository::requests(table.sessionId);
@@ -237,32 +250,32 @@ void TablesWidget::showBill(const DiningTable &table) {
         if (r.kind == "preorden") {
             QStringList lines;
             for (const TableItem &it : r.lines) lines << QString("%1 × %2").arg(it.quantity, 0, 'g', 6).arg(it.title);
-            pending << QObject::tr("Preorden (la confirma el mesero en su teléfono): ") + lines.join(", ");
+            pending << QObject::tr("tables_pre_order_waiter_confirms_phone") + lines.join(", ");
         } else if (r.kind == "cliente") {
-            pending << QObject::tr("Cliente frecuente (lo confirma el mesero en su teléfono): ") + r.note;
+            pending << QObject::tr("tables_regular_customer_waiter_confirms_phone") + r.note;
         } else {
             onlyPreorders = false;
-            pending << (r.kind == "platos" ? QObject::tr("Retirar platos") : QObject::tr("Complementos") + (r.note.isEmpty() ? QString() : ": " + r.note));
+            pending << (r.kind == "platos" ? QObject::tr("tables_clear_plates") : QObject::tr("tables_extras") + (r.note.isEmpty() ? QString() : ": " + r.note));
         }
     }
     QPushButton *attend = nullptr;
     if (!pending.isEmpty()) {
-        auto *box = new QLabel(QObject::tr("Pide el cliente:\n• ") + pending.join("\n• "));
+        auto *box = new QLabel(QObject::tr("tables_customer_asks") + pending.join("\n• "));
         box->setWordWrap(true);
         box->setStyleSheet("background: #fff3cd; color: #1f2a24; padding: 8px; border-radius: 6px;"); // amarillo en ambos temas
         layout->addWidget(box);
         if (!onlyPreorders) {
-            attend = new QPushButton(QObject::tr("Marcar servicio atendido"));
+            attend = new QPushButton(QObject::tr("tables_mark_service_attended"));
             layout->addWidget(attend);
         }
     }
-    layout->addWidget(new QLabel(QObject::tr("Cuenta separada: marca lo que paga esta persona.")));
+    layout->addWidget(new QLabel(QObject::tr("tables_split_hint")));
     const QVector<TableItem> items = RestaurantRepository::items(table.sessionId);
     auto *list = new QListWidget();
     QStringList diners; // quién pidió desde su teléfono, en el orden en que aparecen
     for (const TableItem &it : items) {
         if (!it.diner.isEmpty() && !diners.contains(it.diner)) diners << it.diner;
-        auto *row = new QListWidgetItem(QObject::tr("%1%2 x %3   $%4%5").arg(it.diner.isEmpty() ? QString() : "[" + it.diner + "]  ")
+        auto *row = new QListWidgetItem(QObject::tr("tables_bill_line").arg(it.diner.isEmpty() ? QString() : "[" + it.diner + "]  ")
                                             .arg(it.quantity, 0, 'g', 6).arg(it.title)
                                             .arg(it.quantity * it.unitPrice, 0, 'f', 2).arg(it.note.isEmpty() ? "" : "\n     " + it.note));
         row->setFlags(row->flags() | Qt::ItemIsUserCheckable);
@@ -272,10 +285,10 @@ void TablesWidget::showBill(const DiningTable &table) {
     layout->addWidget(list, 1);
     if (!diners.isEmpty()) { // un botón por teléfono: marca solo lo suyo y se cobra con "Cobrar marcados"
         auto *byPhone = new QHBoxLayout();
-        byPhone->addWidget(new QLabel(QObject::tr("Por teléfono:")));
+        byPhone->addWidget(new QLabel(QObject::tr("tables_phone")));
         for (const QString &d : diners) {
             auto *b = new QPushButton(d);
-            b->setToolTip(QObject::tr("Marca solo lo que pidió ") + d + QObject::tr(" desde su teléfono"));
+            b->setToolTip(QObject::tr("tables_mark_what_ordered") + d + QObject::tr("tables_from_their_phone"));
             connect(b, &QPushButton::clicked, list, [list, items, d] {
                 for (int i = 0; i < list->count(); ++i) list->item(i)->setCheckState(items[i].diner == d ? Qt::Checked : Qt::Unchecked);
             });
@@ -284,18 +297,18 @@ void TablesWidget::showBill(const DiningTable &table) {
         byPhone->addStretch();
         layout->addLayout(byPhone);
     }
-    auto *total = new QLabel(QObject::tr("Por cobrar: $%1").arg(table.total, 0, 'f', 2) +
-                             (table.pendingTotal > 0 ? QObject::tr("   (+ $%1 por confirmar)").arg(table.pendingTotal, 0, 'f', 2) : QString()));
+    auto *total = new QLabel(QObject::tr("tables_charge").arg(table.total, 0, 'f', 2) +
+                             (table.pendingTotal > 0 ? QObject::tr("tables_confirm_value").arg(table.pendingTotal, 0, 'f', 2) : QString()));
     QFont f = total->font(); f.setBold(true); f.setPointSize(14); total->setFont(f);
     layout->addWidget(total);
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close);
-    QPushButton *all = buttons->addButton(QObject::tr("Cobrar todo"), QDialogButtonBox::AcceptRole);
-    QPushButton *some = buttons->addButton(QObject::tr("Cobrar marcados"), QDialogButtonBox::ActionRole);
-    QPushButton *join = buttons->addButton(QObject::tr("Juntar mesa…"), QDialogButtonBox::ActionRole);
-    QPushButton *split = joined.isEmpty() ? nullptr : buttons->addButton(QObject::tr("Separar mesa…"), QDialogButtonBox::ActionRole);
+    QPushButton *all = buttons->addButton(QObject::tr("tables_charge_all"), QDialogButtonBox::AcceptRole);
+    QPushButton *some = buttons->addButton(QObject::tr("tables_charge_marked"), QDialogButtonBox::ActionRole);
+    QPushButton *join = buttons->addButton(QObject::tr("tables_join_table_more"), QDialogButtonBox::ActionRole);
+    QPushButton *split = joined.isEmpty() ? nullptr : buttons->addButton(QObject::tr("tables_split_table_more"), QDialogButtonBox::ActionRole);
     // Sin consumo no hay nada que cobrar: se fueron, la mesa se libera.
-    QPushButton *release = items.isEmpty() ? buttons->addButton(QObject::tr("Liberar mesa"), QDialogButtonBox::ResetRole) : nullptr;
+    QPushButton *release = items.isEmpty() ? buttons->addButton(QObject::tr("tables_release"), QDialogButtonBox::ResetRole) : nullptr;
     all->setEnabled(!items.isEmpty());
     some->setEnabled(false);
     connect(list, &QListWidget::itemChanged, &dlg, [list, some] {
@@ -320,12 +333,12 @@ void TablesWidget::showBill(const DiningTable &table) {
     if (result == 2) RestaurantRepository::close(table.sessionId, -1);
     else if (result == 5) {
         bool ok;
-        const QString pick = QInputDialog::getItem(this, QObject::tr("Separar mesa"),
-                                                   QObject::tr("¿Qué mesa se separa? Queda libre; lo que ya pidió sigue en esta cuenta."),
+        const QString pick = QInputDialog::getItem(this, QObject::tr("tables_split_table"),
+                                                   QObject::tr("tables_table_split_off_becomes_free"),
                                                    joined, 0, false, &ok);
         for (const DiningTable &t : RestaurantRepository::tables())
             if (ok && t.name == pick && t.joinedToId == table.id && !RestaurantRepository::unjoin(t.id))
-                QMessageBox::warning(this, QObject::tr("Separar mesa"), QObject::tr("No se pudo separar. Vuelve a intentar."));
+                QMessageBox::warning(this, QObject::tr("tables_split_table"), QObject::tr("tables_could_not_split_try_again"));
     }
     else if (result == QDialog::Accepted) emit chargeRequested(table, items);
     else if (result == 3) {
@@ -338,15 +351,15 @@ void TablesWidget::showBill(const DiningTable &table) {
         QVector<int> ids;
         for (const DiningTable &t : RestaurantRepository::tables())
             if (t.id != table.id && t.joinedToId < 0) {
-                names << (t.sessionId < 0 ? t.name + QObject::tr(" (libre)") : QString("%1 (%2, $%3)").arg(t.name, t.waiterName).arg(t.total, 0, 'f', 2));
+                names << (t.sessionId < 0 ? t.name + QObject::tr("tables_free") : QString("%1 (%2, $%3)").arg(t.name, t.waiterName).arg(t.total, 0, 'f', 2));
                 ids << t.id;
             }
-        if (ids.isEmpty()) return void(QMessageBox::information(this, QObject::tr("Juntar mesa"), QObject::tr("No hay otra mesa para juntar.")));
+        if (ids.isEmpty()) return void(QMessageBox::information(this, QObject::tr("tables_join_table"), QObject::tr("tables_no_other_table_join")));
         bool ok;
-        const QString pick = QInputDialog::getItem(this, QObject::tr("Juntar mesa"),
-                                                   QObject::tr("¿Qué mesa se junta a %1? Su cuenta pasa a esta.").arg(table.name),
+        const QString pick = QInputDialog::getItem(this, QObject::tr("tables_join_table"),
+                                                   QObject::tr("tables_table_joins_bill_moves_one").arg(table.name),
                                                    names, 0, false, &ok);
         if (ok && !RestaurantRepository::join(table.id, ids[names.indexOf(pick)]))
-            QMessageBox::warning(this, QObject::tr("Juntar mesa"), QObject::tr("No se pudo juntar: la mesa cambió. Vuelve a intentar."));
+            QMessageBox::warning(this, QObject::tr("tables_join_table"), QObject::tr("tables_could_not_join_table_changed"));
     }
 }

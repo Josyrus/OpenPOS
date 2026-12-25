@@ -53,19 +53,38 @@ QPushButton[kind="danger"]:disabled, QPushButton[kind="success"]:disabled, QPush
 QPushButton#charge { background: @accent@; color: white; border: none; border-radius: 8px; font-size: 13pt; font-weight: bold; padding: 14px; }
 QPushButton#charge:hover { background: @accent-hover@; }
 QPushButton#charge:pressed { background: @accent-pressed@; }
+QPushButton#charge:disabled { background: @header@; color: @disabled@; }
 QPushButton#cancel { border-radius: 8px; padding: 14px 16px; }
 QPushButton#small { padding: 6px 8px; }
+/* Con el teclado se ve qué botón está elegido. Los de color no tienen borde: se les pone. */
+QPushButton:focus { border-color: @accent@; }
+QPushButton#primary:focus { border: 2px solid @text@; padding: 8px 16px; }
+QPushButton[kind="danger"]:focus, QPushButton[kind="success"]:focus, QPushButton[kind="warning"]:focus,
+QPushButton[kind="customer"]:focus, QPushButton[kind="order"]:focus { border: 2px solid @text@; padding: 6px 12px; }
+QPushButton#charge:focus { border: 2px solid @text@; padding: 12px; }
 /* Categorías de Ventas: píldoras; la elegida, en verde. */
 QPushButton#chip { border-radius: 16px; padding: 6px 16px; background: @surface@; }
 QPushButton#chip:checked { background: @accent@; color: white; border-color: @accent@; font-weight: bold; }
 /* − / + de cada línea del ticket */
-QToolButton#stepper { background: @surface@; border: 1px solid @field-border@; border-radius: 13px; min-width: 24px; min-height: 24px; max-width: 24px; max-height: 24px; font-weight: bold; color: @accent-text@; }
+QToolButton#stepper { background: @surface@; border: 1px solid @field-border@; border-radius: 16px; min-width: 30px; min-height: 30px; max-width: 30px; max-height: 30px; font-weight: bold; color: @accent-text@; }
 QToolButton#stepper:hover { background: @accent-soft@; border-color: @accent@; }
 QToolButton#stepper:pressed { background: @accent-pressed-bg@; }
 /* Cantidad de una línea de la venta: parece campo de texto para que se note que se puede cambiar. */
 QPushButton#qtyField { background: @surface@; color: @text@; border: 1px solid @field-border@; border-radius: 6px; padding: 3px 6px; font-weight: normal; min-height: 0; }
 QPushButton#qtyField:hover { border-color: @accent@; }
 QPushButton#qtyField:pressed { background: @accent-softer@; }
+
+/* ⓘ junto a un texto corto: abre la explicación completa. */
+QToolButton#helpButton { background: transparent; border: 1px solid transparent; border-radius: 14px; padding: 4px; }
+QToolButton#helpButton:hover { background: @accent-soft@; }
+QToolButton#helpButton:focus { border-color: @accent@; }
+/* Embudo que solo señala los filtros: sin fondo ni borde, para que no parezca botón. */
+QToolButton#filterMark { background: transparent; border: none; padding: 2px; }
+/* Embudo de Ventas: sí es botón (abre el menú); con un filtro puesto se rellena con el acento. */
+QToolButton#filterButton { background: @surface@; border: 1px solid @field-border@; border-radius: 8px; padding: 6px; }
+QToolButton#filterButton:hover { background: @accent-softer@; border-color: @accent@; }
+QToolButton#filterButton[active="true"] { background: @accent@; border-color: @accent@; }
+QToolButton#filterButton::menu-indicator { image: none; }
 
 /* ---- Campos ---- */
 QLineEdit, QSpinBox, QDoubleSpinBox, QDateEdit, QComboBox, QTextEdit, QPlainTextEdit {
@@ -155,6 +174,8 @@ QPushButton#userButton:pressed { background: rgba(0,0,0,0.12); }
 QPushButton#closeButton { background: @delete@; color: white; border: 1px solid rgba(255,255,255,0.35); border-radius: 16px; padding: 6px 14px; font-weight: bold; }
 QPushButton#closeButton:hover { background: @delete-hover@; }
 QPushButton#closeButton:pressed { background: @delete-pressed@; }
+
+QPushButton#userButton:focus, QPushButton#closeButton:focus { border-color: white; }
 
 /* Botón ☰ de la barra lateral (arriba a la izquierda) */
 QPushButton#navToggle { background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 4px; }

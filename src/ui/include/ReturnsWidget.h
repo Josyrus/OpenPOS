@@ -4,6 +4,7 @@
 #include <optional>
 #include "../../models/Sale.h"
 
+class QCheckBox;
 class QLineEdit;
 class QDoubleSpinBox;
 class QTableWidget;
@@ -33,6 +34,7 @@ private:
     void searchSale(const QSet<int> &checked = {}); // los marcados ya salen elegidos
     void openSaleSearch();
     void scanProduct();
+    void setWhole(bool on);
     // Lo marcado, listo para previewReturn/createReturn; sin los que ya entran por la promoción NxM de otro.
     // false y el motivo si alguno no se puede devolver.
     bool plan(QVector<ReturnRecord> *returns, QVector<QVector<ReturnRecord>> *rows, QString *error) const;
@@ -47,6 +49,7 @@ private:
 
     QLineEdit *m_saleIdEdit;
     QLabel *m_saleInfo;
+    QCheckBox *m_wholeCheck; // cancelar el ticket: se devuelve todo lo que queda, de una vez
     QLineEdit *m_barcodeEdit;
     QTableWidget *m_itemsTable;
     QButtonGroup *m_typeGroup;   // id 1 = falla, 0 = política de la tienda

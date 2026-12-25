@@ -5,8 +5,10 @@ const params = new URLSearchParams(location.search);
 const auth = 'mesa=' + encodeURIComponent(params.get('mesa') || '') + '&k=' + encodeURIComponent(params.get('k') || '');
 const cartKey = 'carrito-' + params.get('mesa');
 const visitKey = 'visita-' + params.get('mesa'); // código de la visita: con él se califica un rato después de cobrar
+const browse = !params.get('mesa'); // modo tienda: sin mesa, el menú solo se consulta y se pide en el mostrador
 const $ = (id) => document.getElementById(id);
 const money = (v) => '$' + Number(v).toFixed(2);
+const priceOf = (p) => money(p.price) + (p.kg ? '/kg' : '');
 
 let menu = [];
 let category = '';
@@ -113,11 +115,11 @@ function renderProducts() {
       const row = el('button', undefined, 'item');
       const n = cart.filter((l) => l.code === p.code).reduce((s, l) => s + l.qty, 0);
       const top = el('span', undefined, 'item-top');
-      top.append(el('strong', p.title), el('span', money(p.price), 'price'));
+      top.append(el('strong', p.title), el('span', priceOf(p), 'price'));
       row.append(top);
       if (p.description) row.append(el('span', p.description, 'desc'));
       if (n) row.append(el('span', t('MENU.IN_ORDER', n), 'badge'));
-      row.setAttribute('aria-label', [p.title, money(p.price), p.description, n && t('MENU.YOU_HAVE', n)].filter(Boolean).join(', ') +
+      row.setAttribute('aria-label', [p.title, priceOf(p), p.description, n && t('MENU.YOU_HAVE', n)].filter(Boolean).join(', ') +
         '. ' + t('MENU.SEE_DETAILS'));
       row.addEventListener('click', () => openProduct(p));
       group.append(row);
@@ -136,7 +138,7 @@ function setSheetQty(q) {
 }
 async function openProduct(p) {
   sheetProduct = p;
-  $('sheet-title').textContent = p.title;
+  $('sheet-title').textContent = p.title + (browse ? ' · ' + priceOf(p) : ''); // con mesa, el precio va en "Agregar"
   $('sheet-desc').textContent = p.description || '';
   setSheetQty(1);
   const stage = $('sheet-stage');
@@ -195,12 +197,16 @@ function renderCart() {
   $('send-order').hidden = cart.length === 0;
 }
 
+// Diseño elegido en Configuración; uno desconocido se queda en el clásico.
+function setDesign(name) {
+  document.body.dataset.design = ['elegante', 'dibujado', 'barra', 'naranja'].includes(name) ? name : 'clasico';
+}
+
 function renderTable() {
   if (!table) return;
   document.title = table.store + ' · ' + table.table;
   $('store').textContent = table.store;
-  // Diseño elegido en Configuración; uno desconocido se queda en el clásico.
-  document.body.dataset.design = ['elegante', 'dibujado', 'barra', 'naranja'].includes(table.design) ? table.design : 'clasico';
+  setDesign(table.design);
   $('table').textContent = table.table;
   $('waiter').hidden = !table.waiter;
   $('waiter-name').textContent = table.waiter;
@@ -383,9 +389,20 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('comment').addEventListener('input', () => { $('comment-count').textContent = $('comment').value.length; });
   $('send-rate').addEventListener('click', () => post('/api/calificar', { stars, comment: $('comment').value.trim() }));
 
+  if (browse) {
+    for (const e of [document.querySelector('.tabs'), $('cart-fab'), document.querySelector('.sheet-buy')]) e.hidden = true;
+    const local = await api('/api/local');
+    if (local.ok) {
+      const store = JSON.parse(local.body);
+      document.title = $('store').textContent = store.store;
+      setDesign(store.design);
+    }
+  }
   const r = await api('/api/menu');
   if (r.ok) { menu = JSON.parse(r.body); renderCategories(); renderProducts(); }
+  else if (browse) { $('notice').hidden = false; $('notice').textContent = tServer(r); }
   else toast(tServer(r), true);
+  if (browse) return;
   saveCart();
   await loadGames();
   refreshTable();

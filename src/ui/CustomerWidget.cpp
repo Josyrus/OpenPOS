@@ -28,36 +28,36 @@ CustomerWidget::CustomerWidget(QWidget *parent) : QWidget(parent) {
     form->setHorizontalSpacing(14);
     form->setVerticalSpacing(10);
     m_numberEdit = new QLineEdit();
-    m_numberEdit->setPlaceholderText(QObject::tr("Se asigna al guardar"));
+    m_numberEdit->setPlaceholderText(QObject::tr("customers_assigned_saved"));
     m_numberEdit->setReadOnly(true);
-    m_numberEdit->setToolTip(QObject::tr("Segundos UNIX del alta. Con él y los últimos 4 dígitos de su teléfono se identifica en el menú web"));
+    m_numberEdit->setToolTip(QObject::tr("customers_unix_seconds_sign_up_last"));
     m_nameEdit = new QLineEdit();
     m_phoneEdit = new QLineEdit();
-    m_phoneEdit->setPlaceholderText(QObject::tr("Ej. 555 123 4567"));
+    m_phoneEdit->setPlaceholderText(QObject::tr("customers_phone_hint"));
     m_emailEdit = new QLineEdit();
-    m_emailEdit->setPlaceholderText(QObject::tr("Opcional"));
+    m_emailEdit->setPlaceholderText(QObject::tr("customers_optional"));
     m_rfcEdit = new QLineEdit();
-    m_rfcEdit->setPlaceholderText(QObject::tr("Opcional, para facturar"));
+    m_rfcEdit->setPlaceholderText(QObject::tr("customers_optional_invoicing"));
     m_rfcEdit->setMaxLength(13);
     m_discountSpin = new QDoubleSpinBox();
     m_discountSpin->setCursor(Qt::PointingHandCursor);
     m_discountSpin->setRange(0, 100);
     m_discountSpin->setDecimals(1);
     m_discountSpin->setSuffix(" %");
-    m_discountSpin->setToolTip(QObject::tr("Se descuenta de cada producto del ticket al elegir a este cliente en Ventas"));
-    form->addRow(QObject::tr("No. de cliente:"), m_numberEdit);
-    form->addRow(QObject::tr("Nombre:"), m_nameEdit);
-    form->addRow(QObject::tr("Teléfono:"), m_phoneEdit);
-    form->addRow(QObject::tr("Correo:"), m_emailEdit);
-    form->addRow(QObject::tr("RFC:"), m_rfcEdit);
-    form->addRow(QObject::tr("Descuento:"), m_discountSpin);
+    m_discountSpin->setToolTip(QObject::tr("customers_discounted_each_product_ticket_customer"));
+    form->addRow(QObject::tr("customers_customer_no"), m_numberEdit);
+    form->addRow(QObject::tr("common_name_label"), m_nameEdit);
+    form->addRow(QObject::tr("customers_phone"), m_phoneEdit);
+    form->addRow(QObject::tr("customers_email_label"), m_emailEdit);
+    form->addRow(QObject::tr("customers_tax_id_label"), m_rfcEdit);
+    form->addRow(QObject::tr("common_discount"), m_discountSpin);
     layout->addLayout(form);
 
     auto *btnRow = new QHBoxLayout();
-    auto *newBtn = new QPushButton(Theme::icon("plus"), QObject::tr("Nuevo"));
-    auto *saveBtn = new QPushButton(Theme::icon("device-floppy-w"), QObject::tr("Guardar cliente"));
+    auto *newBtn = new QPushButton(Theme::icon("plus"), QObject::tr("common_new"));
+    auto *saveBtn = new QPushButton(Theme::icon("device-floppy-w"), QObject::tr("customers_save_customer"));
     saveBtn->setObjectName("primary");
-    auto *deleteBtn = new QPushButton(Theme::icon("trash"), QObject::tr("Eliminar"));
+    auto *deleteBtn = new QPushButton(Theme::icon("trash"), QObject::tr("common_delete"));
     btnRow->addWidget(newBtn);
     btnRow->addStretch();
     Theme::makeDelete(deleteBtn, this);
@@ -70,7 +70,7 @@ CustomerWidget::CustomerWidget(QWidget *parent) : QWidget(parent) {
     layout->addStretch();
 
     m_table = new QTableWidget(0, 6);
-    m_table->setHorizontalHeaderLabels({"No.", QObject::tr("Nombre"), QObject::tr("Teléfono"), QObject::tr("Correo"), QObject::tr("RFC"), QObject::tr("Descuento")});
+    m_table->setHorizontalHeaderLabels({"No.", QObject::tr("common_name"), QObject::tr("common_phone"), QObject::tr("customers_email"), QObject::tr("customers_tax_id"), QObject::tr("sell_discount")});
     m_table->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
     m_table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
     m_table->verticalHeader()->hide();
@@ -93,7 +93,7 @@ CustomerWidget::CustomerWidget(QWidget *parent) : QWidget(parent) {
         m_emailEdit->setText(c.email);
         m_rfcEdit->setText(c.rfc);
         m_discountSpin->setValue(c.discount);
-        m_modeLabel->setText(QObject::tr("Editando: ") + c.name);
+        m_modeLabel->setText(QObject::tr("common_editing") + c.name);
     });
 
     clearForm();
@@ -104,13 +104,13 @@ void CustomerWidget::clearForm() {
     m_editingId = -1;
     for (QLineEdit *e : {m_numberEdit, m_nameEdit, m_phoneEdit, m_emailEdit, m_rfcEdit}) e->clear();
     m_discountSpin->setValue(0);
-    m_modeLabel->setText(QObject::tr("Nuevo cliente"));
+    m_modeLabel->setText(QObject::tr("customers_new_customer"));
     m_table->clearSelection();
     m_nameEdit->setFocus();
 }
 
 void CustomerWidget::onSave() {
-    if (!Authorization::request(this, Perm::Clientes, QObject::tr("Guardar un cliente"))) return;
+    if (!Authorization::request(this, Perm::Clientes, QObject::tr("customers_auth_save"))) return;
     Customer c;
     c.id = m_editingId;
     c.number = m_numberEdit->text();
@@ -121,11 +121,11 @@ void CustomerWidget::onSave() {
     c.discount = m_discountSpin->value();
     const QString error = CustomerRepository::validate(c);
     if (!error.isEmpty()) {
-        QMessageBox::warning(this, QObject::tr("Revisa los datos"), error);
+        QMessageBox::warning(this, QObject::tr("common_check_data"), error);
         return;
     }
     if (!CustomerRepository::save(c)) {
-        QMessageBox::critical(this, QObject::tr("Error"), QObject::tr("No se pudo guardar el cliente."));
+        QMessageBox::critical(this, QObject::tr("common_error"), QObject::tr("customers_could_not_save_customer"));
         return;
     }
     refreshTable();
@@ -133,13 +133,13 @@ void CustomerWidget::onSave() {
 }
 
 void CustomerWidget::onDelete() {
-    if (!Authorization::request(this, Perm::ClientesBorrar, QObject::tr("Borrar un cliente"))) return;
+    if (!Authorization::request(this, Perm::ClientesBorrar, QObject::tr("customers_auth_delete"))) return;
     const int row = m_table->currentRow();
     if (row < 0 || row >= m_customers.size() || m_table->selectedItems().isEmpty()) return;
     const Customer c = m_customers[row];
-    if (!Theme::confirmDelete(this, QObject::tr("Eliminar cliente"), QObject::tr("¿Eliminar a %1? No se puede deshacer.").arg(c.name)))
+    if (!Theme::confirmDelete(this, QObject::tr("customers_delete_customer"), QObject::tr("customers_delete_cannot_undone").arg(c.name)))
         return;
-    if (!CustomerRepository::remove(c.id, SessionManager::instance().currentUser())) QMessageBox::critical(this, QObject::tr("Error"), QObject::tr("No se pudo eliminar el cliente."));
+    if (!CustomerRepository::remove(c.id, SessionManager::instance().currentUser())) QMessageBox::critical(this, QObject::tr("common_error"), QObject::tr("customers_could_not_delete_customer"));
     refreshTable();
     clearForm();
 }

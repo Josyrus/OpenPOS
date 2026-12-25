@@ -21,8 +21,12 @@ struct StoreConfig {
     QString codiPayload;       // contenido del QR estático de CoDi (leído de la captura del banco); va firmado: no se edita
     bool menu3d = false;      // el cliente ve en 3D los platillos que tienen modelo
     QString menuDesign = "clasico"; // diseño del menú web de clientes: uno de StoreConfig::MenuDesigns
+    // Modo tienda: categorías que salen en el menú digital, solo para consultar (un mismo QR para todos). Vacía = sin menú.
+    QStringList menuCategories;
+    QStringList prepCategories; // modo tienda: al cobrar algo de estas categorías sale su comanda para la barra. Vacía = sin comanda
     bool gameTruth = false;   // juegos del menú web: verdad o reto
     bool gameGuess = false;   //                      adivina el personaje
+    bool paymentCopy = true;   // con tarjeta, transferencia o vales, imprime aparte un comprobante corto para el negocio
     bool blindCut = false;
     // Devoluciones: por falla siempre se aceptan hasta DefectReturnDays días naturales después de la venta (lo marca la ley).
     // Sin falla (cambio de opinión) solo si el dueño ofrece una política: returnDays días naturales; 0 = no la ofrece.

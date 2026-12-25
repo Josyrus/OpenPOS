@@ -28,11 +28,11 @@ QVector<UserRole> RoleRepository::forStore(bool restaurant) {
 
 QString RoleRepository::save(UserRole &role) {
     role.name = role.name.simplified();
-    if (role.name.isEmpty() || role.name.size() > 40) return QObject::tr("El nombre del rol debe tener de 1 a 40 letras.");
+    if (role.name.isEmpty() || role.name.size() > 40) return QObject::tr("roles_name_invalid");
     if (role.name.compare(roleLabel(Role::Admin), Qt::CaseInsensitive) == 0 || role.name.compare("Administrador", Qt::CaseInsensitive) == 0)
-        return QObject::tr("Ese nombre es del administrador.");
+        return QObject::tr("roles_name_admin");
     for (const UserRole &r : all())
-        if (r.id != role.id && r.name.compare(role.name, Qt::CaseInsensitive) == 0) return QObject::tr("Ya hay un rol con ese nombre.");
+        if (r.id != role.id && r.name.compare(role.name, Qt::CaseInsensitive) == 0) return QObject::tr("roles_name_taken");
 
     DatabaseManager &dm = DatabaseManager::instance();
     if (!dm.begin()) return dm.db().lastError().text();

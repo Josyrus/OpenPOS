@@ -46,6 +46,7 @@ private slots:
     void onChooseCustomer();
     void onCreateOrder(); // F8: el ticket, más lo personalizado que pida el cliente, se guarda como pedido y se imprime
     void newTicket(); // F5: el actual queda en espera en su pestaña y se empieza otro
+    void onBarOrder(); // F10: nombre y notas para la comanda de barra (opcional)
     void onReprint(); // F9: busca una venta ya cobrada y vuelve a imprimir su ticket
     void onChangeQuantity(); // F4: de la línea elegida, o la última
 
@@ -64,11 +65,13 @@ private:
         QString tableName;
         int orderId = -1;
         std::optional<Voucher> voucher;
+        QString orderName;
     };
     Ticket currentTicket() const;
     void switchTicket(int index); // guarda el actual (si está vacío, su pestaña se quita) y muestra ese
     bool showOpenTicket(int tableSession, int orderId); // si esa mesa o pedido ya está en un ticket, lo muestra
     void refreshTabs();
+    void printBarOrder(const Sale &sale, const struct StoreConfig &config); // si falla, ofrece reintentar
     void loadProducts();
     void addProductToCart(const struct Product &product, bool askQuantity = false, int pieces = 1); // a granel pide el peso
     static std::pair<int, QString> splitQuantity(const QString &text); // "3*código" -> {3, "código"}
@@ -94,11 +97,16 @@ private:
     class QTimer *m_holdTimer; // ← → sostenidas: tras 3 s sube sola a ritmo fijo
     int m_holdSign = 0;
     QLabel *m_totalLabel;
+    QLabel *m_cartEmpty;     // qué hacer, con el ticket vacío
+    QLabel *m_gridEmpty;     // por qué no hay tarjetas de producto
     QListWidget *m_productGrid;
     QPushButton *m_chargeBtn;
     QPushButton *m_cancelBtn;
     QPushButton *m_customerBtn;
     QPushButton *m_orderBtn;  // solo con un cliente elegido
+    QPushButton *m_barBtn;    // solo con algo que preparar en el ticket
+    QStringList m_prepCategories; // StoreConfig::prepCategories; vacía en restaurante
+    QString m_orderName;      // para la comanda de barra
     QComboBox *m_sortCombo;   // catálogo: alfabético o por precio
     QPushButton *m_sortBtn;   // marcado = descendente
     QLabel *m_pendingLabel;
@@ -108,6 +116,8 @@ private:
     QLabel *m_subtotalLabel;
     QHBoxLayout *m_categoryRow;
     QScrollArea *m_categoryScroll;
+    class QToolButton *m_filterBtn; // embudo: categorías y existencias
+    bool m_lowStockOnly = false;    // solo lo que está en su mínimo o agotado
     QButtonGroup *m_categories;
     QString m_category;      // vacía = todas
     QString m_tableName;

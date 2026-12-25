@@ -1,0 +1,24 @@
+# Compila y corre las pruebas, también contra PostgreSQL. Los workflows que publican la llaman: si falla, no se publica nada.
+# A mano: pestaña Actions → "Pruebas" → Run workflow.
+name: Pruebas
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      # Lo mismo que appimage.yml, más PostgreSQL y una fuente (hay pruebas que dibujan el ticket).
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build qt6-base-dev qt6-base-dev-tools qmake6 qt6-svg-dev qt6-tools-dev qt6-l10n-tools \
+            libqt6sql6-sqlite libqt6sql6-psql libssl-dev qtkeychain-qt6-dev libzxing-dev postgresql fonts-dejavu-core
+      - run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel
+      - run: REQUIRE_PG=1 scripts/run_tests.sh

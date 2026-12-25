@@ -1,6 +1,10 @@
 #include "../services/include/BarcodeGenerator.h"
+#include "../services/include/MenuServer.h"
+#include "../database/include/ProductRepository.h"
+#include "../models/Restaurant.h"
 #include "include/Authorization.h"
 #include "include/StoreConfigWidget.h"
+#include "include/SaleTicketDialog.h"
 #include "../services/include/SessionManager.h"
 #include "../services/include/TicketPrinter.h"
 #include "../services/include/Updater.h"
@@ -62,12 +66,12 @@ static QFormLayout *spaced(QFormLayout *form) {
 // Campo secreto: oculto con puntos hasta tocar "Mostrar".
 static QHBoxLayout *maskedRow(QLineEdit *edit) {
     edit->setEchoMode(QLineEdit::Password);
-    auto *btn = new QPushButton(Theme::icon("eye"), QObject::tr("Mostrar"));
+    auto *btn = new QPushButton(Theme::icon("eye"), QObject::tr("settings_show"));
     btn->setCheckable(true);
     btn->setCursor(Qt::PointingHandCursor);
     QObject::connect(btn, &QPushButton::toggled, edit, [edit, btn](bool shown) {
         edit->setEchoMode(shown ? QLineEdit::Normal : QLineEdit::Password);
-        btn->setText(shown ? QObject::tr("Ocultar") : QObject::tr("Mostrar"));
+        btn->setText(shown ? QObject::tr("settings_hide") : QObject::tr("settings_show"));
         btn->setIcon(Theme::icon(shown ? "eye-off" : "eye"));
     });
     auto *row = new QHBoxLayout();
@@ -84,15 +88,15 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     connect(m_autoSave, &QTimer::timeout, this, &StoreConfigWidget::onSave);
     // Barra lateral de secciones: a la derecha solo se ve una, en vez de todo amontonado en una columna.
     auto *outer = new QVBoxLayout(this);
-    auto *title = new QLabel(QObject::tr("Configuración de la tienda"));
-    QFont f = title->font(); f.setBold(true); f.setPointSize(13); title->setFont(f);
+    auto *title = new QLabel(QObject::tr("settings_store_settings"));
+    title->setObjectName("pageTitle");
     outer->addWidget(title);
     auto *body = new QHBoxLayout();
     body->setSpacing(18);
     auto *sections = new QListWidget();
     sections->setObjectName("subNav");
     sections->setFixedWidth(210);
-    sections->setAccessibleName(QObject::tr("Secciones de configuración"));
+    sections->setAccessibleName(QObject::tr("settings_settings_sections"));
     sections->setIconSize(QSize(20, 20));
     auto *pages = new QStackedWidget();
     body->addWidget(sections);
@@ -124,19 +128,19 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
         content->setVisible(!me.needsAuthorization(view));
         // Candado: una vez por página (se guarda sola; pedirlo en cada cambio estorbaría).
         if (me.needsAuthorization(view) || (me.has(edit) && me.needsAuthorization(edit))) {
-            auto *unlock = new QPushButton(Theme::icon("lock"), content->isVisible() ? QObject::tr("Autorizar para editar") : QObject::tr("Autorizar para ver"));
+            auto *unlock = new QPushButton(Theme::icon("lock"), content->isVisible() ? QObject::tr("settings_authorize_edit") : QObject::tr("common_authorize_view"));
             unlock->setCursor(Qt::PointingHandCursor);
             holderLayout->addWidget(unlock, 0, Qt::AlignLeft);
             connect(unlock, &QPushButton::clicked, this, [this, unlock, content, name, view, edit] {
                 const User &me = SessionManager::instance().currentUser();
                 if (!content->isVisible()) {
-                    if (!Authorization::request(this, view, QObject::tr("Ver la configuración: %1").arg(name))) return;
+                    if (!Authorization::request(this, view, QObject::tr("settings_view_settings").arg(name))) return;
                     content->setVisible(true);
                     if (edit == view) content->setEnabled(true);
                     if (edit == view || !me.has(edit) || !me.needsAuthorization(edit)) return unlock->hide();
-                    return unlock->setText(QObject::tr("Autorizar para editar"));
+                    return unlock->setText(QObject::tr("settings_authorize_edit"));
                 }
-                if (!Authorization::request(this, edit, QObject::tr("Editar la configuración: %1").arg(name))) return;
+                if (!Authorization::request(this, edit, QObject::tr("settings_edit_settings").arg(name))) return;
                 content->setEnabled(true);
                 unlock->hide();
             });
@@ -149,25 +153,25 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
         page->setSpacing(14);
         return page;
     };
-    QVBoxLayout *layout = addPage("building-store", QObject::tr("Tienda y ticket"), Perm::CfgTiendaVer, Perm::CfgTienda);
+    QVBoxLayout *layout = addPage("building-store", QObject::tr("settings_store_ticket"), Perm::CfgTiendaVer, Perm::CfgTienda);
 
-    auto *storeBox = new QGroupBox(QObject::tr("Datos de la tienda"));
-    auto *form = spaced(new QFormLayout(storeBox));
+    auto *storeBox = new QGroupBox(QObject::tr("settings_store_details"));
+    auto *form = m_storeForm = spaced(new QFormLayout(storeBox));
     m_nameEdit = new QLineEdit();
     m_contactEdit = new QLineEdit();
     m_ticketDescEdit = new QTextEdit();
     m_ticketDescEdit->setMaximumHeight(80);
-    m_ticketDescEdit->setPlaceholderText(QObject::tr("Texto que aparece al pie de cada ticket (política de devoluciones, agradecimiento, etc.)"));
+    m_ticketDescEdit->setPlaceholderText(QObject::tr("settings_text_shown_bottom_each_ticket"));
 
-    form->addRow(QObject::tr("Nombre de la tienda:"), m_nameEdit);
-    form->addRow(QObject::tr("Información de contacto:"), m_contactEdit);
-    form->addRow(QObject::tr("Descripción del ticket:"), m_ticketDescEdit);
+    form->addRow(QObject::tr("settings_store_name"), m_nameEdit);
+    form->addRow(QObject::tr("settings_contact_information"), m_contactEdit);
+    form->addRow(QObject::tr("settings_ticket_description"), m_ticketDescEdit);
     m_typeCombo = new QComboBox();
     m_typeCombo->setCursor(Qt::PointingHandCursor);
-    m_typeCombo->addItem(Theme::icon("building-store"), QObject::tr("Tienda"), false);
-    m_typeCombo->addItem(Theme::icon("tools-kitchen"), QObject::tr("Restaurante: mesas, meseros y comandas a cocina"), true);
-    m_typeCombo->setToolTip(QObject::tr("Se aplica al volver a iniciar sesión"));
-    form->addRow(QObject::tr("Tipo de negocio:"), m_typeCombo);
+    m_typeCombo->addItem(Theme::icon("building-store"), QObject::tr("settings_store"), false);
+    m_typeCombo->addItem(Theme::icon("tools-kitchen"), QObject::tr("settings_restaurant_tables_waiters_kitchen_orders"), true);
+    m_typeCombo->setToolTip(QObject::tr("settings_applies_next_sign"));
+    form->addRow(QObject::tr("settings_business_type"), m_typeCombo);
 
     // Tema de toda la app: por computadora, se ve al momento sin guardar.
     auto *themeCombo = new QComboBox();
@@ -175,72 +179,93 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     for (const QString &name : Theme::names()) {
         QPixmap swatch(16, 16);
         swatch.fill(Theme::color("accent", name));
-        themeCombo->addItem(QIcon(swatch), name);
+        themeCombo->addItem(QIcon(swatch), Theme::label(name), name);
     }
-    themeCombo->setCurrentText(Theme::current());
-    connect(themeCombo, &QComboBox::currentTextChanged, this, &Theme::apply);
-    auto *darkCheck = new QCheckBox(QObject::tr("Modo oscuro"));
+    themeCombo->setCurrentIndex(themeCombo->findData(Theme::current()));
+    connect(themeCombo, &QComboBox::currentIndexChanged, this, [themeCombo] { Theme::apply(themeCombo->currentData().toString()); });
+    auto *darkCheck = new QCheckBox(QObject::tr("settings_dark_mode"));
     darkCheck->setCursor(Qt::PointingHandCursor);
     darkCheck->setChecked(Theme::dark());
     connect(darkCheck, &QCheckBox::toggled, this, &Theme::setDark);
     // Tema personalizado: un archivo .opostema que solo cambia colores (ver ThemeFile).
-    auto *loadTheme = new QPushButton(QObject::tr("Cargar tema…"));
-    loadTheme->setToolTip(Theme::customName().isEmpty() ? QObject::tr("Archivo .opostema: solo cambia los colores de la app")
-                                                        : QObject::tr("Personalizado cargado: %1").arg(Theme::customName()));
+    auto *loadTheme = new QPushButton(QObject::tr("theme_load"));
+    loadTheme->setToolTip(Theme::customName().isEmpty() ? QObject::tr("settings_opostema_file_changes_app_colors")
+                                                        : QObject::tr("settings_custom_loaded").arg(Theme::customName()));
     connect(loadTheme, &QPushButton::clicked, this, [this, themeCombo, loadTheme] {
-        const QString path = QFileDialog::getOpenFileName(this, QObject::tr("Cargar tema"), QString(), QObject::tr("Tema de OpenPOS (*.opostema)"));
+        const QString path = QFileDialog::getOpenFileName(this, QObject::tr("settings_load_theme"), QString(), QObject::tr("settings_openpos_theme_opostema"));
         if (path.isEmpty()) return;
         const QString error = Theme::loadCustom(path);
-        if (!error.isEmpty()) return void(QMessageBox::warning(this, QObject::tr("Tema"), error));
+        if (!error.isEmpty()) return void(QMessageBox::warning(this, QObject::tr("settings_theme"), error));
         QPixmap swatch(16, 16);
         swatch.fill(Theme::color("accent", Theme::Custom));
-        const int at = themeCombo->findText(Theme::Custom);
-        if (at < 0) themeCombo->addItem(QIcon(swatch), Theme::Custom);
+        const int at = themeCombo->findData(QString(Theme::Custom));
+        if (at < 0) themeCombo->addItem(QIcon(swatch), Theme::label(Theme::Custom), QString(Theme::Custom));
         else themeCombo->setItemIcon(at, QIcon(swatch));
-        themeCombo->setCurrentText(Theme::Custom);
-        loadTheme->setToolTip(QObject::tr("Personalizado cargado: %1").arg(Theme::customName()));
+        themeCombo->setCurrentIndex(themeCombo->findData(QString(Theme::Custom)));
+        loadTheme->setToolTip(QObject::tr("settings_custom_loaded").arg(Theme::customName()));
     });
     auto *themeRow = new QHBoxLayout();
     themeRow->addWidget(themeCombo, 1);
     themeRow->addWidget(loadTheme);
     themeRow->addWidget(darkCheck);
-    form->addRow(QObject::tr("Tema:"), themeRow);
+    form->addRow(QObject::tr("settings_theme_label"), themeRow);
     m_wifiSsidEdit = new QLineEdit();
-    m_wifiSsidEdit->setPlaceholderText(QObject::tr("Nombre del hotspot donde los clientes ven el menú"));
+    m_wifiSsidEdit->setPlaceholderText(QObject::tr("settings_name_hotspot_where_customers_see"));
     m_wifiPasswordEdit = new QLineEdit();
-    m_wifiPasswordEdit->setPlaceholderText(QObject::tr("Contraseña WPA del hotspot (se imprime en el QR de cada mesa)"));
-    form->addRow(QObject::tr("Wifi de clientes:"), m_wifiSsidEdit);
-    QHBoxLayout *wifiPassRow = maskedRow(m_wifiPasswordEdit);
-    form->addRow(QObject::tr("Contraseña del wifi:"), wifiPassRow);
-    m_menu3dCheck = new QCheckBox(QObject::tr("Platillos en 3D (los que tengan modelo, en Productos)"));
+    m_wifiPasswordEdit->setPlaceholderText(QObject::tr("settings_hotspot_wpa_password_printed_each"));
+    form->addRow(QObject::tr("settings_customer_wifi"), m_wifiSsidEdit);
+    m_wifiPassRow = maskedRow(m_wifiPasswordEdit);
+    form->addRow(QObject::tr("settings_wifi_password"), m_wifiPassRow);
+    m_menu3dCheck = new QCheckBox(QObject::tr("settings_3d_dishes_model_products"));
     m_menu3dCheck->setCursor(Qt::PointingHandCursor);
-    m_gameTruthCheck = new QCheckBox(QObject::tr("Verdad o reto"));
+    m_gameTruthCheck = new QCheckBox(QObject::tr("settings_truth_dare"));
     m_gameTruthCheck->setCursor(Qt::PointingHandCursor);
-    m_gameGuessCheck = new QCheckBox(QObject::tr("Adivina el personaje (cada quien en su teléfono)"));
+    m_gameGuessCheck = new QCheckBox(QObject::tr("settings_guess_each_own_phone"));
     m_gameGuessCheck->setCursor(Qt::PointingHandCursor);
     m_menuDesignCombo = new QComboBox();
     m_menuDesignCombo->setCursor(Qt::PointingHandCursor);
-    m_menuDesignCombo->setAccessibleName(QObject::tr("Diseño del menú de clientes"));
-    const QStringList designNames{QObject::tr("Clásico (naranja y blanco)"), QObject::tr("Elegante (azul marino y dorado)"), QObject::tr("Dibujado (crema y azul, a mano)"),
-                                  QObject::tr("Barra oscura (carbón y rojo)"), QObject::tr("Naranja y negro")};
+    m_menuDesignCombo->setAccessibleName(QObject::tr("settings_customer_menu_design"));
+    const QStringList designNames{QObject::tr("settings_classic_orange_white"), QObject::tr("settings_elegant_navy_gold"), QObject::tr("settings_hand_drawn_cream_blue"),
+                                  QObject::tr("settings_dark_bar_charcoal_red"), QObject::tr("settings_orange_black")};
     for (int i = 0; i < StoreConfig::MenuDesigns.size(); ++i) m_menuDesignCombo->addItem(designNames[i], StoreConfig::MenuDesigns[i]);
-    form->addRow(QObject::tr("Diseño del menú:"), m_menuDesignCombo);
-    form->addRow(QObject::tr("Menú de clientes:"), m_menu3dCheck);
-    form->addRow(QObject::tr("Juegos:"), m_gameTruthCheck);
+    form->addRow(QObject::tr("settings_menu_design"), m_menuDesignCombo);
+    form->addRow(QObject::tr("settings_customer_menu"), m_menu3dCheck);
+    form->addRow(QObject::tr("settings_games"), m_gameTruthCheck);
     form->addRow("", m_gameGuessCheck);
-    m_blindCutCheck = new QCheckBox(QObject::tr("Corte a ciegas"));
+    m_blindCutCheck = new QCheckBox(QObject::tr("settings_blind_cash_count"));
     m_blindCutCheck->setCursor(Qt::PointingHandCursor);
-    m_blindCutCheck->setToolTip(QObject::tr("El vendedor captura lo que contó sin ver cuánto debería haber; al guardar el corte se le muestra lo registrado y la diferencia"));
-    form->addRow(QObject::tr("Corte de caja:"), m_blindCutCheck);
+    m_blindCutCheck->setToolTip(QObject::tr("settings_cashier_enters_what_counted_without"));
+    form->addRow(QObject::tr("settings_cash_count"), m_blindCutCheck);
     layout->addWidget(storeBox);
 
+    m_menuBox = new QGroupBox(QObject::tr("settings_digital_menu"));
+    auto *menuLayout = new QVBoxLayout(m_menuBox);
+    menuLayout->addWidget(Theme::help(QObject::tr("settings_digital_menu_brief"), QObject::tr("settings_digital_menu_hint")));
+    m_menuCategories = new QListWidget(); // se llena en showEvent: las categorías cambian en Productos
+    m_menuCategories->setAccessibleName(QObject::tr("settings_digital_menu_brief"));
+    m_menuCategories->setMaximumHeight(170);
+    menuLayout->addWidget(m_menuCategories);
+    m_menuQrBtn = new QPushButton(Theme::icon("device-mobile"), QObject::tr("settings_print_menu_qr"));
+    connect(m_menuQrBtn, &QPushButton::clicked, this, &StoreConfigWidget::printMenuQr);
+    menuLayout->addWidget(m_menuQrBtn, 0, Qt::AlignLeft);
+    layout->addWidget(m_menuBox);
+
+    m_barBox = new QGroupBox(QObject::tr("settings_bar_order"));
+    auto *barLayout = new QVBoxLayout(m_barBox);
+    barLayout->addWidget(Theme::help(QObject::tr("settings_bar_order_brief"), QObject::tr("settings_bar_order_hint")));
+    m_prepCategories = new QListWidget();
+    m_prepCategories->setAccessibleName(QObject::tr("settings_bar_order_brief"));
+    m_prepCategories->setMaximumHeight(170);
+    barLayout->addWidget(m_prepCategories);
+    layout->addWidget(m_barBox);
+
     // Lo que la tienda no usa no estorba en la barra: no sale para nadie. Mismo orden que StoreConfig::Sections.
-    auto *sectionsBox = new QGroupBox(QObject::tr("Secciones"));
-    sectionsBox->setToolTip(QObject::tr("Se aplica al volver a iniciar sesión"));
+    auto *sectionsBox = new QGroupBox(QObject::tr("settings_sections"));
+    sectionsBox->setToolTip(QObject::tr("settings_applies_next_sign"));
     auto *sectionsLayout = new QVBoxLayout(sectionsBox);
-    sectionsLayout->addWidget(new QLabel(QObject::tr("Desmarca las que tu negocio no usa; se ocultan para todos al volver a iniciar sesión.")));
-    const QStringList sectionNames{QObject::tr("Devoluciones"), QObject::tr("Corte de caja"), QObject::tr("Estadísticas (restaurante)"),
-                                   QObject::tr("Clientes"), QObject::tr("Promociones"), QObject::tr("Registros"), QObject::tr("Pedidos")};
+    sectionsLayout->addWidget(new QLabel(QObject::tr("settings_uncheck_ones_business_not_use")));
+    const QStringList sectionNames{QObject::tr("common_returns"), QObject::tr("common_cash_count"), QObject::tr("settings_statistics_restaurant"),
+                                   QObject::tr("common_customers"), QObject::tr("common_promotions"), QObject::tr("common_logs"), QObject::tr("common_orders")};
     for (int i = 0; i < StoreConfig::Sections.size(); ++i) {
         auto *check = new QCheckBox(sectionNames[i]);
         check->setCursor(Qt::PointingHandCursor);
@@ -249,25 +274,31 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     }
     layout->addWidget(sectionsBox);
 
-    auto *logoBox = new QGroupBox(QObject::tr("Logo del ticket"));
+    auto *logoBox = new QGroupBox(QObject::tr("settings_ticket_logo"));
     auto *logoRow = new QVBoxLayout(logoBox);
-    m_logoPreview = new QLabel(QObject::tr("Sin logo"));
+    m_logoPreview = new QLabel(QObject::tr("settings_no_logo"));
     m_logoPreview->setFixedSize(150, 150);
     m_logoPreview->setObjectName("imagePreview");
     m_logoPreview->setAlignment(Qt::AlignCenter);
-    auto *chooseLogoBtn = new QPushButton(Theme::icon("photo"), QObject::tr("Elegir logo (se mostrará en blanco y negro)"));
+    auto *chooseLogoBtn = new QPushButton(Theme::icon("photo"), QObject::tr("settings_choose_logo_shown_black_white"));
     m_logoPlaceCombo = new QComboBox();
     m_logoPlaceCombo->setCursor(Qt::PointingHandCursor);
-    m_logoPlaceCombo->setAccessibleName(QObject::tr("Lugar del logo en el ticket"));
-    m_logoPlaceCombo->addItem(QObject::tr("Arriba, centrado"), false);
-    m_logoPlaceCombo->addItem(QObject::tr("En la esquina, junto al nombre (más chico)"), true);
+    m_logoPlaceCombo->setAccessibleName(QObject::tr("settings_logo_position_ticket"));
+    m_logoPlaceCombo->addItem(QObject::tr("settings_top_centered"), false);
+    m_logoPlaceCombo->addItem(QObject::tr("settings_corner_next_name_smaller"), true);
     logoRow->addWidget(m_logoPreview);
     logoRow->addWidget(chooseLogoBtn);
     logoRow->addWidget(m_logoPlaceCombo);
+    auto *watermarkCheck = new QCheckBox(QObject::tr("settings_logo_watermark")); // por computadora, como el tema
+    watermarkCheck->setCursor(Qt::PointingHandCursor);
+    watermarkCheck->setToolTip(QObject::tr("settings_logo_watermark_hint"));
+    watermarkCheck->setChecked(QSettings().value("sales/watermark").toBool());
+    connect(watermarkCheck, &QCheckBox::toggled, this, [](bool on) { QSettings().setValue("sales/watermark", on); });
+    logoRow->addWidget(watermarkCheck);
     layout->addWidget(logoBox);
     connect(chooseLogoBtn, &QPushButton::clicked, this, &StoreConfigWidget::onChooseLogo);
     const auto addPreviewButton = [this, &layout] { // en Tienda y ticket, y en Impresora (por el ancho del papel)
-        auto *btn = new QPushButton(Theme::icon("eye"), QObject::tr("Vista previa del ticket"));
+        auto *btn = new QPushButton(Theme::icon("eye"), QObject::tr("settings_ticket_preview"));
         connect(btn, &QPushButton::clicked, this, &StoreConfigWidget::onPreviewTicket);
         layout->addWidget(btn, 0, Qt::AlignLeft);
     };
@@ -275,44 +306,47 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
 
     layout->addStretch();
     // Impresora y Pagos usan los permisos de Tienda y ticket, de donde salieron: nadie gana ni pierde acceso.
-    layout = addPage("printer", QObject::tr("Impresora"), Perm::CfgTiendaVer, Perm::CfgTienda);
+    layout = addPage("printer", QObject::tr("common_printer"), Perm::CfgTiendaVer, Perm::CfgTienda);
     // Impresora del ticket: por computadora, como el tema; se guarda al elegir.
-    auto *printerBox = new QGroupBox(QObject::tr("Impresora del ticket (esta computadora)"));
-    auto *printerForm = spaced(new QFormLayout(printerBox));
+    auto *printerBox = new QGroupBox(QObject::tr("settings_receipt_printer_computer"));
+    auto *printerForm = m_printerForm = spaced(new QFormLayout(printerBox));
     m_printerCombo = new QComboBox();
+    m_barPrinterCombo = new QComboBox();
+    m_barPrinterCombo->setCursor(Qt::PointingHandCursor);
     const QString savedPrinter = QSettings().value("ticket/printer").toString();
-    fillPrinters(savedPrinter.isEmpty() ? QStringList() : QStringList{savedPrinter}); // la elegida, mientras se buscan (eventFilter)
+    QStringList savedPrinters{savedPrinter, QSettings().value("bar/printer").toString()};
+    savedPrinters.removeAll(QString());
+    savedPrinters.removeDuplicates();
+    fillPrinters(savedPrinters); // las elegidas, mientras se buscan (eventFilter)
     m_printerCombo->installEventFilter(this);
     m_printerCombo->setCursor(Qt::PointingHandCursor);
     auto *paperCombo = new QComboBox();
     paperCombo->setCursor(Qt::PointingHandCursor);
-    paperCombo->addItem(QObject::tr("80 mm"), 80);
-    paperCombo->addItem(QObject::tr("58 mm"), 58);
-    paperCombo->addItem(QObject::tr("Otro…"));
+    paperCombo->addItem(QObject::tr("settings_80_mm"), 80);
+    paperCombo->addItem(QObject::tr("settings_58_mm"), 58);
+    paperCombo->addItem(QObject::tr("common_other_more"));
     auto *paperSpin = new QSpinBox();
     paperSpin->setRange(TicketPrinter::MinPaper, TicketPrinter::MaxPaper);
-    paperSpin->setSuffix(QObject::tr(" mm"));
-    paperSpin->setAccessibleName(QObject::tr("Ancho del papel:"));
+    paperSpin->setSuffix(QObject::tr("common_mm"));
+    paperSpin->setAccessibleName(QObject::tr("common_paper_width"));
     const int savedPaper = QSettings().value("ticket/paper", 80).toInt();
     paperSpin->setValue(savedPaper);
     const int paperIndex = paperCombo->findData(savedPaper);
     paperCombo->setCurrentIndex(paperIndex < 0 ? paperCombo->count() - 1 : paperIndex);
     if (paperIndex >= 0) paperSpin->hide();
-    printerForm->addRow(QObject::tr("Impresora:"), m_printerCombo);
-    printerForm->addRow(QObject::tr("Ancho del papel:"), paperCombo);
+    printerForm->addRow(QObject::tr("common_printer_label"), m_printerCombo);
+    printerForm->addRow(QObject::tr("settings_bar_printer"), m_barPrinterCombo);
+    connect(m_barPrinterCombo, &QComboBox::currentIndexChanged, this, [this] {
+        QSettings().setValue("bar/printer", m_barPrinterCombo->currentData().toString());
+    });
+    printerForm->addRow(QObject::tr("common_paper_width"), paperCombo);
     printerForm->addRow(QString(), paperSpin);
-    auto *printerHint = new QLabel(QObject::tr("Con una impresora elegida, tickets, pedidos y vales se imprimen directo, sin vista previa. "
-                                               "Las comandas de cocina salen en la impresora predeterminada del sistema, con este mismo ancho."));
-    printerHint->setWordWrap(true);
-    printerHint->setObjectName("hint");
+    auto *printerHint = Theme::help(QObject::tr("settings_printer_brief"), QObject::tr("settings_printer_selected_receipts_orders_vouchers"));
     printerForm->addRow(printerHint);
-    auto *drawerCheck = new QCheckBox(QObject::tr("Abrir el cajón de dinero al cobrar en efectivo"));
+    auto *drawerCheck = new QCheckBox(QObject::tr("settings_open_cash_drawer_cash_payments"));
     drawerCheck->setChecked(QSettings().value("ticket/drawer").toBool());
-    auto *drawerBtn = new QPushButton(QObject::tr("Probar cajón"));
-    auto *drawerHint = new QLabel(QObject::tr("El cajón va conectado a la impresora térmica elegida arriba. No lo actives con una impresora "
-                                              "de tinta o láser: imprimiría hojas con basura."));
-    drawerHint->setWordWrap(true);
-    drawerHint->setObjectName("hint");
+    auto *drawerBtn = new QPushButton(QObject::tr("settings_test_drawer"));
+    auto *drawerHint = Theme::help(QObject::tr("settings_drawer_brief"), QObject::tr("settings_drawer_plugs_into_thermal_printer"));
     printerForm->addRow(drawerCheck);
     printerForm->addRow(drawerHint);
     printerForm->addRow(drawerBtn);
@@ -329,7 +363,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     enableDrawer();
     connect(drawerBtn, &QPushButton::clicked, this, [this] {
         if (!TicketPrinter::openDrawer())
-            QMessageBox::warning(this, QObject::tr("Cajón de dinero"), QObject::tr("No se pudo enviar la orden a la impresora. Revisa que esté conectada."));
+            QMessageBox::warning(this, QObject::tr("common_cash_drawer"), QObject::tr("settings_command_could_not_sent_printer"));
     });
     addPreviewButton();
     connect(m_printerCombo, &QComboBox::currentIndexChanged, this, [this] {
@@ -344,25 +378,33 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     connect(paperSpin, &QSpinBox::valueChanged, this, savePaper);
 
     layout->addStretch();
-    layout = addPage("cash-register", QObject::tr("Pagos"), Perm::CfgTiendaVer, Perm::CfgTienda);
+    layout = addPage("cash-register", QObject::tr("settings_payments_page"), Perm::CfgTiendaVer, Perm::CfgTienda);
+    auto *copyBox = new QGroupBox(QObject::tr("settings_payment_slips"));
+    auto *copyLayout = new QVBoxLayout(copyBox);
+    m_paymentCopyCheck = new QCheckBox(QObject::tr("settings_print_business_copy_paid_card"));
+    m_paymentCopyCheck->setCursor(Qt::PointingHandCursor);
+    copyLayout->addWidget(m_paymentCopyCheck);
+    auto *copyHint = Theme::help(QObject::tr("settings_copy_brief"), QObject::tr("settings_prints_after_customer_receipt_short"));
+    copyLayout->addWidget(copyHint);
+    layout->addWidget(copyBox);
     // Cobro por transferencia: lo que esté puesto se muestra al cobrar; el cliente teclea el monto en su app.
-    auto *transferBox = new QGroupBox(QObject::tr("Cobro por transferencia"));
+    auto *transferBox = new QGroupBox(QObject::tr("settings_payments"));
     auto *transferForm = spaced(new QFormLayout(transferBox));
     m_transferInfoEdit = new QLineEdit();
-    m_transferInfoEdit->setPlaceholderText(QObject::tr("Ej. 012180001234567891"));
-    transferForm->addRow(QObject::tr("CLABE interbancaria:"), m_transferInfoEdit);
+    m_transferInfoEdit->setPlaceholderText(QObject::tr("settings_clabe_hint"));
+    transferForm->addRow(QObject::tr("common_clabe_interbank_account"), m_transferInfoEdit);
     m_transferHolderEdit = new QLineEdit();
-    m_transferHolderEdit->setPlaceholderText(QObject::tr("Ej. Juan Pérez"));
-    transferForm->addRow(QObject::tr("Titular:"), m_transferHolderEdit);
+    m_transferHolderEdit->setPlaceholderText(QObject::tr("settings_e_g_juan_p_rez"));
+    transferForm->addRow(QObject::tr("common_account_holder"), m_transferHolderEdit);
     m_transferBankEdit = new QLineEdit();
-    m_transferBankEdit->setPlaceholderText(QObject::tr("Ej. BBVA"));
-    transferForm->addRow(QObject::tr("Banco:"), m_transferBankEdit);
+    m_transferBankEdit->setPlaceholderText(QObject::tr("settings_e_g_bbva"));
+    transferForm->addRow(QObject::tr("common_bank"), m_transferBankEdit);
     m_codiPreview = new QLabel();
     m_codiPreview->setFixedSize(150, 150);
     m_codiPreview->setObjectName("imagePreview");
     m_codiPreview->setAlignment(Qt::AlignCenter);
-    auto *chooseCodiBtn = new QPushButton(Theme::icon("photo"), QObject::tr("Elegir imagen"));
-    auto *removeCodiBtn = new QPushButton(Theme::icon("trash"), QObject::tr("Quitar"));
+    auto *chooseCodiBtn = new QPushButton(Theme::icon("photo"), QObject::tr("settings_choose_image"));
+    auto *removeCodiBtn = new QPushButton(Theme::icon("trash"), QObject::tr("common_remove"));
     auto *codiButtons = new QHBoxLayout();
     codiButtons->addWidget(chooseCodiBtn);
     codiButtons->addWidget(removeCodiBtn);
@@ -370,63 +412,57 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     auto *codiCol = new QVBoxLayout();
     codiCol->addWidget(m_codiPreview);
     codiCol->addLayout(codiButtons);
-    auto *codiHint = new QLabel(QObject::tr("Elige una captura del QR estático de CoDi de la app de tu banco: se lee su contenido y se muestra limpio, sin el resto de la captura."));
-    codiHint->setWordWrap(true);
+    auto *codiHint = Theme::help(QObject::tr("settings_codi_brief"), QObject::tr("settings_choose_screenshot_static_codi_qr"));
     codiCol->addWidget(codiHint);
-    transferForm->addRow(QObject::tr("QR de CoDi:"), codiCol);
+    transferForm->addRow(QObject::tr("settings_codi_qr"), codiCol);
     layout->addWidget(transferBox);
     connect(chooseCodiBtn, &QPushButton::clicked, this, [this] {
-        const QString path = QFileDialog::getOpenFileName(this, QObject::tr("QR de CoDi"), QString(), QObject::tr("Imágenes (*.png *.jpg *.jpeg *.bmp)"));
+        const QString path = QFileDialog::getOpenFileName(this, QObject::tr("common_codi_qr"), QString(), QObject::tr("common_images_png_jpg_jpeg_bmp"));
         if (path.isEmpty()) return;
         QFile file(path);
         const QImage img = file.size() <= 10 * 1024 * 1024 ? QImage(path) : QImage();
         if (img.isNull())
-            return void(QMessageBox::warning(this, QObject::tr("QR de CoDi"), QObject::tr("No se pudo abrir la imagen (máximo 10 MB).")));
+            return void(QMessageBox::warning(this, QObject::tr("common_codi_qr"), QObject::tr("settings_could_not_open_image_10mb")));
         const QString payload = BarcodeGenerator::readQrCode(img);
         if (payload.isEmpty())
-            return void(QMessageBox::warning(this, QObject::tr("QR de CoDi"), QObject::tr("No se encontró un código QR en la imagen. Prueba con una captura más nítida o recortada.")));
+            return void(QMessageBox::warning(this, QObject::tr("common_codi_qr"), QObject::tr("settings_no_qr_code_found_image")));
         setCodiPayload(payload);
         m_autoSave->start();
     });
     connect(removeCodiBtn, &QPushButton::clicked, this, [this] { setCodiPayload({}); m_autoSave->start(); });
 
     layout->addStretch();
-    layout = addPage("receipt-refund", QObject::tr("Política de devoluciones"), Perm::CfgDevolucionesVer, Perm::CfgDevoluciones);
+    layout = addPage("receipt-refund", QObject::tr("settings_returns"), Perm::CfgDevolucionesVer, Perm::CfgDevoluciones);
     sections->item(sections->count() - 1)->setHidden(!me.has(Perm::CfgDevolucionesVer) || StoreConfigRepository::load().restaurant); // en restaurante no hay devoluciones
-    auto *returnsBox = new QGroupBox(QObject::tr("Política de devoluciones"));
+    auto *returnsBox = new QGroupBox(QObject::tr("settings_returns"));
     auto *returnsForm = spaced(new QFormLayout(returnsBox));
-    auto *defectLabel = new QLabel(QObject::tr("Por falla del producto: %1 días naturales desde la venta. Lo marca la ley; no se puede cambiar.")
+    auto *defectLabel = new QLabel(QObject::tr("settings_product_defects_calendar_days_sale")
                                        .arg(StoreConfig::DefectReturnDays));
     defectLabel->setWordWrap(true);
     returnsForm->addRow(defectLabel);
     m_returnDaysSpin = new QSpinBox();
     m_returnDaysSpin->setRange(0, 365);
     m_returnDaysSpin->setCursor(Qt::PointingHandCursor);
-    m_returnDaysSpin->setAccessibleName(QObject::tr("Días de la política de devoluciones"));
-    returnsForm->addRow(QObject::tr("Días:"), m_returnDaysSpin);
-    auto *returnsHint = new QLabel(QObject::tr("Días naturales en que la tienda acepta devoluciones sin falla (cambio de opinión). "
-                                               "0 = no hay política: solo se aceptan por falla. Ponlo también en el pie del ticket."));
-    returnsHint->setWordWrap(true);
-    returnsHint->setObjectName("hint");
+    m_returnDaysSpin->setAccessibleName(QObject::tr("settings_return_policy_days"));
+    returnsForm->addRow(QObject::tr("settings_days"), m_returnDaysSpin);
+    auto *returnsHint = Theme::help(QObject::tr("settings_returns_brief"), QObject::tr("settings_calendar_days_during_store_accepts"));
     returnsForm->addRow(returnsHint);
     layout->addWidget(returnsBox);
-    auto *warrantyBox = new QGroupBox(QObject::tr("Garantías"));
+    auto *warrantyBox = new QGroupBox(QObject::tr("settings_warranties"));
     auto *warrantyLayout = new QVBoxLayout(warrantyBox);
-    auto *warrantyHint = new QLabel(QObject::tr("La garantía se activa en cada producto (Productos → \"Tiene garantía\"), con sus días; "
-                                                "por ley no menos de %1. Un producto con garantía acepta devoluciones por falla "
-                                                "hasta esos días.").arg(Product::MinWarrantyDays));
-    warrantyHint->setWordWrap(true);
+    auto *warrantyHint = Theme::help(QObject::tr("settings_warranty_brief").arg(Product::MinWarrantyDays),
+                                     QObject::tr("settings_warranty_turned_each_product_products").arg(Product::MinWarrantyDays));
     warrantyLayout->addWidget(warrantyHint);
     layout->addWidget(warrantyBox);
     layout->addStretch();
-    layout = addPage("language", QObject::tr("Idioma"), Perm::CfgIdiomaVer, Perm::CfgIdioma);
+    layout = addPage("language", QObject::tr("common_language"), Perm::CfgIdiomaVer, Perm::CfgIdioma);
 
     // Idioma de la app: por computadora, como el tema. main.cpp lo carga al arrancar.
-    auto *languageBox = new QGroupBox(QObject::tr("Idioma de esta computadora"));
+    auto *languageBox = new QGroupBox(QObject::tr("settings_language_computer"));
     auto *languageForm = spaced(new QFormLayout(languageBox));
     auto *languageCombo = new QComboBox();
     languageCombo->setCursor(Qt::PointingHandCursor);
-    languageCombo->setAccessibleName(QObject::tr("Idioma"));
+    languageCombo->setAccessibleName(QObject::tr("common_language"));
     // Cada idioma con su propio nombre, para encontrarlo aunque la app esté en otro.
     for (const auto &[code, name] : {std::pair{"es", "Español"}, std::pair{"en", "English"}, std::pair{"pt", "Português"},
                                      std::pair{"fr", "Français"}, std::pair{"zh_CN", "中文（简体）"}})
@@ -434,49 +470,47 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     languageCombo->setCurrentIndex(qMax(0, languageCombo->findData(QSettings().value("ui/language", "es").toString())));
     connect(languageCombo, &QComboBox::currentIndexChanged, this, [this, languageCombo] {
         QSettings().setValue("ui/language", languageCombo->currentData().toString());
-        QMessageBox::information(this, QObject::tr("Idioma"), QObject::tr("Se aplica al volver a abrir OpenPOS."));
+        QMessageBox::information(this, QObject::tr("common_language"), QObject::tr("settings_takes_effect_next_time_openpos"));
     });
-    languageForm->addRow(QObject::tr("Idioma:"), languageCombo);
-    languageForm->addRow(new QLabel(QObject::tr("Cambia los textos de las pantallas y del ticket. Lo que escribiste "
-                                                "(productos, categorías, nombre de la tienda) no se traduce.")));
+    languageForm->addRow(QObject::tr("settings_language"), languageCombo);
+    languageForm->addRow(Theme::help(QObject::tr("settings_language_brief"), QObject::tr("settings_changes_text_screens_ticket_what")));
     layout->addWidget(languageBox);
     layout->addStretch();
-    layout = addPage("send", QObject::tr("Telegram"), Perm::CfgTelegramVer, Perm::CfgTelegram);
+    layout = addPage("send", QObject::tr("settings_telegram"), Perm::CfgTelegramVer, Perm::CfgTelegram);
 
     // --- Telegram ---
-    auto *telegramBox = new QGroupBox(QObject::tr("Notificaciones por Telegram"));
+    auto *telegramBox = new QGroupBox(QObject::tr("settings_telegram_notifications"));
     auto *telegramLayout = spaced(new QFormLayout(telegramBox));
-    m_telegramEnabledCheck = new QCheckBox(QObject::tr("Habilitar notificaciones por Telegram"));
+    m_telegramEnabledCheck = new QCheckBox(QObject::tr("settings_enable_telegram_notifications"));
     m_telegramEnabledCheck->setCursor(Qt::PointingHandCursor);
     m_telegramTokenEdit = new QLineEdit();
-    m_telegramTokenEdit->setPlaceholderText(QObject::tr("Token del bot (BotFather); se guarda solo en esta computadora"));
+    m_telegramTokenEdit->setPlaceholderText(QObject::tr("settings_bot_token_botfather_stored_computer"));
     m_telegramChatIdEdit = new QLineEdit();
-    m_telegramChatIdEdit->setPlaceholderText(QObject::tr("Chat ID del administrador o del grupo"));
-    auto *testBtn = new QPushButton(Theme::icon("send"), QObject::tr("Enviar mensaje de prueba"));
+    m_telegramChatIdEdit->setPlaceholderText(QObject::tr("settings_chat_id_administrator_group"));
+    auto *testBtn = new QPushButton(Theme::icon("send"), QObject::tr("settings_send_test_message"));
 
     telegramLayout->addRow(m_telegramEnabledCheck);
-    telegramLayout->addRow(QObject::tr("Bot Token:"), maskedRow(m_telegramTokenEdit));
-    telegramLayout->addRow(QObject::tr("Chat ID:"), m_telegramChatIdEdit);
+    telegramLayout->addRow(QObject::tr("settings_bot_token"), maskedRow(m_telegramTokenEdit));
+    telegramLayout->addRow(QObject::tr("settings_chat_id"), m_telegramChatIdEdit);
     telegramLayout->addRow(testBtn);
-    auto *groupHint = new QLabel(QObject::tr("Para avisar a un grupo: agrega el bot al grupo y pon aquí el Chat ID del grupo, que empieza con el signo menos "
-                                             "(por ejemplo -1001234567890). Un número sin el menos es el chat de una persona."));
+    auto *groupHint = new QLabel(QObject::tr("settings_notify_group_add_bot_group"));
     groupHint->setWordWrap(true);
     groupHint->setObjectName("hint");
     telegramLayout->addRow(groupHint);
     layout->addWidget(telegramBox);
 
-    auto *eventsBox = new QGroupBox(QObject::tr("Qué avisar"));
+    auto *eventsBox = new QGroupBox(QObject::tr("settings_what_notify"));
     auto *eventsLayout = new QVBoxLayout(eventsBox);
-    m_notifyReturnsCheck = new QCheckBox(QObject::tr("Devoluciones"));
+    m_notifyReturnsCheck = new QCheckBox(QObject::tr("common_returns"));
     m_notifyReturnsCheck->setCursor(Qt::PointingHandCursor);
-    m_notifyReturnsCheck->setToolTip(QObject::tr("Sin marcar, las devoluciones solo quedan en el registro."));
-    m_notifyReturnsCheck->setHidden(StoreConfigRepository::load().restaurant); // en restaurante no hay devoluciones
+    m_notifyReturnsCheck->setToolTip(QObject::tr("settings_unchecked_returns_kept_log"));
+    if (StoreConfigRepository::load().restaurant) m_notifyReturnsCheck->hide(); // en restaurante no hay devoluciones
     eventsLayout->addWidget(m_notifyReturnsCheck);
     // Mismo orden que StoreConfig::TelegramEvents.
-    const QStringList eventNames{QObject::tr("Corte de caja"), QObject::tr("Apertura de caja"), QObject::tr("Entradas y salidas de efectivo"),
-                                 QObject::tr("Acciones autorizadas por un supervisor"), QObject::tr("Productos que llegan a su mínimo"),
-                                 QObject::tr("Cada venta"), QObject::tr("Pedidos y cotizaciones nuevos"),
-                                 QObject::tr("Tickets cancelados sin cobrar"), QObject::tr("Tickets reimpresos")};
+    const QStringList eventNames{QObject::tr("common_cash_count"), QObject::tr("cut_opening"), QObject::tr("settings_cash_cash_out"),
+                                 QObject::tr("settings_actions_authorized_supervisor"), QObject::tr("settings_products_reach_minimum"),
+                                 QObject::tr("settings_every_sale"), QObject::tr("settings_new_orders_quotes"),
+                                 QObject::tr("settings_tickets_canceled_without_payment"), QObject::tr("settings_reprinted_receipts")};
     for (int i = 0; i < StoreConfig::TelegramEvents.size(); ++i) {
         auto *check = new QCheckBox(eventNames[i]);
         check->setCursor(Qt::PointingHandCursor);
@@ -487,19 +521,19 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     connect(testBtn, &QPushButton::clicked, this, &StoreConfigWidget::onTestTelegram);
 
     layout->addStretch();
-    layout = addPage("device-mobile", QObject::tr("Escáner de teléfono"), Perm::CfgEscanerVer, Perm::CfgEscanerVer); // solo se consulta
+    layout = addPage("device-mobile", QObject::tr("settings_phone_scanner"), Perm::CfgEscanerVer, Perm::CfgEscanerVer); // solo se consulta
 
     // --- Escáner de teléfono: datos para la app OpenPOS. El código va oculto hasta pedir verlo. ---
-    auto *scannerBox = new QGroupBox(QObject::tr("Escáner de teléfono (app OpenPOS)"));
+    auto *scannerBox = new QGroupBox(QObject::tr("settings_phone_scanner_openpos_app"));
     auto *scannerLayout = spaced(new QFormLayout(scannerBox));
     auto *ipLabel = new QLabel(ScannerServer::localIp());
     auto *portLabel = new QLabel(QString::number(ScannerServer::DefaultPort));
     for (QLabel *l : {ipLabel, portLabel}) l->setTextInteractionFlags(Qt::TextSelectableByMouse);
     auto *keyEdit = new QLineEdit(ScannerServer::pairingKey());
     keyEdit->setReadOnly(true);
-    scannerLayout->addRow(QObject::tr("IP local:"), ipLabel);
-    scannerLayout->addRow(QObject::tr("Puerto:"), portLabel);
-    scannerLayout->addRow(QObject::tr("Código:"), maskedRow(keyEdit));
+    scannerLayout->addRow(QObject::tr("settings_local_ip"), ipLabel);
+    scannerLayout->addRow(QObject::tr("common_port"), portLabel);
+    scannerLayout->addRow(QObject::tr("settings_code"), maskedRow(keyEdit));
 
     // Huella del certificado HTTPS: el teléfono solo acepta un POS con esta huella.
     QSslCertificate cert;
@@ -513,7 +547,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     fpLabel->setWordWrap(true);
     fpLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
     fpLabel->setStyleSheet("font-family: monospace;");
-    scannerLayout->addRow(QObject::tr("Huella:"), fpLabel);
+    scannerLayout->addRow(QObject::tr("settings_fingerprint"), fpLabel);
 
     // El QR lleva el código: oculto hasta pedirlo, como el campo de arriba.
     QUrlQuery qrQuery;
@@ -533,20 +567,19 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     painter.end();
     auto *qrLabel = new QLabel();
     qrLabel->setPixmap(QPixmap::fromImage(qrImage));
-    qrLabel->setAccessibleName(QObject::tr("Código QR para configurar la app del teléfono"));
+    qrLabel->setAccessibleName(QObject::tr("settings_qr_code_set_up_phone"));
     qrLabel->setVisible(false);
-    auto *qrBtn = new QPushButton(QObject::tr("Mostrar código QR"));
+    auto *qrBtn = new QPushButton(QObject::tr("settings_show_qr_code"));
     qrBtn->setCheckable(true);
     qrBtn->setCursor(Qt::PointingHandCursor);
     qrBtn->setEnabled(!fp.isEmpty());
     connect(qrBtn, &QPushButton::toggled, qrLabel, [qrLabel, qrBtn](bool shown) {
         qrLabel->setVisible(shown);
-        qrBtn->setText(shown ? QObject::tr("Ocultar código QR") : QObject::tr("Mostrar código QR"));
+        qrBtn->setText(shown ? QObject::tr("settings_hide_qr_code") : QObject::tr("settings_show_qr_code"));
     });
     scannerLayout->addRow(qrBtn);
     scannerLayout->addRow(qrLabel);
-    auto *hint = new QLabel(QObject::tr("En la app del teléfono: Configuración → Escanear código QR del POS. O escribe estos datos a mano. "
-                            "Teléfono y computadora deben estar en la misma red wifi."));
+    auto *hint = new QLabel(QObject::tr("settings_phone_app_settings_scan_pos"));
     hint->setWordWrap(true);
     hint->setObjectName("hint");
     scannerLayout->addRow(hint);
@@ -554,62 +587,95 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     layout->addStretch();
 
     if (StoreConfigRepository::load().restaurant) { // se aplica al volver a iniciar sesión, como el resto del modo
-        layout = addPage("users", QObject::tr("Personajes del juego"), Perm::CfgJuegosVer, Perm::CfgJuegos);
+        layout = addPage("users", QObject::tr("common_game_characters"), Perm::CfgJuegosVer, Perm::CfgJuegos);
         layout->addWidget(new CharactersWidget(), 1);
-        layout = addPage("file-text", QObject::tr("Verdad o reto"), Perm::CfgJuegosVer, Perm::CfgJuegos);
+        layout = addPage("file-text", QObject::tr("settings_truth_dare"), Perm::CfgJuegosVer, Perm::CfgJuegos);
         layout->addWidget(new PromptsWidget(), 1);
     }
 
     // Sistema: por computadora, como la impresora.
-    layout = addPage("settings", QObject::tr("Sistema"), Perm::CfgTiendaVer, Perm::CfgTienda);
-    auto *systemBox = new QGroupBox(QObject::tr("En esta computadora"));
+    layout = addPage("settings", QObject::tr("settings_system"), Perm::CfgTiendaVer, Perm::CfgTienda);
+    auto *systemBox = new QGroupBox(QObject::tr("settings_computer"));
     auto *systemLayout = new QVBoxLayout(systemBox);
-    auto *autostartCheck = new QCheckBox(QObject::tr("Abrir OpenPOS al encender la computadora"));
+    auto *autostartCheck = new QCheckBox(QObject::tr("settings_open_openpos_computer_starts"));
     autostartCheck->setChecked(Launcher::autostart());
-    auto *autostartHint = new QLabel(QObject::tr("Se abre al iniciar sesión en la computadora y pide el usuario y la contraseña de siempre."));
+    auto *autostartHint = new QLabel(QObject::tr("settings_opens_sign_computer_asks_usual"));
     autostartHint->setWordWrap(true);
     autostartHint->setObjectName("hint");
 #ifdef Q_OS_WIN
-    const QString shortcutText = QObject::tr("Crear acceso directo en el escritorio");
+    const QString shortcutText = QObject::tr("settings_create_desktop_shortcut");
 #else
-    const QString shortcutText = QObject::tr("Agregar al menú de aplicaciones (.desktop)");
+    const QString shortcutText = QObject::tr("settings_add_applications_menu_desktop");
 #endif
     auto *shortcutBtn = new QPushButton(Theme::icon("plus"), shortcutText);
     systemLayout->addWidget(autostartCheck);
     systemLayout->addWidget(autostartHint);
     systemLayout->addWidget(shortcutBtn, 0, Qt::AlignLeft);
     layout->addWidget(systemBox);
+
+    auto *backupBox = new QGroupBox(QObject::tr("settings_backups"));
+    auto *backupLayout = new QVBoxLayout(backupBox);
+    auto *backupPath = new QLabel();
+    backupPath->setWordWrap(true);
+    backupPath->setTextFormat(Qt::PlainText);
+    backupPath->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    auto *backupHint = Theme::help(QObject::tr("settings_backup_brief"), QObject::tr("settings_backup_hint"));
+    auto *backupChoose = new QPushButton(QObject::tr("settings_backup_choose"));
+    auto *backupDefault = new QPushButton(QObject::tr("settings_backup_default"));
+    auto *backupButtons = new QHBoxLayout();
+    backupButtons->addWidget(backupChoose);
+    backupButtons->addWidget(backupDefault);
+    backupButtons->addStretch();
+    backupLayout->addWidget(backupPath);
+    backupLayout->addLayout(backupButtons);
+    backupLayout->addWidget(backupHint);
+    layout->addWidget(backupBox);
     layout->addStretch();
+    const auto showBackupDir = [backupPath, backupDefault] {
+        backupPath->setText(QObject::tr("settings_backup_folder") + " " + QDir::toNativeSeparators(DatabaseManager::cutBackupDir()));
+        backupDefault->setEnabled(QSettings().contains("backup/dir"));
+    };
+    showBackupDir();
+    connect(backupChoose, &QPushButton::clicked, this, [this, showBackupDir] {
+        const QString dir = QFileDialog::getExistingDirectory(this, QObject::tr("settings_backup_choose"), QSettings().value("backup/dir").toString());
+        if (dir.isEmpty()) return;
+        QSettings().setValue("backup/dir", dir);
+        showBackupDir();
+    });
+    connect(backupDefault, &QPushButton::clicked, this, [showBackupDir] {
+        QSettings().remove("backup/dir");
+        showBackupDir();
+    });
     connect(autostartCheck, &QCheckBox::clicked, this, [this, autostartCheck](bool on) {
         if (Launcher::setAutostart(on, Launcher::program())) return;
         autostartCheck->setChecked(!on);
-        QMessageBox::warning(this, QObject::tr("Sistema"), QObject::tr("No se pudo cambiar el inicio automático."));
+        QMessageBox::warning(this, QObject::tr("settings_system"), QObject::tr("settings_could_not_change_automatic_startup"));
     });
     connect(shortcutBtn, &QPushButton::clicked, this, [this] {
         if (Launcher::createShortcut(Launcher::program()))
-            QMessageBox::information(this, QObject::tr("Sistema"), QObject::tr("Listo: ya puedes abrir OpenPOS desde ahí."));
-        else QMessageBox::warning(this, QObject::tr("Sistema"), QObject::tr("No se pudo crear el acceso directo."));
+            QMessageBox::information(this, QObject::tr("settings_system"), QObject::tr("settings_done_can_now_open_openpos"));
+        else QMessageBox::warning(this, QObject::tr("settings_system"), QObject::tr("settings_could_not_create_shortcut"));
     });
 
-    layout = addPage("refresh", QObject::tr("Actualizar", "instalar una versión nueva"), Perm::CfgActualizar, Perm::CfgActualizar);
-    auto *updateBox = new QGroupBox(QObject::tr("Actualizar OpenPOS"));
+    layout = addPage("refresh", QObject::tr("settings_update"), Perm::CfgActualizar, Perm::CfgActualizar);
+    auto *updateBox = new QGroupBox(QObject::tr("common_update_openpos"));
     auto *updateLayout = new QVBoxLayout(updateBox);
     const bool supported = !Updater::assetSuffix().isEmpty();
-    QString updateText = QObject::tr("Versión instalada: %1").arg(OPENPOS_VERSION) + "\n";
-    if (!supported) updateText += QObject::tr("No se publica una versión lista para este sistema: hay que compilarla.");
-    else updateText += QObject::tr("Descarga la última versión publicada en GitHub y la instala. Antes respalda la base en uso en la carpeta backups.");
+    QString updateText = QObject::tr("settings_installed_version").arg(OPENPOS_VERSION) + "\n";
+    if (!supported) updateText += QObject::tr("settings_no_ready_made_version_published");
+    else updateText += QObject::tr("settings_downloads_latest_version_published_github");
 #ifdef Q_OS_LINUX
-    if (supported) updateText += "\n" + QObject::tr("Se instala en %1").arg(Updater::appImagePath());
+    if (supported) updateText += "\n" + QObject::tr("settings_installs").arg(Updater::appImagePath());
 #endif
     auto *updateHint = new QLabel(updateText);
     updateHint->setWordWrap(true);
     updateHint->setObjectName("hint");
-    auto *updateBtn = new QPushButton(Theme::icon("refresh"), QObject::tr("Buscar y aplicar actualización"));
+    auto *updateBtn = new QPushButton(Theme::icon("refresh"), QObject::tr("settings_check_apply_update"));
     updateBtn->setEnabled(supported);
     auto *updateLog = new QPlainTextEdit();
     updateLog->setReadOnly(true);
     updateLog->setMinimumHeight(260);
-    updateLog->setAccessibleName(QObject::tr("Avance de la actualización"));
+    updateLog->setAccessibleName(QObject::tr("settings_update_progress"));
     updateLog->setStyleSheet("font-family: monospace;");
     updateLayout->addWidget(updateHint);
     updateLayout->addWidget(updateBtn, 0, Qt::AlignLeft);
@@ -627,30 +693,28 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     connect(updater, &Updater::failed, this, [this, updateBtn, updateLog](const QString &error) {
         updateBtn->setEnabled(true);
         updateLog->appendPlainText(error);
-        QMessageBox::warning(this, QObject::tr("Actualizar", "instalar una versión nueva"), error);
+        QMessageBox::warning(this, QObject::tr("settings_update"), error);
     });
     connect(updater, &Updater::ready, this, [this, updateBtn](const QString &program, const QStringList &args) {
         updateBtn->setEnabled(true);
 #ifdef Q_OS_WIN
-        const QString question = QObject::tr("La versión nueva está descargada. ¿Cerrar OpenPOS e instalarla ahora? Se vuelve a abrir solo.\n"
-                                             "Si hay un ticket abierto en Ventas, se descarta.");
+        const QString question = QObject::tr("settings_new_version_downloaded_close_openpos");
 #else
-        const QString question = QObject::tr("Listo. ¿Reiniciar OpenPOS ahora para usar la versión nueva?\n"
-                                             "Si hay un ticket abierto en Ventas, se descarta.");
+        const QString question = QObject::tr("settings_done_restart_openpos_now_use");
 #endif
-        if (QMessageBox::question(this, QObject::tr("Actualizar", "instalar una versión nueva"), question) != QMessageBox::Yes) return;
+        if (QMessageBox::question(this, QObject::tr("settings_update"), question) != QMessageBox::Yes) return;
         if (QProcess::startDetached(program, args)) qApp->exit(); // no quit(): ya confirmó, y MainWindow volvería a preguntar
-        else QMessageBox::warning(this, QObject::tr("Actualizar", "instalar una versión nueva"), QObject::tr("No se pudo abrir la versión nueva: ciérrala y ábrela a mano."));
+        else QMessageBox::warning(this, QObject::tr("settings_update"), QObject::tr("settings_could_not_open_new_version"));
     });
 
-    layout = addPage("file-text", QObject::tr("Acerca de"), 0, 0); // sin permiso propio: la ve quien entra a Configuración
+    layout = addPage("file-text", QObject::tr("settings_about"), 0, 0); // sin permiso propio: la ve quien entra a Configuración
     layout->addWidget(new AboutWidget(), 1);
 
     for (int i = 0; i < sections->count(); ++i)
         if (!sections->item(i)->isHidden()) { sections->setCurrentRow(i); break; } // la primera que puede ver
 
     // Fuera de las secciones: estado del autoguardado.
-    m_saveStatus = new QLabel(QObject::tr("Los cambios se guardan solos."));
+    m_saveStatus = new QLabel(QObject::tr("common_changes_saved_automatically"));
     auto *saveRow = new QHBoxLayout();
     saveRow->addStretch();
     saveRow->addWidget(m_saveStatus);
@@ -675,6 +739,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     m_gameTruthCheck->setChecked(cfg.gameTruth);
     m_gameGuessCheck->setChecked(cfg.gameGuess);
     m_blindCutCheck->setChecked(cfg.blindCut);
+    m_paymentCopyCheck->setChecked(cfg.paymentCopy);
     m_returnDaysSpin->setValue(cfg.returnDays);
     m_notifyReturnsCheck->setChecked(cfg.notifyReturns);
     for (auto it = m_sectionChecks.cbegin(); it != m_sectionChecks.cend(); ++it) it.value()->setChecked(!cfg.hiddenSections.contains(it.key()));
@@ -691,7 +756,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     for (QLineEdit *e : {m_nameEdit, m_contactEdit, m_wifiSsidEdit, m_wifiPasswordEdit, m_transferInfoEdit, m_transferHolderEdit, m_transferBankEdit, m_telegramTokenEdit, m_telegramChatIdEdit})
         connect(e, &QLineEdit::textEdited, this, schedule);
     connect(m_ticketDescEdit, &QTextEdit::textChanged, this, schedule);
-    for (QCheckBox *c : {m_menu3dCheck, m_gameTruthCheck, m_gameGuessCheck, m_blindCutCheck, m_telegramEnabledCheck, m_notifyReturnsCheck})
+    for (QCheckBox *c : {m_menu3dCheck, m_gameTruthCheck, m_gameGuessCheck, m_blindCutCheck, m_paymentCopyCheck, m_telegramEnabledCheck, m_notifyReturnsCheck})
         connect(c, &QCheckBox::toggled, this, schedule);
     for (QCheckBox *c : m_sectionChecks) connect(c, &QCheckBox::toggled, this, schedule);
     for (QCheckBox *c : m_telegramChecks) connect(c, &QCheckBox::toggled, this, schedule);
@@ -699,15 +764,59 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     for (QComboBox *c : {m_typeCombo, m_menuDesignCombo, m_logoPlaceCombo})
         connect(c, &QComboBox::currentIndexChanged, this, schedule);
 
-    // Lo del menú de clientes solo sirve en restaurante: en tienda no se ve (lo guardado se conserva).
-    const auto showRestaurant = [this, form, wifiPassRow] {
-        const bool restaurant = m_typeCombo->currentData().toBool();
-        for (QWidget *w : std::initializer_list<QWidget *>{m_wifiSsidEdit, m_menuDesignCombo, m_menu3dCheck, m_gameTruthCheck, m_gameGuessCheck})
-            form->setRowVisible(w, restaurant);
-        form->setRowVisible(wifiPassRow, restaurant);
-    };
-    connect(m_typeCombo, &QComboBox::currentIndexChanged, this, showRestaurant);
-    showRestaurant();
+    for (QListWidget *list : {m_menuCategories, m_prepCategories})
+        connect(list, &QListWidget::itemChanged, this, [this, schedule] { updateMenuRows(); schedule(); });
+    connect(m_typeCombo, &QComboBox::currentIndexChanged, this, &StoreConfigWidget::updateMenuRows);
+    updateMenuRows();
+}
+
+static QStringList checkedNames(const QListWidget *list) {
+    QStringList checked;
+    for (int i = 0; i < list->count(); ++i)
+        if (list->item(i)->checkState() == Qt::Checked) checked << list->item(i)->text();
+    return checked;
+}
+
+static void fillCategories(QListWidget *list, const QStringList &saved) {
+    const QSignalBlocker block(list); // llenarla no es un cambio que guardar
+    QStringList names = ProductRepository::categories();
+    for (const QString &name : saved) if (!names.contains(name)) names << name; // aún sin productos: no se pierde al guardar
+    list->clear();
+    for (const QString &name : names) {
+        auto *item = new QListWidgetItem(name, list);
+        item->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsUserCheckable);
+        item->setCheckState(saved.contains(name) ? Qt::Checked : Qt::Unchecked);
+    }
+}
+
+// Lo que no aplica al tipo de negocio no se ve (lo guardado se conserva). En tienda, el wifi y el diseño salen al encender el menú.
+void StoreConfigWidget::updateMenuRows() {
+    const bool restaurant = m_typeCombo->currentData().toBool(), counterMenu = !restaurant && !checkedNames(m_menuCategories).isEmpty();
+    for (QWidget *w : std::initializer_list<QWidget *>{m_menu3dCheck, m_gameTruthCheck, m_gameGuessCheck}) m_storeForm->setRowVisible(w, restaurant);
+    for (QWidget *w : std::initializer_list<QWidget *>{m_wifiSsidEdit, m_menuDesignCombo}) m_storeForm->setRowVisible(w, restaurant || counterMenu);
+    m_storeForm->setRowVisible(m_wifiPassRow, restaurant || counterMenu);
+    m_menuBox->setVisible(!restaurant);
+    m_barBox->setVisible(!restaurant);
+    m_printerForm->setRowVisible(m_barPrinterCombo, !restaurant && !checkedNames(m_prepCategories).isEmpty());
+    m_menuQrBtn->setEnabled(counterMenu);
+}
+
+void StoreConfigWidget::showEvent(QShowEvent *event) {
+    QWidget::showEvent(event);
+    if (event->spontaneous()) return; // solo volvió de estar minimizada
+    const StoreConfig cfg = StoreConfigRepository::load();
+    fillCategories(m_menuCategories, cfg.menuCategories);
+    fillCategories(m_prepCategories, cfg.prepCategories);
+    updateMenuRows();
+}
+
+void StoreConfigWidget::printMenuQr() {
+    const StoreConfig cfg = formConfig();
+    if (cfg.wifiSsid.isEmpty())
+        return void(QMessageBox::information(this, QObject::tr("settings_digital_menu"), QObject::tr("tables_first_enter_customer_wifi_store")));
+    DiningTable card; // la misma tarjeta de las mesas, con "Menú" en vez del nombre de la mesa
+    card.name = QObject::tr("ticket_menu");
+    TicketPrinter::printTableCards({card}, {MenuServer::counterUrl()}, cfg, this);
 }
 
 bool StoreConfigWidget::eventFilter(QObject *obj, QEvent *event) {
@@ -721,13 +830,17 @@ bool StoreConfigWidget::eventFilter(QObject *obj, QEvent *event) {
 }
 
 void StoreConfigWidget::fillPrinters(const QStringList &names) {
-    const QSignalBlocker block(m_printerCombo);
-    const QString saved = QSettings().value("ticket/printer").toString();
-    m_printerCombo->clear();
-    m_printerCombo->addItem(QObject::tr("Preguntar cada vez (vista previa)"), QString());
-    for (const QString &name : names) m_printerCombo->addItem(name, name);
-    if (m_printerCombo->findData(saved) < 0) m_printerCombo->addItem(QObject::tr("%1 (no disponible)").arg(saved), saved);
-    m_printerCombo->setCurrentIndex(m_printerCombo->findData(saved));
+    const auto fill = [&names](QComboBox *combo, const QString &setting, const QString &none) {
+        const QSignalBlocker block(combo);
+        const QString saved = QSettings().value(setting).toString();
+        combo->clear();
+        combo->addItem(none, QString());
+        for (const QString &name : names) combo->addItem(name, name);
+        if (combo->findData(saved) < 0) combo->addItem(QObject::tr("settings_not_available").arg(saved), saved);
+        combo->setCurrentIndex(combo->findData(saved));
+    };
+    fill(m_printerCombo, "ticket/printer", QObject::tr("settings_ask_every_time_preview"));
+    fill(m_barPrinterCombo, "bar/printer", QObject::tr("settings_bar_printer_same"));
 }
 
 void StoreConfigWidget::hideEvent(QHideEvent *event) {
@@ -738,12 +851,12 @@ void StoreConfigWidget::hideEvent(QHideEvent *event) {
 
 void StoreConfigWidget::setCodiPayload(const QString &payload) {
     m_codiPayload = payload;
-    if (payload.isEmpty()) m_codiPreview->setText(QObject::tr("Sin QR"));
+    if (payload.isEmpty()) m_codiPreview->setText(QObject::tr("settings_no_qr"));
     else m_codiPreview->setPixmap(QPixmap::fromImage(BarcodeGenerator::qrCode(payload)).scaled(150, 150, Qt::KeepAspectRatio, Qt::FastTransformation));
 }
 
 void StoreConfigWidget::onChooseLogo() {
-    QString path = QFileDialog::getOpenFileName(this, QObject::tr("Elegir logo"), QString(), QObject::tr("Imágenes (*.png *.jpg *.jpeg *.bmp)"));
+    QString path = QFileDialog::getOpenFileName(this, QObject::tr("settings_choose_logo"), QString(), QObject::tr("common_images_png_jpg_jpeg_bmp"));
     if (path.isEmpty()) return;
     m_logoPath = path;
     const QImage bw = TicketPrinter::logo(path);
@@ -753,7 +866,7 @@ void StoreConfigWidget::onChooseLogo() {
 
 StoreConfig StoreConfigWidget::formConfig() const {
     StoreConfig cfg;
-    cfg.storeName = m_nameEdit->text().trimmed().isEmpty() ? QObject::tr("Mi Tienda") : m_nameEdit->text().trimmed();
+    cfg.storeName = m_nameEdit->text().trimmed().isEmpty() ? QObject::tr("settings_my_store") : m_nameEdit->text().trimmed();
     cfg.contactInfo = m_contactEdit->text().trimmed();
     cfg.ticketDescription = m_ticketDescEdit->toPlainText().trimmed();
     cfg.logoPath = m_logoPath;
@@ -767,9 +880,12 @@ StoreConfig StoreConfigWidget::formConfig() const {
     cfg.codiPayload = m_codiPayload;
     cfg.menu3d = m_menu3dCheck->isChecked();
     cfg.menuDesign = m_menuDesignCombo->currentData().toString();
+    cfg.menuCategories = checkedNames(m_menuCategories);
+    cfg.prepCategories = checkedNames(m_prepCategories);
     cfg.gameTruth = m_gameTruthCheck->isChecked();
     cfg.gameGuess = m_gameGuessCheck->isChecked();
     cfg.blindCut = m_blindCutCheck->isChecked();
+    cfg.paymentCopy = m_paymentCopyCheck->isChecked();
     cfg.returnDays = m_returnDaysSpin->value();
     cfg.notifyReturns = m_notifyReturnsCheck->isChecked();
     for (const QString &s : StoreConfig::Sections) if (!m_sectionChecks.value(s)->isChecked()) cfg.hiddenSections << s;
@@ -790,11 +906,11 @@ void StoreConfigWidget::onPreviewTicket() {
     sale.sellerName = SessionManager::instance().currentUser().fullName;
     sale.storeDescription = cfg.ticketDescription;
     SaleItem piece, bulk;
-    piece.title = QObject::tr("Producto de ejemplo");
+    piece.title = QObject::tr("settings_sample_product");
     piece.quantity = 2;
     piece.unitPrice = 25;
     piece.discount = sale.totalDiscount = 5;
-    bulk.title = QObject::tr("Producto a granel de ejemplo");
+    bulk.title = QObject::tr("settings_sample_bulk_product");
     bulk.byWeight = true;
     bulk.quantity = 750; // gramos
     bulk.unitPrice = 0.04;
@@ -802,24 +918,16 @@ void StoreConfigWidget::onPreviewTicket() {
     sale.cashReceived = 100;
 
     QDialog dlg(this);
-    dlg.setWindowTitle(QObject::tr("Vista previa del ticket"));
+    dlg.setWindowTitle(QObject::tr("settings_ticket_preview"));
     auto *layout = new QVBoxLayout(&dlg);
-    auto *paper = new QLabel();
-    paper->setAccessibleName(QObject::tr("Ticket de ejemplo"));
-    const QImage ticket = TicketPrinter::previewSaleTicket(sale, cfg);
-    const qreal dpr = devicePixelRatioF();
-    QPixmap pixmap = QPixmap::fromImage(ticket.scaledToWidth(qRound(ticket.width() * 0.6 * dpr), Qt::SmoothTransformation)); // ~1.3 veces el tamaño real
-    pixmap.setDevicePixelRatio(dpr);
-    paper->setPixmap(pixmap);
-    auto *scroll = new QScrollArea();
-    scroll->setWidget(paper);
-    scroll->setAlignment(Qt::AlignHCenter | Qt::AlignTop);
+    auto *scroll = ticketPreview(sale, cfg, devicePixelRatioF());
+    scroll->setAccessibleName(QObject::tr("settings_sample_ticket"));
     layout->addWidget(scroll, 1);
-    auto *close = new QPushButton(QObject::tr("Cerrar"));
+    auto *close = new QPushButton(QObject::tr("sell_close"));
     close->setDefault(true);
     connect(close, &QPushButton::clicked, &dlg, &QDialog::accept);
     layout->addWidget(close, 0, Qt::AlignRight);
-    const QSize size = pixmap.deviceIndependentSize().toSize();
+    const QSize size = scroll->widget()->sizeHint();
     dlg.resize(size.width() + 60, qMin(size.height() + 90, window()->height())); // un ticket largo se recorre
     dlg.exec();
 }
@@ -827,7 +935,7 @@ void StoreConfigWidget::onPreviewTicket() {
 void StoreConfigWidget::onSave() {
     // Sin ventanas emergentes: con autoguardado saldrían a cada cambio. El error queda a la vista en rojo.
     const bool ok = StoreConfigRepository::save(formConfig());
-    m_saveStatus->setText(ok ? QObject::tr("Guardado ✓") : QObject::tr("No se pudo guardar la configuración."));
+    m_saveStatus->setText(ok ? QObject::tr("common_saved") : QObject::tr("settings_could_not_save_settings"));
     m_saveStatus->setStyleSheet(ok ? QString() : QStringLiteral("color: #c0392b; font-weight: bold;"));
 }
 
@@ -837,15 +945,15 @@ void StoreConfigWidget::onTestTelegram() {
     static TelegramService telegram;
     telegram.sendMessage(m_telegramTokenEdit->text().trimmed(),
                           m_telegramChatIdEdit->text().trimmed(),
-                          QObject::tr("✅ Mensaje de prueba desde el POS."),
+                          QObject::tr("settings_test_message_pos"),
                           [self = QPointer<StoreConfigWidget>(this)](const QString &error) {
         if (!self) return; // se cambió de usuario antes de la respuesta
         if (!error.isEmpty())
-            QMessageBox::warning(self, QObject::tr("Telegram"), error);
+            QMessageBox::warning(self, QObject::tr("settings_telegram"), error);
         else if (!self->m_telegramEnabledCheck->isChecked())
-            QMessageBox::warning(self, QObject::tr("Telegram"),
-                QObject::tr("El mensaje de prueba llegó, pero las notificaciones están apagadas: marca \"Habilitar notificaciones por Telegram\" para recibir los avisos."));
+            QMessageBox::warning(self, QObject::tr("settings_telegram"),
+                QObject::tr("settings_test_message_arrived_but_notifications"));
         else
-            QMessageBox::information(self, QObject::tr("Enviado"), QObject::tr("Se envió el mensaje de prueba (revisa Telegram)."));
+            QMessageBox::information(self, QObject::tr("settings_sent"), QObject::tr("settings_test_message_sent_check_telegram"));
     });
 }

@@ -8,7 +8,7 @@
 
 bool confirmTransfer(QWidget *parent, double amount, const StoreConfig &cfg) {
     QDialog dlg(parent);
-    dlg.setWindowTitle(QObject::tr("Pago por transferencia"));
+    dlg.setWindowTitle(QObject::tr("transfer_bank_transfer_payment"));
     auto *layout = new QHBoxLayout(&dlg);
     layout->setContentsMargins(24, 24, 24, 24);
     layout->setSpacing(24);
@@ -36,10 +36,10 @@ bool confirmTransfer(QWidget *parent, double amount, const StoreConfig &cfg) {
         data->addSpacing(12);
     };
     int width = 440;
-    addField(QObject::tr("Monto a transferir:"), QString("$%1").arg(amount, 0, 'f', 2), "total");
-    addField(QObject::tr("CLABE interbancaria:"), cfg.transferInfo, "panelTitle");
-    addField(QObject::tr("Titular:"), cfg.transferHolder, "panelTitle");
-    addField(QObject::tr("Banco:"), cfg.transferBank, "panelTitle");
+    addField(QObject::tr("transfer_amount_transfer"), QString("$%1").arg(amount, 0, 'f', 2), "total");
+    addField(QObject::tr("common_clabe_interbank_account"), cfg.transferInfo, "panelTitle");
+    addField(QObject::tr("common_account_holder"), cfg.transferHolder, "panelTitle");
+    addField(QObject::tr("common_bank"), cfg.transferBank, "panelTitle");
 
     // El QR ocupa 2/3 del ancho; su lado es 2/3 de la ventana de la app, así el cliente lo escanea de lejos y siempre cabe.
     if (!cfg.codiPayload.isEmpty()) {
@@ -48,19 +48,19 @@ bool confirmTransfer(QWidget *parent, double amount, const StoreConfig &cfg) {
         auto *qr = new QLabel();
         qr->setPixmap(QPixmap::fromImage(BarcodeGenerator::qrCode(cfg.codiPayload)).scaled(side, side, Qt::KeepAspectRatio, Qt::FastTransformation));
         qr->setFixedSize(side, side);
-        qr->setAccessibleName(QObject::tr("QR de CoDi"));
+        qr->setAccessibleName(QObject::tr("common_codi_qr"));
         layout->addWidget(qr, 0, Qt::AlignCenter);
-        addNote(QObject::tr("Escanea el QR de CoDi con la app de tu banco."));
+        addNote(QObject::tr("transfer_scan_codi_qr_code_bank"));
         width = side * 3 / 2;
     } else if (cfg.transferInfo.isEmpty()) {
-        addNote(QObject::tr("No hay CLABE ni QR de CoDi configurados (Configuración > Pagos)."));
+        addNote(QObject::tr("transfer_no_clabe_codi_qr_configured"));
     }
     data->addStretch();
-    addNote(QObject::tr("Confirma en tu banco que la transferencia llegó."));
-    auto *ok = new QPushButton(QObject::tr("Recibida (Enter)"));
+    addNote(QObject::tr("transfer_confirm_bank_transfer_arrived"));
+    auto *ok = new QPushButton(QObject::tr("transfer_received_enter"));
     ok->setObjectName("primary");
     ok->setDefault(true);
-    auto *cancel = new QPushButton(QObject::tr("Cancelar (Esc)"));
+    auto *cancel = new QPushButton(QObject::tr("common_cancel_esc"));
     cancel->setAutoDefault(false);
     data->addWidget(ok);
     data->addWidget(cancel);

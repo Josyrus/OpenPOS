@@ -1,5 +1,6 @@
 #include "include/CustomerRepository.h"
 #include "include/DatabaseManager.h"
+#include <QObject>
 #include <QDateTime>
 #include <QRegularExpression>
 #include <QSqlQuery>
@@ -44,19 +45,19 @@ QString CustomerRepository::validate(Customer &c) {
     c.phone = c.phone.trimmed();
     c.email = c.email.trimmed();
     c.rfc = c.rfc.trimmed().toUpper();
-    if (c.name.isEmpty()) return "Escribe el nombre del cliente.";
+    if (c.name.isEmpty()) return QObject::tr("customers_name_required");
     if (c.phone.count(QRegularExpression("\\d")) < 7 || c.phone.contains(QRegularExpression("[^\\d +()-]")))
-        return "El teléfono debe tener al menos 7 dígitos (se permiten espacios, +, guiones y paréntesis).";
+        return QObject::tr("customers_phone_invalid");
     if (!c.email.isEmpty() && !QRegularExpression("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").match(c.email).hasMatch())
-        return "El correo no parece válido (ejemplo: nombre@correo.com).";
+        return QObject::tr("customers_email_invalid");
     // RFC del SAT: 3 letras (empresa) o 4 (persona), fecha AAMMDD y homoclave de 3.
     if (!c.rfc.isEmpty() && !QRegularExpression("^[A-ZÑ&]{3,4}\\d{6}[A-Z0-9]{3}$").match(c.rfc).hasMatch())
-        return "El RFC no es válido: 12 o 13 caracteres, como XAXX010101000.";
+        return QObject::tr("customers_rfc_invalid");
     if (!c.number.isEmpty() && !QRegularExpression("^\\d{1,20}$").match(c.number).hasMatch())
-        return "El número de cliente solo lleva dígitos.";
+        return QObject::tr("customers_number_only_digits");
     if (const auto other = findByNumber(c.number); other && other->id != c.id)
-        return "Ese número de cliente ya lo tiene " + other->name + ".";
-    if (c.discount < 0 || c.discount > 100) return "El descuento debe estar entre 0 y 100 %.";
+        return QObject::tr("customers_number_taken").arg(other->name);
+    if (c.discount < 0 || c.discount > 100) return QObject::tr("customers_discount_range");
     return {};
 }
 

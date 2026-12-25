@@ -9,7 +9,9 @@ con una app de Android y un menú con código QR para los clientes.
 - **Vender** con lector de código de barras, teclado o pantalla: productos por
   pieza o por kilo, descuentos, promociones y clientes con descuento propio.
 - **Cobrar** en efectivo, con tarjeta (en tu terminal), por transferencia o QR de CoDi,
-  con vales, o combinando varios.
+  con vales, o combinando varios. El ticket dice el método de pago. Si no es
+  solo efectivo, sale además un comprobante corto para el negocio (se apaga en
+  Configuración → Pagos).
 - **Pedidos y cotizaciones** para entregar y cobrar después.
 - **Devoluciones, inventario y corte de caja** al final del turno.
 - **Imprimir** tickets y etiquetas con código de barras.
@@ -147,7 +149,10 @@ Notas:
   dice "Sin conexión con la base central · N ventas pendientes". Cada 5 s se
   revisa en segundo plano si volvió el servidor; al volver se reconecta solo
   y sube las ventas pendientes, una por una y completas. Cada venta lleva un
-  identificador único, así que una que ya había llegado no se duplica.
+  identificador único, así que una que ya había llegado no se duplica. Si la
+  central rechaza una, las demás suben y el motivo sale en la barra de estado y
+  al intentar el corte. Si borraron al usuario que la cobró, queda a cuenta de un
+  administrador, con el nombre del cajero.
   Mientras tanto: devoluciones, inventario, productos, usuarios y
   configuración dan error (necesitan la central), y **el corte de caja queda
   bloqueado** hasta que se suban todas las ventas pendientes.
@@ -182,6 +187,13 @@ Antes de actualizar, OpenPOS guarda un respaldo de tus datos en la carpeta
 para siempre, crea junto a él un archivo con el mismo nombre más `.hold` (por
 ejemplo `pos-2026-12-01-093000.db.hold`).
 
+Además, **cada corte de caja respalda todos los datos** y conserva los 30 más
+recientes. Al principio van a `backups/cortes`, en esta misma computadora: en
+**Configuración → Sistema → Respaldos** elige una USB o una carpeta de red, para
+que sobrevivan si falla el disco. Cada caja usa ahí su propia carpeta
+(`OpenPOS-<equipo>`). Si no se puede respaldar, el corte se guarda igual y sale un
+aviso. La copia lleva clientes, usuarios y la configuración: cuídala como a la base.
+
 ## Quién puede hacer qué
 
 Estos son los permisos iniciales de una tienda. 🔑 = pide que alguien con permiso de autorizar
@@ -194,7 +206,7 @@ Estos son los permisos iniciales de una tienda. 🔑 = pide que alguien con perm
 | Dar descuentos manuales | 🔑 | ✅ | ✅ |
 | Cancelar el ticket o quitar productos | 🔑 | ✅ | ✅ |
 | Reimprimir el ticket de una venta | 🔑 | ✅ | ✅ |
-| Registrar devoluciones | 🔑 | ✅ | ✅ |
+| Registrar devoluciones y cancelar tickets ya cobrados | 🔑 | ✅ | ✅ |
 | Registrar salidas de dinero | 🔑 | ✅ | ✅ |
 | Hacer corte de caja (contar y comparar) | 🔑 | ✅ | ✅ |
 | Autorizar las acciones de otros (🔑) | ❌ | ✅ | ✅ |
@@ -234,7 +246,8 @@ Pensados para vender sin soltar el teclado ni el lector. Cada atajo está escrit
 | F5 | Ventas | Dejar el ticket en espera y empezar otro; Ctrl+Tab pasa de uno a otro |
 | F6 / F7 | Ventas | Descuento de la línea / elegir cliente |
 | F8 | Ventas | Crear un pedido o cotización |
-| F9 | Ventas | Reimprimir el ticket de una venta ya cobrada |
+| F9 | Ventas | Reimprimir el ticket, o la comanda de barra, de una venta ya cobrada |
+| F10 | Ventas | Nombre y notas para la comanda de barra (si el ticket lleva algo que preparar) |
 | F12 | Ventas | Cobrar; luego E efectivo (o Enter), T tarjeta, Q transferencia o QR, V vales, M mixto, Esc cancela |
 | Esc | Ventas | Borra la búsqueda |
 | Enter | Devoluciones | Del código pasa a la cantidad, y de ahí al motivo |
@@ -250,6 +263,7 @@ Cuánto tiempo se guarda cada cosa. Confirma los plazos con el contador de la ti
 | Clientes (nombre, teléfono, correo, RFC) | Hasta que se borran a mano | En **Clientes → Eliminar**, cuando el cliente lo pide o ya no compra. Su nombre sigue en sus ventas viejas (es parte del registro contable). |
 | Usuarios | Mientras tengan historial | Solo se pueden eliminar sin ventas, devoluciones, cortes ni entradas; si no, se desactivan. |
 | Bitácora de borrados | Para siempre | No se borra. |
+| Respaldos de cada corte (`backups/cortes/` o la carpeta elegida) | Los 30 más recientes de cada caja | Al hacer corte se borran los más viejos, salvo los que tengan un archivo `.hold`. |
 | Respaldos (`backups/`) | Los 10 más recientes de cada tipo | Al actualizar se borran los más viejos, salvo los que tengan un archivo `.hold` (ver "Actualizar"). |
 
 **Bitácora de borrados.** Cada vez que alguien elimina un usuario, un cliente,
@@ -311,7 +325,10 @@ primera vez copia tu base de `~/.local/share/QtPOS/` y la clave del escáner
 
 ## Publicar una versión
 
-Cambia `VERSION`, haz commit y sube un tag con ese número:
+Cambia `VERSION`. Si trae novedades, agrega sus pantallas a la lista `News` de
+`src/ui/WhatsNew.cpp`: cada caja las muestra una vez al actualizar, y se pueden volver a ver en
+**Configuración → Acerca de → Ver novedades**. También salen, en español, en las notas del
+Release (para verlas antes: `node scripts/release_notes.js 1.1.0`). Luego haz commit y sube un tag con ese número:
 
 ```bash
 git tag v1.0.4 && git push origin v1.0.4
@@ -387,17 +404,28 @@ idioma, con una clave por texto (`ORDER.SEND`, `MENU.ALL`…). En `app.js` y
 (o `data-i18n-placeholder` / `data-i18n-aria-label`). `WebI18nTest` falla si una
 clave falta en algún idioma.
 
-Los textos del código están en español dentro de `QObject::tr("...")`, y las
-traducciones viven en `translations/openpos_<idioma>.ts`. Para compilarlas hace
-falta Qt Linguist (`qt6-tools` en Arch y MSYS2; `qt6-tools-dev` y
-`qt6-l10n-tools` en Debian/Ubuntu); sin él, OpenPOS compila igual, solo en español.
+En el código del programa no hay textos, sino claves: `QObject::tr("common_cancel")`. Son
+como las de los `strings.xml` de la app: `seccion_nombre`, en inglés, minúsculas y `_`
+(`common_` para lo que se usa en varias pantallas). Si la app ya tiene ese texto, usa la
+misma clave. El texto está en `translations/openpos_<idioma>.ts`, uno por idioma, también el
+español (`openpos_es.ts`). `%1`, `%2`… son los datos que se insertan. Para compilar hace
+falta Qt Linguist (`qt6-tools` en Arch y MSYS2; `qt6-tools-dev` y `qt6-l10n-tools` en
+Debian/Ubuntu).
 
-- **Después de cambiar o agregar textos:** `cmake --build build --target update_translations`
-  agrega los textos nuevos a cada `.ts`. Tradúcelos con Qt Linguist
-  (`linguist translations/openpos_en.ts`) o editando el XML, y recompila.
+- **Cambiar un texto:** edítalo en su `.ts` y recompila; el código no se toca.
+- **Agregar uno:** usa la clave nueva en el código, corre
+  `cmake --build build --target update_translations` y pon su texto en los cinco `.ts`, con
+  Qt Linguist o editando el XML. Si a un idioma le falta, se ve en español.
 - **Otro idioma:** agrega `translations/openpos_<código>.ts` a `qt_add_translations`
   en `CMakeLists.txt`, corre `update_translations`, tradúcelo y súmalo a la lista
-  de la sección Idioma (`StoreConfigWidget.cpp`).
+  de la sección Idioma (`StoreConfigWidget.cpp`) y a `tests/translations_test.js`.
+- `TranslationsTest` (necesita Node.js) falla si una clave no tiene texto en algún idioma.
+- **Sí van en español en el código:** los avisos de consola (`qWarning`), el texto de respaldo
+  de los avisos a teléfonos y lo que se guarda en la base.
+- **Lo que se guarda no cambia con el idioma:** motivos de devolución y de inventario, roles
+  iniciales, `Sí`/`No` y nombres de tema se guardan siempre en español y se traducen al
+  mostrarlos (`src/models/StoredText.h`). Para guardar un motivo propio nuevo, agrégalo ahí.
+- **CSV de productos:** se exporta en el idioma de la pantalla y se importa en cualquiera.
 
 ## Varias cajas: detalles técnicos
 
@@ -460,7 +488,12 @@ demás sin imagen).
 
 ```bash
 cmake --build build && ctest --test-dir build
+scripts/run_tests.sh   # lo mismo y, si tienes PostgreSQL instalado, también contra una base central desechable
 ```
+
+Antes de publicar una versión, GitHub corre `scripts/run_tests.sh`
+(`.github/workflows/tests.yml`): si una prueba falla, no se publica el instalador ni
+el AppImage. Conviene correrlo aquí antes de subir el tag.
 
 Están en `tests/`: base de datos, migración, lo que entra por red desde el
 teléfono y el menú web, y que todas las traducciones estén completas. Solo se compilan si está instalado el módulo
@@ -571,7 +604,7 @@ del POS (modos arriba de ESCANEAR): **Inventario** (sumar existencias a un
 producto que ya existe), **Devolución** (igual que la pantalla Devoluciones,
 con aviso por Telegram) y **Foto** (foto del producto, reducida a 400 px).
 Todo queda a nombre de la persona con sesión: las devoluciones en su log, y
-las entradas de inventario en **Registros → Entradas de inventario**. **Inventario** y **Foto**
+las entradas de inventario en **Registros → Movimientos de inventario**. **Inventario** y **Foto**
 solo aparecen con permiso de editar productos, y el POS los rechaza igual si
 alguien los intenta. Si las devoluciones de ese rol piden autorización (como las
 del vendedor), se hacen en la caja: en el teléfono no hay quién autorice. En **Vender**, un
@@ -585,6 +618,26 @@ Rutas (ver `services/PhoneApi`), todas con `k=<clave>` y, salvo `/login`,
 `POST /return`, `POST /edit`, `POST /photo` (cuerpo = imagen, máx. 4 MB) y, en
 restaurante, `/menu`, `/mesas`, `/mesa…` y `/cocina…`.
 
+Cambiar la contraseña de alguien cierra su sesión en los teléfonos. A las mesas solo entra
+quien puede vender, atender o administrar mesas, o cocina. Tras 5 contraseñas malas, nadie
+entra desde el teléfono por 30 segundos.
+
+**Menú digital en una tienda** (por ejemplo, una panadería con cafetería que atiende en
+mostrador): en **Configuración → Tienda y ticket → Menú digital** marca las categorías que
+salen, escribe el wifi de clientes y vuelve a iniciar sesión; luego usa **Imprimir QR del menú**. Es el
+mismo QR para todas las mesas y solo sirve para consultar: se pide y se paga en caja. El QR lleva la
+IP de esa computadora: resérvala en el módem para que no cambie, o habrá que imprimirlo de nuevo.
+
+**Comanda de barra en una tienda**: en **Configuración → Tienda y ticket → Comanda de barra** marca las
+categorías que se preparan. Al cobrar, lo de esas categorías sale en un papel aparte con el número de venta; con
+**F10** se le pone nombre y notas ("leche de almendra"). Si la barra tiene su propia impresora, elígela en
+**Configuración → Impresora**, en cada caja. Si se pierde, **F9** la reimprime: sale marcada como reimpresión.
+
+**QR de las mesas**: el enlace sirve mientras no se renueve. En **Mesas → Renovar QR** se
+cambian todos a la vez y se imprimen los nuevos; los anteriores dejan de funcionar. El menú
+de clientes va por HTTP sin cifrar: usa para ellos un wifi separado del de las cajas, que
+solo deje llegar al puerto del menú.
+
 Sin la clave correcta se ignora el código, para que nadie más en el wifi
 agregue productos. Los códigos válidos son letras, números, `.`, `_` y `-`
 (hasta 64 caracteres). El teléfono y la computadora deben estar en la misma
@@ -595,6 +648,11 @@ se devuelve: vuelve a inventario o se marca como merma, y **siempre** queda en e
 registro de devoluciones (`AdminLogsWidget`). Con Telegram habilitado y
 **Devoluciones** marcado en Configuración → Telegram → Qué avisar, además se avisa al chat del
 administrador; si el aviso no llega, queda como pendiente y se puede reenviar.
+**Cancelar el ticket completo** (casilla bajo el número de venta) devuelve de una vez
+todo lo que queda del ticket, también lo cobrado como "Varios": se guarda todo o
+nada, con los mismos plazos y permiso que cualquier devolución, y manda un solo aviso.
+Al terminar imprime el ticket otra vez, marcado como cancelado y con lo reembolsado;
+si después se reimprime, también sale cancelado.
 
 **Telegram** avisa de lo que se marque en Configuración → Telegram → **Qué
 avisar**. Al inicio: devoluciones, corte de caja, apertura, entradas y salidas de
@@ -620,6 +678,21 @@ el patrón de barras con `QPainter` sin ninguna librería externa (tabla Code39
 completa), así que puedes imprimir etiquetas para productos que no traen
 código de barras de fábrica.
 
+**Entradas y salidas de inventario**: en Productos, **Entrada de inventario** suma
+existencias (busca o escanea cada producto y pon la cantidad) y **Salida de
+inventario** arma un ticket con lo que sale sin venderse, con motivo obligatorio y
+comprobante impreso opcional. Cada una lleva un folio. Un producto compuesto mueve
+también sus componentes, como en una venta. **Historial de inventario**
+(también en Registros) muestra quién movió qué, cuánto, cuándo y por qué, e incluye
+los cambios de existencias hechos al editar o importar productos. Necesitan el
+permiso de editar productos. Las ventas y devoluciones no se repiten ahí, ni las
+existencias iniciales de un producto nuevo.
+
+**Registros → Ventas y Devoluciones**: con doble clic, o con **Ver ticket y
+comparar**, se abre el ticket original completo y, al lado, cada producto con lo
+vendido, lo devuelto, lo pagado y lo reembolsado. En rojo, lo que no cuadra (se
+devolvió de más o no está en el ticket).
+
 **Etiquetas en serie**: en Productos, marca la casilla de cada producto y usa
 **Imprimir etiquetas**: cuántas de cada uno, qué datos llevan, su tamaño y el de
 la hoja. `LabelPrinter` las acomoda en cuadrícula, sin pasarse de los márgenes.
@@ -635,10 +708,8 @@ la hoja. `LabelPrinter` las acomoda en cuadrícula, sin pasarse de los márgenes
    oculta las secciones no permitidas, pero si quieres blindarlo más (por si
    alguien manipula la UI), conviene revalidar el rol también dentro de cada
    repositorio antes de escribir en la BD.
-3. **Backups**: además del respaldo que se hace al actualizar, no hay respaldo
-   automático. `pos.db` es un solo archivo (incluye las imágenes); cópialo
-   seguido, por ejemplo con
-   `sqlite3 ~/.local/share/OpenPOS/pos.db ".backup pos-$(date +%F).db"`.
+3. **Backups**: se hacen al actualizar y en cada corte de caja (ver "Actualizar"). Una
+   tienda que nunca hace corte no tiene respaldo diario.
 4. El logo del ticket se guarda como ruta de archivo, no dentro de la base.
 
 # Licencia

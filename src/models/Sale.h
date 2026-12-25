@@ -13,8 +13,9 @@ struct SaleItem {
     bool byWeight = false;  // no se guarda (al leer una venta sale del producto): para mostrar gramos y precio por kg
     int tableItemId = -1;   // solo en memoria: línea de la cuenta de una mesa que se cobra con esta venta
     QString diner;          // solo en memoria: quién la pidió desde su teléfono (cuentas separadas)
-    QString category;       // solo en memoria: para las promociones por categoría
+    QString category;       // no se guarda (al leer una venta es la actual del producto): promociones y comanda de barra
     double manualDiscount = -1; // solo en memoria: descuento puesto a mano (F6); -1 = no hay, se calcula solo
+    QString note;           // para quien lo prepara, sale en la comanda de barra ("leche de almendra")
     int promotionId = -1;   // promoción NxM en la que entró (se guarda): en una devolución se regresa completa
     // A centavos: por peso (0.347 kg × $23.50) daría 8.1545 y el corte no cuadraría con los tickets.
     double subtotal() const { return std::round((quantity * unitPrice - discount) * 100) / 100; }
@@ -38,7 +39,14 @@ struct Sale {
     double transferAmount = 0.0; // lo pagado por transferencia
                               // el resto (total - tarjeta - vales - transferencia) fue en efectivo y va a la caja
     double cashReceived = 0.0; // solo para el ticket: con cuánto pagó en efectivo (el cambio no se guarda)
+    QString orderName;       // para la comanda de barra: a nombre de quién se entrega
+    int orderId = -1;        // solo en memoria: pedido que se completa con esta venta
+    int tableSession = -1;   // solo en memoria: visita (mesa) cuya cuenta paga; las líneas sin tableItemId se suman a esa cuenta
     bool pending = false;    // solo en memoria: hecha sin conexión y sin subir; su id es de la copia local y cambia al subirla
+    // Solo para el ticket (SaleRepository::loadCancellation): cuándo y quién lo canceló por completo, y lo reembolsado.
+    QDateTime cancelledAt;   // sin valor = no está cancelado
+    QString cancelledBy;
+    double refunded = 0.0;
     bool reprint = false;    // solo para el ticket: sale marcado como reimpresión
     QString voucherCode;     // vale de un solo uso aplicado (ya repartido en los descuentos de las líneas); se marca usado al guardar
 
@@ -66,6 +74,15 @@ struct ReturnRecord {
     // Solo en memoria: cómo se reembolsa. "efectivo" sale todo de la caja; "tarjeta", "transferencia" o "vales", nada.
     // Vacío: en efectivo la parte que se pagó en efectivo (el teléfono, que no pregunta).
     QString refundMethod;
+};
+
+// Un producto del ticket (sus renglones juntos) contra lo que se ha devuelto de él.
+struct TicketLine {
+    int productId = -1;
+    QString title;
+    bool byWeight = false;
+    double sold = 0.0, returned = 0.0; // sold 0 = se devolvió algo que no está en el ticket
+    double paid = 0.0, refunded = 0.0;
 };
 
 // Lo que cobró un usuario en el turno de una caja, por medio de pago.

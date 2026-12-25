@@ -7,6 +7,7 @@
 #include <QWidget>
 
 class QPrinter;
+struct StockEntry; // sin incluir Product.h: su nombre choca con la columna Product de OrdersWidget
 
 // Genera e imprime el ticket de venta en una impresora térmica (o cualquier
 // impresora del sistema/PDF). El logo se dibuja en blanco y negro, igual que
@@ -28,9 +29,16 @@ namespace TicketPrinter {
     QImage previewSaleTicket(const Sale &sale, const StoreConfig &config);
     // Pedido de un cliente: sale como COTIZACIÓN si algún precio sigue por acordar, si no como PEDIDO.
     void printOrder(const Order &order, const StoreConfig &config, QWidget *parentWidget = nullptr);
+    // Comprobante de una entrada o salida de inventario: los movimientos de un mismo folio.
+    void printStockEntries(const QVector<StockEntry> &entries, const StoreConfig &config, QWidget *parentWidget = nullptr);
     // Comanda para cocina, directo a la impresora predeterminada (sin diálogo: llega desde el teléfono del mesero).
     // Sin productos es el aviso de mesa abierta con sus comensales. false si no hay impresora o falló.
     bool printKitchenOrder(const DiningTable &table, const QVector<TableItem> &items);
+    // Comanda de la barra (modo tienda): lo de la venta que está en esas categorías, con el número del ticket del cliente.
+    // A la impresora de Configuración → Impresora (QSettings bar/printer); sin elegir, la del ticket o la predeterminada.
+    // Sin nada que preparar no imprime. false si había algo y no se pudo.
+    bool printBarOrder(const Sale &sale, const QStringList &categories);
+    bool paintBarOrder(QPrinter &printer, const Sale &sale, const QStringList &categories);
     // Busca la impresora de comandas por adelantado (tarda ~1 s), para que la primera comanda no haga esperar.
     void prepareKitchenPrinter();
     // Tarjeta para cada mesa: QR del wifi de clientes y QR de su menú (urls en el mismo orden que tables).

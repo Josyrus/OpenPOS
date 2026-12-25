@@ -67,14 +67,12 @@ elseif(UNIX AND NOT APPLE)
     install(FILES icon.svg DESTINATION share/icons/hicolor/scalable/apps RENAME OpenPOS.svg)
 endif()
 
-# Traducciones (Configuración → Idioma): el código está en español; los .ts se editan con Qt Linguist.
-# Sin LinguistTools compila igual, solo en español. Tras cambiar textos: cmake --build build --target update_translations
-find_package(Qt6 QUIET COMPONENTS LinguistTools)
-if(Qt6LinguistTools_FOUND)
-    qt_add_translations(OpenPOS
-        TS_FILES translations/openpos_en.ts translations/openpos_pt.ts translations/openpos_fr.ts translations/openpos_zh_CN.ts
-        RESOURCE_PREFIX /i18n)
-endif()
+# Traducciones (Configuración → Idioma): en el código van claves (common_cancel) y cada idioma, también
+# el español, tiene su .ts. Obligatorio: sin él se verían las claves. Tras cambiar textos: cmake --build build --target update_translations
+find_package(Qt6 REQUIRED COMPONENTS LinguistTools)
+qt_add_translations(OpenPOS
+    TS_FILES translations/openpos_es.ts translations/openpos_en.ts translations/openpos_pt.ts translations/openpos_fr.ts translations/openpos_zh_CN.ts
+    RESOURCE_PREFIX /i18n)
 
 target_compile_definitions(OpenPOS PRIVATE OPENPOS_VERSION="${OPENPOS_VERSION}")
 
@@ -136,10 +134,14 @@ if(Qt6Test_FOUND)
         src/services/ServerEncryption.cpp src/services/TlsIdentity.cpp)
     target_link_libraries(ServerEncryptionTest PRIVATE Qt6::Sql Qt6::Network Qt6::Test OpenSSL::Crypto)
     add_test(NAME ServerEncryptionTest COMMAND ServerEncryptionTest)
+    foreach(test ProductCsvTest TicketPrinterTest DatabaseTest MigrationTest PhoneApiTest) # leen openpos_es.ts (SpanishTexts.h)
+        target_compile_definitions(${test} PRIVATE OPENPOS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+    endforeach()
 endif()
-# Idiomas del menú web de clientes: solo si hay Node.js.
+# Textos del programa y del menú web de clientes: solo si hay Node.js.
 find_program(NODE_EXECUTABLE node)
 if(NODE_EXECUTABLE)
     enable_testing()
+    add_test(NAME TranslationsTest COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/translations_test.js ${CMAKE_SOURCE_DIR})
     add_test(NAME WebI18nTest COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/web_i18n_test.js ${CMAKE_SOURCE_DIR})
 endif()

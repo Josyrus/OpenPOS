@@ -29,6 +29,12 @@
         <file>icons/eye-off.svg</file>
         <file>icons/eye.svg</file>
         <file>icons/file-text.svg</file>
+        <file>icons/nav-stats.svg</file>
+        <file>icons/filter.svg</file>
+        <file>icons/info.svg</file>
+        <file>icons/nav-orders.svg</file>
+        <file>icons/nav-logs.svg</file>
+        <file>icons/nav-tables.svg</file>
         <file>icons/key.svg</file>
         <file>icons/login-w.svg</file>
         <file>icons/package.svg</file>
@@ -49,7 +55,6 @@
         <file>icons/trash.svg</file>
         <file>icons/trash-w.svg</file>
         <file>icons/plus-w.svg</file>
-        <file>icons/discount-k.svg</file>
         <file>icons/lock.svg</file>
         <file>icons/lock-open.svg</file>
         <file>icons/user-off.svg</file>

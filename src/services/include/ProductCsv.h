@@ -8,13 +8,17 @@
 // Importar/exportar productos en CSV, que Excel abre y guarda sin librerías extra.
 namespace ProductCsv {
 enum Field { Barcode, Title, Description, Category, Price, SoldByWeight, Stock, TrackStock, MinStock, Active };
-// En español en el CSV; en pantalla se traducen con QObject::tr.
-inline const QStringList FieldNames = {
-    QT_TRANSLATE_NOOP("QObject", "Código de barras"), QT_TRANSLATE_NOOP("QObject", "Título"),
-    QT_TRANSLATE_NOOP("QObject", "Descripción"), QT_TRANSLATE_NOOP("QObject", "Categoría"),
-    QT_TRANSLATE_NOOP("QObject", "Precio"), QT_TRANSLATE_NOOP("QObject", "Por peso"),
-    QT_TRANSLATE_NOOP("QObject", "Existencias"), QT_TRANSLATE_NOOP("QObject", "Controlar inventario"),
-    QT_TRANSLATE_NOOP("QObject", "Existencias mínimas"), QT_TRANSLATE_NOOP("QObject", "Activo")};
+// Nombre de cada campo en español: así están en los CSV de antes. El CSV se exporta en el idioma de la pantalla y se
+// importa en cualquiera.
+inline const QStringList FieldNames = {"Código de barras", "Título", "Descripción", "Categoría", "Precio", "Por peso",
+                                       "Existencias", "Controlar inventario", "Existencias mínimas", "Activo"};
+// Los mismos campos en pantalla y al exportar: claves para QObject::tr, en el mismo orden.
+inline constexpr const char *FieldKeys[] = {
+    QT_TRANSLATE_NOOP("QObject", "common_barcode"), QT_TRANSLATE_NOOP("QObject", "products_title"),
+    QT_TRANSLATE_NOOP("QObject", "products_description"), QT_TRANSLATE_NOOP("QObject", "common_category"),
+    QT_TRANSLATE_NOOP("QObject", "common_price"), QT_TRANSLATE_NOOP("QObject", "products_weight"),
+    QT_TRANSLATE_NOOP("QObject", "common_stock"), QT_TRANSLATE_NOOP("QObject", "products_track_stock"),
+    QT_TRANSLATE_NOOP("QObject", "products_minimum_stock"), QT_TRANSLATE_NOOP("QObject", "common_active")};
 
 QString decode(const QByteArray &bytes);       // UTF-8, o ANSI si Excel lo guardó así
 QVector<QStringList> parse(QString text);      // separador , ; o tabulador, detectado de la cabecera

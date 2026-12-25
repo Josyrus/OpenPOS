@@ -1,4 +1,5 @@
 #include <QTest>
+#include "SpanishTexts.h"
 #include "../src/services/include/ProductCsv.h"
 
 using namespace ProductCsv;
@@ -6,6 +7,8 @@ using namespace ProductCsv;
 class ProductCsvTest : public QObject {
     Q_OBJECT
 private slots:
+    void initTestCase() { installSpanishTexts(); }
+
     void parsesExcelStyles() {
         // Excel en español: punto y coma, comillas con salto de línea y "" escapadas, CRLF.
         const auto rows = parse("Título;Precio\r\n\"Leche \"\"Lala\"\"\nentera\";1,5\r\n");
@@ -54,6 +57,8 @@ private slots:
         QCOMPARE(normalizeCustom("numero", "1,5", &e), QString("1.5"));
         QCOMPARE(normalizeCustom("fecha", "31/12/2026 00:00", &e), QString("2026-12-31"));
         QCOMPARE(normalizeCustom("sino", "si", &e), QString("Sí"));
+        for (const char *yes : {"Yes", "Oui", "Sim", "是"}) QCOMPARE(normalizeCustom("sino", yes, &e), QString("Sí")); // exportado en otro idioma
+        for (const char *no : {"No", "Non", "Não", "否"}) QCOMPARE(normalizeCustom("sino", no, &e), QString("No"));
         QCOMPARE(normalizeCustom("sino", "0", &e), QString("No"));
         QCOMPARE(normalizeCustom("numero", "", &e), QString()); // vacío es válido
         QVERIFY(e.isEmpty());

@@ -73,6 +73,7 @@ public:
     QSqlDatabase &readDb();  // para lecturas que sirven sin conexión: la central, o la copia si se cayó
     QSqlDatabase &cache() { return m_cache; }
     int pendingSales();      // ventas hechas sin conexión que faltan subir
+    QString syncError() const { return m_syncError; } // por qué no subieron las que siguen pendientes; vacío si no hubo error
     void sync();             // sube las pendientes y, si no queda ninguna, actualiza la copia
 
     // Copia todo el pos.db local a una base central vacía (o solo con el admin que crea la primera caja).
@@ -81,6 +82,11 @@ public:
     // Respalda la base en uso (la central si está configurada, si no sqlitePath) a dest, un SQLite con el formato de pos.db.
     // Devuelve el error, o vacío. Lo usa OpenPOS --backup, antes de actualizar.
     static QString backup(const QString &sqlitePath, const QString &dest);
+    // Lo mismo, a dir/pos-<fecha>.db (o central-<fecha>.db); el archivo queda en *path. keep > 0: borra los más viejos y deja
+    // ese número. Uno con <archivo>.hold al lado es de retención legal: nunca se borra ni cuenta.
+    static QString backupTo(const QString &sqlitePath, const QString &dir, int keep, QString *path = nullptr);
+    static QString cutBackupDir();   // donde respalda esta caja al hacer corte (Configuración → Sistema)
+    static QString backupAfterCut(); // shortcut: la ventana espera a que termine; pasarlo a otro hilo si la base crece a cientos de MB
 
     // Borra la fila id de table y deja constancia en deletion_log, en una sola transacción: o las dos cosas o ninguna.
     // labelSql es la columna (o NULL) que se anota como "qué era". false si no existía o no se pudo (p. ej. llave foránea).
@@ -91,15 +97,18 @@ public:
     static bool logAuthorization(const QString &action, const User &by, const User &authorizer);
     static QVector<AuthorizationEntry> authorizations(); // la más reciente primero
 
+    // Crea las tablas o pone al día las de una versión anterior. El error (y la base queda como estaba), o vacío.
+    static QString createSchema(QSqlDatabase db);
+
     // Ejecuta un INSERT ... RETURNING id ya preparado; -1 si falla. (lastInsertId no sirve en PostgreSQL.)
     static int insertReturningId(QSqlQuery &q);
 
 private:
     DatabaseManager() = default;
     static QString ddl(const QSqlDatabase &db, QString sql); // tipos de SQLite -> PostgreSQL
-    static void createSchema(QSqlDatabase db);
+    static QString migrate(QSqlDatabase db);
     static void migrateProductImages(QSqlDatabase db);
-    static void migrateUserRoles(QSqlDatabase db);
+    static QString migrateUserRoles(QSqlDatabase db);
     // Copia las filas de table de src a dst (columnas en común), sin manejar la transacción. Error, o vacío.
     static QString copyTable(QSqlDatabase src, QSqlDatabase dst, const QString &table, int *rows);
     void goOffline();
@@ -117,4 +126,5 @@ private:
     QTimer *m_probe = nullptr;
     QElapsedTimer m_lastCheck;
     QString m_error;
+    QString m_syncError;
 };

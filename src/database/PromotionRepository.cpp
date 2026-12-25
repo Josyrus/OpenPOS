@@ -1,5 +1,6 @@
 #include "include/PromotionRepository.h"
 #include "include/DatabaseManager.h"
+#include <QObject>
 #include <QRandomGenerator>
 #include <QSqlQuery>
 #include <QVariant>
@@ -50,16 +51,16 @@ QVector<Promotion> PromotionRepository::activeOn(const QDate &day) {
 }
 
 QString PromotionRepository::validate(const Promotion &p) {
-    if (p.name.trimmed().isEmpty()) return "Escribe el nombre de la promoción.";
-    if ((p.productId > 0) == !p.category.isEmpty()) return "Elige un producto o una categoría.";
+    if (p.name.trimmed().isEmpty()) return QObject::tr("promotions_name_required");
+    if ((p.productId > 0) == !p.category.isEmpty()) return QObject::tr("promotions_choose_product_or_category");
     if (p.kind == "porcentaje") {
-        if (p.percent <= 0 || p.percent > 100) return "El descuento debe ser mayor a 0 y hasta 100 %.";
+        if (p.percent <= 0 || p.percent > 100) return QObject::tr("promotions_discount_range");
     } else if (p.kind == "nxm") {
-        if (p.pay < 1 || p.buy <= p.pay || p.buy > 99) return "En NxM se llevan más de las que se pagan (por ejemplo 2x1 o 3x2).";
+        if (p.pay < 1 || p.buy <= p.pay || p.buy > 99) return QObject::tr("promotions_buy_more_than_pay");
     } else {
-        return "Tipo de promoción desconocido.";
+        return QObject::tr("promotions_unknown_type");
     }
-    if (!p.start.isValid() || !p.end.isValid() || p.end < p.start) return "La fecha final no puede ser antes de la inicial.";
+    if (!p.start.isValid() || !p.end.isValid() || p.end < p.start) return QObject::tr("promotions_end_before_start");
     return {};
 }
 

@@ -38,6 +38,7 @@ private slots:
     void onToggleActive();
     void onDelete();
     void onModel3d();
+    void onMoveStock(bool out);
 
 private:
     void loadIntoForm(const Product &p);
@@ -84,6 +85,7 @@ private:
 
     QTableWidget *m_table;
     int m_editingId = -1;
+    double m_loadedStock = 0; // existencias que mostró el formulario al cargar: si no se tocan, guardar no las pisa
     QLabel *m_modeLabel;
     QPushButton *m_newBtn;
     QPushButton *m_saveBtn;

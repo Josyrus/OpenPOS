@@ -1,4 +1,5 @@
 #include <QTest>
+#include "SpanishTexts.h"
 #include "../src/services/include/PasswordUtil.h"
 #include <QCryptographicHash>
 #include <QTemporaryDir>
@@ -13,6 +14,7 @@
 #include "../src/database/include/CustomerRepository.h"
 #include "../src/database/include/PromotionRepository.h"
 #include "../src/database/include/OrderRepository.h"
+#include "../src/database/include/RestaurantRepository.h"
 
 // Recorre el SQL de la app contra SQLite, o contra PostgreSQL si OPENPOS_TEST_PG="host:puerto:base:usuario".
 // Debe ser una base vacía: la prueba crea el esquema.
@@ -37,7 +39,26 @@ class DatabaseTest : public QObject {
     }
 
 private slots:
+    // En la base siempre va lo mismo; cada caja lo ve en su idioma, y lo escrito a mano no se toca.
+    void storedTextsAreShownInEachLanguage() {
+        const QString reason = "Falla: Dañado — se cayó", component = "Uso interno · Componente de Kit";
+        QCOMPARE(StoredText::showReason(reason), reason); // en español se ve tal cual
+        TextsFile english("en");
+        QVERIFY(QCoreApplication::installTranslator(&english));
+        QCOMPARE(StoredText::showReason(reason), QString("Defect: Damaged — se cayó"));
+        QCOMPARE(StoredText::showReason(component), QString("Internal use · Component of Kit"));
+        QCOMPARE(StoredText::showReason("Devolución de la venta #12"), QString("Return of sale #12"));
+        QCOMPARE(StoredText::showReason("Pago del refresco"), QString("Pago del refresco"));
+        QCOMPARE(StoredText::saveReason("Damaged"), QString("Dañado"));
+        QCOMPARE(StoredText::saveReason("Broken box"), QString("Broken box"));
+        QCOMPARE(StoredText::showRole("Gerente"), QString("Manager"));
+        QCOMPARE(StoredText::saveRole(" Manager "), QString("Gerente"));
+        QCOMPARE(StoredText::showRole("Almacén"), QString("Almacén"));
+        QCoreApplication::removeTranslator(&english);
+    }
+
     void initTestCase() {
+        installSpanishTexts();
         QCoreApplication::setOrganizationName("OpenPOSTest");
         QCoreApplication::setApplicationName("DatabaseTest");
         DbConnection c;
@@ -73,6 +94,7 @@ private slots:
         StoreConfig cfg = StoreConfigRepository::load();
         QCOMPARE(cfg.storeName, QString("Mi Tienda"));
         QVERIFY(!cfg.logoCorner); // por omisión, arriba
+        QVERIFY(cfg.paymentCopy); // por omisión, sale el comprobante para el negocio
         QVERIFY(!cfg.blindCut);   // por omisión, el corte muestra lo esperado
         QVERIFY(cfg.hiddenSections.isEmpty()); // por omisión, todas las secciones
         cfg.hiddenSections = {"clientes", "ventas", "registros"}; // "ventas" no se apaga: se descarta
@@ -83,8 +105,10 @@ private slots:
         cfg.telegramEnabled = true;
         cfg.logoCorner = true;
         cfg.blindCut = true;
+        cfg.paymentCopy = false;
         QVERIFY(StoreConfigRepository::save(cfg));
         QVERIFY(StoreConfigRepository::load().blindCut);
+        QVERIFY(!StoreConfigRepository::load().paymentCopy);
         QVERIFY(StoreConfigRepository::load().telegramEnabled);
         QVERIFY(StoreConfigRepository::load().logoCorner);
         cfg.transferInfo = "CLABE 012180001234567891";
@@ -287,6 +311,18 @@ private slots:
         QCOMPARE(SaleRepository::allCashCuts().at(0).cardTotal, 5.0);
         QCOMPARE(SaleRepository::allCashCuts().at(0).transferTotal, 4.0);
         QCOMPARE(SaleRepository::allCashCuts().at(0).total(), 16.0);
+
+        // Por partes: ninguno repetido ni perdido, aunque tengan la misma hora.
+        for (int i = 0; i < 4; ++i) QVERIFY(SaleRepository::createCashCut(c));
+        QList<int> all, paged;
+        for (const CashCut &x : SaleRepository::allCashCuts()) all << x.id;
+        QCOMPARE(SaleRepository::cashCutCount(), int(all.size()));
+        for (int from = 0; from < all.size(); from += 2) {
+            const auto part = SaleRepository::allCashCuts(2, from);
+            QVERIFY(part.size() <= 2);
+            for (const CashCut &x : part) paged << x.id;
+        }
+        QCOMPARE(paged, all);
     }
 
     // El corte es de la caja (computadora): sigue abierta aunque cambie el usuario y junta lo de todos.
@@ -451,6 +487,175 @@ private slots:
         QVERIFY(ProductRepository::setComposite(torta.id, {}, 0, &error)); // deja de ser compuesto
         QVERIFY(!ProductRepository::compositeIds().contains(torta.id));
         for (const Product &p : {pan, jamon, torta, otra}) QVERIFY(ProductRepository::setActive(p.id, false));
+    }
+
+    void ticketAgainstReturns() {
+        const auto item = [](int id, const QString &title, double quantity, double price) {
+            SaleItem it;
+            it.productId = id;
+            it.title = title;
+            it.quantity = quantity;
+            it.unitPrice = price;
+            return it;
+        };
+        const auto returned = [](int id, double quantity, double refund) {
+            ReturnRecord r;
+            r.productId = id;
+            r.quantity = quantity;
+            r.refund = refund;
+            return r;
+        };
+        Sale s;
+        s.items = {item(1, "Pan", 2, 5), item(-1, "Varios", 1, 3), item(1, "Pan", 1, 5), item(-1, "Copias", 1, 4), item(2, "Leche", 1, 20)};
+        const auto lines = SaleRepository::compareWithReturns(s, {returned(1, 1, 5), returned(1, 1, 5), returned(9, 1, 7)});
+        QCOMPARE(lines.size(), 5); // los dos renglones de Pan juntos; lo que no se vendió, al final
+        QCOMPARE(lines[0].sold, 3.0);
+        QCOMPARE(lines[0].paid, 15.0);
+        QCOMPARE(lines[0].returned, 2.0);
+        QCOMPARE(lines[0].refunded, 10.0);
+        QCOMPARE(lines[2].title, QString("Copias"));
+        QCOMPARE(lines[3].returned, 0.0);
+        QCOMPARE(lines[4].productId, 9);
+        QCOMPARE(lines[4].sold, 0.0);
+    }
+
+    void cancelWholeSale() {
+        const User admin = *UserRepository::findByUsername("admin");
+        Product a = product("can-a", "Taza"), b = product("can-b", "Azúcar can");
+        a.stock = 10;
+        b.stock = 1000;
+        b.soldByWeight = true;
+        QVERIFY(ProductRepository::create(a) && ProductRepository::create(b));
+        const auto item = [](int id, const QString &title, double quantity, double price, double discount = 0) {
+            SaleItem it;
+            it.productId = id;
+            it.title = title;
+            it.quantity = quantity;
+            it.unitPrice = price;
+            it.discount = discount;
+            return it;
+        };
+        Sale s;
+        s.timestamp = QDateTime::currentDateTime();
+        s.userId = admin.id;
+        s.sellerName = admin.fullName;
+        s.items = {item(a.id, a.title, 3, 10, 0.01), item(-1, "Varios", 1, 5.5), item(b.id, b.title, 333, 0.0235)};
+        QVERIFY(SaleRepository::create(s));
+        ReturnRecord r;
+        r.saleId = s.id;
+        r.productId = a.id;
+        r.quantity = 1;
+        r.userId = admin.id;
+        r.sellerName = admin.fullName;
+        r.timestamp = QDateTime::currentDateTime();
+        r.refundMethod = "efectivo";
+        QVERIFY(SaleRepository::createReturn(r)); // ya se había devuelto una taza
+        const double before = r.refund;
+
+        ReturnRecord whole;
+        whole.saleId = s.id;
+        whole.userId = admin.id;
+        whole.sellerName = admin.fullName;
+        whole.timestamp = r.timestamp;
+        whole.refundMethod = "efectivo";
+        QVector<ReturnRecord> rows;
+        QString error;
+        ReturnRecord late = whole; // fuera de plazo: nada
+        late.timestamp = s.timestamp.addYears(1);
+        QVERIFY(!SaleRepository::cancelSale(late, &rows, &error));
+        QCOMPARE(ProductRepository::findById(a.id)->stock, 8.0);
+
+        Sale ticket = *SaleRepository::findSale(s.id);
+        SaleRepository::loadCancellation(ticket);
+        QVERIFY(!ticket.cancelledAt.isValid()); // devuelto en parte no es cancelado
+
+        QVERIFY2(SaleRepository::cancelSale(whole, &rows, &error), qPrintable(error));
+        SaleRepository::loadCancellation(ticket);
+        QVERIFY(ticket.cancelledAt.isValid());
+        QCOMPARE(ticket.cancelledBy, admin.fullName);
+        QCOMPARE(qRound(ticket.refunded * 100), qRound(s.total() * 100));
+        QCOMPARE(rows.size(), 3);
+        QCOMPARE(rows[0].quantity, 2.0); // solo lo que quedaba
+        double refund = before;
+        for (const ReturnRecord &x : rows) refund += x.refund;
+        QCOMPARE(qRound(refund * 100), qRound(s.total() * 100)); // justo lo pagado, sin centavos de más ni de menos
+        QCOMPARE(ProductRepository::findById(a.id)->stock, 10.0);
+        QCOMPARE(ProductRepository::findById(b.id)->stock, 1000.0);
+        QVector<ReturnRecord> saved = SaleRepository::allReturns();
+        saved.removeIf([&](const ReturnRecord &x) { return x.saleId != s.id; });
+        for (const TicketLine &l : SaleRepository::compareWithReturns(*SaleRepository::findSale(s.id), saved)) QCOMPARE(l.returned, l.sold);
+        QVERIFY(!SaleRepository::cancelSale(whole, &rows, &error)); // ya no queda nada
+        QVERIFY(error.contains("todo"));
+        for (const ReturnRecord &x : saved) QVERIFY(SaleRepository::markReturnNotified(x.id));
+        for (const Product &p : {a, b}) QVERIFY(ProductRepository::setActive(p.id, false));
+    }
+
+    void stockMovements() {
+        const User admin = *UserRepository::findByUsername("admin");
+        Product a = product("inv-a", "Clavos"), b = product("inv-b", "Queso inv");
+        a.stock = 10;
+        b.stock = 5000;
+        b.soldByWeight = true;
+        QVERIFY(ProductRepository::create(a) && ProductRepository::create(b));
+        const auto before = ProductRepository::stockEntries().size();
+        const auto entry = [](const Product &p, double quantity) {
+            StockEntry e;
+            e.productId = p.id;
+            e.productTitle = p.title;
+            e.quantity = quantity;
+            return e;
+        };
+        const int folio = ProductRepository::moveStock({entry(a, -3), entry(b, -1250)}, "Merma", admin);
+        QVERIFY(folio > 0);
+        QCOMPARE(ProductRepository::findById(a.id)->stock, 7.0);
+        QCOMPARE(ProductRepository::findById(b.id)->stock, 3750.0);
+        auto log = ProductRepository::stockEntries();
+        QCOMPARE(log.size(), before + 2);
+        QCOMPARE(log[0].folio, folio); // los dos con el mismo folio; el último primero
+        QCOMPARE(log[1].folio, folio);
+        QCOMPARE(log[0].reason, QString("Merma"));
+        QVERIFY(log[0].byWeight && !log[1].byWeight);
+        QCOMPARE(Product::quantityText(log[0].quantity, true), QString("-1.250 kg"));
+        QCOMPARE(Product::quantityText(log[1].quantity, false), QString("-3"));
+
+        // Todo o nada: si un producto no existe, el otro no cambia ni queda anotado.
+        StockEntry missing = entry(a, 1);
+        missing.productId = 999999;
+        QCOMPARE(ProductRepository::moveStock({entry(a, 5), missing}, "", admin), -1);
+        QCOMPARE(ProductRepository::findById(a.id)->stock, 7.0);
+        QCOMPARE(ProductRepository::moveStock({}, "", admin), -1);
+
+        // Un compuesto mueve también sus componentes, con el mismo folio, al salir y al entrar.
+        Product kit = product("inv-kit", "Kit");
+        QVERIFY(ProductRepository::create(kit));
+        QString error;
+        QVERIFY2(ProductRepository::setComposite(kit.id, {{a.id, 2}, {b.id, 50}}, 0, &error), qPrintable(error));
+        const int kitFolio = ProductRepository::moveStock({entry(kit, -2)}, "Merma", admin);
+        QVERIFY(kitFolio > 0);
+        QCOMPARE(ProductRepository::findById(a.id)->stock, 3.0);    // 7 - 2×2
+        QCOMPARE(ProductRepository::findById(b.id)->stock, 3650.0); // 3750 - 2×50 g
+        QCOMPARE(ProductRepository::findById(kit.id)->stock, -2.0); // como en una venta
+        log = ProductRepository::stockEntries();
+        QCOMPARE(log.size(), before + 5);
+        for (int i = 0; i < 3; ++i) QCOMPARE(log[i].folio, kitFolio);
+        QCOMPARE(log[2].reason, QString("Merma")); // el compuesto va primero en su folio
+        QVERIFY(log[0].reason.startsWith("Merma") && log[0].reason.endsWith("Kit"));
+        QVERIFY(ProductRepository::moveStock({entry(kit, 2)}, "", admin) > 0);
+        QCOMPARE(ProductRepository::findById(a.id)->stock, 7.0);
+        QCOMPARE(ProductRepository::findById(kit.id)->stock, 0.0);
+        QVERIFY(ProductRepository::setComposite(kit.id, {}, 0, &error));
+        QVERIFY(ProductRepository::setActive(kit.id, false));
+
+        // Editar el producto anota la diferencia, sin moverla otra vez; sin cambio, nada.
+        a.stock = 9;
+        QVERIFY(ProductRepository::update(a) && ProductRepository::logStockEdit(a, 7, "Ajuste", admin));
+        QVERIFY(ProductRepository::logStockEdit(a, 9, "Ajuste", admin));
+        log = ProductRepository::stockEntries();
+        QCOMPARE(log.size(), before + 9); // 2 + 3 + 3 + 1
+        QCOMPARE(log[0].quantity, 2.0);
+        QVERIFY(log[0].folio > folio);
+        QCOMPARE(ProductRepository::findById(a.id)->stock, 9.0);
+        for (const Product &p : {a, b}) QVERIFY(ProductRepository::setActive(p.id, false));
     }
 
     void users() {
@@ -1021,6 +1226,28 @@ private slots:
         QCOMPARE(products, live.value(0).toInt());
     }
 
+    // El de cada corte: deja los más recientes, sin tocar los de retención legal ni otros archivos.
+    void backupToKeepsTheNewest() {
+        QTemporaryDir dir;
+        const QString kind = DatabaseManager::instance().isCentral() ? "central-" : "pos-";
+        const auto file = [&](const QString &name) { return dir.filePath(name); };
+        for (const QString &name : {kind + "2020-01-01-000000.db", kind + "2020-01-02-000000.db", kind + "2020-01-03-000000.db",
+                                    kind + "2020-01-01-000000.db.hold", QString("fotos.db")})
+            QVERIFY(QFile(file(name)).open(QIODevice::WriteOnly));
+        QString path;
+        QCOMPARE(DatabaseManager::backupTo(m_dir.filePath("pos.db"), dir.path(), 2, &path), QString());
+        QVERIFY(QFileInfo(path).size() > 0);
+        QVERIFY(QFile::exists(file(kind + "2020-01-01-000000.db")));  // .hold
+        QVERIFY(!QFile::exists(file(kind + "2020-01-02-000000.db"))); // el más viejo de los demás
+        QVERIFY(QFile::exists(file(kind + "2020-01-03-000000.db")));
+        QVERIFY(QFile::exists(file("fotos.db")));
+
+        QSettings().setValue("backup/dir", dir.filePath("usb-desconectada"));
+        QVERIFY(DatabaseManager::backupAfterCut().contains("usb-desconectada"));
+        QVERIFY(!QDir(dir.filePath("usb-desconectada")).exists()); // no la inventa en el disco
+        QSettings().remove("backup/dir");
+    }
+
     void reconnectsAfterServerDrop() {
         if (!DatabaseManager::instance().isCentral()) QSKIP("Solo con base central");
         // Como un reinicio del servidor: PostgreSQL cierra la conexión de la app.
@@ -1053,6 +1280,127 @@ private slots:
         mgr.rollback();
         QTest::qWait(2100);
         QVERIFY(ProductRepository::create(p)); // ya fuera de la transacción, vuelve sola
+    }
+
+    // La venta, el pedido y la cuenta de la mesa se guardan juntos: si uno no se puede cerrar, no queda nada a medias.
+    void saleClosesWhatItCharges() {
+        const User admin = *UserRepository::findByUsername("admin");
+        const auto countSales = [] {
+            QSqlQuery q("SELECT COUNT(*) FROM sales", DatabaseManager::instance().db());
+            return q.next() ? q.value(0).toInt() : -1;
+        };
+        const auto newSale = [&](const QVector<SaleItem> &items) {
+            Sale s;
+            s.timestamp = QDateTime::currentDateTime();
+            s.userId = admin.id;
+            s.sellerName = admin.fullName;
+            s.items = items;
+            return s;
+        };
+        // Pedido
+        Order o;
+        o.createdAt = QDateTime::currentDateTime();
+        o.userId = admin.id;
+        o.sellerName = admin.fullName;
+        o.customerName = "Ana";
+        OrderItem line;
+        line.title = "Pastel";
+        line.quantity = 1;
+        line.unitPrice = 300;
+        o.items = {line};
+        QVERIFY(OrderRepository::create(o));
+        Sale s = newSale({SaleItem{-1, "Pastel", 1, 300}});
+        s.orderId = o.id;
+        QVERIFY(SaleRepository::create(s));
+        QCOMPARE(OrderRepository::find(o.id)->saleId, s.id);
+        int before = countSales();
+        Sale again = newSale(s.items); // otra caja con el mismo pedido abierto
+        again.orderId = o.id;
+        bool closeFailed = false;
+        QVERIFY(!SaleRepository::create(again, &closeFailed));
+        QVERIFY(closeFailed);
+        QCOMPARE(countSales(), before);
+        again.orderId = -1; // el cajero decide registrarla de todos modos
+        QVERIFY(SaleRepository::create(again));
+
+        // Mesa: una línea de la cuenta y algo agregado en caja, sin producto; queda otra por cobrar.
+        QVERIFY(RestaurantRepository::addTable("Mesa cobro", 2));
+        int table = -1;
+        for (const DiningTable &t : RestaurantRepository::tables())
+            if (t.name == "Mesa cobro") table = t.id;
+        const int session = RestaurantRepository::open(table, admin, 1);
+        QVERIFY(session >= 0);
+        QVERIFY(RestaurantRepository::addItems(session, {{-1, -1, "Sopa", 1, 50, QString()}, {-1, -1, "Agua", 1, 20, QString()}}));
+        const QVector<TableItem> bill = RestaurantRepository::items(session);
+        QCOMPARE(bill.size(), 2);
+        const auto charge = [&](const TableItem &it) {
+            SaleItem i{-1, it.title, it.quantity, it.unitPrice};
+            i.tableItemId = it.id;
+            return i;
+        };
+        Sale first = newSale({charge(bill[0]), SaleItem{-1, "Postre", 1, 30}});
+        first.tableSession = session;
+        QVERIFY(SaleRepository::create(first));
+        QCOMPARE(RestaurantRepository::items(session).size(), 1); // el postre ya entró cobrado
+        QCOMPARE(RestaurantRepository::kitchenItems(session).size(), 3);
+        before = countSales();
+        Sale twice = newSale({charge(bill[0])}); // esa línea ya se cobró, aunque la mesa siga abierta
+        twice.tableSession = session;
+        QVERIFY(!SaleRepository::create(twice, &closeFailed));
+        QCOMPARE(countSales(), before);
+        Sale last = newSale({charge(bill[1])});
+        last.tableSession = session;
+        QVERIFY(SaleRepository::create(last));
+        QCOMPARE(RestaurantRepository::table(table)->status, QString("libre"));
+        before = countSales();
+        Sale late = newSale({charge(bill[1])}); // ya cobrada y cerrada
+        late.tableSession = session;
+        QVERIFY(!SaleRepository::create(late, &closeFailed));
+        QCOMPARE(countSales(), before);
+        QVERIFY(RestaurantRepository::removeTable(table));
+    }
+
+    // Una base de la primera versión se pone al día; si un paso falla, queda como estaba.
+    void oldSchemaIsUpgradedOrLeftAlone() {
+        const auto openOld = [&](const QString &name) {
+            QSqlDatabase db = QSqlDatabase::addDatabase("QSQLITE", name);
+            db.setDatabaseName(m_dir.filePath(name + ".db"));
+            if (!db.open()) return db;
+            for (const char *sql : {
+                     "CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL, "
+                     "salt TEXT NOT NULL, full_name TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('admin','gerente','vendedor')), "
+                     "active BOOLEAN NOT NULL DEFAULT TRUE, created_at TEXT NOT NULL)",
+                     "INSERT INTO users (username, password_hash, salt, full_name, role, created_at) VALUES ('ana', 'x', 'y', 'Ana', 'vendedor', 'hoy')",
+                     "CREATE TABLE sales (id INTEGER PRIMARY KEY AUTOINCREMENT, timestamp TEXT NOT NULL, user_id INTEGER NOT NULL, "
+                     "seller_name TEXT NOT NULL, store_description TEXT, total_discount REAL NOT NULL DEFAULT 0, total REAL NOT NULL, "
+                     "uuid TEXT, payment_method TEXT NOT NULL DEFAULT 'efectivo')",
+                     "INSERT INTO sales (timestamp, user_id, seller_name, total, uuid, payment_method) VALUES ('hoy', 1, 'Ana', 9, 'a', 'tarjeta')"})
+                if (!QSqlQuery(db).exec(sql)) qWarning() << "base vieja:" << sql;
+            return db;
+        };
+        const auto value = [](const QSqlDatabase &db, const QString &sql) {
+            QSqlQuery q(db);
+            return q.exec(sql) && q.next() ? q.value(0) : QVariant();
+        };
+        {
+            QSqlDatabase db = openOld("vieja");
+            QCOMPARE(DatabaseManager::createSchema(db), QString());
+            QVERIFY(value(db, "SELECT version FROM schema_version").toInt() >= 1);
+            QCOMPARE(value(db, "SELECT card_amount FROM sales").toDouble(), 9.0); // se llena una sola vez, al crear la columna
+            QCOMPARE(value(db, "SELECT full_name FROM users").toString(), QString("Ana"));
+            QVERIFY(QSqlQuery(db).exec("UPDATE users SET role = 'cocinero'"));
+            QVERIFY(QSqlQuery(db).exec("UPDATE sales SET card_amount = 0"));
+            QCOMPARE(DatabaseManager::createSchema(db), QString()); // al volver a abrir no repite nada
+            QCOMPARE(value(db, "SELECT card_amount FROM sales").toDouble(), 0.0);
+
+            QSqlDatabase bad = openOld("mala"); // dos ventas con el mismo uuid: no se puede crear su índice único
+            QVERIFY(QSqlQuery(bad).exec("INSERT INTO sales (timestamp, user_id, seller_name, total, uuid) VALUES ('hoy', 1, 'Ana', 1, 'a')"));
+            QVERIFY(!DatabaseManager::createSchema(bad).isEmpty());
+            QVERIFY(!bad.tables().contains("products") && !bad.tables().contains("schema_version"));
+            QCOMPARE(value(bad, "SELECT COUNT(*) FROM sales").toInt(), 2);
+        }
+        QSqlDatabase::removeDatabase("vieja");
+        QSqlDatabase::removeDatabase("mala");
     }
 
     void sellsOfflineAndUploadsOnReconnect() {
@@ -1095,6 +1443,17 @@ private slots:
         QVERIFY(mgr.isOffline());
         QVERIFY(offlineProduct.has_value());
         QVERIFY(UserRepository::authenticate("admin", "admin123").has_value());
+        // Antes que la buena: una que la central rechaza (su vale no existe) y una de un usuario que ya borraron.
+        Sale stuck, orphan;
+        stuck.timestamp = orphan.timestamp = QDateTime::currentDateTime();
+        stuck.userId = admin.id;
+        orphan.userId = 999999;
+        stuck.sellerName = orphan.sellerName = "Cajero borrado";
+        stuck.items << SaleItem{-1, "Suelto", 1, 5, 0, false};
+        orphan.items = stuck.items;
+        QVERIFY(SaleRepository::create(stuck));
+        QVERIFY(QSqlQuery(mgr.cache()).exec("UPDATE sales SET voucher_code = 'NOEXISTE'"));
+        QVERIFY(SaleRepository::create(orphan));
         Sale s;
         s.timestamp = QDateTime::currentDateTime();
         s.userId = admin.id;
@@ -1102,7 +1461,7 @@ private slots:
         s.items << SaleItem{before.id, before.title, 10, 0.02, 0, true};
         QVERIFY(SaleRepository::create(s));
         QVERIFY(s.pending && SaleRepository::findSale(s.id)->pending); // su número aún no es el definitivo
-        QCOMPARE(mgr.pendingSales(), 1);
+        QCOMPARE(mgr.pendingSales(), 3);
         QCOMPARE(ProductRepository::findByBarcode("750111")->stock, before.stock - 10); // en la copia local
         ReturnRecord r;
         r.productId = before.id;
@@ -1113,15 +1472,18 @@ private slots:
         r.timestamp = QDateTime::currentDateTime();
         QVERIFY(!SaleRepository::createReturn(r)); // lo demás necesita la central
 
-        // Vuelve el servidor: la sonda reconecta sola y sube la venta.
+        // Vuelve el servidor: la sonda reconecta sola y sube las ventas, menos la que la central rechaza.
         QVERIFY(QSqlQuery(control).exec(QString("ALTER DATABASE %1 ALLOW_CONNECTIONS true").arg(c.name)));
-        QTRY_VERIFY_WITH_TIMEOUT(!mgr.isOffline() && mgr.pendingSales() == 0, 20000);
-        QCOMPARE(central("SELECT COUNT(*) FROM sales").toInt(), salesBefore + 1);
+        QTRY_VERIFY_WITH_TIMEOUT(!mgr.isOffline() && mgr.pendingSales() == 1, 20000);
+        QVERIFY(!mgr.syncError().isEmpty()); // se ve en la barra de estado y al intentar el corte
+        QCOMPARE(central("SELECT COUNT(*) FROM sales").toInt(), salesBefore + 2);
+        QCOMPARE(central(QString("SELECT seller_name FROM sales WHERE uuid = '%1'").arg(orphan.uuid)).toString(), QString("Cajero borrado"));
+        QVERIFY(QSqlQuery(mgr.cache()).exec("DELETE FROM sale_items") && QSqlQuery(mgr.cache()).exec("DELETE FROM sales"));
         QCOMPARE(central(QString("SELECT stock FROM products WHERE id = %1").arg(before.id)).toDouble(), before.stock - 10);
 
         // Subirla de nuevo (la app se cerró antes de borrarla de la copia) no la duplica ni descuenta dos veces.
         QVERIFY(SaleRepository::create(s));
-        QCOMPARE(central("SELECT COUNT(*) FROM sales").toInt(), salesBefore + 1);
+        QCOMPARE(central("SELECT COUNT(*) FROM sales").toInt(), salesBefore + 2);
         QCOMPARE(central(QString("SELECT stock FROM products WHERE id = %1").arg(before.id)).toDouble(), before.stock - 10);
         control.close();
     }

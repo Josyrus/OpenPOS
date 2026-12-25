@@ -1,4 +1,5 @@
 #include <QTest>
+#include "SpanishTexts.h"
 #include <QApplication>
 #include <QDialog>
 #include <QFile>
@@ -8,6 +9,7 @@
 #include <QLineEdit>
 #include <QPainter>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QSpinBox>
 #include <QLabel>
 #include <QPrinter>
@@ -53,6 +55,7 @@ class TicketPrinterTest : public QObject {
 
 private slots:
     void initTestCase() {
+        installSpanishTexts();
         QStandardPaths::setTestModeEnabled(true);
         QSettings::setDefaultFormat(QSettings::IniFormat);
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path()); // no toca la configuración real
@@ -67,6 +70,37 @@ private slots:
             QVERIFY(qAbs(many.width() - width) < 0.5);
             QVERIFY(many.height() - few.height() > 37 * 2 * 3); // 2 renglones de 3 mm o más por cada producto extra
         }
+    }
+
+    // Comanda de barra: solo lo de sus categorías, con las notas; un ticket de puro pan no imprime nada.
+    void barOrderOnlyWhatIsPrepared() {
+        QSettings().setValue("ticket/paper", 80);
+        Sale sale;
+        sale.id = 1284;
+        sale.timestamp = QDateTime::currentDateTime();
+        SaleItem bread, latte;
+        bread.title = "Concha";
+        bread.category = "Panadería";
+        bread.quantity = 3;
+        latte.title = "Latte grande";
+        latte.category = "Cafetería";
+        latte.quantity = 1;
+        QPrinter printer(QPrinter::HighResolution);
+        const auto height = [&](const QString &file) { // 0 = no imprimió
+            const QString path = dir.filePath(file);
+            printer.setOutputFileName(path);
+            if (!TicketPrinter::paintBarOrder(printer, sale, {"Cafetería"})) return -1.0;
+            return QFile::exists(path) ? printer.pageLayout().fullRect(QPageLayout::Millimeter).height() : 0.0;
+        };
+        sale.items = {bread};
+        QCOMPARE(height("pan.pdf"), 0.0);
+        sale.items = QVector<SaleItem>(15, latte); // más largo que el papel mínimo (ver paintRoll)
+        const double plain = height("barra.pdf");
+        QVERIFY(plain > 80);
+        sale.items << bread;
+        QCOMPARE(height("barra-pan.pdf"), plain); // el pan no ocupa renglón
+        for (SaleItem &it : sale.items) it.note = "leche de almendra";
+        QVERIFY(height("barra-notas.pdf") > plain);
     }
 
     // La vista previa de Configuración: del ancho del rollo a 203 ppp, y con todo el ticket dentro (abajo queda papel en blanco).
@@ -109,6 +143,40 @@ private slots:
 
     void cardSaleAddsReceipt() {
         QVERIFY(!paper(1, 80, 2501).isEmpty());
+    }
+
+    // El comprobante para el negocio: una hoja más con cualquier medio que no sea efectivo, solo si está activado.
+    void paymentCopyPages() {
+        QSettings().setValue("ticket/paper", 80);
+        SaleItem it;
+        it.title = "Pan";
+        it.quantity = 1;
+        it.unitPrice = 100;
+        Sale base;
+        base.items = {it};
+        const auto pages = [&](const Sale &sale, bool copy) {
+            StoreConfig config;
+            config.paymentCopy = copy;
+            QPrinter printer(QPrinter::HighResolution);
+            const QString path = dir.filePath("copia.pdf");
+            printer.setOutputFileName(path);
+            if (!TicketPrinter::paintSaleTicket(printer, sale, config)) return -1;
+            QFile pdf(path);
+            return pdf.open(QIODevice::ReadOnly) ? int(QString::fromLatin1(pdf.readAll()).count(QRegularExpression("/Type\\s*/Page\\b"))) : -1;
+        };
+        QCOMPARE(pages(base, true), 1); // efectivo
+        Sale card = base, transfer = base, vales = base;
+        card.paymentMethod = "tarjeta";
+        card.cardAmount = 100;
+        transfer.paymentMethod = "transferencia"; // sin transferAmount, como las ventas viejas
+        vales.paymentMethod = "vales";
+        vales.valeAmount = 60;
+        for (const Sale &sale : {card, transfer, vales}) {
+            QCOMPARE(pages(sale, true), 2);
+            QCOMPARE(pages(sale, false), 1);
+        }
+        card.cancelledAt = QDateTime::currentDateTime(); // cancelado: no hay pago que comprobar
+        QCOMPARE(pages(card, true), 1);
     }
 
 #ifndef Q_OS_WIN

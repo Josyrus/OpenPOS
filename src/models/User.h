@@ -5,6 +5,7 @@
 #include <QList>
 #include <QPair>
 #include <QStringList>
+#include "StoredText.h"
 
 // Clave del rol en users.role. Con los roles personalizados solo distingue al administrador; para los demás es
 // el rol fijo más parecido, para que una caja con una versión anterior siga entendiendo a quién tiene enfrente.
@@ -80,42 +81,42 @@ struct Def {
 };
 inline const QList<Def> &defs() {
     static const QList<Def> d{
-        {Ventas, "venta.cobrar", QT_TRANSLATE_NOOP("QObject", "Ventas y caja"), QT_TRANSLATE_NOOP("QObject", "Vender: cobrar tickets, abrir caja y registrar entradas")},
-        {Descuentos, "venta.descuento", QT_TRANSLATE_NOOP("QObject", "Ventas y caja"), QT_TRANSLATE_NOOP("QObject", "Dar descuentos manuales")},
-        {Cancelar, "venta.cancelar", QT_TRANSLATE_NOOP("QObject", "Ventas y caja"), QT_TRANSLATE_NOOP("QObject", "Cancelar el ticket o quitar productos")},
-        {Reimprimir, "venta.reimprimir", QT_TRANSLATE_NOOP("QObject", "Ventas y caja"), QT_TRANSLATE_NOOP("QObject", "Reimprimir tickets")},
-        {Devoluciones, "venta.devolucion", QT_TRANSLATE_NOOP("QObject", "Ventas y caja"), QT_TRANSLATE_NOOP("QObject", "Hacer devoluciones")},
-        {ValesDevolucion, "venta.devolucion.vale", QT_TRANSLATE_NOOP("QObject", "Ventas y caja"), QT_TRANSLATE_NOOP("QObject", "Reembolsar devoluciones con vale de despensa")},
-        {Retiros, "caja.salida", QT_TRANSLATE_NOOP("QObject", "Ventas y caja"), QT_TRANSLATE_NOOP("QObject", "Registrar salidas de efectivo")},
-        {Corte, "caja.corte", QT_TRANSLATE_NOOP("QObject", "Ventas y caja"), QT_TRANSLATE_NOOP("QObject", "Hacer el corte de caja")},
-        {CorteEsperado, "caja.esperado", QT_TRANSLATE_NOOP("QObject", "Ventas y caja"), QT_TRANSLATE_NOOP("QObject", "Ver lo esperado en el corte ciego")},
-        {Autorizar, "autorizar", QT_TRANSLATE_NOOP("QObject", "Ventas y caja"), QT_TRANSLATE_NOOP("QObject", "Autorizar las acciones con candado de otros usuarios")},
-        {Mesas, "mesa.atender", QT_TRANSLATE_NOOP("QObject", "Restaurante"), QT_TRANSLATE_NOOP("QObject", "Atender mesas (mesero)")},
-        {Cocina, "cocina.ver", QT_TRANSLATE_NOOP("QObject", "Restaurante"), QT_TRANSLATE_NOOP("QObject", "Cocina: ver pedidos en el teléfono")},
-        {MesasAdmin, "mesa.administrar", QT_TRANSLATE_NOOP("QObject", "Restaurante"), QT_TRANSLATE_NOOP("QObject", "Agregar mesas, imprimir sus QR y atender las de otros meseros")},
-        {Productos, "producto.editar", QT_TRANSLATE_NOOP("QObject", "Catálogo"), QT_TRANSLATE_NOOP("QObject", "Crear y editar productos, categorías y existencias")},
-        {ProductosBaja, "producto.baja", QT_TRANSLATE_NOOP("QObject", "Catálogo"), QT_TRANSLATE_NOOP("QObject", "Dar de baja productos")},
-        {ProductosCsv, "producto.csv", QT_TRANSLATE_NOOP("QObject", "Catálogo"), QT_TRANSLATE_NOOP("QObject", "Importar y exportar productos (CSV)")},
-        {Clientes, "cliente.editar", QT_TRANSLATE_NOOP("QObject", "Catálogo"), QT_TRANSLATE_NOOP("QObject", "Crear y editar clientes")},
-        {ClientesBorrar, "cliente.borrar", QT_TRANSLATE_NOOP("QObject", "Catálogo"), QT_TRANSLATE_NOOP("QObject", "Eliminar clientes")},
-        {Promociones, "promocion", QT_TRANSLATE_NOOP("QObject", "Catálogo"), QT_TRANSLATE_NOOP("QObject", "Promociones y vales de despensa")},
-        {Estadisticas, "estadisticas", QT_TRANSLATE_NOOP("QObject", "Administración"), QT_TRANSLATE_NOOP("QObject", "Ver estadísticas")},
-        {Usuarios, "usuario.editar", QT_TRANSLATE_NOOP("QObject", "Administración"), QT_TRANSLATE_NOOP("QObject", "Administrar usuarios (con menos permisos que él)")},
-        {UsuariosBorrar, "usuario.borrar", QT_TRANSLATE_NOOP("QObject", "Administración"), QT_TRANSLATE_NOOP("QObject", "Eliminar usuarios")},
-        {Roles, "rol.editar", QT_TRANSLATE_NOOP("QObject", "Administración"), QT_TRANSLATE_NOOP("QObject", "Crear y editar roles (con menos permisos que él)")},
-        {Registros, "registros", QT_TRANSLATE_NOOP("QObject", "Administración"), QT_TRANSLATE_NOOP("QObject", "Ver los registros")},
-        {CfgTiendaVer, "config.tienda.ver", QT_TRANSLATE_NOOP("QObject", "Configuración"), QT_TRANSLATE_NOOP("QObject", "Ver tienda y ticket")},
-        {CfgTienda, "config.tienda", QT_TRANSLATE_NOOP("QObject", "Configuración"), QT_TRANSLATE_NOOP("QObject", "Editar tienda y ticket")},
-        {CfgIdiomaVer, "config.idioma.ver", QT_TRANSLATE_NOOP("QObject", "Configuración"), QT_TRANSLATE_NOOP("QObject", "Ver idioma")},
-        {CfgIdioma, "config.idioma", QT_TRANSLATE_NOOP("QObject", "Configuración"), QT_TRANSLATE_NOOP("QObject", "Cambiar el idioma")},
-        {CfgTelegramVer, "config.telegram.ver", QT_TRANSLATE_NOOP("QObject", "Configuración"), QT_TRANSLATE_NOOP("QObject", "Ver Telegram")},
-        {CfgTelegram, "config.telegram", QT_TRANSLATE_NOOP("QObject", "Configuración"), QT_TRANSLATE_NOOP("QObject", "Editar Telegram")},
-        {CfgEscanerVer, "config.escaner.ver", QT_TRANSLATE_NOOP("QObject", "Configuración"), QT_TRANSLATE_NOOP("QObject", "Ver los datos del escáner de teléfono (incluye su código)")},
-        {CfgJuegosVer, "config.juegos.ver", QT_TRANSLATE_NOOP("QObject", "Configuración"), QT_TRANSLATE_NOOP("QObject", "Ver personajes y verdad o reto")},
-        {CfgJuegos, "config.juegos", QT_TRANSLATE_NOOP("QObject", "Configuración"), QT_TRANSLATE_NOOP("QObject", "Editar personajes y verdad o reto")},
-        {CfgDevolucionesVer, "config.devoluciones.ver", QT_TRANSLATE_NOOP("QObject", "Configuración"), QT_TRANSLATE_NOOP("QObject", "Ver la política de devoluciones")},
-        {CfgDevoluciones, "config.devoluciones", QT_TRANSLATE_NOOP("QObject", "Configuración"), QT_TRANSLATE_NOOP("QObject", "Editar la política de devoluciones")},
-        {CfgActualizar, "config.actualizar", QT_TRANSLATE_NOOP("QObject", "Configuración"), QT_TRANSLATE_NOOP("QObject", "Actualizar OpenPOS")},
+        {Ventas, "venta.cobrar", QT_TRANSLATE_NOOP("QObject", "perm_group_sales"), QT_TRANSLATE_NOOP("QObject", "perm_sell_charge_tickets_open_register")},
+        {Descuentos, "venta.descuento", QT_TRANSLATE_NOOP("QObject", "perm_group_sales"), QT_TRANSLATE_NOOP("QObject", "perm_give_manual_discounts")},
+        {Cancelar, "venta.cancelar", QT_TRANSLATE_NOOP("QObject", "perm_group_sales"), QT_TRANSLATE_NOOP("QObject", "perm_cancel_ticket_remove_products")},
+        {Reimprimir, "venta.reimprimir", QT_TRANSLATE_NOOP("QObject", "perm_group_sales"), QT_TRANSLATE_NOOP("QObject", "perm_reprint_receipts")},
+        {Devoluciones, "venta.devolucion", QT_TRANSLATE_NOOP("QObject", "perm_group_sales"), QT_TRANSLATE_NOOP("QObject", "perm_returns")},
+        {ValesDevolucion, "venta.devolucion.vale", QT_TRANSLATE_NOOP("QObject", "perm_group_sales"), QT_TRANSLATE_NOOP("QObject", "perm_refund_returns_store_voucher")},
+        {Retiros, "caja.salida", QT_TRANSLATE_NOOP("QObject", "perm_group_sales"), QT_TRANSLATE_NOOP("QObject", "perm_cash_out")},
+        {Corte, "caja.corte", QT_TRANSLATE_NOOP("QObject", "perm_group_sales"), QT_TRANSLATE_NOOP("QObject", "common_do_cash_count")},
+        {CorteEsperado, "caja.esperado", QT_TRANSLATE_NOOP("QObject", "perm_group_sales"), QT_TRANSLATE_NOOP("QObject", "perm_see_expected_amount_blind_cash")},
+        {Autorizar, "autorizar", QT_TRANSLATE_NOOP("QObject", "perm_group_sales"), QT_TRANSLATE_NOOP("QObject", "perm_authorize_other_users_locked_actions")},
+        {Mesas, "mesa.atender", QT_TRANSLATE_NOOP("QObject", "tables_restaurant_mode"), QT_TRANSLATE_NOOP("QObject", "perm_tables")},
+        {Cocina, "cocina.ver", QT_TRANSLATE_NOOP("QObject", "tables_restaurant_mode"), QT_TRANSLATE_NOOP("QObject", "perm_kitchen")},
+        {MesasAdmin, "mesa.administrar", QT_TRANSLATE_NOOP("QObject", "tables_restaurant_mode"), QT_TRANSLATE_NOOP("QObject", "perm_add_tables_print_qr_codes")},
+        {Productos, "producto.editar", QT_TRANSLATE_NOOP("QObject", "perm_group_catalog"), QT_TRANSLATE_NOOP("QObject", "perm_create_edit_products_categories_stock")},
+        {ProductosBaja, "producto.baja", QT_TRANSLATE_NOOP("QObject", "perm_group_catalog"), QT_TRANSLATE_NOOP("QObject", "perm_products_off")},
+        {ProductosCsv, "producto.csv", QT_TRANSLATE_NOOP("QObject", "perm_group_catalog"), QT_TRANSLATE_NOOP("QObject", "perm_products_csv")},
+        {Clientes, "cliente.editar", QT_TRANSLATE_NOOP("QObject", "perm_group_catalog"), QT_TRANSLATE_NOOP("QObject", "perm_create_edit_customers")},
+        {ClientesBorrar, "cliente.borrar", QT_TRANSLATE_NOOP("QObject", "perm_group_catalog"), QT_TRANSLATE_NOOP("QObject", "perm_delete_customers")},
+        {Promociones, "promocion", QT_TRANSLATE_NOOP("QObject", "perm_group_catalog"), QT_TRANSLATE_NOOP("QObject", "perm_promotions_vouchers")},
+        {Estadisticas, "estadisticas", QT_TRANSLATE_NOOP("QObject", "perm_group_admin"), QT_TRANSLATE_NOOP("QObject", "perm_stats")},
+        {Usuarios, "usuario.editar", QT_TRANSLATE_NOOP("QObject", "perm_group_admin"), QT_TRANSLATE_NOOP("QObject", "perm_users")},
+        {UsuariosBorrar, "usuario.borrar", QT_TRANSLATE_NOOP("QObject", "perm_group_admin"), QT_TRANSLATE_NOOP("QObject", "perm_delete_users")},
+        {Roles, "rol.editar", QT_TRANSLATE_NOOP("QObject", "perm_group_admin"), QT_TRANSLATE_NOOP("QObject", "perm_create_edit_roles_fewer_permissions")},
+        {Registros, "registros", QT_TRANSLATE_NOOP("QObject", "perm_group_admin"), QT_TRANSLATE_NOOP("QObject", "perm_logs")},
+        {CfgTiendaVer, "config.tienda.ver", QT_TRANSLATE_NOOP("QObject", "common_settings"), QT_TRANSLATE_NOOP("QObject", "perm_view_store_ticket")},
+        {CfgTienda, "config.tienda", QT_TRANSLATE_NOOP("QObject", "common_settings"), QT_TRANSLATE_NOOP("QObject", "perm_edit_store_ticket")},
+        {CfgIdiomaVer, "config.idioma.ver", QT_TRANSLATE_NOOP("QObject", "common_settings"), QT_TRANSLATE_NOOP("QObject", "perm_view_language")},
+        {CfgIdioma, "config.idioma", QT_TRANSLATE_NOOP("QObject", "common_settings"), QT_TRANSLATE_NOOP("QObject", "perm_change_language")},
+        {CfgTelegramVer, "config.telegram.ver", QT_TRANSLATE_NOOP("QObject", "common_settings"), QT_TRANSLATE_NOOP("QObject", "perm_view_telegram")},
+        {CfgTelegram, "config.telegram", QT_TRANSLATE_NOOP("QObject", "common_settings"), QT_TRANSLATE_NOOP("QObject", "perm_edit_telegram")},
+        {CfgEscanerVer, "config.escaner.ver", QT_TRANSLATE_NOOP("QObject", "common_settings"), QT_TRANSLATE_NOOP("QObject", "perm_view_phone_scanner_details_includes")},
+        {CfgJuegosVer, "config.juegos.ver", QT_TRANSLATE_NOOP("QObject", "common_settings"), QT_TRANSLATE_NOOP("QObject", "perm_view_characters_truth_dare")},
+        {CfgJuegos, "config.juegos", QT_TRANSLATE_NOOP("QObject", "common_settings"), QT_TRANSLATE_NOOP("QObject", "perm_edit_characters_truth_dare")},
+        {CfgDevolucionesVer, "config.devoluciones.ver", QT_TRANSLATE_NOOP("QObject", "common_settings"), QT_TRANSLATE_NOOP("QObject", "perm_view_return_policy")},
+        {CfgDevoluciones, "config.devoluciones", QT_TRANSLATE_NOOP("QObject", "common_settings"), QT_TRANSLATE_NOOP("QObject", "perm_edit_return_policy")},
+        {CfgActualizar, "config.actualizar", QT_TRANSLATE_NOOP("QObject", "common_settings"), QT_TRANSLATE_NOOP("QObject", "common_update_openpos")},
     };
     return d;
 }
@@ -195,12 +196,12 @@ inline QString roleToString(Role r) {
 // Nombre del rol para mostrar, en el idioma de la app (roleToString es la clave que se guarda en la base).
 inline QString roleLabel(Role r) {
     switch (r) {
-        case Role::Admin:    return QCoreApplication::translate("QObject", "Administrador");
-        case Role::Gerente:  return QCoreApplication::translate("QObject", "Gerente");
-        case Role::Vendedor: return QCoreApplication::translate("QObject", "Vendedor");
-        case Role::Mesero:   return QCoreApplication::translate("QObject", "Mesero");
-        case Role::Recepcionista: return QCoreApplication::translate("QObject", "Recepcionista");
-        case Role::Cocinero: return QCoreApplication::translate("QObject", "Cocinero");
+        case Role::Admin:    return QCoreApplication::translate("QObject", "perm_administrator");
+        case Role::Gerente:  return QCoreApplication::translate("QObject", "perm_manager");
+        case Role::Vendedor: return QCoreApplication::translate("QObject", "common_cashier");
+        case Role::Mesero:   return QCoreApplication::translate("QObject", "perm_waiter");
+        case Role::Recepcionista: return QCoreApplication::translate("QObject", "perm_host");
+        case Role::Cocinero: return QCoreApplication::translate("QObject", "perm_cook");
     }
     return QString();
 }
@@ -243,7 +244,7 @@ struct User {
     QString fullName;
     Role role = Role::Vendedor; // Admin o la clave del rol fijo más parecido (ver Role)
     int roleId = -1;            // rol personalizado (tabla roles); -1 = administrador, o usuario de antes sin rol asignado
-    QString roleName;           // nombre del rol personalizado
+    QString roleName;           // nombre del rol, como está en la base; en pantalla, roleTitle()
     qint64 perms = 0;           // permisos de su rol (UserRepository los llena)
     qint64 locked = 0;          // de esos, los que llevan candado: piden autorización (ver needsAuthorization)
     bool active = true;
@@ -253,7 +254,7 @@ struct User {
     bool has(qint64 perm) const { return isAdmin() || (perms & perm) == perm; }
     // Tiene el permiso, pero con candado: alguien con Autorizar debe aprobar cada vez. Quien tiene Autorizar no lo necesita.
     bool needsAuthorization(qint64 perm) const { return !isAdmin() && (locked & perm) && !has(Perm::Autorizar); }
-    QString roleTitle() const { return isAdmin() || roleName.isEmpty() ? roleLabel(role) : roleName; }
+    QString roleTitle() const { return isAdmin() || roleName.isEmpty() ? roleLabel(role) : StoredText::showRole(roleName); }
     // En el POS entra quien tiene algo que hacer en él: con solo cocina se usa la app del teléfono.
     bool canLogIn() const { return isAdmin() || (perms & ~Perm::Cocina) != 0; }
     // En el teléfono ve la pantalla de cocina (no la del mesero).

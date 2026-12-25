@@ -1,3 +1,4 @@
+#include <QObject>
 #include <QDate>
 #include "include/ProductCsv.h"
 #include <QStringDecoder>
@@ -89,7 +90,7 @@ static QString clean(QString v) {
 static QString yesNo(bool b) { return b ? QStringLiteral("Sí") : QStringLiteral("No"); }
 
 static bool parseBool(const QString &v) {
-    static const QStringList yes = {"sí", "si", "s", "yes", "y", "true", "verdadero", "1", "x"};
+    static const QStringList yes = {"sí", "si", "s", "yes", "y", "true", "verdadero", "1", "x", "oui", "sim", "是"};
     return yes.contains(v, Qt::CaseInsensitive);
 }
 
@@ -115,7 +116,7 @@ QString normalizeCustom(const QString &type, const QString &value, QString *erro
         bool ok = false;
         const double d = parseNumber(v, &ok);
         if (ok) return QString::number(d, 'g', 15);
-        *error = QString("\"%1\" no es un número").arg(v);
+        *error = QObject::tr("products_csv_not_a_number").arg(v);
         return QString();
     }
     if (type == "fecha") {
@@ -123,13 +124,13 @@ QString normalizeCustom(const QString &type, const QString &value, QString *erro
         for (const char *f : {"yyyy-MM-dd", "dd/MM/yyyy", "d/M/yyyy", "dd-MM-yyyy", "d-M-yyyy", "d/M/yy"})
             if (const QDate d = QDate::fromString(day, QString::fromLatin1(f)); d.isValid())
                 return d.toString("yyyy-MM-dd");
-        *error = QString("\"%1\" no es una fecha (usa dd/mm/aaaa)").arg(v);
+        *error = QObject::tr("products_csv_not_a_date").arg(v);
         return QString();
     }
-    static const QStringList no = {"no", "n", "false", "falso", "0"};
+    static const QStringList no = {"no", "n", "false", "falso", "0", "non", "não", "nao", "否"};
     if (parseBool(v)) return QStringLiteral("Sí");
     if (no.contains(v, Qt::CaseInsensitive)) return QStringLiteral("No");
-    *error = QString("\"%1\" no es Sí o No").arg(v);
+    *error = QObject::tr("products_csv_not_yes_or_no").arg(v);
     return QString();
 }
 
@@ -172,7 +173,7 @@ QString applyRow(Product &p, const QStringList &row, const QVector<QVariant> &ta
         switch (t.toInt()) {
         case Barcode:
             if (scientific.match(v).hasMatch())
-                return QString("Excel convirtió el código de barras a notación científica (%1)").arg(v);
+                return QObject::tr("products_csv_scientific_barcode").arg(v);
             p.barcode = v;
             break;
         case Title: p.title = v; break;
@@ -185,11 +186,11 @@ QString applyRow(Product &p, const QStringList &row, const QVector<QVariant> &ta
         case MinStock: p.minStock = parseNumber(v, &ok); break;
         case Active: p.active = parseBool(v); break;
         }
-        if (!ok) return QString("\"%1\" no es un número").arg(v);
+        if (!ok) return QObject::tr("products_csv_not_a_number").arg(v);
     }
     if (price) p.price = p.soldByWeight ? *price / 1000 : *price; // la BD guarda precio por gramo
-    if (p.title.isEmpty()) return "falta el título";
-    if (p.price <= 0) return "el precio debe ser mayor a cero";
+    if (p.title.isEmpty()) return QObject::tr("products_csv_missing_title");
+    if (p.price <= 0) return QObject::tr("products_csv_price_above_zero");
     return QString();
 }
 

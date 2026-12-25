@@ -1,6 +1,7 @@
 #include "include/DatabaseManager.h"
 #include "include/RoleRepository.h"
 #include "include/SaleRepository.h"
+#include <QObject>
 #include <QSqlQuery>
 #include <QSqlError>
 #include <QDebug>
@@ -178,7 +179,7 @@ QSslCertificate DatabaseManager::fetchServerCertificate(const QString &host, int
     QSslSocket sock;
     sock.connectToHost(host, port);
     if (!sock.waitForConnected(5000)) {
-        *error = "No se pudo conectar a " + host + ": " + sock.errorString();
+        *error = QObject::tr("database_could_not_connect_host").arg(host, sock.errorString());
         return {};
     }
     // Así pide PostgreSQL pasar a cifrado (SSLRequest): largo 8 y el código 80877103, en orden de red.
@@ -186,13 +187,13 @@ QSslCertificate DatabaseManager::fetchServerCertificate(const QString &host, int
     QDataStream(&request, QIODevice::WriteOnly) << quint32(8) << quint32(80877103);
     sock.write(request);
     if (!sock.waitForReadyRead(5000) || sock.read(1) != "S") {
-        *error = "El servidor no tiene el cifrado activado (ssl = on en postgresql.conf; ver README).";
+        *error = QObject::tr("database_server_not_encrypted");
         return {};
     }
     sock.setPeerVerifyMode(QSslSocket::QueryPeer); // solo leerlo: el usuario decide si confía en su huella
     sock.startClientEncryption();
     if (!sock.waitForEncrypted(5000) || sock.peerCertificate().isNull()) {
-        *error = "No se pudo leer el certificado del servidor: " + sock.errorString();
+        *error = QObject::tr("database_could_not_read_certificate").arg(sock.errorString());
         return {};
     }
     return sock.peerCertificate();
@@ -203,7 +204,7 @@ QString DatabaseManager::fingerprint(const QSslCertificate &cert) {
 }
 
 QString DatabaseManager::testConnection(const DbConnection &c, const QString &name) {
-    if (c.serverCert.isEmpty()) return "Falta confirmar el certificado del servidor.";
+    if (c.serverCert.isEmpty()) return QObject::tr("database_certificate_not_confirmed");
     QString error;
     {
         QSqlDatabase db = connectTo(c, name);
@@ -241,7 +242,7 @@ static const QStringList tables = {"roles", "users", "products", "custom_fields"
 
 QString DatabaseManager::migrateToCentral(const QString &sqlitePath, const DbConnection &c, int *rows) {
     *rows = 0;
-    if (!QFile::exists(sqlitePath)) return "No hay datos locales en " + sqlitePath;
+    if (!QFile::exists(sqlitePath)) return QObject::tr("database_no_local_data").arg(sqlitePath);
 
     QString error;
     {
@@ -251,14 +252,15 @@ QString DatabaseManager::migrateToCentral(const QString &sqlitePath, const DbCon
         QSqlDatabase dst = connectTo(c, "openpos-destino");
 
         auto copyAll = [&]() -> QString {
-            createSchema(dst);
+            const QString schema = createSchema(dst);
+            if (!schema.isEmpty()) return schema;
             // Vacía = no hay nada que perder: a lo más el admin y la configuración que crea la primera caja.
             for (const QString &t : tables) {
                 QSqlQuery count(dst);
                 if (!count.exec("SELECT COUNT(*) FROM " + t) || !count.next())
-                    return "No se pudo revisar la base central: " + count.lastError().text();
+                    return QObject::tr("database_could_not_check_central").arg(count.lastError().text());
                 if (count.value(0).toInt() > (t == "users" || t == "store_config" ? 1 : t == "roles" ? 5 : 0)) // roles: los iniciales
-                    return QString("La base central ya tiene datos (tabla %1). Solo se migra a una base vacía.").arg(t);
+                    return QObject::tr("database_central_has_data").arg(t);
             }
 
             if (!dst.transaction()) return dst.lastError().text();
@@ -282,8 +284,8 @@ QString DatabaseManager::migrateToCentral(const QString &sqlitePath, const DbCon
             return dst.commit() ? QString() : dst.lastError().text();
         };
 
-        if (!src.open()) error = "No se pudo abrir el pos.db local: " + src.lastError().text();
-        else if (!dst.open()) error = "No se pudo conectar a la base central: " + dst.lastError().text();
+        if (!src.open()) error = QObject::tr("database_could_not_open_local").arg(src.lastError().text());
+        else if (!dst.open()) error = QObject::tr("database_could_not_connect_central").arg(dst.lastError().text());
         else error = copyAll();
         if (!error.isEmpty()) *rows = 0; // se deshizo todo
         src.close();
@@ -295,7 +297,7 @@ QString DatabaseManager::migrateToCentral(const QString &sqlitePath, const DbCon
 }
 
 QString DatabaseManager::backup(const QString &sqlitePath, const QString &dest) {
-    if (QFile::exists(dest)) return "Ya existe " + dest; // nunca encima de otro archivo
+    if (QFile::exists(dest)) return QObject::tr("database_file_exists").arg(dest); // nunca encima de otro archivo
     const DbConnection c = central();
     QString error;
     {
@@ -318,7 +320,8 @@ QString DatabaseManager::backup(const QString &sqlitePath, const QString &dest) 
             auto copyAll = [&]() -> QString {
                 QSqlQuery snap(src); // una sola foto: ventas y sus renglones cuadran aunque otra caja venda mientras tanto
                 if (!snap.exec("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY")) return snap.lastError().text();
-                createSchema(out);
+                const QString schema = createSchema(out);
+                if (!schema.isEmpty()) return schema;
                 if (!out.transaction()) return out.lastError().text();
                 for (const QString &t : {QString("store_config"), QString("users")}) // createSchema ya puso la fila por omisión
                     QSqlQuery(out).exec("DELETE FROM " + t);
@@ -330,7 +333,7 @@ QString DatabaseManager::backup(const QString &sqlitePath, const QString &dest) 
                 QSqlQuery(src).exec("COMMIT");
                 return out.commit() ? QString() : out.lastError().text();
             };
-            if (!src.open()) error = "No se pudo conectar a la base central: " + src.lastError().text();
+            if (!src.open()) error = QObject::tr("database_could_not_connect_central").arg(src.lastError().text());
             else if (!out.open()) error = out.lastError().text();
             else error = copyAll();
             src.close();
@@ -341,6 +344,33 @@ QString DatabaseManager::backup(const QString &sqlitePath, const QString &dest) 
     QSqlDatabase::removeDatabase("openpos-respaldo-central");
     if (!error.isEmpty()) QFile::remove(dest); // no dejar un respaldo a medias que parezca bueno
     return error;
+}
+
+QString DatabaseManager::backupTo(const QString &sqlitePath, const QString &dir, int keep, QString *path) {
+    if (!QDir().mkpath(dir)) return QObject::tr("backup_folder_missing").arg(QDir::toNativeSeparators(dir));
+    const QString kind = central().host.isEmpty() ? "pos-" : "central-";
+    const QString dest = dir + "/" + kind + QDateTime::currentDateTime().toString("yyyy-MM-dd-HHmmss") + ".db";
+    const QString error = backup(sqlitePath, dest);
+    if (!error.isEmpty()) return error;
+    if (path) *path = dest;
+    if (keep <= 0) return {};
+    int kept = 0; // el nombre lleva fecha y hora: al revés, el más reciente primero
+    for (const QFileInfo &f : QDir(dir).entryInfoList({kind + "*.db"}, QDir::Files, QDir::Name | QDir::Reversed))
+        if (!QFile::exists(f.filePath() + ".hold") && ++kept > keep) QFile::remove(f.filePath());
+    return {};
+}
+
+QString DatabaseManager::cutBackupDir() {
+    const QString chosen = QSettings().value("backup/dir").toString();
+    // En la elegida, una carpeta por caja: puede ser de red, y cada una borra solo sus respaldos viejos.
+    return chosen.isEmpty() ? QFileInfo(localPath()).path() + "/backups/cortes" : chosen + "/OpenPOS-" + registerName();
+}
+
+QString DatabaseManager::backupAfterCut() {
+    // La elegida no se crea: si falta es que la USB no está, y el respaldo acabaría en el disco de esta computadora.
+    const QString chosen = QSettings().value("backup/dir").toString();
+    if (!chosen.isEmpty() && !QDir(chosen).exists()) return QObject::tr("backup_folder_missing").arg(QDir::toNativeSeparators(chosen));
+    return backupTo(localPath(), cutBackupDir(), 30);
 }
 
 QString DatabaseManager::copyTable(QSqlDatabase src, QSqlDatabase dst, const QString &t, int *rows) {
@@ -381,38 +411,45 @@ bool DatabaseManager::open(const QString &path) {
     m_central = !c.host.isEmpty();
     if (m_central && c.serverCert.isEmpty()) {
         // Configurada antes del cifrado: sin certificado confirmado no hay conexión (ni modo sin conexión que la tape).
-        m_error = "Falta confirmar el certificado del servidor: toca Abrir conexión → Probar conexión.";
+        m_error = QObject::tr("database_certificate_not_confirmed_hint");
         return false;
     }
     if (m_central) {
         m_db = connectTo(c, QSqlDatabase::defaultConnection);
         m_cache = QSqlDatabase::addDatabase("QSQLITE", "openpos-cache");
         m_cache.setDatabaseName(QFileInfo(localPath()).dir().filePath("cache-central.db"));
-        if (m_cache.open()) createSchema(m_cache);
+        if (m_cache.open()) createSchema(m_cache); // si falla queda en el registro: la caja trabaja con la central
     } else {
         m_db = QSqlDatabase::addDatabase("QSQLITE");
         m_db.setDatabaseName(path);
     }
 
+    const auto forget = [this] { // para reintentar con otros datos
+        m_db = QSqlDatabase();
+        m_cache = QSqlDatabase();
+        QSqlDatabase::removeDatabase(QSqlDatabase::defaultConnection);
+        QSqlDatabase::removeDatabase("openpos-cache");
+        return false;
+    };
     if (!m_db.open()) {
         m_error = m_db.lastError().text();
         qWarning() << "No se pudo abrir la base de datos:" << m_error;
-        QSqlQuery users(m_cache);
-        if (m_central && users.exec("SELECT COUNT(*) FROM users") && users.next() && users.value(0).toInt() > 0) {
+        const auto hasCopy = [this] {
+            QSqlQuery users(m_cache);
+            return users.exec("SELECT COUNT(*) FROM users") && users.next() && users.value(0).toInt() > 0;
+        };
+        if (m_central && hasCopy()) {
             m_opened = true; // la central no responde pero esta caja tiene su copia: arranca vendiendo sin conexión
             goOffline();
             return true;
         }
-        m_db = QSqlDatabase();
-        m_cache = QSqlDatabase();
-        QSqlDatabase::removeDatabase(QSqlDatabase::defaultConnection); // para reintentar con otros datos
-        QSqlDatabase::removeDatabase("openpos-cache");
-        return false;
+        return forget();
     }
 
     if (!m_central) QSqlQuery(m_db).exec("PRAGMA foreign_keys = ON;"); // PostgreSQL siempre las revisa
 
-    createSchema(m_db);
+    m_error = createSchema(m_db);
+    if (!m_error.isEmpty()) return forget(); // con el esquema a medias fallaría al vender; así la base queda intacta
     RoleRepository::seedDefaults(m_db);
 
     m_opened = true;
@@ -558,9 +595,9 @@ void DatabaseManager::reconnect() {
 
 void DatabaseManager::sync() {
     if (!m_central || m_offline) return;
-    QString error;
-    SaleRepository::uploadPending(&error);
-    if (!error.isEmpty()) qWarning() << "No se pudieron subir las ventas pendientes:" << error;
+    m_syncError.clear();
+    SaleRepository::uploadPending(&m_syncError);
+    if (!m_syncError.isEmpty()) qWarning() << "No se pudieron subir las ventas pendientes:" << m_syncError;
     refreshCache();
 }
 
@@ -596,443 +633,504 @@ void DatabaseManager::rollback() {
     m_db.rollback();
 }
 
-void DatabaseManager::createSchema(QSqlDatabase db) {
+// Versión del esquema que esta versión de OpenPOS necesita; la de cada base está en schema_version.
+// Para cambiarlo: súbela en uno y agrega al final de migrate() un bloque if (version < N). No edites los pasos anteriores: las
+// bases que ya pasaron por ellos no los repiten. Solo agregar (columnas, tablas): puede haber cajas con la versión anterior.
+constexpr int SchemaVersion = 4;
+
+// Pone db al día. Todo o nada: si un paso falla, la base queda como estaba y se devuelve el error.
+QString DatabaseManager::createSchema(QSqlDatabase db) {
     QSqlQuery q(db);
-
-    q.exec(ddl(db, R"(
-        CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            username TEXT UNIQUE NOT NULL,
-            password_hash TEXT NOT NULL,
-            salt TEXT NOT NULL,
-            full_name TEXT NOT NULL,
-            role TEXT NOT NULL CHECK(role IN ('admin','gerente','vendedor','mesero','recepcionista','cocinero')),
-            active BOOLEAN NOT NULL DEFAULT TRUE,
-            created_at TEXT NOT NULL
-        );
-    )"));
-
-    q.exec(ddl(db, R"(
-        CREATE TABLE IF NOT EXISTS products (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            barcode TEXT UNIQUE NOT NULL,
-            title TEXT NOT NULL,
-            description TEXT,
-            image_path TEXT, -- obsoleto: solo para migrar bases viejas a "image"
-            image BLOB,
-            price REAL NOT NULL,
-            sold_by_weight BOOLEAN NOT NULL DEFAULT FALSE,
-            stock REAL NOT NULL DEFAULT 0,
-            track_stock BOOLEAN NOT NULL DEFAULT FALSE,
-            active BOOLEAN NOT NULL DEFAULT TRUE
-        );
-    )"));
-
-    q.exec(ddl(db, R"(
-        CREATE TABLE IF NOT EXISTS sales (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            timestamp TEXT NOT NULL,
-            user_id INTEGER NOT NULL,
-            seller_name TEXT NOT NULL,
-            store_description TEXT,
-            total_discount REAL NOT NULL DEFAULT 0,
-            total REAL NOT NULL,
-            FOREIGN KEY(user_id) REFERENCES users(id)
-        );
-    )"));
-
-    q.exec(ddl(db, R"(
-        CREATE TABLE IF NOT EXISTS sale_items (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            sale_id INTEGER NOT NULL,
-            product_id INTEGER,
-            title TEXT NOT NULL,
-            quantity REAL NOT NULL,
-            unit_price REAL NOT NULL,
-            discount REAL NOT NULL DEFAULT 0,
-            FOREIGN KEY(sale_id) REFERENCES sales(id) ON DELETE CASCADE,
-            FOREIGN KEY(product_id) REFERENCES products(id)
-        );
-    )"));
-
-    q.exec(ddl(db, R"(
-        CREATE TABLE IF NOT EXISTS returns (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            sale_id INTEGER,
-            product_id INTEGER,
-            product_title TEXT NOT NULL,
-            quantity REAL NOT NULL,
-            reason TEXT,
-            user_id INTEGER NOT NULL,
-            seller_name TEXT NOT NULL,
-            timestamp TEXT NOT NULL,
-            admin_notified BOOLEAN NOT NULL DEFAULT FALSE,
-            FOREIGN KEY(sale_id) REFERENCES sales(id),
-            FOREIGN KEY(product_id) REFERENCES products(id),
-            FOREIGN KEY(user_id) REFERENCES users(id)
-        );
-    )"));
-
-    q.exec(ddl(db, R"(
-        CREATE TABLE IF NOT EXISTS stock_entries (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            product_id INTEGER,
-            product_title TEXT NOT NULL,
-            quantity REAL NOT NULL,
-            user_id INTEGER NOT NULL,
-            user_name TEXT NOT NULL,
-            timestamp TEXT NOT NULL,
-            FOREIGN KEY(product_id) REFERENCES products(id),
-            FOREIGN KEY(user_id) REFERENCES users(id)
-        );
-    )"));
-
-    q.exec(ddl(db, R"(
-        CREATE TABLE IF NOT EXISTS cash_cuts (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER NOT NULL,
-            seller_name TEXT NOT NULL,
-            timestamp TEXT NOT NULL,
-            system_total REAL NOT NULL,
-            counted_total REAL NOT NULL,
-            difference REAL NOT NULL,
-            notes TEXT,
-            FOREIGN KEY(user_id) REFERENCES users(id)
-        );
-    )"));
-
-    q.exec(ddl(db, R"(
-        CREATE TABLE IF NOT EXISTS store_config (
-            id INTEGER PRIMARY KEY CHECK (id = 1),
-            store_name TEXT NOT NULL DEFAULT 'Mi Tienda',
-            contact_info TEXT,
-            ticket_description TEXT,
-            logo_path TEXT,
-            telegram_enabled BOOLEAN NOT NULL DEFAULT FALSE,
-            telegram_bot_token TEXT,
-            telegram_chat_id TEXT
-        );
-    )"));
-
-    q.exec(ddl(db, R"(
-        CREATE TABLE IF NOT EXISTS customers (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            phone TEXT NOT NULL,
-            email TEXT,
-            rfc TEXT,
-            discount REAL NOT NULL DEFAULT 0
-        );
-    )"));
-
-    migrateProductImages(db);
-    QSqlQuery(db).exec("ALTER TABLE products ADD COLUMN custom_fields TEXT;"); // JSON {nombre: texto}; falla sin daño si ya existe
-    QSqlQuery(db).exec("ALTER TABLE products ADD COLUMN category TEXT NOT NULL DEFAULT '';");
-    QSqlQuery(db).exec("ALTER TABLE products ADD COLUMN warranty_days INTEGER NOT NULL DEFAULT 0;"); // garantía; 0 = sin garantía
-    QSqlQuery(db).exec("ALTER TABLE sales ADD COLUMN uuid TEXT;"); // identifica la venta: subirla dos veces no la duplica
-    QSqlQuery(db).exec("CREATE UNIQUE INDEX IF NOT EXISTS sales_uuid ON sales (uuid);");
-    QSqlQuery(db).exec("ALTER TABLE sales ADD COLUMN customer_name TEXT;");
-    QSqlQuery(db).exec("ALTER TABLE customers ADD COLUMN number TEXT;"); // número de cliente (no el id): se identifica con él en el menú web
-    QSqlQuery(db).exec("CREATE UNIQUE INDEX IF NOT EXISTS customers_number ON customers (number);"); // NULL (sin número) se repite sin problema
-    { // clientes de antes del número: uno por segundos UNIX (no se sabe su fecha de alta, se usa la de hoy)
-        QSqlQuery pending(db);
-        pending.exec("SELECT id FROM customers WHERE number IS NULL ORDER BY id");
-        for (qint64 n = QDateTime::currentSecsSinceEpoch(); pending.next(); ++n) {
-            QSqlQuery set(db);
-            set.prepare("UPDATE customers SET number = ? WHERE id = ?");
-            set.addBindValue(QString::number(n));
-            set.addBindValue(pending.value(0));
-            set.exec();
+    int version = 0; // sin la tabla: base nueva, o de antes de que se llevara la versión
+    if (q.exec("SELECT version FROM schema_version") && q.next()) version = q.value(0).toInt();
+    q.finish();
+    if (version < SchemaVersion) {
+        const QString error = migrate(db);
+        if (!error.isEmpty()) {
+            qWarning() << "No se pudo actualizar el esquema:" << error;
+            return QObject::tr("database_could_not_update_schema").arg(error);
         }
     }
-    QSqlQuery(db).exec("ALTER TABLE sales ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'efectivo';");
-    if (QSqlQuery(db).exec(ddl(db, "ALTER TABLE sales ADD COLUMN card_amount REAL NOT NULL DEFAULT 0;"))) // solo al crearla
-        QSqlQuery(db).exec("UPDATE sales SET card_amount = total WHERE payment_method = 'tarjeta';");
-    QSqlQuery(db).exec(ddl(db, "ALTER TABLE cash_cuts ADD COLUMN card_total REAL NOT NULL DEFAULT 0;"));
-    QSqlQuery(db).exec(ddl(db, "ALTER TABLE cash_cuts ADD COLUMN transfer_total REAL NOT NULL DEFAULT 0;"));
-    QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN transfer_qr TEXT;"); // datos de transferencia (CLABE...), como texto
-    QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN codi_payload TEXT;"); // en la base: todas las cajas lo ven
-    QSqlQuery(db).exec("ALTER TABLE sales ADD COLUMN voucher_code TEXT;");
-    QSqlQuery(db).exec(ddl(db, "ALTER TABLE sales ADD COLUMN vale_amount REAL NOT NULL DEFAULT 0;")); // vales externos
-    QSqlQuery(db).exec(ddl(db, "ALTER TABLE sales ADD COLUMN transfer_amount REAL NOT NULL DEFAULT 0;")); // parte por transferencia
-    QSqlQuery(db).exec(ddl(db, "ALTER TABLE cash_cuts ADD COLUMN vale_total REAL NOT NULL DEFAULT 0;"));
-    // Fondo, entradas y salidas: lo esperado en la caja es fondo + ventas en efectivo + entradas - salidas.
-    QSqlQuery(db).exec(ddl(db, "ALTER TABLE cash_cuts ADD COLUMN opening_total REAL NOT NULL DEFAULT 0;"));
-    QSqlQuery(db).exec(ddl(db, "ALTER TABLE cash_cuts ADD COLUMN cash_in REAL NOT NULL DEFAULT 0;"));
-    QSqlQuery(db).exec(ddl(db, "ALTER TABLE cash_cuts ADD COLUMN cash_out REAL NOT NULL DEFAULT 0;"));
-    QSqlQuery(db).exec(ddl(db, R"(
-        CREATE TABLE IF NOT EXISTS cash_movements (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER NOT NULL,
-            seller_name TEXT NOT NULL,
-            timestamp TEXT NOT NULL,
-            kind TEXT NOT NULL,
-            amount REAL NOT NULL,
-            reason TEXT,
-            FOREIGN KEY(user_id) REFERENCES users(id)
-        );
-    )"));
-    // El corte es por caja (computadora). NULL: de cuando era por usuario; se conservan, pero no entran en cortes nuevos.
-    for (const QString &t : {QString("sales"), QString("cash_cuts"), QString("cash_movements")})
-        QSqlQuery(db).exec("ALTER TABLE " + t + " ADD COLUMN register_id TEXT;");
-    QSqlQuery(db).exec("ALTER TABLE cash_cuts ADD COLUMN register_name TEXT;");
-    QSqlQuery(db).exec("ALTER TABLE cash_cuts ADD COLUMN sellers TEXT;"); // lo vendido por cada usuario, como texto
-    QSqlQuery(db).exec("ALTER TABLE sale_items ADD COLUMN promotion_id INTEGER;"); // NxM en que entró: se devuelve completa
-    // Productos compuestos: se venden como uno, descuentan sus componentes del inventario y su precio es la suma de
-    // ellos más composite_extra. Un componente no puede ser a su vez compuesto (ver ProductRepository::setComposite).
-    QSqlQuery(db).exec(ddl(db, "ALTER TABLE products ADD COLUMN composite_extra REAL NOT NULL DEFAULT 0;"));
-    // Mínimo crítico de existencias: con track_stock, la venta que lo alcanza avisa al cajero y por Telegram al admin.
-    QSqlQuery(db).exec(ddl(db, "ALTER TABLE products ADD COLUMN min_stock REAL NOT NULL DEFAULT 0;"));
-    // Tipo de cada campo personalizado (ProductCsv::CustomTypes); el valor sigue en products.custom_fields, como texto.
-    QSqlQuery(db).exec(ddl(db, "CREATE TABLE IF NOT EXISTS custom_fields (name TEXT PRIMARY KEY, type TEXT NOT NULL DEFAULT 'texto');"));
-    QSqlQuery(db).exec(ddl(db, R"(
-        CREATE TABLE IF NOT EXISTS product_components (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            product_id INTEGER NOT NULL REFERENCES products(id),
-            component_id INTEGER NOT NULL REFERENCES products(id),
-            quantity REAL NOT NULL CHECK(quantity > 0)
-        );
-    )"));
-    // Promociones automáticas: a un producto (product_id) o a una categoría; vigentes entre las dos fechas (AAAA-MM-DD).
-    QSqlQuery(db).exec(ddl(db, R"(
-        CREATE TABLE IF NOT EXISTS promotions (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            product_id INTEGER,
-            category TEXT NOT NULL DEFAULT '',
-            kind TEXT NOT NULL CHECK(kind IN ('porcentaje','nxm')),
-            percent REAL NOT NULL DEFAULT 0,
-            buy INTEGER NOT NULL DEFAULT 0,
-            pay INTEGER NOT NULL DEFAULT 0,
-            start_date TEXT NOT NULL,
-            end_date TEXT NOT NULL
-        );
-    )"));
-    // Vales de un solo uso: used_sale es el uuid de la venta que lo usó.
-    QSqlQuery(db).exec(ddl(db, R"(
-        CREATE TABLE IF NOT EXISTS vouchers (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            code TEXT NOT NULL UNIQUE,
-            percent BOOLEAN NOT NULL,
-            value REAL NOT NULL,
-            stackable BOOLEAN NOT NULL,
-            created_at TEXT NOT NULL,
-            used_at TEXT,
-            used_sale TEXT
-        );
-    )"));
-    QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN business_type TEXT NOT NULL DEFAULT 'comercio';"); // o 'restaurante'
 
-    // Restaurante: una sesión es una visita a la mesa, de que se ocupa hasta que se cobra (sale_id).
-    q.exec(ddl(db, R"(
-        CREATE TABLE IF NOT EXISTS dining_tables (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            seats INTEGER NOT NULL,
-            active BOOLEAN NOT NULL DEFAULT TRUE
-        );
-    )"));
-    q.exec(ddl(db, R"(
-        CREATE TABLE IF NOT EXISTS table_sessions (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            table_id INTEGER NOT NULL,
-            waiter_id INTEGER NOT NULL,
-            waiter_name TEXT NOT NULL,
-            guests INTEGER NOT NULL,
-            status TEXT NOT NULL CHECK(status IN ('ocupada','cuenta','cerrada')),
-            opened_at TEXT NOT NULL,
-            closed_at TEXT,
-            sale_id INTEGER,
-            FOREIGN KEY(table_id) REFERENCES dining_tables(id),
-            FOREIGN KEY(waiter_id) REFERENCES users(id),
-            FOREIGN KEY(sale_id) REFERENCES sales(id)
-        );
-    )"));
-    q.exec(ddl(db, R"(
-        CREATE TABLE IF NOT EXISTS table_items (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            session_id INTEGER NOT NULL,
-            product_id INTEGER,
-            title TEXT NOT NULL,
-            quantity REAL NOT NULL,
-            unit_price REAL NOT NULL,
-            note TEXT,
-            created_at TEXT NOT NULL,
-            FOREIGN KEY(session_id) REFERENCES table_sessions(id) ON DELETE CASCADE,
-            FOREIGN KEY(product_id) REFERENCES products(id)
-        );
-    )"));
-    migrateUserRoles(db);
-    QSqlQuery(db).exec("ALTER TABLE table_sessions ADD COLUMN merged_into INTEGER;"); // mesa juntada a la visita de otra
-    QSqlQuery(db).exec("ALTER TABLE table_items ADD COLUMN paid_sale_id INTEGER;");   // cuentas separadas: ya cobrado en esa venta
-    QSqlQuery(db).exec("ALTER TABLE table_items ADD COLUMN diner TEXT;");            // quién lo pidió desde su teléfono: separa la cuenta
-    QSqlQuery(db).exec("ALTER TABLE table_items ADD COLUMN done_at TEXT;");          // cocina lo terminó (pantalla del cocinero)
-    QSqlQuery(db).exec("ALTER TABLE table_sessions ADD COLUMN customer_id INTEGER;"); // cliente que se identificó desde el menú web
-    QSqlQuery(db).exec("ALTER TABLE table_sessions ADD COLUMN customer_diner TEXT;"); // desde qué teléfono: cobrando aparte, su descuento es solo para lo suyo
-    QSqlQuery(db).exec("ALTER TABLE table_sessions ADD COLUMN bill_at TEXT;");       // cuándo pidieron la cuenta: desde ahí corren los 15 min para calificar
-    QSqlQuery(db).exec("ALTER TABLE table_sessions ADD COLUMN rate_key TEXT;");      // código que guarda el navegador de quien estuvo en la visita
-    // Menú web de clientes (fase 2).
-    QSqlQuery(db).exec("ALTER TABLE dining_tables ADD COLUMN qr_key TEXT;");   // va en el QR de la mesa
-    QSqlQuery(db).exec("ALTER TABLE dining_tables ADD COLUMN waiting_since TEXT;"); // cliente con pedido listo, sin mesero (azul)
-    QSqlQuery(db).exec("ALTER TABLE dining_tables ADD COLUMN waiting_order TEXT;"); // ese pedido (JSON); al abrir la mesa pasa a preorden
-    QSqlQuery(db).exec("ALTER TABLE table_sessions ADD COLUMN pending_customer TEXT;"); // ese cliente al abrir la mesa (JSON id, diner): lo confirma el mesero
-    QSqlQuery(db).exec("ALTER TABLE dining_tables ADD COLUMN waiting_customer TEXT;"); // cliente que se identificó sin mesero (JSON id, diner, at); al abrir pasa a la visita
-    QSqlQuery(db).exec(ddl(db, "ALTER TABLE users ADD COLUMN photo BLOB;"));  // la ve el cliente de la mesa que atiende
-    // Roles personalizados: los crea el administrador y elige sus permisos (ver Perm en User.h).
-    q.exec(ddl(db, R"(
-        CREATE TABLE IF NOT EXISTS roles (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT UNIQUE NOT NULL,
-            permissions TEXT NOT NULL DEFAULT ''
-        );
-    )"));
-    QSqlQuery(db).exec("ALTER TABLE users ADD COLUMN role_id INTEGER;"); // NULL: administrador, o usuario de antes (RoleRepository::seedDefaults)
-    QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN wifi_ssid TEXT;");
-    QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN wifi_password TEXT;"); // se imprime en la mesa: no es secreto
-    // Lo que pide el cliente desde su teléfono; el mesero lo atiende (resolved_at). payload: preorden en JSON, o nota.
-    q.exec(ddl(db, R"(
-        CREATE TABLE IF NOT EXISTS table_requests (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            session_id INTEGER NOT NULL,
-            kind TEXT NOT NULL CHECK(kind IN ('preorden','complementos','platos')),
-            payload TEXT,
-            created_at TEXT NOT NULL,
-            resolved_at TEXT,
-            resolved_by INTEGER,
-            FOREIGN KEY(session_id) REFERENCES table_sessions(id) ON DELETE CASCADE
-        );
-    )"));
-    q.exec(ddl(db, R"(
-        CREATE TABLE IF NOT EXISTS waiter_ratings (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            session_id INTEGER NOT NULL UNIQUE,
-            waiter_id INTEGER NOT NULL,
-            stars INTEGER NOT NULL CHECK(stars BETWEEN 1 AND 5),
-            comment TEXT,
-            created_at TEXT NOT NULL,
-            FOREIGN KEY(session_id) REFERENCES table_sessions(id),
-            FOREIGN KEY(waiter_id) REFERENCES users(id)
-        );
-    )"));
-
-    // Fase 4: platillos en 3D y juegos del menú web. El modelo va aparte: products se lee entero muy seguido.
-    q.exec(ddl(db, R"(
-        CREATE TABLE IF NOT EXISTS product_models (
-            product_id INTEGER PRIMARY KEY,
-            glb BLOB NOT NULL,
-            FOREIGN KEY(product_id) REFERENCES products(id) ON DELETE CASCADE
-        );
-    )"));
-    // Frases de "Verdad o reto"; sin ninguna de un tipo, el juego usa las que trae de fábrica.
-    q.exec(ddl(db, R"(
-        CREATE TABLE IF NOT EXISTS game_prompts (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            kind TEXT NOT NULL CHECK(kind IN ('verdad', 'reto')),
-            text TEXT NOT NULL
-        );
-    )"));
-    // Personajes con foto de "Adivina el personaje"; sin ninguno, el juego usa los dibujados.
-    q.exec(ddl(db, R"(
-        CREATE TABLE IF NOT EXISTS game_characters (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            photo BLOB NOT NULL
-        );
-    )"));
-    QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN menu_3d BOOLEAN NOT NULL DEFAULT FALSE;");
-    QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN logo_corner BOOLEAN NOT NULL DEFAULT FALSE;");
-    QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN menu_design TEXT NOT NULL DEFAULT 'clasico';");
-    QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN game_truth BOOLEAN NOT NULL DEFAULT FALSE;"); // verdad o reto
-    QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN game_guess BOOLEAN NOT NULL DEFAULT FALSE;"); // adivina el personaje
-    QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN blind_cut BOOLEAN NOT NULL DEFAULT FALSE;"); // corte a ciegas
-    QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN hidden_sections TEXT NOT NULL DEFAULT '';"); // "clientes,registros"
-    QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN return_days INTEGER NOT NULL DEFAULT 0;"); // política de devoluciones sin falla
-    QSqlQuery(db).exec("ALTER TABLE returns ADD COLUMN refund REAL NOT NULL DEFAULT 0;"); // las de antes: 0, no se guardaba
-    QSqlQuery(db).exec("ALTER TABLE returns ADD COLUMN restock BOOLEAN NOT NULL DEFAULT TRUE;"); // false = merma
-    QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN notify_returns BOOLEAN NOT NULL DEFAULT TRUE;");
-    QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN telegram_events TEXT NOT NULL DEFAULT 'corte,apertura,movimientos,autorizaciones,inventario';"); // StoreConfig::TelegramEvents
-    QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN transfer_holder TEXT;"); // antes iban junto a la CLABE, en transfer_qr
-    QSqlQuery(db).exec("ALTER TABLE store_config ADD COLUMN transfer_bank TEXT;");
-
-    // Bitácora de borrados: qué se borró, quién y cuándo. Sin llave foránea a users: debe sobrevivir a lo que anota.
-    q.exec(ddl(db, R"(
-        CREATE TABLE IF NOT EXISTS deletion_log (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            table_name TEXT NOT NULL,
-            row_id INTEGER NOT NULL,
-            label TEXT,
-            user_id INTEGER NOT NULL,
-            user_name TEXT NOT NULL,
-            timestamp TEXT NOT NULL
-        );
-    )"));
-
-    // Bitácora de autorizaciones: qué aprobó un supervisor, a quién y cuándo. Sin llaves foráneas, como la de borrados.
-    q.exec(ddl(db, R"(
-        CREATE TABLE IF NOT EXISTS authorization_log (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            action TEXT NOT NULL,
-            user_id INTEGER NOT NULL,
-            user_name TEXT NOT NULL,
-            authorizer_id INTEGER NOT NULL,
-            authorizer_name TEXT NOT NULL,
-            timestamp TEXT NOT NULL
-        );
-    )"));
-
-    // Pedidos y cotizaciones de clientes (OrderRepository). Sin llave foránea a clientes ni productos: borrarlos no
-    // debe borrar ni impedir lo que se pidió; nombre y teléfono quedan copiados. product_id NULL = producto personalizado.
-    q.exec(ddl(db, R"(
-        CREATE TABLE IF NOT EXISTS orders (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            created_at TEXT NOT NULL,
-            user_id INTEGER NOT NULL,
-            seller_name TEXT NOT NULL,
-            customer_id INTEGER,
-            customer_name TEXT NOT NULL,
-            customer_phone TEXT NOT NULL DEFAULT '',
-            status TEXT NOT NULL DEFAULT 'pendiente' CHECK(status IN ('pendiente','completado','cancelado')),
-            sale_id INTEGER,
-            FOREIGN KEY(user_id) REFERENCES users(id)
-        );
-    )"));
-    q.exec(ddl(db, R"(
-        CREATE TABLE IF NOT EXISTS order_items (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            order_id INTEGER NOT NULL,
-            product_id INTEGER,
-            title TEXT NOT NULL,
-            details TEXT NOT NULL DEFAULT '',
-            quantity REAL NOT NULL,
-            unit_price REAL NOT NULL DEFAULT 0,
-            discount REAL NOT NULL DEFAULT 0,
-            by_weight BOOLEAN NOT NULL DEFAULT FALSE,
-            FOREIGN KEY(order_id) REFERENCES orders(id) ON DELETE CASCADE
-        );
-    )"));
-
-    // Una sola visita abierta por mesa (SQLite y PostgreSQL aceptan índices parciales).
-    QSqlQuery(db).exec("CREATE UNIQUE INDEX IF NOT EXISTS table_open ON table_sessions (table_id) WHERE status <> 'cerrada';");
-
-    // Fila única de configuración de tienda
-    q.exec("INSERT INTO store_config (id, store_name) VALUES (1, 'Mi Tienda') ON CONFLICT DO NOTHING;");
-
-    if (q.lastError().isValid()) {
-        qWarning() << "Error creando esquema:" << q.lastError().text();
+    // En cada arranque: también llegan filas de cajas con una versión anterior y de bases migradas.
+    q.exec("INSERT INTO store_config (id, store_name) VALUES (1, 'Mi Tienda') ON CONFLICT DO NOTHING;"); // fila única
+    QSqlQuery pending(db); // clientes de antes del número: uno por segundos UNIX (no se sabe su fecha de alta, se usa la de hoy)
+    pending.exec("SELECT id FROM customers WHERE number IS NULL ORDER BY id");
+    for (qint64 n = QDateTime::currentSecsSinceEpoch(); pending.next(); ++n) {
+        QSqlQuery set(db);
+        set.prepare("UPDATE customers SET number = ? WHERE id = ?");
+        set.addBindValue(QString::number(n));
+        set.addBindValue(pending.value(0));
+        set.exec();
     }
+    return {};
+}
+
+QString DatabaseManager::migrate(QSqlDatabase db) {
+    QString error = migrateUserRoles(db); // antes: en SQLite usa su propia transacción
+    if (!error.isEmpty()) return error;
+    if (!db.transaction()) return db.lastError().text();
+    // Después del primer error ya no se ejecuta nada: PostgreSQL rechaza el resto de la transacción.
+    const auto run = [&](const QString &sql) {
+        QSqlQuery q(db);
+        if (error.isEmpty() && !q.exec(ddl(db, sql))) error = q.lastError().text() + "\n" + sql.simplified().left(80);
+    };
+    // Agrega la columna si falta; true si la agregó. definition empieza con el nombre.
+    const auto column = [&](const QString &table, const QString &definition) {
+        if (!error.isEmpty() || db.record(table).contains(definition.section(' ', 0, 0))) return false;
+        run("ALTER TABLE " + table + " ADD COLUMN " + definition);
+        return error.isEmpty();
+    };
+
+    // Dos cajas que abren a la vez con una versión nueva: la segunda espera, y encuentra el trabajo hecho.
+    if (db.driverName() == "QPSQL") run("SELECT pg_advisory_xact_lock(76736779)");
+    run("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)");
+    int version = 0;
+    {
+        QSqlQuery q(db);
+        if (error.isEmpty() && q.exec("SELECT version FROM schema_version") && q.next()) version = q.value(0).toInt();
+    }
+    if (version < 1) { // todo lo de antes de llevar la versión: sirve igual para una base nueva y para una vieja a medias
+        run(R"(
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                username TEXT UNIQUE NOT NULL,
+                password_hash TEXT NOT NULL,
+                salt TEXT NOT NULL,
+                full_name TEXT NOT NULL,
+                role TEXT NOT NULL CHECK(role IN ('admin','gerente','vendedor','mesero','recepcionista','cocinero')),
+                active BOOLEAN NOT NULL DEFAULT TRUE,
+                created_at TEXT NOT NULL
+            );
+        )");
+
+        run(R"(
+            CREATE TABLE IF NOT EXISTS products (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                barcode TEXT UNIQUE NOT NULL,
+                title TEXT NOT NULL,
+                description TEXT,
+                image_path TEXT, -- obsoleto: solo para migrar bases viejas a "image"
+                image BLOB,
+                price REAL NOT NULL,
+                sold_by_weight BOOLEAN NOT NULL DEFAULT FALSE,
+                stock REAL NOT NULL DEFAULT 0,
+                track_stock BOOLEAN NOT NULL DEFAULT FALSE,
+                active BOOLEAN NOT NULL DEFAULT TRUE
+            );
+        )");
+
+        run(R"(
+            CREATE TABLE IF NOT EXISTS sales (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp TEXT NOT NULL,
+                user_id INTEGER NOT NULL,
+                seller_name TEXT NOT NULL,
+                store_description TEXT,
+                total_discount REAL NOT NULL DEFAULT 0,
+                total REAL NOT NULL,
+                FOREIGN KEY(user_id) REFERENCES users(id)
+            );
+        )");
+
+        run(R"(
+            CREATE TABLE IF NOT EXISTS sale_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                sale_id INTEGER NOT NULL,
+                product_id INTEGER,
+                title TEXT NOT NULL,
+                quantity REAL NOT NULL,
+                unit_price REAL NOT NULL,
+                discount REAL NOT NULL DEFAULT 0,
+                FOREIGN KEY(sale_id) REFERENCES sales(id) ON DELETE CASCADE,
+                FOREIGN KEY(product_id) REFERENCES products(id)
+            );
+        )");
+
+        run(R"(
+            CREATE TABLE IF NOT EXISTS returns (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                sale_id INTEGER,
+                product_id INTEGER,
+                product_title TEXT NOT NULL,
+                quantity REAL NOT NULL,
+                reason TEXT,
+                user_id INTEGER NOT NULL,
+                seller_name TEXT NOT NULL,
+                timestamp TEXT NOT NULL,
+                admin_notified BOOLEAN NOT NULL DEFAULT FALSE,
+                FOREIGN KEY(sale_id) REFERENCES sales(id),
+                FOREIGN KEY(product_id) REFERENCES products(id),
+                FOREIGN KEY(user_id) REFERENCES users(id)
+            );
+        )");
+
+        run(R"(
+            CREATE TABLE IF NOT EXISTS stock_entries (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                product_id INTEGER,
+                product_title TEXT NOT NULL,
+                quantity REAL NOT NULL,
+                user_id INTEGER NOT NULL,
+                user_name TEXT NOT NULL,
+                timestamp TEXT NOT NULL,
+                FOREIGN KEY(product_id) REFERENCES products(id),
+                FOREIGN KEY(user_id) REFERENCES users(id)
+            );
+        )");
+
+        run(R"(
+            CREATE TABLE IF NOT EXISTS cash_cuts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                seller_name TEXT NOT NULL,
+                timestamp TEXT NOT NULL,
+                system_total REAL NOT NULL,
+                counted_total REAL NOT NULL,
+                difference REAL NOT NULL,
+                notes TEXT,
+                FOREIGN KEY(user_id) REFERENCES users(id)
+            );
+        )");
+
+        run(R"(
+            CREATE TABLE IF NOT EXISTS store_config (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                store_name TEXT NOT NULL DEFAULT 'Mi Tienda',
+                contact_info TEXT,
+                ticket_description TEXT,
+                logo_path TEXT,
+                telegram_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+                telegram_bot_token TEXT,
+                telegram_chat_id TEXT
+            );
+        )");
+
+        run(R"(
+            CREATE TABLE IF NOT EXISTS customers (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                phone TEXT NOT NULL,
+                email TEXT,
+                rfc TEXT,
+                discount REAL NOT NULL DEFAULT 0
+            );
+        )");
+
+        if (column("products", "image BLOB") && error.isEmpty()) migrateProductImages(db);
+        column("products", "custom_fields TEXT"); // JSON {nombre: texto}
+        column("products", "category TEXT NOT NULL DEFAULT ''");
+        column("products", "warranty_days INTEGER NOT NULL DEFAULT 0"); // garantía; 0 = sin garantía
+        column("sales", "uuid TEXT"); // identifica la venta: subirla dos veces no la duplica
+        run("CREATE UNIQUE INDEX IF NOT EXISTS sales_uuid ON sales (uuid);");
+        column("sales", "customer_name TEXT");
+        column("customers", "number TEXT"); // número de cliente (no el id): se identifica con él en el menú web
+        run("CREATE UNIQUE INDEX IF NOT EXISTS customers_number ON customers (number);"); // NULL (sin número) se repite sin problema
+        column("sales", "payment_method TEXT NOT NULL DEFAULT 'efectivo'");
+        if (column("sales", "card_amount REAL NOT NULL DEFAULT 0")) // solo al crearla
+            run("UPDATE sales SET card_amount = total WHERE payment_method = 'tarjeta';");
+        column("cash_cuts", "card_total REAL NOT NULL DEFAULT 0");
+        column("cash_cuts", "transfer_total REAL NOT NULL DEFAULT 0");
+        column("store_config", "transfer_qr TEXT"); // datos de transferencia (CLABE...), como texto
+        column("store_config", "codi_payload TEXT"); // en la base: todas las cajas lo ven
+        column("sales", "voucher_code TEXT");
+        column("sales", "vale_amount REAL NOT NULL DEFAULT 0"); // vales externos
+        column("sales", "transfer_amount REAL NOT NULL DEFAULT 0"); // parte por transferencia
+        column("cash_cuts", "vale_total REAL NOT NULL DEFAULT 0");
+        // Fondo, entradas y salidas: lo esperado en la caja es fondo + ventas en efectivo + entradas - salidas.
+        column("cash_cuts", "opening_total REAL NOT NULL DEFAULT 0");
+        column("cash_cuts", "cash_in REAL NOT NULL DEFAULT 0");
+        column("cash_cuts", "cash_out REAL NOT NULL DEFAULT 0");
+        run(R"(
+            CREATE TABLE IF NOT EXISTS cash_movements (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                seller_name TEXT NOT NULL,
+                timestamp TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                amount REAL NOT NULL,
+                reason TEXT,
+                FOREIGN KEY(user_id) REFERENCES users(id)
+            );
+        )");
+        // El corte es por caja (computadora). NULL: de cuando era por usuario; se conservan, pero no entran en cortes nuevos.
+        for (const QString &t : {QString("sales"), QString("cash_cuts"), QString("cash_movements")})
+            column(t, "register_id TEXT");
+        column("cash_cuts", "register_name TEXT");
+        column("cash_cuts", "sellers TEXT"); // lo vendido por cada usuario, como texto
+        column("sale_items", "promotion_id INTEGER"); // NxM en que entró: se devuelve completa
+        // Productos compuestos: se venden como uno, descuentan sus componentes del inventario y su precio es la suma de
+        // ellos más composite_extra. Un componente no puede ser a su vez compuesto (ver ProductRepository::setComposite).
+        column("products", "composite_extra REAL NOT NULL DEFAULT 0");
+        // Mínimo crítico de existencias: con track_stock, la venta que lo alcanza avisa al cajero y por Telegram al admin.
+        column("products", "min_stock REAL NOT NULL DEFAULT 0");
+        // Tipo de cada campo personalizado (ProductCsv::CustomTypes); el valor sigue en products.custom_fields, como texto.
+        run("CREATE TABLE IF NOT EXISTS custom_fields (name TEXT PRIMARY KEY, type TEXT NOT NULL DEFAULT 'texto');");
+        run(R"(
+            CREATE TABLE IF NOT EXISTS product_components (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                product_id INTEGER NOT NULL REFERENCES products(id),
+                component_id INTEGER NOT NULL REFERENCES products(id),
+                quantity REAL NOT NULL CHECK(quantity > 0)
+            );
+        )");
+        // Promociones automáticas: a un producto (product_id) o a una categoría; vigentes entre las dos fechas (AAAA-MM-DD).
+        run(R"(
+            CREATE TABLE IF NOT EXISTS promotions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                product_id INTEGER,
+                category TEXT NOT NULL DEFAULT '',
+                kind TEXT NOT NULL CHECK(kind IN ('porcentaje','nxm')),
+                percent REAL NOT NULL DEFAULT 0,
+                buy INTEGER NOT NULL DEFAULT 0,
+                pay INTEGER NOT NULL DEFAULT 0,
+                start_date TEXT NOT NULL,
+                end_date TEXT NOT NULL
+            );
+        )");
+        // Vales de un solo uso: used_sale es el uuid de la venta que lo usó.
+        run(R"(
+            CREATE TABLE IF NOT EXISTS vouchers (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                code TEXT NOT NULL UNIQUE,
+                percent BOOLEAN NOT NULL,
+                value REAL NOT NULL,
+                stackable BOOLEAN NOT NULL,
+                created_at TEXT NOT NULL,
+                used_at TEXT,
+                used_sale TEXT
+            );
+        )");
+        column("store_config", "business_type TEXT NOT NULL DEFAULT 'comercio'"); // o 'restaurante'
+
+        // Restaurante: una sesión es una visita a la mesa, de que se ocupa hasta que se cobra (sale_id).
+        run(R"(
+            CREATE TABLE IF NOT EXISTS dining_tables (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                seats INTEGER NOT NULL,
+                active BOOLEAN NOT NULL DEFAULT TRUE
+            );
+        )");
+        run(R"(
+            CREATE TABLE IF NOT EXISTS table_sessions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                table_id INTEGER NOT NULL,
+                waiter_id INTEGER NOT NULL,
+                waiter_name TEXT NOT NULL,
+                guests INTEGER NOT NULL,
+                status TEXT NOT NULL CHECK(status IN ('ocupada','cuenta','cerrada')),
+                opened_at TEXT NOT NULL,
+                closed_at TEXT,
+                sale_id INTEGER,
+                FOREIGN KEY(table_id) REFERENCES dining_tables(id),
+                FOREIGN KEY(waiter_id) REFERENCES users(id),
+                FOREIGN KEY(sale_id) REFERENCES sales(id)
+            );
+        )");
+        run(R"(
+            CREATE TABLE IF NOT EXISTS table_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id INTEGER NOT NULL,
+                product_id INTEGER,
+                title TEXT NOT NULL,
+                quantity REAL NOT NULL,
+                unit_price REAL NOT NULL,
+                note TEXT,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY(session_id) REFERENCES table_sessions(id) ON DELETE CASCADE,
+                FOREIGN KEY(product_id) REFERENCES products(id)
+            );
+        )");
+        column("table_sessions", "merged_into INTEGER"); // mesa juntada a la visita de otra
+        column("table_items", "paid_sale_id INTEGER");   // cuentas separadas: ya cobrado en esa venta
+        column("table_items", "diner TEXT");            // quién lo pidió desde su teléfono: separa la cuenta
+        column("table_items", "done_at TEXT");          // cocina lo terminó (pantalla del cocinero)
+        column("table_sessions", "customer_id INTEGER"); // cliente que se identificó desde el menú web
+        column("table_sessions", "customer_diner TEXT"); // desde qué teléfono: cobrando aparte, su descuento es solo para lo suyo
+        column("table_sessions", "bill_at TEXT");       // cuándo pidieron la cuenta: desde ahí corren los 15 min para calificar
+        column("table_sessions", "rate_key TEXT");      // código que guarda el navegador de quien estuvo en la visita
+        // Menú web de clientes (fase 2).
+        column("dining_tables", "qr_key TEXT");   // va en el QR de la mesa
+        column("dining_tables", "waiting_since TEXT"); // cliente con pedido listo, sin mesero (azul)
+        column("dining_tables", "waiting_order TEXT"); // ese pedido (JSON); al abrir la mesa pasa a preorden
+        column("table_sessions", "pending_customer TEXT"); // ese cliente al abrir la mesa (JSON id, diner): lo confirma el mesero
+        column("dining_tables", "waiting_customer TEXT"); // cliente que se identificó sin mesero (JSON id, diner, at); al abrir pasa a la visita
+        column("users", "photo BLOB");  // la ve el cliente de la mesa que atiende
+        // Roles personalizados: los crea el administrador y elige sus permisos (ver Perm en User.h).
+        run(R"(
+            CREATE TABLE IF NOT EXISTS roles (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT UNIQUE NOT NULL,
+                permissions TEXT NOT NULL DEFAULT ''
+            );
+        )");
+        column("users", "role_id INTEGER"); // NULL: administrador, o usuario de antes (RoleRepository::seedDefaults)
+        column("store_config", "wifi_ssid TEXT");
+        column("store_config", "wifi_password TEXT"); // se imprime en la mesa: no es secreto
+        // Lo que pide el cliente desde su teléfono; el mesero lo atiende (resolved_at). payload: preorden en JSON, o nota.
+        run(R"(
+            CREATE TABLE IF NOT EXISTS table_requests (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id INTEGER NOT NULL,
+                kind TEXT NOT NULL CHECK(kind IN ('preorden','complementos','platos')),
+                payload TEXT,
+                created_at TEXT NOT NULL,
+                resolved_at TEXT,
+                resolved_by INTEGER,
+                FOREIGN KEY(session_id) REFERENCES table_sessions(id) ON DELETE CASCADE
+            );
+        )");
+        run(R"(
+            CREATE TABLE IF NOT EXISTS waiter_ratings (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id INTEGER NOT NULL UNIQUE,
+                waiter_id INTEGER NOT NULL,
+                stars INTEGER NOT NULL CHECK(stars BETWEEN 1 AND 5),
+                comment TEXT,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY(session_id) REFERENCES table_sessions(id),
+                FOREIGN KEY(waiter_id) REFERENCES users(id)
+            );
+        )");
+
+        // Fase 4: platillos en 3D y juegos del menú web. El modelo va aparte: products se lee entero muy seguido.
+        run(R"(
+            CREATE TABLE IF NOT EXISTS product_models (
+                product_id INTEGER PRIMARY KEY,
+                glb BLOB NOT NULL,
+                FOREIGN KEY(product_id) REFERENCES products(id) ON DELETE CASCADE
+            );
+        )");
+        // Frases de "Verdad o reto"; sin ninguna de un tipo, el juego usa las que trae de fábrica.
+        run(R"(
+            CREATE TABLE IF NOT EXISTS game_prompts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                kind TEXT NOT NULL CHECK(kind IN ('verdad', 'reto')),
+                text TEXT NOT NULL
+            );
+        )");
+        // Personajes con foto de "Adivina el personaje"; sin ninguno, el juego usa los dibujados.
+        run(R"(
+            CREATE TABLE IF NOT EXISTS game_characters (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                photo BLOB NOT NULL
+            );
+        )");
+        column("store_config", "menu_3d BOOLEAN NOT NULL DEFAULT FALSE");
+        column("store_config", "logo_corner BOOLEAN NOT NULL DEFAULT FALSE");
+        column("store_config", "menu_design TEXT NOT NULL DEFAULT 'clasico'");
+        column("store_config", "game_truth BOOLEAN NOT NULL DEFAULT FALSE"); // verdad o reto
+        column("store_config", "game_guess BOOLEAN NOT NULL DEFAULT FALSE"); // adivina el personaje
+        column("store_config", "payment_copy BOOLEAN NOT NULL DEFAULT TRUE"); // comprobante para el negocio
+        column("store_config", "blind_cut BOOLEAN NOT NULL DEFAULT FALSE"); // corte a ciegas
+        column("store_config", "hidden_sections TEXT NOT NULL DEFAULT ''"); // "clientes,registros"
+        column("store_config", "return_days INTEGER NOT NULL DEFAULT 0"); // política de devoluciones sin falla
+        column("returns", "refund REAL NOT NULL DEFAULT 0"); // las de antes: 0, no se guardaba
+        column("returns", "restock BOOLEAN NOT NULL DEFAULT TRUE"); // false = merma
+        column("stock_entries", "folio INTEGER NOT NULL DEFAULT 0"); // 0 = su propio id
+        column("stock_entries", "reason TEXT NOT NULL DEFAULT ''");
+        column("store_config", "notify_returns BOOLEAN NOT NULL DEFAULT TRUE");
+        column("store_config", "telegram_events TEXT NOT NULL DEFAULT 'corte,apertura,movimientos,autorizaciones,inventario'"); // StoreConfig::TelegramEvents
+        column("store_config", "transfer_holder TEXT"); // antes iban junto a la CLABE, en transfer_qr
+        column("store_config", "transfer_bank TEXT");
+
+        // Bitácora de borrados: qué se borró, quién y cuándo. Sin llave foránea a users: debe sobrevivir a lo que anota.
+        run(R"(
+            CREATE TABLE IF NOT EXISTS deletion_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                table_name TEXT NOT NULL,
+                row_id INTEGER NOT NULL,
+                label TEXT,
+                user_id INTEGER NOT NULL,
+                user_name TEXT NOT NULL,
+                timestamp TEXT NOT NULL
+            );
+        )");
+
+        // Bitácora de autorizaciones: qué aprobó un supervisor, a quién y cuándo. Sin llaves foráneas, como la de borrados.
+        run(R"(
+            CREATE TABLE IF NOT EXISTS authorization_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                action TEXT NOT NULL,
+                user_id INTEGER NOT NULL,
+                user_name TEXT NOT NULL,
+                authorizer_id INTEGER NOT NULL,
+                authorizer_name TEXT NOT NULL,
+                timestamp TEXT NOT NULL
+            );
+        )");
+
+        // Pedidos y cotizaciones de clientes (OrderRepository). Sin llave foránea a clientes ni productos: borrarlos no
+        // debe borrar ni impedir lo que se pidió; nombre y teléfono quedan copiados. product_id NULL = producto personalizado.
+        run(R"(
+            CREATE TABLE IF NOT EXISTS orders (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at TEXT NOT NULL,
+                user_id INTEGER NOT NULL,
+                seller_name TEXT NOT NULL,
+                customer_id INTEGER,
+                customer_name TEXT NOT NULL,
+                customer_phone TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'pendiente' CHECK(status IN ('pendiente','completado','cancelado')),
+                sale_id INTEGER,
+                FOREIGN KEY(user_id) REFERENCES users(id)
+            );
+        )");
+        run(R"(
+            CREATE TABLE IF NOT EXISTS order_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                order_id INTEGER NOT NULL,
+                product_id INTEGER,
+                title TEXT NOT NULL,
+                details TEXT NOT NULL DEFAULT '',
+                quantity REAL NOT NULL,
+                unit_price REAL NOT NULL DEFAULT 0,
+                discount REAL NOT NULL DEFAULT 0,
+                by_weight BOOLEAN NOT NULL DEFAULT FALSE,
+                FOREIGN KEY(order_id) REFERENCES orders(id) ON DELETE CASCADE
+            );
+        )");
+
+        // Una sola visita abierta por mesa (SQLite y PostgreSQL aceptan índices parciales).
+        run("CREATE UNIQUE INDEX IF NOT EXISTS table_open ON table_sessions (table_id) WHERE status <> 'cerrada';");
+    }
+
+    if (version < 2) column("store_config", "menu_categories TEXT NOT NULL DEFAULT ''"); // StoreConfig::menuCategories, lista JSON
+    if (version < 3) column("store_config", "prep_categories TEXT NOT NULL DEFAULT ''"); // StoreConfig::prepCategories, igual
+    if (version < 4) { // para reimprimir la comanda de barra
+        column("sales", "order_name TEXT");
+        column("sale_items", "note TEXT");
+    }
+
+    if (version < SchemaVersion) {
+        run("DELETE FROM schema_version");
+        run(QString("INSERT INTO schema_version (version) VALUES (%1)").arg(SchemaVersion));
+    }
+    if (error.isEmpty() && db.commit()) return {};
+    if (error.isEmpty()) error = db.lastError().text();
+    db.rollback();
+    return error;
 }
 
 // Bases viejas solo aceptaban admin, gerente y vendedor en users.role: se amplía la lista de roles.
-void DatabaseManager::migrateUserRoles(QSqlDatabase db) {
+QString DatabaseManager::migrateUserRoles(QSqlDatabase db) {
     static const char *Roles = "('admin','gerente','vendedor','mesero','recepcionista','cocinero')";
     if (db.driverName() == "QPSQL") { // el CHECK de una columna se llama tabla_columna_check
-        QSqlQuery(db).exec(QString("ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check; "
-                                   "ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN %1);").arg(Roles));
-        return;
+        QSqlQuery check(db);
+        if (!check.exec("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'users_role_check' "
+                        "AND conrelid = to_regclass('users')"))
+            return check.lastError().text();
+        if (!check.next() || check.value(0).toString().contains("'cocinero'")) return {}; // base nueva, o ya ampliada
+        QSqlQuery widen(db);
+        return widen.exec(QString("ALTER TABLE users DROP CONSTRAINT users_role_check, "
+                                  "ADD CONSTRAINT users_role_check CHECK (role IN %1)").arg(Roles)) ? QString() : widen.lastError().text();
     }
     QSqlQuery sql(db);
     if (!sql.exec("SELECT sql FROM sqlite_master WHERE name = 'users'") || !sql.next() || sql.value(0).toString().contains("'cocinero'"))
-        return;
+        return {};
     sql.finish();
     // Corre antes de agregar columnas nuevas a users (photo): la tabla rehecha solo lleva las originales.
     // SQLite no cambia un CHECK: se rehace la tabla. Sin llaves foráneas mientras, para que DROP no toque ventas ni cortes.
@@ -1054,18 +1152,16 @@ void DatabaseManager::migrateUserRoles(QSqlDatabase db) {
         q.exec("INSERT INTO users_new (id, username, password_hash, salt, full_name, role, active, created_at) "
                "SELECT id, username, password_hash, salt, full_name, role, active, created_at FROM users") &&
         q.exec("DROP TABLE users") && q.exec("ALTER TABLE users_new RENAME TO users");
-    if (ok) db.commit();
-    else {
-        qWarning() << "No se pudieron ampliar los roles de usuario:" << q.lastError().text();
-        db.rollback();
-    }
+    QString error;
+    if (!ok) error = q.lastError().text();
+    else if (!db.commit()) error = db.lastError().text();
+    if (!error.isEmpty()) db.rollback();
     if (fkOn) QSqlQuery(db).exec("PRAGMA foreign_keys = ON;");
+    return error;
 }
 
 // Bases viejas guardaban solo la ruta de la imagen: copia los bytes a la columna "image".
 void DatabaseManager::migrateProductImages(QSqlDatabase db) {
-    QSqlQuery(db).exec(ddl(db, "ALTER TABLE products ADD COLUMN image BLOB;")); // falla sin daño si ya existe
-
     QSqlQuery sel(db);
     sel.exec("SELECT id, image_path FROM products WHERE image IS NULL AND image_path <> '';");
     while (sel.next()) {

@@ -1,8 +1,10 @@
 #include "include/ProductRepository.h"
 #include "include/DatabaseManager.h"
+#include "../models/StoredText.h"
 #include <QSqlQuery>
 #include <QSqlError>
 #include <QRandomGenerator>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QImage>
@@ -140,13 +142,12 @@ bool ProductRepository::setActive(int id, bool active) {
 }
 
 bool ProductRepository::remove(int id, const User &by, QString *error) {
-    *error = QObject::tr("No se pudo eliminar el producto.");
-    const QString history = QObject::tr("Este producto tiene ventas, devoluciones, pedidos, cuentas de mesa o entradas de inventario registrados.\n"
-                                        "Desactívalo para que ya no aparezca en ventas; su historial se conserva.");
+    *error = QObject::tr("products_product_could_not_deleted");
+    const QString history = QObject::tr("products_product_recorded_sales_returns_orders");
     for (const auto &[column, reason] : {std::pair{"sale_items WHERE product_id", history}, {"returns WHERE product_id", history},
                                          {"stock_entries WHERE product_id", history}, {"table_items WHERE product_id", history},
                                          {"order_items WHERE product_id", history},
-                                         {"product_components WHERE component_id", QObject::tr("Este producto es componente de otro. Quítalo primero de ese producto compuesto.")}}) {
+                                         {"product_components WHERE component_id", QObject::tr("products_product_component_another_one_remove")}}) {
         QSqlQuery q(DatabaseManager::instance().db());
         q.prepare(QString("SELECT 1 FROM %1 = ? LIMIT 1").arg(column));
         q.addBindValue(id);
@@ -177,11 +178,29 @@ QStringList ProductRepository::categories() {
 }
 
 bool ProductRepository::renameCategory(const QString &from, const QString &to) {
-    QSqlQuery q(DatabaseManager::instance().db());
+    auto &mgr = DatabaseManager::instance();
+    if (!mgr.begin()) return false;
+    QSqlQuery q(mgr.db());
     q.prepare("UPDATE products SET category = :to WHERE category = :from");
-    q.bindValue(":to", to);
+    q.bindValue(":to", to.isNull() ? QString("") : to); // QString nula = NULL, y la columna es NOT NULL
     q.bindValue(":from", from);
-    return q.exec();
+    bool ok = q.exec();
+    // El menú digital y la comanda de barra guardan sus categorías por nombre: sin esto, la renombrada saldría de ahí.
+    for (const QString &column : {QString("menu_categories"), QString("prep_categories")}) {
+        QSqlQuery config(mgr.db());
+        ok = ok && config.exec("SELECT " + column + " FROM store_config WHERE id = 1");
+        if (!ok || !config.next()) continue;
+        QStringList names;
+        for (const QJsonValue &v : QJsonDocument::fromJson(config.value(0).toString().toUtf8()).array()) names << v.toString();
+        if (names.removeAll(from) == 0) continue;
+        if (!to.isEmpty() && !names.contains(to)) names << to;
+        config.prepare("UPDATE store_config SET " + column + " = :names WHERE id = 1");
+        config.bindValue(":names", QString::fromUtf8(QJsonDocument(QJsonArray::fromStringList(names)).toJson(QJsonDocument::Compact)));
+        ok = config.exec();
+    }
+    if (ok) return mgr.commit();
+    mgr.rollback();
+    return false;
 }
 
 bool ProductRepository::removeCustomField(const QString &name) {
@@ -274,33 +293,86 @@ bool ProductRepository::changeCustomFieldType(const QString &name, const QString
     return mgr.commit();
 }
 
-bool ProductRepository::addStock(const Product &product, double quantity, const User &user) {
-    auto &mgr = DatabaseManager::instance();
-    mgr.begin();
-    QSqlDatabase &db = mgr.db();
-    QSqlQuery q(db);
+// Devuelve el id del renglón, o -1. folio 0 = es el primero de su folio, que toma su propio id.
+static int insertStockEntry(int folio, const StockEntry &e, const QString &reason, const User &user) {
+    QSqlQuery q(DatabaseManager::instance().db());
     q.prepare(R"(
-        INSERT INTO stock_entries (product_id, product_title, quantity, user_id, user_name, timestamp)
-        VALUES (:pid, :pt, :q, :uid, :un, :ts)
+        INSERT INTO stock_entries (product_id, product_title, quantity, user_id, user_name, timestamp, folio, reason)
+        VALUES (:pid, :pt, :q, :uid, :un, :ts, :f, :r) RETURNING id
     )");
-    q.bindValue(":pid", product.id);
-    q.bindValue(":pt", product.title);
-    q.bindValue(":q", quantity);
+    q.bindValue(":pid", e.productId);
+    q.bindValue(":pt", e.productTitle);
+    q.bindValue(":q", e.quantity);
     q.bindValue(":uid", user.id);
     q.bindValue(":un", user.fullName);
     q.bindValue(":ts", QDateTime::currentDateTime().toString(Qt::ISODate));
-    if (!q.exec() || !adjustStock(product.id, quantity)) {
-        mgr.rollback();
-        return false;
+    q.bindValue(":f", folio);
+    q.bindValue(":r", reason.isEmpty() ? QStringLiteral("") : reason); // vacío, no NULL
+    return DatabaseManager::insertReturningId(q);
+}
+
+QVector<StockEntry> ProductRepository::withComponents(const QVector<StockEntry> &items) {
+    QVector<StockEntry> result;
+    for (const StockEntry &e : items) {
+        result << e;
+        for (const ProductComponent &c : components(e.productId)) {
+            const auto p = findById(c.productId);
+            StockEntry part;
+            part.productId = c.productId;
+            part.productTitle = p ? p->title : QString("#%1").arg(c.productId);
+            part.byWeight = p && p->soldByWeight;
+            part.quantity = e.quantity * c.quantity;
+            part.reason = StoredText::ComponentOf + e.productTitle;
+            result << part;
+        }
     }
-    return mgr.commit();
+    return result;
+}
+
+int ProductRepository::moveStock(const QVector<StockEntry> &items, const QString &reason, const User &user) {
+    const QVector<StockEntry> all = withComponents(items);
+    auto &mgr = DatabaseManager::instance();
+    mgr.begin();
+    int folio = 0;
+    for (const StockEntry &e : all) {
+        const QString why = e.reason.isEmpty() ? reason : reason.isEmpty() ? e.reason : reason + " · " + e.reason;
+        const int id = insertStockEntry(folio, e, why, user);
+        if (id < 0 || !adjustStock(e.productId, e.quantity)) {
+            mgr.rollback();
+            return -1;
+        }
+        if (folio == 0) folio = id;
+    }
+    return mgr.commit() && folio > 0 ? folio : -1;
+}
+
+bool ProductRepository::addStock(const Product &product, double quantity, const User &user) {
+    StockEntry e;
+    e.productId = product.id;
+    e.productTitle = product.title;
+    e.quantity = quantity;
+    return moveStock({e}, QString(), user) > 0;
+}
+
+bool ProductRepository::logStockEdit(const Product &product, double before, const QString &reason, const User &user) {
+    if (product.stock == before) return true;
+    StockEntry e;
+    e.productId = product.id;
+    e.productTitle = product.title;
+    e.quantity = product.stock - before;
+    return insertStockEntry(0, e, reason, user) > 0;
 }
 
 QVector<StockEntry> ProductRepository::stockEntries() {
     QVector<StockEntry> result;
-    QSqlQuery q("SELECT * FROM stock_entries ORDER BY timestamp DESC", DatabaseManager::instance().db());
+    QSqlQuery q("SELECT e.*, p.sold_by_weight FROM stock_entries e LEFT JOIN products p ON p.id = e.product_id "
+                "ORDER BY e.timestamp DESC, e.id DESC", DatabaseManager::instance().db());
     while (q.next()) {
         StockEntry e;
+        e.folio = q.value("folio").toInt() > 0 ? q.value("folio").toInt() : q.value("id").toInt();
+        e.productId = q.value("product_id").toInt();
+        e.byWeight = q.value("sold_by_weight").toBool();
+        e.reason = q.value("reason").toString();
         e.timestamp = QDateTime::fromString(q.value("timestamp").toString(), Qt::ISODate);
         e.productTitle = q.value("product_title").toString();
         e.quantity = q.value("quantity").toDouble();
@@ -393,13 +465,13 @@ QSet<int> ProductRepository::componentIds() { return idSet("SELECT DISTINCT comp
 bool ProductRepository::setComposite(int productId, const QVector<ProductComponent> &components, double extra, QString *error) {
     if (!components.isEmpty()) {
         if (componentIds().contains(productId)) {
-            *error = QObject::tr("Este producto es componente de otro compuesto: no puede ser compuesto también.");
+            *error = QObject::tr("products_product_component_another_composite_cannot");
             return false;
         }
         const QSet<int> composites = compositeIds();
         for (const ProductComponent &c : components) {
             if (c.productId == productId || composites.contains(c.productId) || c.quantity <= 0) {
-                *error = QObject::tr("Un componente no puede ser el mismo producto ni otro compuesto, y su cantidad debe ser mayor a cero.");
+                *error = QObject::tr("products_component_cannot_same_product_another");
                 return false;
             }
         }
@@ -426,7 +498,7 @@ bool ProductRepository::setComposite(int productId, const QVector<ProductCompone
     }
     if (!ok) {
         mgr.rollback();
-        *error = QObject::tr("No se pudieron guardar los componentes.");
+        *error = QObject::tr("products_components_could_not_saved");
         return false;
     }
     return mgr.commit();

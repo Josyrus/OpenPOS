@@ -9,8 +9,10 @@
 #include "../database/include/StoreConfigRepository.h"
 #include "../services/include/SessionManager.h"
 #include "../services/include/TelegramService.h"
+#include "../models/StoredText.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
+#include <QCheckBox>
 #include <QLineEdit>
 #include <QDoubleSpinBox>
 #include <QComboBox>
@@ -67,7 +69,7 @@ static QFrame *kpiCard(const QString &title, QLabel **value, const QString &icon
 
 // La base guarda gramos en lo que se vende por peso: se muestra en kg.
 static QString qtyText(double quantity, bool byWeight) {
-    return byWeight ? QObject::tr("%1 kg").arg(quantity / 1000, 0, 'f', 3) : QObject::tr("%1 pzas").arg(quantity, 0, 'g', 6);
+    return byWeight ? QObject::tr("common_kg_value").arg(quantity / 1000, 0, 'f', 3) : QObject::tr("returns_pcs").arg(quantity, 0, 'g', 6);
 }
 
 ReturnsWidget::ReturnsWidget(QWidget *parent) : QWidget(parent) {
@@ -81,21 +83,21 @@ ReturnsWidget::ReturnsWidget(QWidget *parent) : QWidget(parent) {
     auto *f = new QVBoxLayout(form);
     f->setContentsMargins(16, 14, 16, 14);
     f->setSpacing(6);
-    auto *title = new QLabel(QObject::tr("Registrar devolución"));
+    auto *title = new QLabel(QObject::tr("returns_register"));
     title->setObjectName("cardTitle");
     f->addWidget(title);
 
-    f->addWidget(fieldLabel(QObject::tr("No. de venta")));
+    f->addWidget(fieldLabel(QObject::tr("returns_sale_no")));
     auto *saleRow = new QHBoxLayout();
     m_saleIdEdit = new QLineEdit();
-    m_saleIdEdit->setPlaceholderText(QObject::tr("Número del ticket original"));
-    m_saleIdEdit->setAccessibleName(QObject::tr("Número de venta"));
-    auto *searchBtn = new QPushButton(Theme::icon("search"), QObject::tr("Buscar"));
+    m_saleIdEdit->setPlaceholderText(QObject::tr("returns_number_original_ticket"));
+    m_saleIdEdit->setAccessibleName(QObject::tr("returns_sale_number"));
+    auto *searchBtn = new QPushButton(Theme::icon("search"), QObject::tr("common_search"));
     searchBtn->setCursor(Qt::PointingHandCursor);
-    searchBtn->setToolTip(QObject::tr("Muestra los productos de ese ticket (o Enter)"));
-    auto *listBtn = new QPushButton(Theme::icon("file-text"), QObject::tr("Ventas…"));
+    searchBtn->setToolTip(QObject::tr("returns_show_products_ticket_enter"));
+    auto *listBtn = new QPushButton(Theme::icon("file-text"), QObject::tr("returns_sales_more"));
     listBtn->setCursor(Qt::PointingHandCursor);
-    listBtn->setToolTip(QObject::tr("Buscar el ticket entre las ventas"));
+    listBtn->setToolTip(QObject::tr("returns_find_ticket_among_sales"));
     saleRow->addWidget(m_saleIdEdit, 1);
     saleRow->addWidget(searchBtn);
     saleRow->addWidget(listBtn);
@@ -103,15 +105,19 @@ ReturnsWidget::ReturnsWidget(QWidget *parent) : QWidget(parent) {
     m_saleInfo = fieldLabel(QString());
     m_saleInfo->setWordWrap(true);
     f->addWidget(m_saleInfo);
+    m_wholeCheck = new QCheckBox(QObject::tr("returns_cancel_whole_receipt"));
+    m_wholeCheck->setCursor(Qt::PointingHandCursor);
+    m_wholeCheck->setToolTip(QObject::tr("returns_customer_returns_everything_whatever_left"));
+    f->addWidget(m_wholeCheck);
 
     // Los productos de la venta: se marcan los que se devuelven, con cuánto. Escanear uno lo marca.
-    f->addWidget(fieldLabel(QObject::tr("Productos a devolver")));
+    f->addWidget(fieldLabel(QObject::tr("returns_products_return")));
     m_barcodeEdit = new QLineEdit();
-    m_barcodeEdit->setPlaceholderText(QObject::tr("Escanea un producto para marcarlo…"));
-    m_barcodeEdit->setAccessibleName(QObject::tr("Código de barras del producto devuelto"));
+    m_barcodeEdit->setPlaceholderText(QObject::tr("returns_scan_product_check"));
+    m_barcodeEdit->setAccessibleName(QObject::tr("returns_barcode_returned_product"));
     f->addWidget(m_barcodeEdit);
     m_itemsTable = new QTableWidget(0, 4);
-    m_itemsTable->setHorizontalHeaderLabels({QObject::tr("Producto"), QObject::tr("Vendido"), QObject::tr("Disponible"), QObject::tr("A devolver")});
+    m_itemsTable->setHorizontalHeaderLabels({QObject::tr("common_product"), QObject::tr("common_sold"), QObject::tr("returns_available"), QObject::tr("returns_return")});
     m_itemsTable->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
     m_itemsTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
     m_itemsTable->verticalHeader()->hide();
@@ -120,48 +126,48 @@ ReturnsWidget::ReturnsWidget(QWidget *parent) : QWidget(parent) {
     m_itemsTable->setSelectionMode(QAbstractItemView::NoSelection);
     m_itemsTable->setMinimumHeight(120);
     m_itemsTable->setObjectName("checkTable");
-    m_itemsTable->setAccessibleName(QObject::tr("Productos de la venta"));
+    m_itemsTable->setAccessibleName(QObject::tr("common_products_sale"));
     f->addWidget(m_itemsTable, 1);
 
     // Por falla siempre (plazo de ley o garantía); sin falla, solo si el dueño puso una política en Configuración.
-    f->addWidget(fieldLabel(QObject::tr("Tipo de devolución")));
+    f->addWidget(fieldLabel(QObject::tr("returns_return_type")));
     m_typeGroup = new QButtonGroup(this);
-    f->addLayout(chips(m_typeGroup, {{QObject::tr("Falla del producto"), 1}, {QObject::tr("Política de la tienda"), 0}}, true));
+    f->addLayout(chips(m_typeGroup, {{QObject::tr("returns_product_defect"), 1}, {QObject::tr("returns_policy"), 0}}, true));
     const int policyDays = StoreConfigRepository::load().returnDays;
-    m_typeGroup->button(1)->setToolTip(QObject::tr("Falla del producto (hasta %1 días naturales, o los de su garantía)").arg(StoreConfig::DefectReturnDays));
+    m_typeGroup->button(1)->setToolTip(QObject::tr("returns_product_defect_up_calendar_days").arg(StoreConfig::DefectReturnDays));
     m_typeGroup->button(0)->setEnabled(policyDays > 0);
-    m_typeGroup->button(0)->setToolTip(policyDays > 0 ? QObject::tr("Política de la tienda, sin falla (hasta %1 días naturales)").arg(policyDays)
-                                                      : QObject::tr("La tienda no ofrece devoluciones sin falla (Configuración → Política de devoluciones)"));
+    m_typeGroup->button(0)->setToolTip(policyDays > 0 ? QObject::tr("returns_store_policy_no_defect_up").arg(policyDays)
+                                                      : QObject::tr("returns_store_not_offer_returns_without"));
 
-    f->addWidget(fieldLabel(QObject::tr("Destino del producto")));
+    f->addWidget(fieldLabel(QObject::tr("returns_product_destination")));
     m_destGroup = new QButtonGroup(this);
-    f->addLayout(chips(m_destGroup, {{QObject::tr("Reingresar a stock"), 1}, {QObject::tr("Merma / Dañado"), 0}}, true));
+    f->addLayout(chips(m_destGroup, {{QObject::tr("returns_return_stock"), 1}, {QObject::tr("returns_shrinkage_damaged"), 0}}, true));
 
-    f->addWidget(fieldLabel(QObject::tr("Método de reembolso")));
+    f->addWidget(fieldLabel(QObject::tr("returns_refund_method")));
     m_methodCombo = new QComboBox();
     m_methodCombo->setCursor(Qt::PointingHandCursor);
-    m_methodCombo->setAccessibleName(QObject::tr("Método de reembolso"));
-    m_methodCombo->addItem(QObject::tr("Efectivo (sale de la caja)"), "efectivo");
-    m_methodCombo->addItem(QObject::tr("Tarjeta"), "tarjeta");
-    m_methodCombo->addItem(QObject::tr("Transferencia"), "transferencia");
-    m_methodCombo->addItem(QObject::tr("Vales"), "vales");
+    m_methodCombo->setAccessibleName(QObject::tr("returns_refund_method"));
+    m_methodCombo->addItem(QObject::tr("returns_cash_taken_drawer"), "efectivo");
+    m_methodCombo->addItem(QObject::tr("common_card"), "tarjeta");
+    m_methodCombo->addItem(QObject::tr("settings_transfer"), "transferencia");
+    m_methodCombo->addItem(QObject::tr("common_vouchers"), "vales");
     // Vale de despensa de la tienda por lo devuelto: solo a quien tiene el permiso (con candado, pide autorización).
     if (SessionManager::instance().currentUser().has(Perm::ValesDevolucion))
-        m_methodCombo->addItem(QObject::tr("Vale de despensa de la tienda (se imprime)"), "vale");
+        m_methodCombo->addItem(QObject::tr("returns_store_voucher_gets_printed"), "vale");
     f->addWidget(m_methodCombo);
 
-    f->addWidget(fieldLabel(QObject::tr("Motivo de la devolución")));
+    f->addWidget(fieldLabel(QObject::tr("returns_reason_return")));
     m_reasonGroup = new QButtonGroup(this);
-    f->addLayout(chips(m_reasonGroup, {{QObject::tr("Caducado"), 0}, {QObject::tr("Dañado"), 1}, {QObject::tr("Error de cobro"), 2}, {QObject::tr("Otro"), 3}}, false));
+    f->addLayout(chips(m_reasonGroup, {{QObject::tr("returns_expired"), 0}, {QObject::tr("returns_damaged"), 1}, {QObject::tr("returns_charge_error"), 2}, {QObject::tr("common_other"), 3}}, false));
     for (QAbstractButton *b : m_reasonGroup->buttons()) b->setStyleSheet("padding: 6px 12px;"); // caben los cuatro en una fila
     m_reasonEdit = new QLineEdit();
-    m_reasonEdit->setPlaceholderText(QObject::tr("Motivo o comentarios adicionales…"));
-    m_reasonEdit->setAccessibleName(QObject::tr("Motivo de la devolución"));
+    m_reasonEdit->setPlaceholderText(QObject::tr("returns_reason_additional_comments"));
+    m_reasonEdit->setAccessibleName(QObject::tr("returns_reason_return"));
     m_reasonEdit->setMaxLength(500);
     f->addWidget(m_reasonEdit);
 
     auto *amountRow = new QHBoxLayout();
-    amountRow->addWidget(new QLabel(QObject::tr("Monto a devolver:")));
+    amountRow->addWidget(new QLabel(QObject::tr("returns_amount_refund")));
     amountRow->addStretch();
     m_amountLabel = new QLabel();
     m_amountLabel->setObjectName("total");
@@ -172,10 +178,10 @@ ReturnsWidget::ReturnsWidget(QWidget *parent) : QWidget(parent) {
     m_amountError->setWordWrap(true);
     f->addWidget(m_amountError);
     auto *buttons = new QHBoxLayout();
-    auto *clearBtn = new QPushButton(QObject::tr("Limpiar (Esc)"));
+    auto *clearBtn = new QPushButton(QObject::tr("returns_clear_esc"));
     clearBtn->setCursor(Qt::PointingHandCursor);
     Theme::makeDanger(clearBtn); // el rojo de borrar de toda la app
-    auto *registerBtn = new QPushButton(Theme::icon("receipt-refund-w"), QObject::tr("Registrar devolución (Ctrl+Enter)"));
+    auto *registerBtn = new QPushButton(Theme::icon("receipt-refund-w"), QObject::tr("returns_register_return_ctrl_enter"));
     registerBtn->setObjectName("primary");
     registerBtn->setCursor(Qt::PointingHandCursor);
     buttons->addWidget(clearBtn);
@@ -187,43 +193,44 @@ ReturnsWidget::ReturnsWidget(QWidget *parent) : QWidget(parent) {
     auto *right = new QVBoxLayout();
     right->setSpacing(14);
     auto *kpis = new QHBoxLayout();
-    kpis->addWidget(kpiCard(QObject::tr("Devoluciones hoy"), &m_todayCount, "receipt-refund"), 1);
-    kpis->addWidget(kpiCard(QObject::tr("Monto devuelto hoy"), &m_todayAmount, "cash-register"), 1);
-    kpis->addWidget(kpiCard(QObject::tr("Pendientes de notificar"), &m_pendingCount, "send"), 1);
+    kpis->addWidget(kpiCard(QObject::tr("returns_returns_today"), &m_todayCount, "receipt-refund"), 1);
+    kpis->addWidget(kpiCard(QObject::tr("returns_refunded_today"), &m_todayAmount, "cash-register"), 1);
+    kpis->addWidget(kpiCard(QObject::tr("returns_pending_notification"), &m_pendingCount, "send"), 1);
     right->addLayout(kpis);
 
     auto *history = new QFrame();
     history->setObjectName("card");
     auto *h = new QVBoxLayout(history);
     h->setContentsMargins(16, 14, 16, 14);
-    auto *historyTitle = new QLabel(QObject::tr("Historial de devoluciones"));
+    auto *historyTitle = new QLabel(QObject::tr("returns_return_history"));
     historyTitle->setObjectName("cardTitle");
     h->addWidget(historyTitle);
     auto *filters = new QHBoxLayout();
     m_searchEdit = new QLineEdit();
-    m_searchEdit->setPlaceholderText(QObject::tr("Buscar producto, ticket, vendedor o motivo…"));
+    m_searchEdit->setPlaceholderText(QObject::tr("returns_search_product_ticket_cashier_reason"));
     m_searchEdit->addAction(Theme::icon("search"), QLineEdit::LeadingPosition);
     m_searchEdit->setClearButtonEnabled(true);
-    m_searchEdit->setAccessibleName(QObject::tr("Buscar en el historial"));
+    m_searchEdit->setAccessibleName(QObject::tr("returns_search_history"));
     m_filterCombo = new QComboBox();
     m_filterCombo->setCursor(Qt::PointingHandCursor);
-    m_filterCombo->setAccessibleName(QObject::tr("Filtrar por destino"));
-    m_filterCombo->addItems({QObject::tr("Todas"), QObject::tr("Reingresadas a stock"), QObject::tr("Merma"), QObject::tr("Pendientes de notificar")});
+    m_filterCombo->setAccessibleName(QObject::tr("returns_filter_destination"));
+    m_filterCombo->addItems({QObject::tr("returns_all"), QObject::tr("returns_returned_stock"), QObject::tr("returns_waste"), QObject::tr("returns_pending_notification")});
     m_rangeCombo = new QComboBox();
     m_rangeCombo->setCursor(Qt::PointingHandCursor);
-    m_rangeCombo->setAccessibleName(QObject::tr("Periodo"));
-    m_rangeCombo->addItem(QObject::tr("Hoy"), 0);
-    m_rangeCombo->addItem(QObject::tr("Últimos 7 días"), 6);
-    m_rangeCombo->addItem(QObject::tr("Últimos 30 días"), 29);
-    m_rangeCombo->addItem(QObject::tr("Todo"), -1);
+    m_rangeCombo->setAccessibleName(QObject::tr("common_period"));
+    m_rangeCombo->addItem(QObject::tr("common_today"), 0);
+    m_rangeCombo->addItem(QObject::tr("common_last_7_days"), 6);
+    m_rangeCombo->addItem(QObject::tr("common_last_30_days"), 29);
+    m_rangeCombo->addItem(QObject::tr("sell_all"), -1);
     m_rangeCombo->setCurrentIndex(2);
     filters->addWidget(m_searchEdit, 1);
+    filters->addWidget(Theme::filterMark());
     filters->addWidget(m_filterCombo);
     filters->addWidget(m_rangeCombo);
     h->addLayout(filters);
     m_historyTable = new QTableWidget(0, 7);
-    m_historyTable->setHorizontalHeaderLabels({QObject::tr("Fecha"), QObject::tr("Producto / Ticket"), QObject::tr("Cant."), QObject::tr("Vendedor"),
-                                               QObject::tr("Monto"), QObject::tr("Destino"), QObject::tr("Notificado")});
+    m_historyTable->setHorizontalHeaderLabels({QObject::tr("common_date"), QObject::tr("returns_product_ticket"), QObject::tr("returns_qty"), QObject::tr("common_cashier"),
+                                               QObject::tr("common_amount"), QObject::tr("returns_destination"), QObject::tr("returns_notified")});
     m_historyTable->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
     m_historyTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
     m_historyTable->verticalHeader()->hide();
@@ -244,6 +251,7 @@ ReturnsWidget::ReturnsWidget(QWidget *parent) : QWidget(parent) {
         m_lines[item->row()].spin->setEnabled(item->checkState() == Qt::Checked);
         updateAmount();
     });
+    connect(m_wholeCheck, &QCheckBox::toggled, this, &ReturnsWidget::setWhole);
     connect(m_typeGroup, &QButtonGroup::idClicked, this, &ReturnsWidget::updateAmount);
     // El destino decide los motivos: lo que vuelve a stock está bien (error de cobro u otro); la merma es lo que
     // no se puede vender (caducado, dañado u otro). Los que no aplican no se muestran.
@@ -274,15 +282,17 @@ void ReturnsWidget::searchSale(const QSet<int> &checked) {
     m_sale = SaleRepository::findSale(m_saleIdEdit->text().remove('#').trimmed().toInt());
     m_lines.clear();
     m_itemsTable->setRowCount(0);
+    m_wholeCheck->setChecked(false);
+    m_wholeCheck->setEnabled(m_sale.has_value());
     m_saleInfo->show();
     if (!m_sale) {
-        m_saleInfo->setText(QObject::tr("✘ No existe esa venta"));
+        m_saleInfo->setText(QObject::tr("returns_sale_not_exist"));
         m_saleInfo->setStyleSheet(QString("color: %1; font-weight: bold;").arg(Theme::color("danger").name()));
         m_saleIdEdit->selectAll();
         return updateAmount();
     }
     m_saleInfo->setStyleSheet(QString());
-    m_saleInfo->setText(QObject::tr("✔ Venta #%1 del %2 (hace %3 días) · %4")
+    m_saleInfo->setText(QObject::tr("returns_sale_days_ago")
                             .arg(m_sale->id).arg(m_sale->timestamp.toString("dd/MM/yyyy HH:mm"))
                             .arg(m_sale->timestamp.date().daysTo(QDate::currentDate())).arg(m_sale->sellerName));
     // Se propone reembolsar como pagó; lo mixto, en efectivo.
@@ -308,7 +318,7 @@ void ReturnsWidget::searchSale(const QSet<int> &checked) {
         auto *title = new QTableWidgetItem(l.title);
         title->setFlags(Qt::ItemIsEnabled | (l.available > 1e-6 ? Qt::ItemIsUserCheckable : Qt::NoItemFlags));
         title->setCheckState(l.available > 1e-6 && checked.contains(l.productId) ? Qt::Checked : Qt::Unchecked);
-        if (l.available <= 1e-6) title->setToolTip(QObject::tr("Ya se devolvió todo"));
+        if (l.available <= 1e-6) title->setToolTip(QObject::tr("returns_everything_already_returned"));
         m_itemsTable->setItem(r, 0, title);
         m_itemsTable->setItem(r, 1, new QTableWidgetItem(qtyText(l.sold, l.byWeight)));
         m_itemsTable->setItem(r, 2, new QTableWidgetItem(qtyText(l.available, l.byWeight)));
@@ -318,14 +328,30 @@ void ReturnsWidget::searchSale(const QSet<int> &checked) {
         l.spin->setRange(l.byWeight ? 0.001 : 1, qMax(l.byWeight ? 0.001 : 1.0, l.byWeight ? l.available / 1000 : l.available));
         l.spin->setSingleStep(l.byWeight ? 0.1 : 1);
         l.spin->setValue(l.byWeight ? l.available / 1000 : 1);
-        l.spin->setSuffix(l.byWeight ? QObject::tr(" kg") : QString());
+        l.spin->setSuffix(l.byWeight ? QObject::tr("common_kg") : QString());
         l.spin->setEnabled(title->checkState() == Qt::Checked);
-        l.spin->setAccessibleName(QObject::tr("Cantidad a devolver de %1").arg(l.title));
+        l.spin->setAccessibleName(QObject::tr("returns_quantity_return").arg(l.title));
         connect(l.spin, &QDoubleSpinBox::valueChanged, this, &ReturnsWidget::updateAmount);
         m_itemsTable->setCellWidget(r, 3, l.spin);
     }
     updateAmount();
     m_barcodeEdit->setFocus();
+}
+
+void ReturnsWidget::setWhole(bool on) {
+    // Todo marcado y completo, para ver qué se recibe; lo que se registra lo decide cancelSale.
+    const QSignalBlocker block(m_itemsTable);
+    for (int r = 0; r < m_lines.size(); ++r) {
+        Line &l = m_lines[r];
+        if (l.available <= 1e-6) continue;
+        const QSignalBlocker blockSpin(l.spin);
+        m_itemsTable->item(r, 0)->setCheckState(on ? Qt::Checked : Qt::Unchecked);
+        l.spin->setEnabled(on);
+        if (on) l.spin->setValue(l.spin->maximum());
+    }
+    m_itemsTable->setEnabled(!on);
+    m_barcodeEdit->setEnabled(!on);
+    updateAmount();
 }
 
 void ReturnsWidget::scanProduct() {
@@ -337,7 +363,7 @@ void ReturnsWidget::scanProduct() {
         Line &l = m_lines[r];
         if (l.productId != product->id) continue;
         if (l.available <= 1e-6) {
-            m_amountError->setText(QObject::tr("De %1 ya se devolvió todo.").arg(l.title));
+            m_amountError->setText(QObject::tr("returns_all_already_returned").arg(l.title));
             return m_amountError->show();
         }
         QTableWidgetItem *item = m_itemsTable->item(r, 0);
@@ -345,32 +371,42 @@ void ReturnsWidget::scanProduct() {
         else item->setCheckState(Qt::Checked);
         return;
     }
-    m_amountError->setText(!m_sale ? QObject::tr("Busca primero la venta del ticket original.")
-                           : product ? QObject::tr("%1 no está en la venta #%2.").arg(product->title).arg(m_sale->id)
-                                     : QObject::tr("✘ No existe un producto con ese código"));
+    m_amountError->setText(!m_sale ? QObject::tr("returns_first_look_up_sale_original")
+                           : product ? QObject::tr("returns_not_sale").arg(product->title).arg(m_sale->id)
+                                     : QObject::tr("returns_no_product_code"));
     m_amountError->show();
 }
 
 bool ReturnsWidget::plan(QVector<ReturnRecord> *returns, QVector<QVector<ReturnRecord>> *rows, QString *error) const {
     const User &me = SessionManager::instance().currentUser();
-    const QString chip = m_reasonGroup->checkedButton() ? m_reasonGroup->checkedButton()->text() : QString();
+    const QString chip = m_reasonGroup->checkedButton() ? StoredText::saveReason(m_reasonGroup->checkedButton()->text()) : QString();
     const QString note = m_reasonEdit->text().trimmed();
+    ReturnRecord base;
+    base.saleId = m_sale->id;
+    base.reason = chip.isEmpty() ? note : note.isEmpty() ? chip : chip + " — " + note;
+    base.defect = m_typeGroup->checkedId() != 0;
+    base.restock = m_destGroup->checkedId() != 0;
+    base.refundMethod = m_methodCombo->currentData().toString();
+    base.userId = me.id;
+    base.sellerName = me.fullName;
+    base.timestamp = QDateTime::currentDateTime();
+    if (m_wholeCheck->isChecked()) {
+        base.productTitle = QObject::tr("returns_whole_receipt");
+        base.reason += " — " + StoredText::saveReason(QObject::tr("returns_whole_receipt_canceled")); // al final: Estadísticas agrupa por lo que va antes del guion
+        QVector<ReturnRecord> planned;
+        if (!SaleRepository::previewCancel(base, &planned, error)) return false;
+        returns->append(base);
+        rows->append(planned);
+        return true;
+    }
     QSet<int> covered; // ya entran por la promoción de uno anterior
     for (int r = 0; r < m_lines.size(); ++r) {
         const Line &l = m_lines[r];
         if (m_itemsTable->item(r, 0)->checkState() != Qt::Checked || covered.contains(l.productId)) continue;
-        ReturnRecord ret;
-        ret.saleId = m_sale->id;
+        ReturnRecord ret = base;
         ret.productId = l.productId;
         ret.productTitle = l.title;
         ret.quantity = l.byWeight ? l.spin->value() * 1000 : l.spin->value();
-        ret.reason = chip.isEmpty() ? note : note.isEmpty() ? chip : chip + " — " + note;
-        ret.defect = m_typeGroup->checkedId() != 0;
-        ret.restock = m_destGroup->checkedId() != 0;
-        ret.refundMethod = m_methodCombo->currentData().toString();
-        ret.userId = me.id;
-        ret.sellerName = me.fullName;
-        ret.timestamp = QDateTime::currentDateTime();
         QVector<ReturnRecord> planned;
         if (!SaleRepository::previewReturn(ret, &planned, error)) return false;
         for (const ReturnRecord &p : planned) covered.insert(p.productId);
@@ -394,36 +430,52 @@ void ReturnsWidget::updateAmount() {
 }
 
 void ReturnsWidget::registerReturn() {
-    if (!m_sale) return void(QMessageBox::warning(this, QObject::tr("Falta información"), QObject::tr("Busca primero la venta del ticket original.")));
+    if (!m_sale) return void(QMessageBox::warning(this, QObject::tr("common_missing_information"), QObject::tr("returns_first_look_up_sale_original")));
     QVector<ReturnRecord> returns;
     QVector<QVector<ReturnRecord>> rows;
     QString error;
     if (!plan(&returns, &rows, &error))
-        return void(QMessageBox::warning(this, QObject::tr("Devolución"), QObject::tr("No se registró la devolución: %1").arg(error)));
+        return void(QMessageBox::warning(this, QObject::tr("returns_return_title"), QObject::tr("returns_return_not_recorded").arg(error)));
     if (returns.isEmpty())
-        return void(QMessageBox::warning(this, QObject::tr("Falta información"), QObject::tr("Marca los productos que se devuelven.")));
+        return void(QMessageBox::warning(this, QObject::tr("common_missing_information"), QObject::tr("returns_check_products_being_returned")));
     if (!m_reasonGroup->checkedButton() && m_reasonEdit->text().trimmed().isEmpty())
-        return void(QMessageBox::warning(this, QObject::tr("Falta información"), QObject::tr("Indica el motivo de la devolución.")));
+        return void(QMessageBox::warning(this, QObject::tr("common_missing_information"), QObject::tr("returns_enter_reason_return")));
+    const bool whole = m_wholeCheck->isChecked();
+    if (whole) {
+        double total = 0;
+        QStringList list;
+        for (const ReturnRecord &r : std::as_const(rows.first())) {
+            total += r.refund;
+            const auto line = std::find_if(m_lines.cbegin(), m_lines.cend(), [&](const Line &l) { return l.productId == r.productId; });
+            list << QString("• %1: %2").arg(r.productTitle, qtyText(r.quantity, line != m_lines.cend() && line->byWeight));
+        }
+        if (QMessageBox::question(this, QObject::tr("returns_cancel_whole_receipt"),
+                                  QObject::tr("returns_cancel_receipt_cannot_undone_collect")
+                                      .arg(QString::number(m_sale->id), list.mid(0, 15).join('\n') + (list.size() > 15 ? "\n…" : ""),
+                                           QString::number(total, 'f', 2), m_methodCombo->currentText())) != QMessageBox::Yes)
+            return;
+    }
     // NxM de categoría: entran productos que no se marcaron; que el cajero los tenga en la mano antes de registrar.
     QStringList extra;
-    for (int i = 0; i < returns.size(); ++i)
+    for (int i = 0; !whole && i < returns.size(); ++i)
         for (const ReturnRecord &r : rows[i])
             if (r.productId != returns[i].productId) extra << QString("• %1 ×%2").arg(r.productTitle).arg(r.quantity, 0, 'g', 6);
     if (!extra.isEmpty()
-        && QMessageBox::question(this, QObject::tr("Promoción completa"),
-                                 QObject::tr("Hay productos que entraron en una promoción y se devuelve completa. Recibe también:\n\n%1\n\n¿Lo tienes todo?")
+        && QMessageBox::question(this, QObject::tr("returns_whole_promotion"),
+                                 QObject::tr("returns_some_products_part_promotion_returned")
                                      .arg(extra.join("\n"))) != QMessageBox::Yes)
         return;
-    if (!Authorization::request(this, Perm::Devoluciones, QObject::tr("Registrar una devolución"))) return;
+    if (!Authorization::request(this, Perm::Devoluciones, whole ? QObject::tr("returns_cancel_whole_receipt_value").arg(m_sale->id) : QObject::tr("returns_record_return")))
+        return;
     const bool voucher = m_methodCombo->currentData().toString() == "vale";
-    if (voucher && !Authorization::request(this, Perm::ValesDevolucion, QObject::tr("Reembolsar con vale de despensa"))) return;
+    if (voucher && !Authorization::request(this, Perm::ValesDevolucion, QObject::tr("returns_refund_store_voucher"))) return;
     // Con vale: uno solo por todo lo que sí se registró, en pesos y sobre cualquier producto (es dinero del cliente).
     const auto issueVoucher = [this, voucher](double amount) -> QString {
         if (!voucher || amount <= 0) return QString();
         const QVector<Voucher> v = PromotionRepository::createVouchers(1, false, amount, true);
-        if (v.isEmpty()) return QObject::tr("\n\n✘ No se pudo generar el vale: reembolsa $%1 de otra forma.").arg(amount, 0, 'f', 2);
+        if (v.isEmpty()) return QObject::tr("returns_voucher_could_not_created_refund").arg(amount, 0, 'f', 2);
         TicketPrinter::printVouchers(v, StoreConfigRepository::load(), this);
-        return QObject::tr("\n\nVale de despensa %1 por $%2.").arg(v.first().code).arg(amount, 0, 'f', 2);
+        return QObject::tr("returns_store_voucher").arg(v.first().code).arg(amount, 0, 'f', 2);
     };
 
     // Cada producto en su transacción: si uno falla, los anteriores ya quedaron y se dice cuáles.
@@ -431,20 +483,27 @@ void ReturnsWidget::registerReturn() {
     QStringList done;
     for (ReturnRecord &ret : returns) {
         QVector<ReturnRecord> saved;
-        if (!SaleRepository::createReturn(ret, &error, &saved)) {
-            QMessageBox::warning(this, QObject::tr("Devolución"),
-                                 (done.isEmpty() ? QString() : QObject::tr("Se registró: %1. Reembolsa $%2.\n\n").arg(done.join(", ")).arg(refund, 0, 'f', 2))
-                                     + QObject::tr("No se registró %1: %2").arg(ret.productTitle, error) + issueVoucher(refund));
+        if (!(whole ? SaleRepository::cancelSale(ret, &saved, &error) : SaleRepository::createReturn(ret, &error, &saved))) {
+            QMessageBox::warning(this, QObject::tr("returns_return_title"),
+                                 (done.isEmpty() ? QString() : QObject::tr("returns_registered_refund").arg(done.join(", ")).arg(refund, 0, 'f', 2))
+                                     + QObject::tr("returns_not_registered").arg(ret.productTitle, error) + issueVoucher(refund));
             searchSale();
             return refreshHistory();
         }
+        if (whole) TelegramService::notifySaleCancelled(saved);
         for (const ReturnRecord &r : saved) {
-            TelegramService::notifyReturn(r); // si el admin lo pidió, por Telegram; siempre queda en su log
+            if (!whole) TelegramService::notifyReturn(r); // si el admin lo pidió, por Telegram; siempre queda en su log
             refund += r.refund;
             done << r.productTitle;
         }
     }
-    QMessageBox::information(this, QObject::tr("Listo"), QObject::tr("Devolución registrada.\n\nReembolsa al cliente: $%1 (%2).")
+    if (whole) { // el ticket otra vez, ya como cancelado
+        Sale cancelled = *m_sale;
+        SaleRepository::loadCancellation(cancelled);
+        TicketPrinter::printSaleTicket(cancelled, StoreConfigRepository::load(), this);
+    }
+    QMessageBox::information(this, QObject::tr("common_done"), (whole ? QObject::tr("returns_receipt_fully_canceled_refund_customer")
+                                                                    : QObject::tr("returns_return_registered_refund_customer"))
                                                              .arg(refund, 0, 'f', 2).arg(m_methodCombo->currentText()) + issueVoucher(refund));
     clearForm();
     refreshHistory();
@@ -454,6 +513,8 @@ void ReturnsWidget::clearForm() {
     m_sale.reset();
     m_lines.clear();
     m_itemsTable->setRowCount(0);
+    m_wholeCheck->setChecked(false);
+    m_wholeCheck->setEnabled(false);
     m_saleIdEdit->clear();
     m_saleInfo->hide();
     m_barcodeEdit->clear();
@@ -514,7 +575,7 @@ void ReturnsWidget::refreshHistory() {
         if (range >= 0 && r.timestamp.date().daysTo(today) > range) continue;
         if ((filter == 1 && !r.restock) || (filter == 2 && r.restock) || (filter == 3 && r.adminNotified)) continue;
         if (!search.isEmpty() && QString::number(r.saleId) != search && !r.productTitle.contains(search, Qt::CaseInsensitive)
-            && !r.sellerName.contains(search, Qt::CaseInsensitive) && !r.reason.contains(search, Qt::CaseInsensitive))
+            && !r.sellerName.contains(search, Qt::CaseInsensitive) && !StoredText::showReason(r.reason).contains(search, Qt::CaseInsensitive))
             continue;
         shown << r;
     }
@@ -525,26 +586,26 @@ void ReturnsWidget::refreshHistory() {
         const ReturnRecord &r = shown[i];
         m_historyTable->setItem(i, 0, new QTableWidgetItem(r.timestamp.toString("dd/MM/yyyy HH:mm")));
         auto *product = new QTableWidgetItem(QString("%1 (#%2)").arg(r.productTitle).arg(r.saleId));
-        product->setToolTip(r.reason);
+        product->setToolTip(StoredText::showReason(r.reason));
         m_historyTable->setItem(i, 1, product);
         m_historyTable->setItem(i, 2, new QTableWidgetItem(qtyText(r.quantity, byWeight.value(r.productId))));
         m_historyTable->setItem(i, 3, new QTableWidgetItem(r.sellerName));
         auto *amount = new QTableWidgetItem(r.refund > 0 ? QString("$%1").arg(r.refund, 0, 'f', 2) : QString("—")); // las de antes no lo guardaban
         amount->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         m_historyTable->setItem(i, 4, amount);
-        auto *dest = new QTableWidgetItem(r.restock ? QObject::tr("Stock") : QObject::tr("Merma"));
+        auto *dest = new QTableWidgetItem(r.restock ? QObject::tr("returns_stock") : QObject::tr("returns_waste"));
         dest->setForeground(Theme::color(r.restock ? "accent-text" : "danger"));
         m_historyTable->setItem(i, 5, dest);
         if (r.adminNotified) {
-            m_historyTable->setItem(i, 6, new QTableWidgetItem(QObject::tr("✓ Sí")));
+            m_historyTable->setItem(i, 6, new QTableWidgetItem(QObject::tr("returns_yes")));
             continue;
         }
         auto *cell = new QWidget();
         auto *row = new QHBoxLayout(cell);
         row->setContentsMargins(4, 2, 4, 2);
-        auto *pill = new QLabel(QObject::tr("Pendiente"));
+        auto *pill = new QLabel(QObject::tr("common_pending"));
         pill->setStyleSheet(QString("color: %1; font-weight: bold;").arg(Theme::color("warning").name()));
-        auto *resend = new QPushButton(QObject::tr("Reenviar"));
+        auto *resend = new QPushButton(QObject::tr("returns_resend"));
         resend->setObjectName("small");
         resend->setCursor(Qt::PointingHandCursor);
         row->addWidget(pill);

@@ -6,7 +6,7 @@
 // Colores de un modo (claro u oscuro). Un QColor inválido = el archivo no lo trae: se usa el del tema base.
 struct ThemeColors {
     QColor accent, window, surface, text, muted, border;
-    QColor success, warning, danger; // botones de Ventas: cantidad (verde), descuento (amarillo) y quitar/eliminar (rojo)
+    QColor success, warning, danger; // botones de Ventas: cantidad, descuento y quitar/eliminar (rojo)
     QColor customer, order;          // botones de Ventas: cliente y crear pedido
 };
 
@@ -16,7 +16,8 @@ struct ThemeColors {
 //    "claro":  {"fondo": "#fff8f5", "superficie": "#ffffff", "texto": "#2b1a12", "texto_secundario": "#6d5a50", "borde": "#ecd9cf"},
 //    "oscuro": {"acento": "#ff8a50", "fondo": "#1a1210"}}
 // Opcionales, en la raíz (los dos modos) o en "claro"/"oscuro": "cantidad", "descuento", "cliente", "pedido" y
-// "eliminar" (también el rojo de los avisos de error). Con texto blanco encima, salvo "descuento", que lleva texto oscuro.
+// "eliminar" (también el rojo de los avisos de error). Los cuatro primeros botones no llevan color si el archivo no lo trae.
+// Con texto blanco encima, salvo "descuento", que lleva texto oscuro.
 // Ojo: la app del teléfono aún no los conoce y rechaza el archivo que los traiga.
 struct ThemeFile {
     static constexpr qsizetype MaxBytes = 16 * 1024;

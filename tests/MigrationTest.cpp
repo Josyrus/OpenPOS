@@ -1,4 +1,5 @@
 #include <QTest>
+#include "SpanishTexts.h"
 #include "../src/services/include/TlsIdentity.h"
 #include <QTemporaryDir>
 #include <QSqlQuery>
@@ -22,6 +23,7 @@ class MigrationTest : public QObject {
 
 private slots:
     void initTestCase() {
+        installSpanishTexts();
         const QStringList pg = qEnvironmentVariable("OPENPOS_TEST_PG").split(':');
         if (pg.size() != 4) QSKIP("Sin OPENPOS_TEST_PG: no hay PostgreSQL de prueba");
         m_pg.host = pg[0];

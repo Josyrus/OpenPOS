@@ -32,7 +32,7 @@ Updater::Release Updater::parse(const QByteArray &json, const QString &suffix, Q
     r.version = o["tag_name"].toString();
     if (r.version.startsWith('v')) r.version.remove(0, 1);
     if (QVersionNumber::fromString(r.version).isNull()) {
-        *error = QObject::tr("GitHub no devolvió una versión publicada.");
+        *error = QObject::tr("update_github_not_return_published_version");
         return {};
     }
     for (const QJsonValue &v : o["assets"].toArray()) {
@@ -41,7 +41,7 @@ Updater::Release Updater::parse(const QByteArray &json, const QString &suffix, Q
         if (const QString digest = v["digest"].toString(); digest.startsWith("sha256:")) r.sha256 = digest.mid(7).toLatin1().toLower();
     }
     if (r.url.scheme() != "https" || r.sha256.size() != 64)
-        *error = QObject::tr("La versión %1 todavía no tiene el archivo para este sistema. Intenta más tarde.").arg(r.version);
+        *error = QObject::tr("update_version_not_file_system_yet").arg(r.version);
     return r;
 }
 
@@ -64,21 +64,21 @@ QNetworkReply *Updater::get(const QUrl &url) {
 }
 
 void Updater::start(const QString &current) {
-    emit message(QObject::tr("Buscando la última versión publicada..."));
+    emit message(QObject::tr("update_looking_latest_published_version"));
     // "latest" no incluye borradores ni preliminares.
     QNetworkReply *reply = get(QUrl("https://api.github.com/repos/Josyrus/OpenPOS/releases/latest"));
     connect(reply, &QNetworkReply::finished, this, [this, reply, current] {
         if (reply->error() != QNetworkReply::NoError)
-            return emit failed(QObject::tr("No se pudo consultar GitHub: %1").arg(reply->errorString()));
+            return emit failed(QObject::tr("update_could_not_reach_github").arg(reply->errorString()));
         QString error;
         const Release release = parse(reply->readAll(), assetSuffix(), &error);
         // Primero la versión: si ya es la instalada, no importa que le falte un archivo.
         if (!release.version.isEmpty() && !isNewer(release.version, current)) {
-            emit message(QObject::tr("Ya tienes la última versión (%1; la última publicada es %2).").arg(current, release.version));
+            emit message(QObject::tr("update_already_latest_version_latest_published").arg(current, release.version));
             return emit upToDate();
         }
         if (!error.isEmpty()) return emit failed(error);
-        emit message(QObject::tr("Versión nueva: %1 (instalada: %2).").arg(release.version, current));
+        emit message(QObject::tr("update_new_version_installed").arg(release.version, current));
         download(release);
     });
 }
@@ -89,14 +89,14 @@ void Updater::download(const Release &release) {
         const int step = total > 0 ? int(done * 10 / total) : -1; // un renglón cada 10 %
         if (step <= last) return;
         last = step;
-        emit message(QObject::tr("Descargando: %1 % de %2 MB").arg(step * 10).arg(total / 1048576.0, 0, 'f', 1));
+        emit message(QObject::tr("update_downloading_mb").arg(step * 10).arg(total / 1048576.0, 0, 'f', 1));
     });
     connect(reply, &QNetworkReply::finished, this, [this, reply, sha256 = release.sha256] {
         if (reply->error() != QNetworkReply::NoError)
-            return emit failed(QObject::tr("No se pudo descargar: %1").arg(reply->errorString()));
+            return emit failed(QObject::tr("update_could_not_download").arg(reply->errorString()));
         const QByteArray data = reply->readAll();
         if (QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex() != sha256)
-            return emit failed(QObject::tr("El archivo llegó incompleto o alterado: no se instaló. Intenta otra vez."));
+            return emit failed(QObject::tr("update_file_arrived_incomplete_altered_not"));
         install(data);
     });
 }
@@ -112,18 +112,18 @@ void Updater::install(const QByteArray &data) {
 #endif
     QFile out(file);
     if (!out.open(QIODevice::WriteOnly) || out.write(data) != data.size() || !out.flush())
-        return emit failed(QObject::tr("No se pudo escribir %1: %2").arg(QDir::toNativeSeparators(file), out.errorString()));
+        return emit failed(QObject::tr("update_could_not_write").arg(QDir::toNativeSeparators(file), out.errorString()));
     out.close();
     out.setPermissions(out.permissions() | QFile::ExeOwner | QFile::ExeUser | QFile::ExeGroup | QFile::ExeOther);
 
-    emit message(QObject::tr("Respaldando la base..."));
+    emit message(QObject::tr("update_backing_up_database"));
     // En Linux respalda la versión nueva: de paso prueba que abre en esta computadora antes de reemplazar la actual.
     auto *proc = new QProcess(this);
     proc->setProcessChannelMode(QProcess::MergedChannels);
     const auto fail = [this, proc, file](const QString &detail) {
         proc->deleteLater();
         QFile::remove(file);
-        emit failed(QObject::tr("No se actualizó: no se pudo respaldar la base, o la versión nueva no abre en esta computadora. %1").arg(detail));
+        emit failed(QObject::tr("update_not_updated_database_could_not").arg(detail));
     };
     connect(proc, &QProcess::errorOccurred, this, [proc, fail](QProcess::ProcessError e) {
         if (e == QProcess::FailedToStart) fail(proc->errorString());
@@ -140,14 +140,14 @@ void Updater::install(const QByteArray &data) {
         std::filesystem::rename(file.toStdString(), target.toStdString(), error); // QFile::rename no reemplaza
         if (error) {
             QFile::remove(file);
-            return emit failed(QObject::tr("No se pudo escribir %1: %2").arg(target, QString::fromStdString(error.message())));
+            return emit failed(QObject::tr("update_could_not_write").arg(target, QString::fromStdString(error.message())));
         }
         if (Launcher::runningAppImage().isEmpty()) { // se compiló: que el menú y el inicio automático abran el AppImage y no lo compilado
             const bool autostart = Launcher::autostart();
             if (!Launcher::createShortcut(target) || (autostart && !Launcher::setAutostart(true, target)))
-                emit message(QObject::tr("No se pudo agregar al menú. Ábrelo desde %1").arg(target));
+                emit message(QObject::tr("update_could_not_add_menu_open").arg(target));
         }
-        emit message(QObject::tr("Instalado en %1").arg(target));
+        emit message(QObject::tr("update_installed").arg(target));
         emit ready(target, {});
 #endif
     });

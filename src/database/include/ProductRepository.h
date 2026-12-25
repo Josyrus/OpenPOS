@@ -36,6 +36,14 @@ public:
     static bool recalcCompositePrices(QSqlDatabase &db);
     // Suma existencias y deja el registro a nombre de user, todo o nada.
     static bool addStock(const Product &product, double quantity, const User &user);
+    // Entradas (cantidad positiva) y salidas (negativa) de varios productos con un mismo folio, todo o nada. -1 si falló.
+    // Un compuesto mueve también sus componentes, como en una venta.
+    static int moveStock(const QVector<StockEntry> &items, const QString &reason, const User &user);
+    // Los mismos movimientos, con los componentes de cada compuesto enseguida de él.
+    static QVector<StockEntry> withComponents(const QVector<StockEntry> &items);
+    // Anota que las existencias cambiaron de before a product.stock al editar el producto; no las mueve. Va en la
+    // transacción de quien llama.
+    static bool logStockEdit(const Product &product, double before, const QString &reason, const User &user);
     static QVector<StockEntry> stockEntries(); // más recientes primero
     // Bytes para Product::image: reducida a 400 px para que la BD no crezca de más.
     static QByteArray encodeImage(QImage img);

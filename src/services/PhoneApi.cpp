@@ -50,9 +50,14 @@ static bool parseQuantity(const QUrlQuery &query, double *qty) {
     return ok && *qty > 0 && *qty <= 1000000;
 }
 
-// token -> id de usuario. Solo en memoria: al cerrar OpenPOS los teléfonos vuelven a iniciar sesión.
-static QHash<QString, int> &sessions() {
-    static QHash<QString, int> s;
+// passwordHash: el de cuando inició sesión; si cambia la contraseña (en cualquier caja), la sesión deja de valer.
+struct PhoneSession {
+    int userId = -1;
+    QString passwordHash;
+};
+// token -> sesión. Solo en memoria: al cerrar OpenPOS los teléfonos vuelven a iniciar sesión.
+static QHash<QString, PhoneSession> &sessions() {
+    static QHash<QString, PhoneSession> s;
     return s;
 }
 
@@ -70,13 +75,14 @@ static ScannerServer::Reply login(const QByteArray &body) {
         loginLock.failed();
         return text(401, "WRONG_LOGIN", "Usuario o contraseña incorrectos, o usuario deshabilitado");
     }
-    loginLock.reset();
+    // Un acierto no borra los fallos: entrando con su propia cuenta, alguien seguiría adivinando la de otro sin límite.
     if (user->isCocinero() && !StoreConfigRepository::load().restaurant)
         return text(403, "COOK_ROLE_UNSUPPORTED", "El cocinero solo usa la app cuando la tienda es restaurante");
     quint32 bytes[4];
     QRandomGenerator::system()->fillRange(bytes); // impredecible: el token es la llave de la sesión
     const QString token = QByteArray(reinterpret_cast<const char *>(bytes), sizeof bytes).toHex();
-    sessions().insert(token, user->id);
+    const auto saved = UserRepository::findByUsername(user->username); // authenticate pudo volver a guardar una contraseña antigua
+    sessions().insert(token, {user->id, saved ? saved->passwordHash : user->passwordHash});
     const QJsonObject o{{"token", token}, {"user", user->fullName}};
     return {200, QJsonDocument(o).toJson(QJsonDocument::Compact), "application/json"};
 }
@@ -86,9 +92,9 @@ void setKitchenPrinter(std::function<bool(const DiningTable &, const QVector<Tab
 
 // Quien inició sesión en el teléfono (no quien está en la computadora).
 static std::optional<User> phoneUser(const QUrlQuery &query) {
-    const int id = sessions().value(query.queryItemValue("t"), -1);
+    const PhoneSession session = sessions().value(query.queryItemValue("t"));
     for (const User &u : UserRepository::all())
-        if (u.id == id && u.active) return u;
+        if (u.id == session.userId && u.active && u.passwordHash == session.passwordHash) return u;
     return std::nullopt;
 }
 
@@ -98,10 +104,10 @@ static bool isWaiterPath(const QString &path) {
 
 std::optional<ScannerServer::Reply> guard(const QString &path, const QUrlQuery &query) {
     if (path == "/login" || path == "/logout") return std::nullopt;
-    const int userId = sessions().value(query.queryItemValue("t"), -1);
-    if (userId < 0) return text(401, "LOGIN_REQUIRED", "Inicia sesión en la app con tu usuario del POS");
+    const auto me = phoneUser(query);
+    if (!me) return text(401, "LOGIN_REQUIRED", "Inicia sesión en la app con tu usuario del POS");
     if (isWaiterPath(path) && StoreConfigRepository::load().restaurant) return std::nullopt;
-    if (userId != SessionManager::instance().currentUser().id) return text(409, "NOT_AT_WORKSTATION", "No has iniciado sesión en tu lugar de trabajo");
+    if (me->id != SessionManager::instance().currentUser().id) return text(409, "NOT_AT_WORKSTATION", "No has iniciado sesión en tu lugar de trabajo");
     return std::nullopt;
 }
 
@@ -116,6 +122,9 @@ static ScannerServer::Reply json(const QJsonDocument &doc) { return {200, doc.to
 
 static ScannerServer::Reply tables(const QString &method, const QString &path, const QUrlQuery &query, const QByteArray &body, const User &me) {
     if (!StoreConfigRepository::load().restaurant) return text(404, "NOT_RESTAURANT", "La tienda no está en modo restaurante");
+    // Los mismos que ven Mesas en la computadora (ver MainWindow), más cocina, que abajo solo llega a lo suyo.
+    if (!me.canSell() && !me.has(Perm::Mesas) && !me.has(Perm::MesasAdmin) && !me.has(Perm::Cocina))
+        return text(403, "NO_TABLES_PERMISSION", "%1 no puede atender mesas: pide a un administrador ese permiso", {me.fullName});
     if (path == "/mesas") {
         QJsonArray list;
         for (const DiningTable &t : RestaurantRepository::tables()) list.append(tableJson(t, me));

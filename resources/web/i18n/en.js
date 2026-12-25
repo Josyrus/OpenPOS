@@ -55,7 +55,7 @@ TEXTS.en = {
   "ORDER.SERVED_TITLE": "What you have so far",
   "ORDER.TOTAL": "Total:",
 
-  "COMMON.NO_CONNECTION": "No connection: check that you are still on the restaurant wifi.",
+  "COMMON.NO_CONNECTION": "No connection: check that you are still on our wifi.",
 
   "ORDER.PHONE": "Phone",
   "ORDER.ADDED": "{0} × {1} in your order",

@@ -49,9 +49,33 @@ static Reply image(const QByteArray &bytes) {
     return {200, bytes, bytes.startsWith("\x89PNG") ? "image/png" : "image/jpeg"};
 }
 
+// Modo tienda: el menú se consulta y se pide en el mostrador. Sin mesa ni clave (el mismo QR para todos), así que solo
+// enseña las categorías elegidas en Configuración.
+static Reply counterMenu(const StoreConfig &cfg, const QString &path, const QUrlQuery &query) {
+    const Reply unavailable = text(404, "MENU_UNAVAILABLE", "El menú no está disponible");
+    if (cfg.menuCategories.isEmpty() || !query.queryItemValue("mesa").isEmpty()) return unavailable; // con mesa: QR de cuando era restaurante
+    if (path == "/api/local") return json(QJsonDocument(QJsonObject{{"store", cfg.storeName}, {"design", cfg.menuDesign}}));
+    if (path == "/api/menu") {
+        QJsonArray list;
+        for (const Product &p : ProductRepository::all())
+            if (cfg.menuCategories.contains(p.category)) // por peso: el precio guardado es por gramo
+                list.append(QJsonObject{{"code", p.barcode}, {"title", p.title}, {"price", p.soldByWeight ? p.price * 1000 : p.price},
+                                        {"kg", p.soldByWeight}, {"category", p.category}, {"description", p.description},
+                                        {"img", !p.image.isEmpty()}});
+        return json(QJsonDocument(list));
+    }
+    if (path == "/img") {
+        const QString code = query.queryItemValue("code");
+        if (!ScannerServer::isValidCode(code)) return text(400, "INVALID_BARCODE", "Código de barras no válido");
+        const auto p = ProductRepository::findByBarcode(code);
+        return p && p->active && cfg.menuCategories.contains(p->category) ? image(p->image) : text(404, "NO_PHOTO", "Sin foto");
+    }
+    return unavailable;
+}
+
 Reply handle(const QString &method, const QString &path, const QUrlQuery &query, const QByteArray &body) {
     const StoreConfig cfg = StoreConfigRepository::load();
-    if (!cfg.restaurant) return text(404, "MENU_UNAVAILABLE", "El menú no está disponible");
+    if (!cfg.restaurant) return counterMenu(cfg, path, query);
     if (path == "/img") {
         const QString code = query.queryItemValue("code");
         if (!ScannerServer::isValidCode(code)) return text(400, "INVALID_BARCODE", "Código de barras no válido");

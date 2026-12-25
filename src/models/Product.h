@@ -22,6 +22,10 @@ struct Product {
     // Con garantía, la devolución por falla se acepta hasta esos días (si son más que el plazo general).
     static constexpr int MinWarrantyDays = 90;
     int warrantyDays = 0;
+    // Cantidad para mostrar: "3", "2.5" o, por peso, los gramos en kg: "1.250 kg".
+    static QString quantityText(double quantity, bool byWeight) {
+        return byWeight ? QString::number(quantity / 1000, 'f', 3) + " kg" : QString::number(quantity, 'g', 10);
+    }
     double compositeExtra = 0.0; // compuesto: lo que se suma al costo de sus componentes (ver ProductRepository::setComposite)
 };
 
@@ -31,10 +35,14 @@ struct ProductComponent {
     double quantity = 0.0;
 };
 
-// Registro de existencias agregadas (desde el teléfono): quién, cuánto y cuándo.
+// Movimiento de existencias (entrada, salida o ajuste): quién, cuánto, por qué y cuándo.
 struct StockEntry {
+    int folio = -1;         // el mismo en todos los productos registrados juntos
+    int productId = -1;
     QDateTime timestamp;
     QString productTitle;
-    double quantity = 0.0;  // piezas, o gramos si se vende por peso
+    double quantity = 0.0;  // piezas, o gramos si se vende por peso; negativa = salida
+    bool byWeight = false;
+    QString reason;
     QString userName;
 };
