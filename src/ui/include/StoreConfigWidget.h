@@ -48,6 +48,7 @@ private:
     QCheckBox *m_blindCutCheck;
     QSpinBox *m_returnDaysSpin;
     QCheckBox *m_notifyReturnsCheck;
+    QHash<QString, QCheckBox *> m_telegramChecks; // por clave de StoreConfig::TelegramEvents; marcada = se avisa
     QHash<QString, QCheckBox *> m_sectionChecks; // por clave de StoreConfig::Sections; marcada = se muestra
     QString m_logoPath;
     QComboBox *m_logoPlaceCombo;

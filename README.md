@@ -593,8 +593,17 @@ red; si el puerto está ocupado, la barra de estado lo indica.
 **Devoluciones**: `ReturnsWidget` busca la venta por su número y registra lo que
 se devuelve: vuelve a inventario o se marca como merma, y **siempre** queda en el
 registro de devoluciones (`AdminLogsWidget`). Con Telegram habilitado y
-**Avisarme por Telegram de cada devolución** marcado, además se avisa al chat del
-administrador.
+**Devoluciones** marcado en Configuración → Telegram → Qué avisar, además se avisa al chat del
+administrador; si el aviso no llega, queda como pendiente y se puede reenviar.
+
+**Telegram** avisa de lo que se marque en Configuración → Telegram → **Qué
+avisar**. Al inicio: devoluciones, corte de caja, apertura, entradas y salidas de
+efectivo, acciones autorizadas por otro usuario y productos que llegan a su
+mínimo. Apagados: cada venta, pedidos nuevos, tickets cancelados y reimpresos.
+Un ticket descartado al cerrar o cambiar de usuario no cuenta como cancelado. El chat puede ser una persona o un grupo: agrega
+el bot al grupo y usa su Chat ID, que empieza con `-`. El token se pone en cada
+computadora; sin él, esa caja no avisa. Si un aviso falla, el motivo sale en la
+barra de estado.
 
 **Corte de caja**: es **por caja (computadora)**, no por usuario. Se abre una
 vez contando el fondo y sigue abierta aunque cambie quien cobra. `CashCutWidget`

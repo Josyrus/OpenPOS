@@ -409,10 +409,6 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     returnsHint->setWordWrap(true);
     returnsHint->setObjectName("hint");
     returnsForm->addRow(returnsHint);
-    m_notifyReturnsCheck = new QCheckBox(QObject::tr("Avisarme por Telegram de cada devolución"));
-    m_notifyReturnsCheck->setCursor(Qt::PointingHandCursor);
-    m_notifyReturnsCheck->setToolTip(QObject::tr("Necesita Telegram habilitado. Sin marcar, las devoluciones solo quedan en el registro."));
-    returnsForm->addRow(QObject::tr("Notificaciones:"), m_notifyReturnsCheck);
     layout->addWidget(returnsBox);
     auto *warrantyBox = new QGroupBox(QObject::tr("Garantías"));
     auto *warrantyLayout = new QVBoxLayout(warrantyBox);
@@ -455,14 +451,39 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     m_telegramTokenEdit = new QLineEdit();
     m_telegramTokenEdit->setPlaceholderText(QObject::tr("Token del bot (BotFather); se guarda solo en esta computadora"));
     m_telegramChatIdEdit = new QLineEdit();
-    m_telegramChatIdEdit->setPlaceholderText(QObject::tr("Chat ID del administrador"));
+    m_telegramChatIdEdit->setPlaceholderText(QObject::tr("Chat ID del administrador o del grupo"));
     auto *testBtn = new QPushButton(Theme::icon("send"), QObject::tr("Enviar mensaje de prueba"));
 
     telegramLayout->addRow(m_telegramEnabledCheck);
     telegramLayout->addRow(QObject::tr("Bot Token:"), maskedRow(m_telegramTokenEdit));
     telegramLayout->addRow(QObject::tr("Chat ID:"), m_telegramChatIdEdit);
     telegramLayout->addRow(testBtn);
+    auto *groupHint = new QLabel(QObject::tr("Para avisar a un grupo: agrega el bot al grupo y pon aquí el Chat ID del grupo, que empieza con el signo menos "
+                                             "(por ejemplo -1001234567890). Un número sin el menos es el chat de una persona."));
+    groupHint->setWordWrap(true);
+    groupHint->setObjectName("hint");
+    telegramLayout->addRow(groupHint);
     layout->addWidget(telegramBox);
+
+    auto *eventsBox = new QGroupBox(QObject::tr("Qué avisar"));
+    auto *eventsLayout = new QVBoxLayout(eventsBox);
+    m_notifyReturnsCheck = new QCheckBox(QObject::tr("Devoluciones"));
+    m_notifyReturnsCheck->setCursor(Qt::PointingHandCursor);
+    m_notifyReturnsCheck->setToolTip(QObject::tr("Sin marcar, las devoluciones solo quedan en el registro."));
+    m_notifyReturnsCheck->setHidden(StoreConfigRepository::load().restaurant); // en restaurante no hay devoluciones
+    eventsLayout->addWidget(m_notifyReturnsCheck);
+    // Mismo orden que StoreConfig::TelegramEvents.
+    const QStringList eventNames{QObject::tr("Corte de caja"), QObject::tr("Apertura de caja"), QObject::tr("Entradas y salidas de efectivo"),
+                                 QObject::tr("Acciones autorizadas por un supervisor"), QObject::tr("Productos que llegan a su mínimo"),
+                                 QObject::tr("Cada venta"), QObject::tr("Pedidos y cotizaciones nuevos"),
+                                 QObject::tr("Tickets cancelados sin cobrar"), QObject::tr("Tickets reimpresos")};
+    for (int i = 0; i < StoreConfig::TelegramEvents.size(); ++i) {
+        auto *check = new QCheckBox(eventNames[i]);
+        check->setCursor(Qt::PointingHandCursor);
+        m_telegramChecks.insert(StoreConfig::TelegramEvents[i], check);
+        eventsLayout->addWidget(check);
+    }
+    layout->addWidget(eventsBox);
     connect(testBtn, &QPushButton::clicked, this, &StoreConfigWidget::onTestTelegram);
 
     layout->addStretch();
@@ -661,6 +682,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
         m_logoPreview->setPixmap(QPixmap::fromImage(bw).scaled(150, 150, Qt::KeepAspectRatio, Qt::SmoothTransformation));
     }
     m_telegramEnabledCheck->setChecked(cfg.telegramEnabled);
+    for (auto it = m_telegramChecks.cbegin(); it != m_telegramChecks.cend(); ++it) it.value()->setChecked(cfg.telegramEvents.contains(it.key()));
     m_telegramTokenEdit->setText(cfg.telegramBotToken);
     m_telegramChatIdEdit->setText(cfg.telegramChatId);
 
@@ -672,6 +694,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     for (QCheckBox *c : {m_menu3dCheck, m_gameTruthCheck, m_gameGuessCheck, m_blindCutCheck, m_telegramEnabledCheck, m_notifyReturnsCheck})
         connect(c, &QCheckBox::toggled, this, schedule);
     for (QCheckBox *c : m_sectionChecks) connect(c, &QCheckBox::toggled, this, schedule);
+    for (QCheckBox *c : m_telegramChecks) connect(c, &QCheckBox::toggled, this, schedule);
     connect(m_returnDaysSpin, &QSpinBox::valueChanged, this, schedule);
     for (QComboBox *c : {m_typeCombo, m_menuDesignCombo, m_logoPlaceCombo})
         connect(c, &QComboBox::currentIndexChanged, this, schedule);
@@ -751,6 +774,8 @@ StoreConfig StoreConfigWidget::formConfig() const {
     cfg.notifyReturns = m_notifyReturnsCheck->isChecked();
     for (const QString &s : StoreConfig::Sections) if (!m_sectionChecks.value(s)->isChecked()) cfg.hiddenSections << s;
     cfg.telegramEnabled = m_telegramEnabledCheck->isChecked();
+    cfg.telegramEvents.clear();
+    for (const QString &e : StoreConfig::TelegramEvents) if (m_telegramChecks.value(e)->isChecked()) cfg.telegramEvents << e;
     cfg.telegramBotToken = m_telegramTokenEdit->text().trimmed();
     cfg.telegramChatId = m_telegramChatIdEdit->text().trimmed();
     return cfg;
@@ -807,6 +832,8 @@ void StoreConfigWidget::onSave() {
 }
 
 void StoreConfigWidget::onTestTelegram() {
+    m_autoSave->stop();
+    onSave(); // los avisos usan lo guardado: que sea lo mismo que se prueba
     static TelegramService telegram;
     telegram.sendMessage(m_telegramTokenEdit->text().trimmed(),
                           m_telegramChatIdEdit->text().trimmed(),

@@ -39,6 +39,9 @@ StoreConfig StoreConfigRepository::load() {
         for (const QString &s : q.value("hidden_sections").toString().split(',', Qt::SkipEmptyParts))
             if (StoreConfig::Sections.contains(s)) cfg.hiddenSections << s;
         cfg.telegramEnabled = q.value("telegram_enabled").toBool();
+        cfg.telegramEvents.clear();
+        for (const QString &e : q.value("telegram_events").toString().split(',', Qt::SkipEmptyParts))
+            if (StoreConfig::TelegramEvents.contains(e)) cfg.telegramEvents << e;
         // El token va en el llavero de cada caja, no en la base compartida (ni en sus respaldos). Uno que quedó en la
         // base de una versión anterior se copia al llavero; la columna se vacía cuando el admin guarda la configuración.
         cfg.telegramBotToken = DatabaseManager::secret("telegram/token");
@@ -74,6 +77,7 @@ bool StoreConfigRepository::save(const StoreConfig &config) {
             notify_returns = :nr,
             hidden_sections = :hs,
             telegram_enabled = :te,
+            telegram_events = :tev,
             telegram_bot_token = :tt,
             telegram_chat_id = :tc
         WHERE id = 1
@@ -101,6 +105,7 @@ bool StoreConfigRepository::save(const StoreConfig &config) {
     for (const QString &s : config.hiddenSections) if (StoreConfig::Sections.contains(s)) hidden << s;
     q.bindValue(":hs", hidden.isEmpty() ? QStringLiteral("") : hidden.join(',')); // vacío, no NULL
     q.bindValue(":te", config.telegramEnabled);
+    q.bindValue(":tev", config.telegramEvents.isEmpty() ? QStringLiteral("") : config.telegramEvents.join(',')); // vacío, no NULL
     q.bindValue(":tt", QVariant(QMetaType(QMetaType::QString))); // va al llavero (ver load)
     q.bindValue(":tc", config.telegramChatId);
     if (!q.exec()) {

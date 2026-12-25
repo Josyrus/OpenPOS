@@ -259,28 +259,24 @@ void CashCutWidget::onDoCut() {
         return;
     }
 
-    StoreConfig cfg = StoreConfigRepository::load();
-    if (cfg.telegramEnabled) {
-        static TelegramService telegram;
-        QString msg = QObject::tr("*Corte de caja*\nCaja: %14\nHizo el corte: %1\nFondo: $%10\nVentas en efectivo: $%11\nEntradas: $%12\nSalidas: $%13\n"
-                              "Efectivo esperado: $%2\nContado: $%3\nDiferencia: $%4\n"
-                              "Tarjeta: $%5\nTransferencia: $%6\nVales: $%9\nTotal vendido: $%7\nVendido por usuario: %15\nNotas: %8")
-                          .arg(cut.sellerName)
-                          .arg(cut.expectedCash(), 0, 'f', 2)
-                          .arg(cut.countedTotal, 0, 'f', 2)
-                          .arg(cut.difference, 0, 'f', 2)
-                          .arg(cut.cardTotal, 0, 'f', 2)
-                          .arg(cut.transferTotal, 0, 'f', 2)
-                          .arg(cut.total(), 0, 'f', 2)
-                          .arg(cut.notes.isEmpty() ? "-" : cut.notes)
-                          .arg(cut.valeTotal, 0, 'f', 2)
-                          .arg(cut.openingTotal, 0, 'f', 2)
-                          .arg(cut.systemTotal, 0, 'f', 2)
-                          .arg(cut.cashIn, 0, 'f', 2)
-                          .arg(cut.cashOut, 0, 'f', 2)
-                          .arg(cut.registerName, cut.sellers.isEmpty() ? "-" : cut.sellers);
-        telegram.sendMessage(cfg.telegramBotToken, cfg.telegramChatId, msg);
-    }
+    QString msg = QObject::tr("*Corte de caja*\nCaja: %14\nHizo el corte: %1\nFondo: $%10\nVentas en efectivo: $%11\nEntradas: $%12\nSalidas: $%13\n"
+                          "Efectivo esperado: $%2\nContado: $%3\nDiferencia: $%4\n"
+                          "Tarjeta: $%5\nTransferencia: $%6\nVales: $%9\nTotal vendido: $%7\nVendido por usuario: %15\nNotas: %8")
+                      .arg(cut.sellerName)
+                      .arg(cut.expectedCash(), 0, 'f', 2)
+                      .arg(cut.countedTotal, 0, 'f', 2)
+                      .arg(cut.difference, 0, 'f', 2)
+                      .arg(cut.cardTotal, 0, 'f', 2)
+                      .arg(cut.transferTotal, 0, 'f', 2)
+                      .arg(cut.total(), 0, 'f', 2)
+                      .arg(cut.notes.isEmpty() ? "-" : cut.notes)
+                      .arg(cut.valeTotal, 0, 'f', 2)
+                      .arg(cut.openingTotal, 0, 'f', 2)
+                      .arg(cut.systemTotal, 0, 'f', 2)
+                      .arg(cut.cashIn, 0, 'f', 2)
+                      .arg(cut.cashOut, 0, 'f', 2)
+                      .arg(cut.registerName, cut.sellers.isEmpty() ? "-" : cut.sellers);
+    TelegramService::notify("corte", msg);
 
     // A ciegas también: el corte ya quedó guardado, así que ver lo esperado ya no cambia lo que contó.
     QMessageBox::information(this, QObject::tr("Corte registrado"),

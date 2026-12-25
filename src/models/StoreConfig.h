@@ -38,4 +38,11 @@ struct StoreConfig {
     bool telegramEnabled = false;
     QString telegramBotToken;
     QString telegramChatId;
+    // Qué se avisa. Las devoluciones van aparte, en notifyReturns.
+    static inline const QStringList TelegramEvents{"corte", "apertura", "movimientos", "autorizaciones", "inventario",
+                                                   "ventas", "pedidos", "cancelaciones", "reimpresiones"};
+    QStringList telegramEvents{"corte", "apertura", "movimientos", "autorizaciones", "inventario"}; // igual que el DEFAULT de la columna
+    bool notifies(const QString &event) const {
+        return telegramEnabled && (event == "devoluciones" ? notifyReturns : telegramEvents.contains(event));
+    }
 };

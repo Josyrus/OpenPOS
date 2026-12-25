@@ -19,13 +19,22 @@ public:
                      const std::function<void(const QString &error)> &done = {});
     // Los avisos llevan el título como *título*: aquí se vuelve negritas y lo demás se escapa.
     static QString toHtml(const QString &text);
-    // Avisa al admin de una devolución (si Telegram está habilitado y él lo pidió en la política de devoluciones)
-    // y la marca como notificada: queda en su log.
+    // Lo que contestó Telegram, en palabras para mostrar; vacío si aceptó el mensaje.
+    static QString errorText(int status, const QByteArray &body);
+    static TelegramService &instance(); // la que manda los avisos: de ella salen las señales
+    // Manda un aviso al chat configurado, si el admin quiere los de ese tipo (StoreConfig::notifies). sent: solo si Telegram lo aceptó; si no, sale failed.
+    static void notify(const QString &event, const QString &text, const std::function<void()> &sent = {});
+    // Avisa al admin de una devolución (si Telegram está habilitado y él lo pidió en la política de devoluciones) y la
+    // marca como notificada. Si el aviso no llega queda pendiente, para reenviarla desde el historial.
     static void notifyReturn(const ReturnRecord &ret);
     // Avisa al admin que un producto llegó a su mínimo crítico de existencias (si Telegram está habilitado).
     static void notifyLowStock(const Product &product);
     static void notifyCashMovement(const CashMovement &movement); // apertura, entrada o salida de efectivo
     static void notifyAuthorization(const QString &action, const QString &userName, const QString &authorizerName);
+
+signals:
+    void failed(const QString &error); // un aviso no se pudo enviar
+    void returnNotified();
 
 private:
     QNetworkAccessManager m_net;

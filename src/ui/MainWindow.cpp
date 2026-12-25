@@ -20,6 +20,7 @@
 #include "../services/include/SessionManager.h"
 #include "../services/include/ScannerServer.h"
 #include "../services/include/PhoneApi.h"
+#include "../services/include/TelegramService.h"
 #include "../services/include/MenuServer.h"
 #include "../database/include/DatabaseManager.h"
 #include <QTimer>
@@ -156,6 +157,10 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
                       : QObject::tr("   ·   Menú de clientes no disponible (puerto %1 ocupado)").arg(MenuServer::DefaultPort);
     }
     statusBar()->addWidget(new QLabel(status)); // widget, no mensaje: reaparece tras los avisos temporales
+
+    connect(&TelegramService::instance(), &TelegramService::failed, this, [this](const QString &error) {
+        statusBar()->showMessage(QObject::tr("No se envió el aviso de Telegram: ") + error, 20000);
+    });
 
     if (DatabaseManager::instance().isCentral()) {
         auto *dbStatus = new QLabel();

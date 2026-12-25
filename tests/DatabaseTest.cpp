@@ -961,6 +961,19 @@ private slots:
         notify.notifyReturns = false;
         QVERIFY(StoreConfigRepository::save(notify));
         QVERIFY(!StoreConfigRepository::load().notifyReturns);
+        // Qué avisar: por omisión no cada venta; se puede apagar todo, y con Telegram apagado no sale nada.
+        QVERIFY(!notify.telegramEvents.contains("ventas") && notify.telegramEvents.contains("corte"));
+        QCOMPARE(notify.telegramEvents, StoreConfig().telegramEvents);
+        notify.telegramEnabled = true;
+        notify.telegramEvents = QStringList{"ventas"};
+        QVERIFY(StoreConfigRepository::save(notify));
+        QVERIFY(StoreConfigRepository::load().notifies("ventas"));
+        QVERIFY(!StoreConfigRepository::load().notifies("corte") && !StoreConfigRepository::load().notifies("devoluciones"));
+        notify.telegramEvents.clear();
+        notify.telegramEnabled = false;
+        QVERIFY(StoreConfigRepository::save(notify));
+        QVERIFY(StoreConfigRepository::load().telegramEvents.isEmpty());
+        notify.telegramEvents = StoreConfig().telegramEvents;
         notify.notifyReturns = true;
         QVERIFY(StoreConfigRepository::save(notify));
     }

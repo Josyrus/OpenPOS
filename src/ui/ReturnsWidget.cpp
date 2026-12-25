@@ -258,6 +258,7 @@ ReturnsWidget::ReturnsWidget(QWidget *parent) : QWidget(parent) {
     connect(m_searchEdit, &QLineEdit::textChanged, this, &ReturnsWidget::refreshHistory);
     connect(m_filterCombo, &QComboBox::currentIndexChanged, this, &ReturnsWidget::refreshHistory);
     connect(m_rangeCombo, &QComboBox::currentIndexChanged, this, &ReturnsWidget::refreshHistory);
+    connect(&TelegramService::instance(), &TelegramService::returnNotified, this, &ReturnsWidget::refreshHistory); // Telegram contesta después
 
     clearForm();
 }

@@ -138,6 +138,16 @@ public:
         p->restore();
     }
 };
+// Para los avisos: "Pan ×2, Jamón 0.347 kg". Recortado: Telegram acepta hasta 4096 letras.
+QString productList(const QVector<SaleItem> &items) {
+    QStringList list;
+    for (const SaleItem &it : items)
+        list << (it.byWeight ? QString("%1 %2 kg").arg(it.title, QString::number(it.quantity / 1000, 'f', 3))
+                             : QString("%1 ×%2").arg(it.title, QString::number(it.quantity, 'g', 6)));
+    const QString text = list.join(", ");
+    return text.size() > 3000 ? text.left(3000) + "…" : text;
+}
+
 } // namespace
 
 SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
@@ -384,6 +394,10 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
         if (!Theme::confirmDelete(this, QObject::tr("Cancelar el ticket"), QObject::tr("¿Vaciar el ticket?") + note, QObject::tr("Vaciar ticket")))
             return m_barcodeEdit->setFocus();
         if (!Authorization::request(this, Perm::Cancelar, QObject::tr("Cancelar el ticket"))) return m_barcodeEdit->setFocus();
+        double total = 0;
+        for (const SaleItem &it : std::as_const(m_cart)) total += it.subtotal();
+        TelegramService::notify("cancelaciones", QObject::tr("*Ticket cancelado sin cobrar*\nLo canceló: %1\nTotal: $%2\nProductos: %3")
+                                                     .arg(SessionManager::instance().currentUser().fullName, QString::number(total, 'f', 2), productList(m_cart)));
         m_cart.clear();
         m_tableSession = -1;
         m_orderId = -1;
@@ -1256,9 +1270,17 @@ void SalesWidget::onFinishSale() {
         return;
     }
 
+    TelegramService::notify("ventas", QObject::tr("*Venta*\nNúmero: %1\nVendedor: %2\nTotal: $%3\nPago: %4\nProductos: %5")
+                                          .arg(sale.pending ? QObject::tr("pendiente (sin conexión)") : QString("#%1").arg(sale.id), sale.sellerName,
+                                               QString::number(sale.total(), 'f', 2), SaleSearchDialog::paymentLabel(sale.paymentMethod), productList(sale.items)));
+
     // Avisa al admin de lo que esta venta dejó en su mínimo crítico (una vez por producto, al cruzarlo).
     QHash<int, double> sold;
-    for (const SaleItem &it : sale.items) if (it.productId > 0) sold[it.productId] += it.quantity;
+    for (const SaleItem &it : sale.items) {
+        if (it.productId <= 0) continue;
+        sold[it.productId] += it.quantity;
+        for (const ProductComponent &c : ProductRepository::components(it.productId)) sold[c.productId] += it.quantity * c.quantity; // compuesto: también bajan
+    }
     for (auto it = sold.cbegin(); it != sold.cend(); ++it)
         if (const auto p = ProductRepository::findById(it.key()); p && p->trackStock && p->stock <= p->minStock && p->stock + it.value() > p->minStock)
             TelegramService::notifyLowStock(*p);
@@ -1299,6 +1321,9 @@ void SalesWidget::onReprint() {
         Sale sale = dlg.sale();
         sale.reprint = true;
         TicketPrinter::printSaleTicket(sale, StoreConfigRepository::load(), this);
+        TelegramService::notify("reimpresiones", QObject::tr("*Ticket reimpreso*\nVenta: #%1\nTotal: $%2\nLo reimprimió: %3")
+                                                     .arg(QString::number(sale.id), QString::number(sale.total(), 'f', 2),
+                                                          SessionManager::instance().currentUser().fullName));
     }
     m_barcodeEdit->setFocus();
 }
@@ -1479,6 +1504,9 @@ void SalesWidget::onCreateOrder() {
         QMessageBox::critical(this, QObject::tr("Crear pedido"), QObject::tr("No se pudo guardar el pedido. Los pedidos necesitan la conexión con la base central; inténtalo de nuevo."));
         return m_barcodeEdit->setFocus();
     }
+    TelegramService::notify("pedidos", QObject::tr("*%1 #%2*\nCliente: %3\nTotal: $%4\nAtendió: %5")
+                                           .arg(order.isQuote() ? QObject::tr("Cotización") : QObject::tr("Pedido"), QString::number(order.id), order.customerName,
+                                                QString::number(order.total(), 'f', 2), order.sellerName));
     m_cart.clear();
     setCustomer({}); // también repinta
     TicketPrinter::printOrder(order, StoreConfigRepository::load(), this);

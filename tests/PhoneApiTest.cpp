@@ -42,6 +42,11 @@ private slots:
         QString error;
         TelegramService().sendMessage("", "1", "x", [&](const QString &e) { error = e; });
         QVERIFY(!error.isEmpty());
+        QVERIFY(TelegramService::errorText(200, "{}").isEmpty());
+        QVERIFY(TelegramService::errorText(400, R"({"description":"Bad Request: chat not found"})").contains("(-)"));
+        // Un grupo que pasó a supergrupo: se dice el ID nuevo.
+        QVERIFY(TelegramService::errorText(400, R"({"description":"Bad Request: group chat was upgraded to a supergroup chat",
+                                                   "parameters":{"migrate_to_chat_id":-1001234567890}})").contains("-1001234567890"));
     }
 
     void initTestCase() {
