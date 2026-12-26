@@ -31,6 +31,9 @@ Tabler Icons (resources/icons)
 Fira Sans (letra del instructivo en PDF, resources/instructivo)
   Mozilla, Carrois y Telefónica, SIL OFL 1.1 · https://github.com/mozilla/Fira
 
+draw.io (diagramas de docs/; solo para editarlos, no va en el programa)
+  JGraph, Apache 2.0 · https://www.drawio.com
+
 == Instalador de Windows ==
 
 MSYS2 / MinGW-w64 (UCRT64), CMake, Ninja, windeployqt

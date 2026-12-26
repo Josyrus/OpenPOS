@@ -517,6 +517,8 @@ Qt6 Test (en Arch viene en `qt6-base`; en Debian/Ubuntu, `qt6-base-dev`).
 
 ## Estructura del proyecto
 
+Diagramas de conexiones, casos de uso, secuencias, clases y base de datos: [docs/DOCUMENTACION_TECNICA.md](docs/DOCUMENTACION_TECNICA.md).
+
 ```
 src/
   models/       Structs simples: User, Product, Sale/SaleItem, ReturnRecord,
@@ -543,6 +545,7 @@ src/
                 StoreConfigWidget, AdminLogsWidget.
 scripts/        seed_demo.sh: tienda de prueba. update.cmake: actualizar recompilando.
 tests/          Pruebas con QtTest (ctest).
+docs/           Documentación técnica y sus diagramas (draw.io).
 ```
 
 ## Permisos en el código
