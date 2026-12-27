@@ -136,6 +136,8 @@ private slots:
         p.soldByWeight = true;
         p.category = "lácteos";
         p.custom["Marca"] = "Lala";
+        const QMap<double, double> tiers{{5000, 0.018}, {10000, 0.0155}, {50000, 0.0123}};
+        p.wholesale = tiers;
         QVERIFY(ProductRepository::create(p));
         QVERIFY(p.id > 0);
         Product b = product("750222", "Bolillo");
@@ -147,18 +149,37 @@ private slots:
         QCOMPARE(found.size(), 1);
         QVERIFY(found[0].soldByWeight);
         QCOMPARE(found[0].custom.value("Marca").toString(), QString("Lala"));
+        QCOMPARE(found[0].wholesale, tiers);
         Product lala = found[0];
         lala.custom["Proveedor"] = "Lácteos SA";
         QVERIFY(ProductRepository::update(lala));
         QVERIFY(ProductRepository::removeCustomField("Marca")); // se va de todos; los demás campos se quedan
         QCOMPARE(ProductRepository::findById(p.id)->custom, QVariantMap({{"Proveedor", "Lácteos SA"}}));
         QVERIFY(ProductRepository::removeCustomField("No existe"));
+        QCOMPARE(ProductRepository::findById(p.id)->wholesale, tiers); // editar lo demás no los toca
+        lala = *ProductRepository::findById(p.id);
+        lala.wholesale.clear();
+        QVERIFY(ProductRepository::update(lala));
+        QVERIFY(ProductRepository::findById(p.id)->wholesale.isEmpty());
         QCOMPARE(ProductRepository::categories(), QStringList({"lácteos", "Pan"}));
         QVERIFY(ProductRepository::renameCategory("Pan", "Panadería"));
         QCOMPARE(ProductRepository::findById(b.id)->category, QString("Panadería"));
         QVERIFY(!ProductRepository::create(b)); // código repetido
         QVERIFY(ProductRepository::setActive(b.id, false));
         QCOMPARE(ProductRepository::all(true).size(), 1);
+    }
+
+    void wholesalePrice() {
+        SaleItem it;
+        it.unitPrice = 10;
+        QCOMPARE(it.priceFor(1000), 10.0); // sin mayoreo, el suyo
+        it.listPrice = 10;
+        it.wholesale = {{12, 9}, {50, 7.5}, {100, 11}};
+        it.unitPrice = 7.5; // como queda en el ticket tras alcanzar un mayoreo
+        QCOMPARE(it.priceFor(11), 10.0); // bajó la cantidad: vuelve al normal
+        QCOMPARE(it.priceFor(12), 9.0);
+        QCOMPARE(it.priceFor(50), 7.5);
+        QCOMPARE(it.priceFor(100), 7.5); // llevar más nunca sale más caro
     }
 
     void stockSaleReturnCut() {
@@ -197,7 +218,11 @@ private slots:
         card.paymentMethod = "tarjeta";
         card.customerName = "Lucía";
         card.customerRfc = "HELL850312AB1";
+        card.cardReference = "987654"; // cobrada en la terminal integrada
         QVERIFY(SaleRepository::create(card));
+        QCOMPARE(SaleRepository::findSale(card.id)->cardReference, QString("987654"));
+        QVERIFY(SaleRepository::findSale(s.id)->cardReference.isEmpty());
+        QVERIFY(SaleRepository::exists(card.uuid) && !SaleRepository::exists("no-existe"));
         const QDateTime today(QDate::currentDate(), QTime(0, 0));
         QCOMPARE(sold(), 5.0);
         QCOMPARE(sold("tarjeta"), 5.0);
@@ -1461,6 +1486,7 @@ private slots:
         s.items << SaleItem{before.id, before.title, 10, 0.02, 0, true};
         QVERIFY(SaleRepository::create(s));
         QVERIFY(s.pending && SaleRepository::findSale(s.id)->pending); // su número aún no es el definitivo
+        QCOMPARE(SaleRepository::salesSince(QDate::currentDate().startOfDay()).size(), 3); // la lista para reimprimir
         QCOMPARE(mgr.pendingSales(), 3);
         QCOMPARE(ProductRepository::findByBarcode("750111")->stock, before.stock - 10); // en la copia local
         ReturnRecord r;

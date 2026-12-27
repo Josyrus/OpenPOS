@@ -79,8 +79,7 @@ QString toCsv(const QVector<QStringList> &rows) {
     return out;
 }
 
-// Deshace lo que toCsv agrega para Excel.
-static QString clean(QString v) {
+QString clean(QString v) {
     v = v.trimmed();
     if (v.size() >= 3 && v.startsWith("=\"") && v.endsWith('"')) return v.mid(2, v.size() - 3);
     if (v.size() > 1 && v[0] == '\'' && FormulaStart.contains(v[1])) v.remove(0, 1);
@@ -95,10 +94,15 @@ static bool parseBool(const QString &v) {
 }
 
 QStringList fields(const Product &p) {
+    // Con "=": "12:9.50" Excel lo volvería una hora.
+    QStringList wholesale;
+    const double scale = p.soldByWeight ? 1000 : 1; // por peso: en kg y por kg, como el precio
+    for (auto it = p.wholesale.cbegin(); it != p.wholesale.cend(); ++it)
+        wholesale << QString::number(it.key() / scale, 'g', 15) + "=" + QString::number(it.value() * scale, 'f', 2);
     return {p.barcode, p.title, p.description, p.category,
             QString::number(p.soldByWeight ? p.price * 1000 : p.price, 'f', 2),
             yesNo(p.soldByWeight), QString::number(p.stock, 'g', 15), yesNo(p.trackStock),
-            QString::number(p.minStock, 'g', 15), yesNo(p.active)};
+            QString::number(p.minStock, 'g', 15), yesNo(p.active), wholesale.join("; ")};
 }
 
 double parseNumber(QString v, bool *ok) {
@@ -154,6 +158,7 @@ QString applyRow(Product &p, const QStringList &row, const QVector<QVariant> &ta
                  QStringList *warnings) {
     static const QRegularExpression scientific("^\\d+([.,]\\d+)?E\\+?\\d+$", QRegularExpression::CaseInsensitiveOption);
     std::optional<double> price;
+    QString wholesale;
     for (int c = 0; c < targets.size(); ++c) {
         const QVariant &t = targets[c];
         if (!t.isValid()) continue;
@@ -185,12 +190,31 @@ QString applyRow(Product &p, const QStringList &row, const QVector<QVariant> &ta
         case TrackStock: p.trackStock = parseBool(v); break;
         case MinStock: p.minStock = parseNumber(v, &ok); break;
         case Active: p.active = parseBool(v); break;
+        case Wholesale: wholesale = v; break; // al final: depende del precio y de si es por peso
         }
         if (!ok) return QObject::tr("products_csv_not_a_number").arg(v);
     }
     if (price) p.price = p.soldByWeight ? *price / 1000 : *price; // la BD guarda precio por gramo
     if (p.title.isEmpty()) return QObject::tr("products_csv_missing_title");
     if (p.price <= 0) return QObject::tr("products_csv_price_above_zero");
+    if (!wholesale.isEmpty()) {
+        QMap<double, double> tiers;
+        for (const QString &tier : wholesale.split(';', Qt::SkipEmptyParts)) {
+            if (tier.trimmed().isEmpty()) continue;
+            bool okFrom = false, okPrice = false;
+            double from = parseNumber(tier.section('=', 0, 0), &okFrom), each = parseNumber(tier.section('=', 1), &okPrice);
+            if (p.soldByWeight) {
+                from = qRound(from * 1000);
+                each /= 1000;
+            }
+            // Lo mismo que pide el formulario: desde 1 g o 2 piezas enteras, sin repetir, y más barato que el de venta.
+            if (!okFrom || !okPrice || from < (p.soldByWeight ? 1 : 2) || from != qRound(from) || tiers.contains(from)
+                || each <= 0 || each >= p.price)
+                return QObject::tr("products_csv_wholesale_invalid").arg(tier.trimmed());
+            tiers.insert(from, each);
+        }
+        p.wholesale = tiers;
+    }
     return QString();
 }
 

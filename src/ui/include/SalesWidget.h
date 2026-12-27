@@ -76,14 +76,16 @@ private:
     void addProductToCart(const struct Product &product, bool askQuantity = false, int pieces = 1); // a granel pide el peso
     static std::pair<int, QString> splitQuantity(const QString &text); // "3*código" -> {3, "código"}
     int takePendingPieces(); // si hay "N*" escrito en el buscador lo usa y lo borra; si no, 1
-    bool askLineQuantity(SaleItem &item, double initial); // false = canceló
+    // others: lo que ya hay del mismo producto en las demás líneas (cuenta para el mayoreo). false = canceló
+    bool askLineQuantity(SaleItem &item, double initial, double others);
+    double cartQuantity(int productId) const; // piezas o gramos de ese producto en todo el ticket
     int currentLine() const; // línea elegida del ticket, o la última; -1 si está vacío
     void refreshCartTable();
     void updateTotalLabel();
     // Recalcula los descuentos del ticket. onlyDiner: cuenta separada, el descuento es solo para lo que pidió ese teléfono.
     void setCustomer(const Customer &customer, const QString &onlyDiner = {});
     double customerDiscount(const SaleItem &item) const;
-    void applyDiscounts();                     // cliente, F6, promociones vigentes y vale, en ese orden; lo llama refreshCartTable
+    void applyDiscounts();                     // mayoreo, cliente, F6, promociones vigentes y vale, en ese orden; lo llama refreshCartTable
     void applyVoucher(const QString &code);    // escaneado: lo valida contra la central y lo pone (o lo quita si ya estaba)
     void stepQuantity(int row, int delta); // botones − / + de la línea; − en la última pieza la quita
     static bool canLowerFreely();

@@ -30,6 +30,7 @@ StoreConfig StoreConfigRepository::load() {
             cfg.transferBank = parts[2].trimmed();
         }
         cfg.codiPayload = q.value("codi_payload").toString();
+        cfg.tableMenu = q.value("table_menu").toBool();
         cfg.menu3d = q.value("menu_3d").toBool();
         const QString design = q.value("menu_design").toString();
         if (StoreConfig::MenuDesigns.contains(design)) cfg.menuDesign = design; // otro valor: el predeterminado
@@ -78,6 +79,7 @@ bool StoreConfigRepository::save(const StoreConfig &config) {
             transfer_holder = :th,
             transfer_bank = :tb,
             codi_payload = :codi,
+            table_menu = :tm,
             menu_3d = :m3,
             menu_design = :md,
             menu_categories = :mc,
@@ -107,6 +109,7 @@ bool StoreConfigRepository::save(const StoreConfig &config) {
     q.bindValue(":th", config.transferHolder);
     q.bindValue(":tb", config.transferBank);
     q.bindValue(":codi", config.codiPayload);
+    q.bindValue(":tm", config.tableMenu);
     q.bindValue(":m3", config.menu3d);
     q.bindValue(":md", StoreConfig::MenuDesigns.contains(config.menuDesign) ? config.menuDesign : StoreConfig::MenuDesigns.first());
     // JSON y no separadas por comas: el nombre de una categoría puede llevar comas.

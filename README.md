@@ -8,10 +8,14 @@ con una app de Android y un menú con código QR para los clientes.
 
 - **Vender** con lector de código de barras, teclado o pantalla: productos por
   pieza o por kilo, descuentos, promociones y clientes con descuento propio.
-- **Cobrar** en efectivo, con tarjeta (en tu terminal), por transferencia o QR de CoDi,
+- **Cobrar** en efectivo, con tarjeta (en tu terminal; una Mercado Pago Point
+  recibe el monto sola), por transferencia o QR de CoDi,
   con vales, o combinando varios. El ticket dice el método de pago. Si no es
   solo efectivo, sale además un comprobante corto para el negocio (se apaga en
   Configuración → Pagos).
+- **Pantalla del cliente** en un segundo monitor: sus productos y el total, o una imagen
+  tuya y el total. Al pagar muestra el QR de CoDi y los datos de la transferencia, avisa si
+  el pago falló y agradece la visita (Configuración → Pantalla del cliente).
 - **Pedidos y cotizaciones** para entregar y cobrar después.
 - **Devoluciones, inventario y corte de caja** al final del turno.
 - **Imprimir** tickets y etiquetas con código de barras.
@@ -716,7 +720,10 @@ devolvió de más o no está en el ticket).
 
 **Etiquetas en serie**: en Productos, marca la casilla de cada producto y usa
 **Imprimir etiquetas**: cuántas de cada uno, qué datos llevan, su tamaño y el de
-la hoja. `LabelPrinter` las acomoda en cuadrícula, sin pasarse de los márgenes.
+la hoja. Para exhibición pueden llevar la foto del producto. En **Diseño** arrastras cada
+parte para moverla y jalas su esquina para cambiarle el tamaño; se recuerda en esa
+computadora. Hay plantillas ya hechas (`Ready`, en `LabelDialog.cpp`) y puedes guardar las
+tuyas. `LabelPrinter` las acomoda en cuadrícula, sin pasarse de los márgenes.
 
 **Eliminar varios productos**: márcalos igual y usa **Eliminar marcados**. Los que tienen ventas u otro
 historial no se borran: se ofrece desactivarlos.

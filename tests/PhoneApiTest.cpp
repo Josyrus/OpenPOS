@@ -449,6 +449,16 @@ private slots:
         QVERIFY(StoreConfigRepository::save(cfg));
         QCOMPARE(StoreConfigRepository::load().menuDesign, QString("clasico"));
 
+        // El restaurante puede apagar el menú: ni un QR ya impreso contesta. Viene encendido.
+        QVERIFY(StoreConfigRepository::load().tableMenu);
+        cfg.tableMenu = false;
+        QVERIFY(StoreConfigRepository::save(cfg));
+        QCOMPARE(client("GET", "/api/mesa").status, 404);
+        QCOMPARE(client("GET", "/api/menu").status, 404);
+        cfg.tableMenu = true;
+        QVERIFY(StoreConfigRepository::save(cfg));
+        QCOMPARE(client("GET", "/api/mesa").status, 200);
+
         // Personajes con foto del juego: nombre de 1 a 30 letras, foto al crearlo, máximo del tablero.
         QVERIFY(!RestaurantRepository::saveCharacter(-1, "  ", "foto").isEmpty());
         QVERIFY(!RestaurantRepository::saveCharacter(-1, QString(31, 'a'), "foto").isEmpty());

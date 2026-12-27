@@ -3,6 +3,7 @@
 #include <QByteArray>
 #include <QVariantMap>
 #include <QDateTime>
+#include <QMap>
 
 struct Product {
     int id = -1;
@@ -18,6 +19,7 @@ struct Product {
     double minStock = 0.0;   // mínimo crítico: al bajar a este valor (o menos) se avisa; mismas unidades que stock
     bool active = true;
     QVariantMap custom;     // campos personalizados: nombre -> texto
+    QMap<double, double> wholesale; // mayoreo: desde cuántas piezas (o gramos) -> precio por pieza (o por gramo)
     // Garantía en días naturales desde la venta; 0 = sin garantía. Por ley no puede ser menor a MinWarrantyDays.
     // Con garantía, la devolución por falla se acepta hasta esos días (si son más que el plazo general).
     static constexpr int MinWarrantyDays = 90;

@@ -13,6 +13,7 @@ class QTimer;
 class QFormLayout;
 class QGroupBox;
 class QHBoxLayout;
+class QVBoxLayout;
 class QListWidget;
 struct StoreConfig;
 
@@ -73,11 +74,18 @@ private:
     void printMenuQr();
     QPushButton *m_firewallBtn;
     void openPorts(const QString &password = {}); // en el firewall; con contraseña si el escritorio no tiene con qué pedirla
+    QCheckBox *m_tableMenuCheck;
     QCheckBox *m_menu3dCheck;
     QComboBox *m_menuDesignCombo;
     QCheckBox *m_gameTruthCheck;
     QCheckBox *m_gameGuessCheck;
     QCheckBox *m_paymentCopyCheck;
+    // Terminal Mercado Pago Point, por computadora: se guarda al elegirla, no con el autoguardado.
+    QLineEdit *m_pointTokenEdit;
+    QComboBox *m_pointCombo;
+    void findPointTerminals();
+    void choosePointTerminal();
+    void addDisplayOptions(QVBoxLayout *layout); // pantalla del cliente, por computadora
     QCheckBox *m_blindCutCheck;
     QSpinBox *m_returnDaysSpin;
     QCheckBox *m_notifyReturnsCheck;

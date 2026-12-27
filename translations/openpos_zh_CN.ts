@@ -1883,6 +1883,70 @@
         <translation>商店名称</translation>
     </message>
     <message>
+        <source>labels_photo</source>
+        <translation>商品图片</translation>
+    </message>
+    <message>
+        <source>labels_design</source>
+        <translation>版式</translation>
+    </message>
+    <message>
+        <source>labels_design_hint</source>
+        <translation>拖动各部分可移动位置，拖动其角可调整大小。</translation>
+    </message>
+    <message>
+        <source>labels_design_reset</source>
+        <translation>自动排列</translation>
+    </message>
+    <message>
+        <source>labels_without_photo</source>
+        <translation>没有图片的商品（在“商品”中添加）：%1</translation>
+    </message>
+    <message>
+        <source>labels_template</source>
+        <translation>模板</translation>
+    </message>
+    <message>
+        <source>labels_template_none</source>
+        <translation>选择模板…</translation>
+    </message>
+    <message>
+        <source>labels_template_save</source>
+        <translation>另存为模板</translation>
+    </message>
+    <message>
+        <source>labels_template_name</source>
+        <translation>模板名称：</translation>
+    </message>
+    <message>
+        <source>labels_template_replace</source>
+        <translation>已有模板“%1”。要替换吗？</translation>
+    </message>
+    <message>
+        <source>labels_template_delete</source>
+        <translation>删除模板“%1”？</translation>
+    </message>
+    <message>
+        <source>labels_template_barcode</source>
+        <translation>条形码</translation>
+    </message>
+    <message>
+        <source>labels_template_photo_top</source>
+        <translation>陈列：图片在上</translation>
+    </message>
+    <message>
+        <source>labels_template_photo_side</source>
+        <translation>陈列：图片在侧</translation>
+    </message>
+    <message>
+        <source>labels_template_big_price</source>
+        <translation>陈列：大号价格</translation>
+    </message>
+    <message>
+        <source>labels_template_photo_barcode</source>
+        <translation>图片、价格和条形码</translation>
+    </message>
+    <message>
         <location filename="../src/ui/LoginWindow.cpp" line="66"/>
         <source>login_central_database</source>
         <translation>中央数据库：</translation>
@@ -2624,6 +2688,327 @@
         <location filename="../src/ui/ProductManagementWidget.cpp" line="407"/>
         <source>products_add_custom_field</source>
         <translation>添加自定义字段</translation>
+    </message>
+    <message>
+        <source>products_add_wholesale_price</source>
+        <translation>添加批发价</translation>
+    </message>
+    <message>
+        <source>products_wholesale_from</source>
+        <translation>起订量</translation>
+    </message>
+    <message>
+        <source>products_wholesale_from_quantity</source>
+        <translation>批发价适用的最低数量</translation>
+    </message>
+    <message>
+        <source>products_wholesale_hint</source>
+        <translation>小票中达到该数量后，所有件数（或千克）均按此价格计算。</translation>
+    </message>
+    <message>
+        <source>products_wholesale_invalid</source>
+        <translation>每个批发价的数量必须不同，且价格须大于零并低于售价。</translation>
+    </message>
+    <message>
+        <source>products_wholesale_price</source>
+        <translation>批发价</translation>
+    </message>
+    <message>
+        <source>products_wholesale_remove</source>
+        <translation>移除此批发价</translation>
+    </message>
+    <message>
+        <source>point_already_solved</source>
+        <translation>已处理</translation>
+    </message>
+    <message>
+        <source>point_bad_token</source>
+        <translation>Mercado Pago 未接受该凭证。请在“设置 → 付款”中检查 Access Token。</translation>
+    </message>
+    <message>
+        <source>point_brief</source>
+        <translation>将金额发送到终端并等待付款。</translation>
+    </message>
+    <message>
+        <source>point_cancel_charge</source>
+        <translation>取消收款 (Esc)</translation>
+    </message>
+    <message>
+        <source>point_cancel_on_terminal</source>
+        <translation>终端已接收收款，请在终端上取消。</translation>
+    </message>
+    <message>
+        <source>point_canceled</source>
+        <translation>收款已取消。</translation>
+    </message>
+    <message>
+        <source>point_cancelling</source>
+        <translation>正在取消……等待 Mercado Pago 确认。</translation>
+    </message>
+    <message>
+        <source>point_card_declined</source>
+        <translation>付款被拒绝。请换一张卡或其他付款方式。</translation>
+    </message>
+    <message>
+        <source>point_charge_here</source>
+        <translation>将刷卡金额发送到 Mercado Pago 终端</translation>
+    </message>
+    <message>
+        <source>point_checking_previous</source>
+        <translation>之前有一笔收款未登记。正在向 Mercado Pago 查询……</translation>
+    </message>
+    <message>
+        <source>point_choose_terminal</source>
+        <translation>找到终端：%1。请在下方选择本收银台的终端。</translation>
+    </message>
+    <message>
+        <source>point_discard_action</source>
+        <translation>忽略未登记的终端收款</translation>
+    </message>
+    <message>
+        <source>point_expired</source>
+        <translation>5 分钟内无人付款：收款已过期。</translation>
+    </message>
+    <message>
+        <source>point_find</source>
+        <translation>保存并查找终端</translation>
+    </message>
+    <message>
+        <source>point_help</source>
+        <translation>在 Mercado Pago 中创建应用并复制其生产环境 Access Token。
+终端必须先在 Mercado Pago 应用中关联门店和收银台。
+在此选择后终端进入 PDV 模式，接收本收银台的收款。
+退款需在 Mercado Pago 中办理。</translation>
+    </message>
+    <message>
+        <source>point_leave</source>
+        <translation>保留待处理，稍后查询</translation>
+    </message>
+    <message>
+        <source>point_leave_hint</source>
+        <translation>销售不会登记。下次终端收款前会检查是否已付款。</translation>
+    </message>
+    <message>
+        <source>point_missing_token</source>
+        <translation>缺少 Mercado Pago Access Token（设置 → 付款）。</translation>
+    </message>
+    <message>
+        <source>point_no_connection</source>
+        <translation>无法连接 Mercado Pago。请检查网络。</translation>
+    </message>
+    <message>
+        <source>point_no_terminals</source>
+        <translation>该账户没有关联的终端。请先在 Mercado Pago 应用中关联。</translation>
+    </message>
+    <message>
+        <source>point_none</source>
+        <translation>无终端：手动收款</translation>
+    </message>
+    <message>
+        <source>point_not_charged</source>
+        <translation>未收款。%1
+
+小票仍处于打开状态。</translation>
+    </message>
+    <message>
+        <source>point_on_terminal</source>
+        <translation>终端已就绪：顾客可以付款。</translation>
+    </message>
+    <message>
+        <source>point_paid_without_sale</source>
+        <translation>一笔 $%1 的收款（%2，操作号 %3）已付款，但销售未登记。
+
+如属于该顾客，请在此使用。如已手动登记或在 Mercado Pago 退款，请标记为已处理。</translation>
+    </message>
+    <message>
+        <source>point_previous_unknown</source>
+        <translation>无法确认之前一笔 $%1（%2）的收款是否已付款。
+
+请在 Mercado Pago 应用中查找。如已清楚情况，请标记为已处理；否则稍后再试。</translation>
+    </message>
+    <message>
+        <source>point_refunded</source>
+        <translation>收款已退款。</translation>
+    </message>
+    <message>
+        <source>point_rejected_request</source>
+        <translation>Mercado Pago 未接受请求：%1</translation>
+    </message>
+    <message>
+        <source>point_restart_terminal</source>
+        <translation>终端已设为 PDV 模式。请重启一次以开始接收收款。</translation>
+    </message>
+    <message>
+        <source>point_retrying</source>
+        <translation>Mercado Pago 无响应。正在重试……请勿重复收款。</translation>
+    </message>
+    <message>
+        <source>point_sending</source>
+        <translation>正在发送到终端……</translation>
+    </message>
+    <message>
+        <source>point_settings</source>
+        <translation>Mercado Pago 终端（本机）</translation>
+    </message>
+    <message>
+        <source>point_terminal</source>
+        <translation>Mercado Pago 终端</translation>
+    </message>
+    <message>
+        <source>point_terminal_busy</source>
+        <translation>终端有另一笔待处理的收款。请在终端上完成或取消。</translation>
+    </message>
+    <message>
+        <source>point_terminal_label</source>
+        <translation>本收银台终端：</translation>
+    </message>
+    <message>
+        <source>point_terminal_not_yours</source>
+        <translation>该终端未关联到此 Access Token 的账户。</translation>
+    </message>
+    <message>
+        <source>point_token</source>
+        <translation>Access Token：</translation>
+    </message>
+    <message>
+        <source>point_token_hint</source>
+        <translation>保存在本机的密钥库中</translation>
+    </message>
+    <message>
+        <source>point_unknown</source>
+        <translation>无法确认 $%1 的收款。销售未登记，小票仍处于打开状态。
+
+请在终端上查看是否已付款。下次在终端收款时，OpenPOS 会先检查。</translation>
+    </message>
+    <message>
+        <source>point_use_in_sale</source>
+        <translation>用于本次销售</translation>
+    </message>
+    <message>
+        <source>point_waiting</source>
+        <translation>等待终端接收……</translation>
+    </message>
+    <message>
+        <source>display_title</source>
+        <translation>顾客显示屏</translation>
+    </message>
+    <message>
+        <source>display_this_computer</source>
+        <translation>顾客显示屏（本机）</translation>
+    </message>
+    <message>
+        <source>display_off</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <source>display_in_window</source>
+        <translation>在窗口中</translation>
+    </message>
+    <message>
+        <source>display_disconnected</source>
+        <translation>%1（未连接）</translation>
+    </message>
+    <message>
+        <source>display_where</source>
+        <translation>显示在：</translation>
+    </message>
+    <message>
+        <source>display_mode</source>
+        <translation>购物时：</translation>
+    </message>
+    <message>
+        <source>display_products</source>
+        <translation>商品和总额</translation>
+    </message>
+    <message>
+        <source>display_image</source>
+        <translation>图片和总额</translation>
+    </message>
+    <message>
+        <source>display_choose_image</source>
+        <translation>选择图片</translation>
+    </message>
+    <message>
+        <source>display_no_image</source>
+        <translation>无图片：显示店名</translation>
+    </message>
+    <message>
+        <source>display_bad_image</source>
+        <translation>无法打开该图片。</translation>
+    </message>
+    <message>
+        <source>display_welcome</source>
+        <translation>欢迎语：</translation>
+    </message>
+    <message>
+        <source>display_thanks</source>
+        <translation>结束语：</translation>
+    </message>
+    <message>
+        <source>display_default_welcome</source>
+        <translation>欢迎光临！</translation>
+    </message>
+    <message>
+        <source>display_default_thanks</source>
+        <translation>感谢您的光临！</translation>
+    </message>
+    <message>
+        <source>display_total</source>
+        <translation>应付总额</translation>
+    </message>
+    <message>
+        <source>display_more_before</source>
+        <translation>……另有 %1 项</translation>
+    </message>
+    <message>
+        <source>display_change</source>
+        <translation>找零：%1</translation>
+    </message>
+    <message>
+        <source>display_ask_for_account</source>
+        <translation>请向收银员索取账户信息。</translation>
+    </message>
+    <message>
+        <source>display_transfer_to_account</source>
+        <translation>请转账到此账户。</translation>
+    </message>
+    <message>
+        <source>display_transfer_not_confirmed</source>
+        <translation>您的转账未确认。请咨询收银员。</translation>
+    </message>
+    <message>
+        <source>display_one_moment</source>
+        <translation>请稍候……</translation>
+    </message>
+    <message>
+        <source>display_pay_on_terminal</source>
+        <translation>请在终端上刷卡付款</translation>
+    </message>
+    <message>
+        <source>display_payment_failed</source>
+        <translation>付款未成功。请重试或使用其他付款方式。</translation>
+    </message>
+    <message>
+        <source>display_payment_unknown</source>
+        <translation>您的付款尚未确认。请勿重复付款，请咨询收银员。</translation>
+    </message>
+    <message>
+        <source>display_brief</source>
+        <translation>供顾客查看的第二台显示器。</translation>
+    </message>
+    <message>
+        <source>display_help</source>
+        <translation>请在系统中将显示器设为扩展模式，而非复制模式。
+转账付款时显示 CoDi 二维码和账户信息（设置 → 付款）。
+付款失败时会提示，完成后显示找零和您的留言。</translation>
+    </message>
+    <message>
+        <source>returns_refund_in_mercado_pago</source>
+        <translation>刷卡部分需在 Mercado Pago 退款：操作号 %1</translation>
+    </message>
+    <message>
+        <source>ticket_card_reference</source>
+        <translation>操作号：%1</translation>
     </message>
     <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="478"/>
@@ -5738,6 +6123,14 @@ Esc 清除搜索</translation>
         <translation>顾客菜单：</translation>
     </message>
     <message>
+        <source>settings_table_menu</source>
+        <translation>顾客可用手机查看菜单并点餐</translation>
+    </message>
+    <message>
+        <source>settings_table_menu_hint</source>
+        <translation>已关闭：餐桌中不显示二维码，已打印的也无法打开菜单。</translation>
+    </message>
+    <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="227"/>
         <source>settings_customer_menu_design</source>
         <translation>顾客菜单设计</translation>
@@ -8241,6 +8634,10 @@ $%2</translation>
         <location filename="../src/services/ProductCsv.cpp" line="193"/>
         <source>products_csv_price_above_zero</source>
         <translation>价格必须大于零</translation>
+    </message>
+    <message>
+        <source>products_csv_wholesale_invalid</source>
+        <translation>“%1”不是有效的批发价。请按“数量=价格”填写，例如 12=9.50; 50=8.00，数量不能重复，且价格须低于售价。</translation>
     </message>
     <message>
         <location filename="../src/services/ServerEncryption.cpp" line="74"/>

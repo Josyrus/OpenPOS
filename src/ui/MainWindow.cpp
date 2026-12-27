@@ -1,6 +1,7 @@
 #include "include/Theme.h"
 #include "include/MainWindow.h"
 #include "include/SalesWidget.h"
+#include "include/CustomerDisplay.h"
 #include "include/Authorization.h"
 #include "include/PromotionsWidget.h"
 #include "include/CustomerWidget.h"
@@ -119,6 +120,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     connect(m_nav, &QListWidget::currentRowChanged, m_stack, &QStackedWidget::setCurrentIndex);
     m_nav->setCurrentRow(0);
 
+    QTimer::singleShot(0, this, [this, name = cfg.storeName] { CustomerDisplay::open(this, name); }); // ya en su monitor
+
     QString status = QObject::tr("main_session").arg(user.fullName, user.roleTitle());
     auto *sales = m_stack->findChild<SalesWidget *>();
     auto *scanner = new ScannerServer(this);
@@ -157,7 +160,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     statusBar()->addWidget(menuStatus);
     const auto updateMenu = [menu, menuStatus] {
         const StoreConfig cfg = StoreConfigRepository::load();
-        if (!cfg.restaurant && cfg.menuCategories.isEmpty()) {
+        if (cfg.restaurant ? !cfg.tableMenu : cfg.menuCategories.isEmpty()) {
             menu->close();
             menuStatus->clear();
             return;
@@ -167,7 +170,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
                                 : QObject::tr("main_customer_menu_unavailable_port_use").arg(MenuServer::DefaultPort));
     };
     updateMenu();
-    // Marcar categorías en Configuración enciende o apaga el menú al momento, sin volver a iniciar sesión.
+    // Cambiarlo en Configuración enciende o apaga el menú al momento, sin volver a iniciar sesión.
     if (auto *config = m_stack->findChild<StoreConfigWidget *>()) connect(config, &StoreConfigWidget::saved, this, updateMenu);
 
     connect(&TelegramService::instance(), &TelegramService::failed, this, [this](const QString &error) {
@@ -303,6 +306,7 @@ void MainWindow::switchUser() {
 
     auto *next = new MainWindow();
     next->setAttribute(Qt::WA_DeleteOnClose);
+    CustomerDisplay::showTicket({}); // el ticket descartado; quien entra puede no tener Ventas
     next->showFullScreen();
     hide();
     deleteLater(); // no close(): preguntaría si cerrar el programa

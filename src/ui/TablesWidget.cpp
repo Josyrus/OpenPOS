@@ -68,6 +68,7 @@ TablesWidget::TablesWidget(QWidget *parent) : QWidget(parent) {
         renewBtn->setToolTip(QObject::tr("tables_changes_key_every_table_anyone"));
         connect(renewBtn, &QPushButton::clicked, this, [printCards] { printCards(true); });
         top->addWidget(renewBtn);
+        m_qrButtons = {qr, renewBtn};
     }
     layout->addLayout(top);
     m_grid = new QGridLayout();
@@ -84,6 +85,8 @@ TablesWidget::TablesWidget(QWidget *parent) : QWidget(parent) {
 
 void TablesWidget::showEvent(QShowEvent *event) {
     QWidget::showEvent(event);
+    const bool menu = StoreConfigRepository::load().tableMenu;
+    for (QPushButton *b : m_qrButtons) b->setVisible(menu);
     refresh();
 }
 

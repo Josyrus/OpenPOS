@@ -35,8 +35,8 @@ static int insertSale(QSqlDatabase &db, Sale &sale, QString *error) {
     QSqlQuery q(db);
     q.prepare(R"(
         INSERT INTO sales (timestamp, user_id, seller_name, store_description, total_discount, total, uuid,
-                           customer_name, payment_method, card_amount, voucher_code, vale_amount, transfer_amount, register_id, order_name)
-        VALUES (:ts, :uid, :sn, :sd, :td, :total, :uuid, :cn, :pm, :card, :vc, :vale, :transfer, :reg, :oname) ON CONFLICT (uuid) DO NOTHING RETURNING id
+                           customer_name, payment_method, card_amount, voucher_code, vale_amount, transfer_amount, register_id, order_name, card_reference)
+        VALUES (:ts, :uid, :sn, :sd, :td, :total, :uuid, :cn, :pm, :card, :vc, :vale, :transfer, :reg, :oname, :cref) ON CONFLICT (uuid) DO NOTHING RETURNING id
     )");
     q.bindValue(":ts", sale.timestamp.toString(Qt::ISODate));
     q.bindValue(":uid", sale.userId);
@@ -52,6 +52,7 @@ static int insertSale(QSqlDatabase &db, Sale &sale, QString *error) {
     q.bindValue(":vale", sale.valeAmount);
     q.bindValue(":transfer", sale.transferAmount);
     q.bindValue(":oname", sale.orderName.isEmpty() ? QVariant() : QVariant(sale.orderName));
+    q.bindValue(":cref", sale.cardReference.isEmpty() ? QVariant() : QVariant(sale.cardReference));
     q.bindValue(":reg", DatabaseManager::registerId()); // también al subir las hechas sin conexión: la copia es de esta caja
     if (!q.exec()) {
         *error = q.lastError().text();
@@ -219,6 +220,7 @@ static Sale fromSaleQuery(QSqlQuery &q) {
     s.totalDiscount = q.value("total_discount").toDouble();
     s.customerName = q.value("customer_name").toString();
     s.orderName = q.value("order_name").toString();
+    s.cardReference = q.value("card_reference").toString();
     s.paymentMethod = q.value("payment_method").toString();
     s.cardAmount = q.value("card_amount").toDouble();
     s.valeAmount = q.value("vale_amount").toDouble();
@@ -469,8 +471,21 @@ static SaleItem itemFromQuery(QSqlQuery &q) { // columnas: product_id, title, qu
     return it;
 }
 
+bool SaleRepository::exists(const QString &uuid) {
+    auto &mgr = DatabaseManager::instance();
+    QVector<QSqlDatabase> places{mgr.db()};
+    if (mgr.isCentral()) places << mgr.cache(); // hecha sin conexión y sin subir
+    for (const QSqlDatabase &db : places) {
+        QSqlQuery q(db);
+        q.prepare("SELECT 1 FROM sales WHERE uuid = ?");
+        q.addBindValue(uuid);
+        if (q.exec() && q.next()) return true;
+    }
+    return false;
+}
+
 std::optional<Sale> SaleRepository::findSale(int saleId) {
-    QSqlDatabase &db = DatabaseManager::instance().db();
+    QSqlDatabase &db = DatabaseManager::instance().readDb(); // sin conexión: las de esta caja sin subir
     QSqlQuery q(db);
     q.prepare("SELECT * FROM sales WHERE id = :id");
     q.bindValue(":id", saleId);
@@ -486,7 +501,7 @@ std::optional<Sale> SaleRepository::findSale(int saleId) {
 }
 
 QVector<Sale> SaleRepository::salesSince(const QDateTime &since, const QDateTime &until) {
-    QSqlDatabase &db = DatabaseManager::instance().db();
+    QSqlDatabase &db = DatabaseManager::instance().readDb(); // sin conexión: las de esta caja sin subir
     QVector<Sale> result;
     QHash<int, int> at; // id de venta -> posición en result
     QSqlQuery q(db);

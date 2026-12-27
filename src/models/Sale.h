@@ -1,6 +1,7 @@
 #pragma once
 #include <cmath>
 #include <QString>
+#include <QMap>
 #include <QDateTime>
 #include <QVector>
 
@@ -17,6 +18,17 @@ struct SaleItem {
     double manualDiscount = -1; // solo en memoria: descuento puesto a mano (F6); -1 = no hay, se calcula solo
     QString note;           // para quien lo prepara, sale en la comanda de barra ("leche de almendra")
     int promotionId = -1;   // promoción NxM en la que entró (se guarda): en una devolución se regresa completa
+    // Solo en memoria. Vacío = unitPrice fijo (sin mayoreo, cuenta de una mesa o pedido ya acordado).
+    QMap<double, double> wholesale; // Product::wholesale
+    double listPrice = 0.0;         // con mayoreo: el precio normal, porque unitPrice cambia con la cantidad
+    // Precio llevando esa cantidad del producto: el más bajo de los que alcanza, nunca más que el normal.
+    double priceFor(double total) const {
+        if (wholesale.isEmpty()) return unitPrice;
+        double price = listPrice;
+        for (auto it = wholesale.cbegin(); it != wholesale.cend(); ++it)
+            if (it.key() <= total + 1e-6) price = qMin(price, it.value()); // 1e-6: gramos calculados desde un importe
+        return price;
+    }
     // A centavos: por peso (0.347 kg × $23.50) daría 8.1545 y el corte no cuadraría con los tickets.
     double subtotal() const { return std::round((quantity * unitPrice - discount) * 100) / 100; }
 };
@@ -38,6 +50,7 @@ struct Sale {
     double valeAmount = 0.0;  // lo pagado con vales externos (despensa, gobierno, otras tiendas); no dan cambio
     double transferAmount = 0.0; // lo pagado por transferencia
                               // el resto (total - tarjeta - vales - transferencia) fue en efectivo y va a la caja
+    QString cardReference;    // número de operación de lo cobrado en la terminal integrada; vacío = cobro manual
     double cashReceived = 0.0; // solo para el ticket: con cuánto pagó en efectivo (el cambio no se guarda)
     QString orderName;       // para la comanda de barra: a nombre de quién se entrega
     int orderId = -1;        // solo en memoria: pedido que se completa con esta venta

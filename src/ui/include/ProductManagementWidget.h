@@ -13,6 +13,7 @@ class QLabel;
 class QPushButton;
 class QComboBox;
 class QFormLayout;
+class QVBoxLayout;
 
 class ProductManagementWidget : public QWidget {
     Q_OBJECT
@@ -53,6 +54,9 @@ private:
     void showImage();  // vista previa de m_image
     void setCategory(const QString &name); // la agrega a la lista si es nueva
     void ensureCustomField(const QString &name, int at = -1); // at: renglón del formulario; -1 = al final
+    void addWholesaleRow(double from, double price); // en piezas o kg, y precio por pieza o por kg
+    void clearWholesaleRows();
+    void updateWholesaleUnits(); // piezas o kg, según "se vende por peso"
     // Compuestos: una fila = producto, precio, cantidad (kg si es a granel), subtotal y ×; el precio se calcula.
     void addComponentRow(int productId, double quantity);
     void addSearchedComponent(); // Enter en el buscador: código exacto o el único nombre que coincide
@@ -70,6 +74,9 @@ private:
     QMap<QString, QWidget *> m_customRows;   // renglón de cada campo: control, botón de tipo y ×
     QDoubleSpinBox *m_priceSpin;
     QCheckBox *m_soldByWeightCheck;
+    struct WholesaleRow { QWidget *widget; QDoubleSpinBox *from, *price; };
+    QVector<WholesaleRow> m_wholesaleRows; // sin límite: uno por precio de mayoreo
+    QVBoxLayout *m_wholesaleLayout;
     QCheckBox *m_trackStockCheck;
     QDoubleSpinBox *m_stockSpin;
     QDoubleSpinBox *m_minStockSpin;

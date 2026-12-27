@@ -7,23 +7,25 @@
 
 // Importar/exportar productos en CSV, que Excel abre y guarda sin librerías extra.
 namespace ProductCsv {
-enum Field { Barcode, Title, Description, Category, Price, SoldByWeight, Stock, TrackStock, MinStock, Active };
+enum Field { Barcode, Title, Description, Category, Price, SoldByWeight, Stock, TrackStock, MinStock, Active, Wholesale };
 // Nombre de cada campo en español: así están en los CSV de antes. El CSV se exporta en el idioma de la pantalla y se
 // importa en cualquiera.
 inline const QStringList FieldNames = {"Código de barras", "Título", "Descripción", "Categoría", "Precio", "Por peso",
-                                       "Existencias", "Controlar inventario", "Existencias mínimas", "Activo"};
+                                       "Existencias", "Controlar inventario", "Existencias mínimas", "Activo", "Precio por mayoreo"};
 // Los mismos campos en pantalla y al exportar: claves para QObject::tr, en el mismo orden.
 inline constexpr const char *FieldKeys[] = {
     QT_TRANSLATE_NOOP("QObject", "common_barcode"), QT_TRANSLATE_NOOP("QObject", "products_title"),
     QT_TRANSLATE_NOOP("QObject", "products_description"), QT_TRANSLATE_NOOP("QObject", "common_category"),
     QT_TRANSLATE_NOOP("QObject", "common_price"), QT_TRANSLATE_NOOP("QObject", "products_weight"),
     QT_TRANSLATE_NOOP("QObject", "common_stock"), QT_TRANSLATE_NOOP("QObject", "products_track_stock"),
-    QT_TRANSLATE_NOOP("QObject", "products_minimum_stock"), QT_TRANSLATE_NOOP("QObject", "common_active")};
+    QT_TRANSLATE_NOOP("QObject", "products_minimum_stock"), QT_TRANSLATE_NOOP("QObject", "common_active"),
+    QT_TRANSLATE_NOOP("QObject", "products_wholesale_price")};
 
 QString decode(const QByteArray &bytes);       // UTF-8, o ANSI si Excel lo guardó así
 QVector<QStringList> parse(QString text);      // separador , ; o tabulador, detectado de la cabecera
 QString toCsv(const QVector<QStringList> &rows);
-QStringList fields(const Product &p);          // en el orden de FieldNames; precio por kg si es por peso
+QString clean(QString v);                      // deshace lo que toCsv agrega a una celda para Excel
+QStringList fields(const Product &p);          // en el orden de FieldNames; precio por kg si es por peso; mayoreo "12=9.50; 50=8.00"
 double parseNumber(QString v, bool *ok);
 // Tipos de campo personalizado. El valor siempre se guarda como texto, en forma canónica:
 // número "12.5", fecha "aaaa-mm-dd", sí/no "Sí" o "No". Un campo sin tipo guardado es texto.

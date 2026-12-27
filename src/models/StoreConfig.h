@@ -19,6 +19,7 @@ struct StoreConfig {
     QString transferHolder;    // titular de la cuenta
     QString transferBank;
     QString codiPayload;       // contenido del QR estático de CoDi (leído de la captura del banco); va firmado: no se edita
+    bool tableMenu = true;    // restaurante: los clientes ven el menú y piden desde su mesa; apagado, el menú web no se sirve
     bool menu3d = false;      // el cliente ve en 3D los platillos que tienen modelo
     QString menuDesign = "clasico"; // diseño del menú web de clientes: uno de StoreConfig::MenuDesigns
     // Modo tienda: categorías que salen en el menú digital, solo para consultar (un mismo QR para todos). Vacía = sin menú.

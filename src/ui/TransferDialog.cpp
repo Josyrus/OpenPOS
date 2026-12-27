@@ -1,4 +1,5 @@
 #include "include/TransferDialog.h"
+#include "include/CustomerDisplay.h"
 #include "../services/include/BarcodeGenerator.h"
 #include <QDialog>
 #include <QHBoxLayout>
@@ -69,5 +70,9 @@ bool confirmTransfer(QWidget *parent, double amount, const StoreConfig &cfg) {
     QObject::connect(cancel, &QPushButton::clicked, &dlg, &QDialog::reject);
     dlg.setFixedWidth(qMax(width, dlg.minimumSizeHint().width())); // con la app chica, los datos no se enciman al QR
     ok->setFocus();
-    return dlg.exec() == QDialog::Accepted;
+    CustomerDisplay::showTransfer(amount, cfg);
+    const bool received = dlg.exec() == QDialog::Accepted;
+    if (received) CustomerDisplay::endPayment();
+    else CustomerDisplay::showError(QObject::tr("display_transfer_not_confirmed"));
+    return received;
 }

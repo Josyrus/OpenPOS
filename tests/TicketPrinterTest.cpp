@@ -11,6 +11,10 @@
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QSpinBox>
+#include <QBuffer>
+#include <QCheckBox>
+#include <QInputDialog>
+#include <QMessageBox>
 #include <QLabel>
 #include <QPrinter>
 #include <QSettings>
@@ -340,6 +344,167 @@ private slots:
             QVERIFY(QString::fromStdString(result.text()).contains(p.barcode));
         }
         QVERIFY(!LabelPrinter::barcodeFits(p.barcode, 20));
+    }
+
+    // Etiqueta de exhibición: foto, nombre y precio; lo que se mueve a mano no recorre lo demás.
+    void labelPartsAndPhoto() {
+        Product p;
+        p.title = "Pan";
+        p.price = 3;
+        LabelOptions o;
+        o.image = true;
+        o.bars = o.number = false;
+        QCOMPARE(LabelPrinter::parts(p, o, "").size(), 2); // sin foto no se le deja hueco
+        QImage photo(40, 40, QImage::Format_RGB32);
+        photo.fill(Qt::red);
+        QBuffer buffer(&p.image);
+        QVERIFY(buffer.open(QIODevice::WriteOnly) && photo.save(&buffer, "PNG"));
+        const auto before = LabelPrinter::parts(p, o, "");
+        QCOMPARE(before.size(), 3);
+        QCOMPARE(before[0].key, QString("image"));
+        QVERIFY(qAbs(before[2].place.bottom() - 1) < 1e-9);
+        o.places["image"] = QRectF(0.5, 0.5, 0.5, 0.5);
+        const auto after = LabelPrinter::parts(p, o, "");
+        QCOMPARE(after[0].place, QRectF(0.5, 0.5, 0.5, 0.5));
+        QCOMPARE(after[1].place, before[1].place);
+        QImage img(500, 300, QImage::Format_RGB32);
+        img.fill(Qt::white);
+        {
+            QPainter painter(&img);
+            LabelPrinter::draw(painter, QRectF(img.rect()), 10, p, o, "");
+        }
+        QCOMPARE(img.pixelColor(367, 217), QColor(Qt::red)); // el centro de su nuevo lugar
+        QCOMPARE(img.pixelColor(100, 40), QColor(Qt::white));
+    }
+
+    // Arrastrar, cambiar de tamaño, el teclado y restablecer; nada se sale de la etiqueta.
+    void labelDesignIsDragged() {
+        Product p;
+        p.title = "Pan";
+        p.price = 3;
+        p.barcode = "75012345678";
+        QImage photo(200, 200, QImage::Format_RGB32);
+        photo.fill(QColor("#d9a05b"));
+        QBuffer buffer(&p.image);
+        QVERIFY(buffer.open(QIODevice::WriteOnly) && photo.save(&buffer, "PNG"));
+        QSettings settings;
+        for (const char *key : {"bars", "number"}) settings.setValue(QString("labels/") + key, false);
+        settings.setValue("labels/image", true);
+        QImage start, dragged, sideways, outside, keyed, restored;
+        int left = -1, right = -1, startLeft = -1, startRight = -1;
+        QTimer::singleShot(500, qApp, [&] {
+            QWidget *dlg = QApplication::activeModalWidget();
+            if (!dlg) return;
+            auto *editor = dlg->findChild<QWidget *>("labelEditor");
+            const QPoint c = editor->rect().center();
+            const auto drag = [&](QPoint from, QPoint to) {
+                QTest::mousePress(editor, Qt::LeftButton, {}, from);
+                QTest::mouseMove(editor, to);
+                QTest::mouseRelease(editor, Qt::LeftButton, {}, to);
+            };
+            const QPoint onPhoto(c.x(), c.y() - editor->height() / 4);
+            start = editor->grab().toImage();
+            drag(onPhoto, onPhoto + QPoint(0, 50));
+            dragged = editor->grab().toImage();
+            drag(onPhoto + QPoint(0, 50), onPhoto + QPoint(-5000, 0)); // hasta la izquierda, sin achicarse
+            sideways = editor->grab().toImage();
+            for (int x = 0; x < sideways.width(); ++x)
+                if (sideways.pixelColor(x, onPhoto.y()) == QColor("#d9a05b")) (left < 0 ? left : right) = x;
+            for (int x = 0; x < start.width(); ++x)
+                if (start.pixelColor(x, onPhoto.y()) == QColor("#d9a05b")) (startLeft < 0 ? startLeft : startRight) = x;
+            const QString keep = qEnvironmentVariable("OPENPOS_TEST_TICKETS");
+            if (!keep.isEmpty()) dlg->grab().save(keep + "/etiquetas-diseno.png");
+            drag(QPoint((left + right) / 2, onPhoto.y()), QPoint((left + right) / 2, 5000));
+            outside = editor->grab().toImage();
+            QTest::keyClick(editor, Qt::Key_Up, Qt::ShiftModifier);
+            keyed = editor->grab().toImage();
+            dlg->findChild<QPushButton *>("resetDesign")->click();
+            QTest::mouseClick(editor, Qt::LeftButton, {}, QPoint(1, 1)); // quita la selección
+            restored = editor->grab().toImage();
+            static_cast<QDialog *>(dlg)->reject();
+        });
+        showLabelDialog({p}, "Tienda", nullptr);
+        settings.remove("labels");
+        QVERIFY(!start.isNull());
+        QVERIFY(left >= 0 && left < startLeft - 50);
+        QVERIFY(qAbs((right - left) - (startRight - startLeft)) <= 3); // mismo tamaño
+        QVERIFY(dragged != start && outside != sideways && keyed != outside);
+        QCOMPARE(restored, start);
+    }
+
+    // Las ya hechas se aplican completas; una propia se guarda, se reconoce al volver a abrir y se borra.
+    void labelTemplates() {
+        Product p;
+        p.title = "Pan de muerto";
+        p.price = 1234.5;
+        p.barcode = "75012345678";
+        QImage photo(200, 200, QImage::Format_RGB32);
+        photo.fill(QColor("#d9a05b"));
+        QBuffer buffer(&p.image);
+        QVERIFY(buffer.open(QIODevice::WriteOnly) && photo.save(&buffer, "PNG"));
+        const QString keep = qEnvironmentVariable("OPENPOS_TEST_TICKETS");
+        const auto withDialog = [&](const std::function<void(QWidget *, QComboBox *)> &steps) {
+            bool ran = false;
+            QTimer::singleShot(500, qApp, [&] {
+                QWidget *dlg = QApplication::activeModalWidget();
+                if (!dlg) return;
+                steps(dlg, dlg->findChild<QComboBox *>("templates"));
+                ran = true;
+                static_cast<QDialog *>(dlg)->reject();
+            });
+            showLabelDialog({p}, "Tienda", nullptr);
+            return ran;
+        };
+        const auto choose = [](QComboBox *box, int i) {
+            box->setCurrentIndex(i);
+            emit box->activated(i);
+        };
+        const auto answer = [](const std::function<void(QWidget *)> &reply) { // la ventana que se abre encima
+            QTimer::singleShot(200, qApp, [reply] { reply(QApplication::activeModalWidget()); });
+        };
+        QStringList failed;
+        int ready = 0;
+        QString opened, saved, edited, reopened, afterDelete;
+        bool canDeleteReady = true;
+        double size = 0;
+        QVERIFY(withDialog([&](QWidget *dlg, QComboBox *box) {
+            opened = box->currentText();
+            ready = box->count();
+            for (int i = 0; i < ready; ++i) {
+                choose(box, i);
+                if (box->currentIndex() != i) failed << box->itemText(i);
+                if (!keep.isEmpty()) dlg->findChild<QWidget *>("labelEditor")->grab().save(QString("%1/plantilla-%2.png").arg(keep).arg(i));
+            }
+            if (!keep.isEmpty()) dlg->grab().save(keep + "/plantillas.png");
+            canDeleteReady = dlg->findChild<QPushButton *>("deleteTemplate")->isEnabled();
+            dlg->findChild<QDoubleSpinBox *>("width")->setValue(72.5);
+            answer([](QWidget *w) {
+                w->findChild<QLineEdit *>()->setText("Panadería / 1");
+                static_cast<QDialog *>(w)->accept();
+            });
+            dlg->findChild<QPushButton *>("saveTemplate")->click();
+            saved = box->currentText();
+            dlg->findChild<QCheckBox *>("price")->click();
+            edited = box->currentText();
+        }));
+        QVERIFY(withDialog([&](QWidget *dlg, QComboBox *box) {
+            choose(box, box->findText("Panadería / 1"));
+            reopened = box->currentText();
+            size = dlg->findChild<QDoubleSpinBox *>("width")->value();
+            answer([](QWidget *w) { static_cast<QMessageBox *>(w)->button(QMessageBox::Yes)->click(); });
+            dlg->findChild<QPushButton *>("deleteTemplate")->click();
+            afterDelete = QString::number(box->count());
+        }));
+        QSettings().remove("labels");
+        QCOMPARE(opened, QString("Código de barras")); // lo de fábrica
+        QVERIFY(ready >= 5);
+        QVERIFY2(failed.isEmpty(), qPrintable(failed.join(", ")));
+        QVERIFY(!canDeleteReady);
+        QCOMPARE(saved, QString("Panadería / 1"));
+        QVERIFY(edited.isEmpty());
+        QCOMPARE(reopened, saved);
+        QCOMPARE(size, 72.5);
+        QCOMPARE(afterDelete, QString::number(ready));
     }
 
     // La etiqueta no puede pasar de la hoja sin márgenes, aunque se teclee más o se cambie de hoja después.

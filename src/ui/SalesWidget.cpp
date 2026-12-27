@@ -2,6 +2,9 @@
 #include "include/Theme.h"
 #include "include/SalesWidget.h"
 #include "include/TransferDialog.h"
+#include "include/PointDialog.h"
+#include "include/CustomerDisplay.h"
+#include "../services/include/PointPayment.h"
 #include "include/SaleSearchDialog.h"
 #include "include/CashCutWidget.h"
 #include "../database/include/RestaurantRepository.h"
@@ -679,11 +682,20 @@ void SalesWidget::applyVoucher(const QString &code) {
         QMessageBox::information(this, QObject::tr("sell_voucher"), QObject::tr("sell_voucher_applies_items_without_offer"));
 }
 
+double SalesWidget::cartQuantity(int productId) const {
+    double total = 0;
+    for (const SaleItem &line : m_cart)
+        if (line.productId == productId) total += line.quantity;
+    return total;
+}
+
 void SalesWidget::applyDiscounts() {
     if (m_cart.isEmpty()) { // ticket nuevo: sin vale ni nombre para la barra
         m_voucher.reset();
         m_orderName.clear();
     }
+    for (SaleItem &it : m_cart)
+        if (!it.wholesale.isEmpty()) it.unitPrice = it.priceFor(cartQuantity(it.productId));
     for (SaleItem &it : m_cart) it.discount = it.manualDiscount >= 0 ? it.manualDiscount : customerDiscount(it);
     m_voucherAmount = PromotionRepository::apply(m_cart, PromotionRepository::activeOn(QDate::currentDate()), m_voucher);
 }
@@ -722,17 +734,16 @@ void SalesWidget::addProductToCart(const Product &product, bool askQuantity, int
     item.title = product.title;
     item.category = product.category;
     item.byWeight = product.soldByWeight;
-    item.unitPrice = product.price;
+    item.unitPrice = item.listPrice = product.price;
+    item.wholesale = product.wholesale;
     item.quantity = pieces; // escanear = 1 pieza, o las del prefijo "3*"
     // A granel siempre se pide el peso; por pieza solo con Shift+clic.
-    if ((item.byWeight || askQuantity) && !askLineQuantity(item, item.byWeight ? 100 : 1)) {
+    if ((item.byWeight || askQuantity) && !askLineQuantity(item, item.byWeight ? 100 : 1, cartQuantity(product.id))) {
         m_barcodeEdit->setFocus();
         return; // cancelar = no agregar
     }
     if (product.trackStock) {
-        double before = 0; // lo que ya estaba en el ticket
-        for (const SaleItem &line : std::as_const(m_cart))
-            if (line.productId == product.id) before += line.quantity;
+        const double before = cartQuantity(product.id); // lo que ya estaba en el ticket
         const double left = product.stock - before - item.quantity;
         // Solo al cruzar el mínimo, no en cada pieza: ya bajo el mínimo no vuelve a interrumpir. Solo avisa: la venta sigue.
         if (left <= product.minStock && product.stock - before > product.minStock)
@@ -745,7 +756,8 @@ void SalesWidget::addProductToCart(const Product &product, bool askQuantity, int
     int row = -1;
     for (int i = 0; i < m_cart.size() && !item.byWeight; ++i) {
         const SaleItem &line = m_cart[i];
-        if (line.productId == item.productId && line.tableItemId < 0 && line.unitPrice == item.unitPrice
+        if (line.productId == item.productId && line.tableItemId < 0 && line.wholesale == item.wholesale
+            && line.priceFor(0) == item.priceFor(0)
             && line.manualDiscount < 0 && line.note.isEmpty()) // con nota: el siguiente puede ir sin ella
             row = i;
     }
@@ -760,7 +772,7 @@ void SalesWidget::addProductToCart(const Product &product, bool askQuantity, int
     m_barcodeEdit->setFocus();
 }
 
-bool SalesWidget::askLineQuantity(SaleItem &item, double initial) {
+bool SalesWidget::askLineQuantity(SaleItem &item, double initial, double others) {
     // En pantalla todo es kg; por dentro la cantidad y el precio siguen en gramos.
     // QDialog armado aquí (no QInputDialog): así la fila del importe no depende de cómo arma Qt su ventana.
     QDialog dlg(this);
@@ -773,9 +785,16 @@ bool SalesWidget::askLineQuantity(SaleItem &item, double initial) {
     qty->setDecimals(item.byWeight ? 3 : 0);
     qty->setAccessibleName(item.byWeight ? QObject::tr("sell_kg_sell") : QObject::tr("sell_pieces_sell"));
     const double scale = item.byWeight ? 1000 : 1;
+    const auto priceAt = [&](double quantity) { return item.priceFor(others + quantity); };
+    // Cuánto servir por ese importe: si alcanza mayoreo, a ese precio.
+    const auto gramsFor = [&](double amount) {
+        double price = priceAt(0);
+        for (double next; (next = priceAt(amount / price)) < price;) price = next;
+        return amount / price;
+    };
     const auto product = ProductRepository::findById(item.productId);
     banner->setPixmap(productBanner(item.title,
-                                    "$" + QString::number(item.unitPrice * scale, 'f', 2) + (item.byWeight ? QObject::tr("common_per_kg") : QObject::tr("sell_each")),
+                                    "$" + QString::number(priceAt(0) * scale, 'f', 2) + (item.byWeight ? QObject::tr("common_per_kg") : QObject::tr("sell_each")),
                                     product ? product->image : QByteArray(), dlg.font(), dlg.devicePixelRatioF()));
     banner->setAccessibleName(item.title);
     box->addWidget(banner, 0, Qt::AlignHCenter);
@@ -793,7 +812,7 @@ bool SalesWidget::askLineQuantity(SaleItem &item, double initial) {
         money->setCursor(Qt::PointingHandCursor);
         money->setPrefix("$ ");
         money->setDecimals(2);
-        money->setRange(0.01, 100000 * item.unitPrice); // hasta 100 kg, como el campo de kg
+        money->setRange(0.01, 100000 * priceAt(0)); // hasta 100 kg, como el campo de kg
         money->setAccessibleName(QObject::tr("sell_amount_charge"));
         grid->addWidget(new QLabel(QObject::tr("sell_amount_label"), &dlg), 1, 0);
         grid->addWidget(money, 1, 1);
@@ -809,11 +828,11 @@ bool SalesWidget::askLineQuantity(SaleItem &item, double initial) {
         if (!money || syncing) return;
         fromMoney = false;
         const QSignalBlocker block(money);
-        money->setValue(v * 1000 * item.unitPrice);
+        money->setValue(v * 1000 * priceAt(v * 1000));
     });
     if (money) connect(money, &QDoubleSpinBox::valueChanged, &dlg, [&](double m) {
         fromMoney = true;
-        const double grams = m / item.unitPrice;
+        const double grams = gramsFor(m);
         syncing = true;
         qty->setValue(grams / 1000);
         syncing = false;
@@ -821,13 +840,13 @@ bool SalesWidget::askLineQuantity(SaleItem &item, double initial) {
     qty->setValue(initial / scale);
     if (money) {
         const QSignalBlocker block(money);
-        money->setValue(initial * item.unitPrice);
+        money->setValue(initial * priceAt(initial));
     }
     qty->selectAll(); // como antes: se escribe encima del valor
     qty->setFocus();
     if (dlg.exec() != QDialog::Accepted) return false;
     // Desde el importe: gramos con decimales, para cobrar exactamente lo que pidió ($5.00, no $4.95).
-    item.quantity = fromMoney ? money->value() / item.unitPrice
+    item.quantity = fromMoney ? gramsFor(money->value())
                   : item.byWeight ? qRound(qty->value() * 1000) : qRound(qty->value());
     return true;
 }
@@ -841,7 +860,7 @@ void SalesWidget::onChangeQuantity() {
     const int row = currentLine();
     if (row < 0) return;
     SaleItem item = m_cart[row];
-    if (askLineQuantity(item, item.quantity)
+    if (askLineQuantity(item, item.quantity, cartQuantity(item.productId) - item.quantity)
         && (item.quantity >= m_cart[row].quantity || Authorization::request(this, Perm::Cancelar, QObject::tr("sell_lower_action")))) {
         m_cart[row] = item;
         refreshCartTable();
@@ -964,6 +983,7 @@ void SalesWidget::refreshCartTable() {
         m_cartTable->setItem(i, 2, amount);
     }
     updateTotalLabel();
+    CustomerDisplay::showTicket(m_cart);
 }
 
 void SalesWidget::stepQuantity(int row, int delta) {
@@ -1275,6 +1295,11 @@ void SalesWidget::onFinishSale() {
     mixedForm->addRow(mixedOk);
     mixedBox->setVisible(false);
     askLayout->addWidget(mixedBox);
+    auto *terminalCheck = new QCheckBox(QObject::tr("point_charge_here")); // sin marcar: a mano, en cualquier terminal
+    terminalCheck->setCursor(Qt::PointingHandCursor);
+    terminalCheck->setChecked(!PointDialog::terminal().isEmpty());
+    terminalCheck->setVisible(terminalCheck->isChecked());
+    askLayout->addWidget(terminalCheck);
     auto partsSum = [&parts] {
         double sum = 0;
         for (const Part &p : parts) sum += p.spin->value();
@@ -1407,6 +1432,16 @@ void SalesWidget::onFinishSale() {
     // Vacía el carrito antes de los diálogos: lo que llegue del teléfono mientras tanto es del siguiente cliente.
     sale.items = std::exchange(m_cart, {});
     refreshCartTable();
+    const auto restoreTicket = [&] {
+        m_cart = sale.items + m_cart;
+        m_orderName = orderName;
+        const auto again = voucher ? PromotionRepository::findVoucher(voucher->code) : std::nullopt;
+        if (again && !again->usedAt.isValid()) m_voucher = again; // la falla fue otra: el vale sigue puesto
+        refreshCartTable();
+    };
+    // Al final, con lo demás ya confirmado: desde aquí lo único que falta es registrar la venta.
+    const double toCard = method == "tarjeta" ? sale.total() : cardPart;
+    if (terminalCheck->isChecked() && toCard >= 0.005 && !PointDialog::charge(this, toCard, sale)) return restoreTicket();
 
     bool closeFailed = false;
     bool saved = SaleRepository::create(sale, &closeFailed);
@@ -1419,17 +1454,15 @@ void SalesWidget::onFinishSale() {
         saved = SaleRepository::create(sale);
     }
     if (!saved) {
-        m_cart = sale.items + m_cart;
-        m_orderName = orderName;
-        const auto again = voucher ? PromotionRepository::findVoucher(voucher->code) : std::nullopt;
-        if (again && !again->usedAt.isValid()) m_voucher = again; // la falla fue otra: el vale sigue puesto
-        refreshCartTable();
+        restoreTicket();
         if (closeFailed && !unlinked) return; // ya se le explicó
         QMessageBox::critical(this, QObject::tr("common_error"),
                               voucher && !m_voucher ? QObject::tr("sell_sale_could_not_recorded_voucher").arg(voucher->code)
                                                     : QObject::tr("sell_could_not_record_sale"));
-        return;
+        return; // si se pagó en la terminal, ese cobro sigue guardado y se ofrece al volver a cobrar
     }
+    if (!sale.cardReference.isEmpty()) PointPayment::clear();
+    CustomerDisplay::showThanks(received - cashDue);
 
     TelegramService::notify("ventas", QObject::tr("sell_sale_number_seller_total_payment")
                                           .arg(sale.pending ? QObject::tr("sell_pending_offline") : QString("#%1").arg(sale.id), sale.sellerName,

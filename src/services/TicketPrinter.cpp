@@ -245,6 +245,7 @@ void drawPaymentCopy(Roll &roll, const Sale &sale, const StoreConfig &config) {
         roll.text(bold, text.arg(amount, 0, 'f', 2));
         other += amount;
     }
+    if (!sale.cardReference.isEmpty()) roll.text(small, QObject::tr("ticket_card_reference").arg(sale.cardReference));
     if (sale.total() - other >= 0.005) roll.text(small, QObject::tr("ticket_cash").arg(sale.total() - other, 0, 'f', 2));
     roll.text(small, QObject::tr("ticket_sale_total").arg(sale.total(), 0, 'f', 2));
 }

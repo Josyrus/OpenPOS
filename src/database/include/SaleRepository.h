@@ -18,6 +18,7 @@ public:
     static QVector<SellerTotals> salesBySeller(const QDateTime &since);
 
     // Devoluciones
+    static bool exists(const QString &uuid); // también entre las que faltan subir
     static std::optional<Sale> findSale(int saleId); // con sus renglones y cómo se pagó; sin ella, nullopt
     // Con sus renglones, la más reciente primero: desde since y, si se da, antes de until. Como mucho MaxSales.
     static constexpr int MaxSales = 2000;

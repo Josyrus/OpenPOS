@@ -76,6 +76,8 @@ static Reply counterMenu(const StoreConfig &cfg, const QString &path, const QUrl
 Reply handle(const QString &method, const QString &path, const QUrlQuery &query, const QByteArray &body) {
     const StoreConfig cfg = StoreConfigRepository::load();
     if (!cfg.restaurant) return counterMenu(cfg, path, query);
+    // Otra caja pudo apagarlo: esta sigue escuchando hasta que se vuelva a iniciar sesión.
+    if (!cfg.tableMenu) return text(404, "MENU_UNAVAILABLE", "El menú no está disponible");
     if (path == "/img") {
         const QString code = query.queryItemValue("code");
         if (!ScannerServer::isValidCode(code)) return text(400, "INVALID_BARCODE", "Código de barras no válido");

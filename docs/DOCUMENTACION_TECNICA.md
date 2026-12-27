@@ -36,11 +36,16 @@ OpenPOS es un ejecutable por caja. Funciona solo, con su base SQLite, o con otra
 | Navegador del cliente → caja (`MenuServer`) | HTTP sin cifrar, TCP 8080 | Clave de cada mesa en su QR; en modo tienda es solo consulta y sin clave | La caja sigue vendiendo |
 | Caja → PostgreSQL central | SQL, TCP 5432 | TLS `verify-ca` contra el certificado cuya huella se confirmó; usuario y contraseña | Vende con su copia y sincroniza después |
 | Caja → Telegram | HTTPS a `api.telegram.org` | Token del bot | Avisa en la barra de estado; no detiene la venta |
+| Caja → Mercado Pago (terminal Point) | HTTPS a `api.mercadopago.com` | Access Token del negocio | Reintenta con la misma clave; sin confirmar, el cobro queda pendiente de revisar |
 | Caja → GitHub Releases | HTTPS | Compara el SHA-256 publicado | No actualiza |
 | Caja → impresora y cajón | Cola de impresión del sistema; pulso `ESC p` | — | La venta ya quedó guardada |
 | Caja → llavero del sistema | QtKeychain | Sesión del sistema operativo | Al guardar, usa `QSettings` sin cifrar |
 
-La terminal bancaria y el banco no se integran: el cajero cobra o confirma el pago por su cuenta.
+El banco y las demás terminales no se integran: el cajero cobra o confirma el pago por su cuenta.
+
+**Cobro en Mercado Pago Point** (`PointPayment`): el intento se guarda en `QSettings` antes de enviarse y se borra al registrar
+la venta. La misma clave es la de idempotencia, la referencia externa y el `uuid` de la venta, así que repetir una petición sin
+respuesta no cobra dos veces. El resultado se consulta cada 3 s mientras hay un cobro abierto, porque la caja no puede recibir webhooks.
 
 ### API para la app (HTTPS :8765)
 
@@ -151,8 +156,8 @@ El signo `-` indica privado; los demás miembros son públicos.
 | `pos.db` (SQLite) | Todos los datos, cuando hay una sola caja |
 | PostgreSQL | Todos los datos compartidos, cuando hay varias cajas |
 | `cache-central.db` (SQLite) | Copia de roles, usuarios, productos, clientes, promociones y configuración, más las ventas sin subir |
-| Llavero del sistema | Contraseña de la base central y token de Telegram |
-| `QSettings` | Conexión, idioma, id de la caja y clave del escáner |
+| Llavero del sistema | Contraseña de la base central, token de Telegram y de Mercado Pago |
+| `QSettings` | Conexión, idioma, id de la caja, clave del escáner, terminal Point y su cobro sin registrar, pantalla del cliente (`display/…`) |
 
 `pos.db` y `cache-central.db` están en `~/.local/share/OpenPOS` (Linux) o `%LOCALAPPDATA%\OpenPOS` (Windows).
 

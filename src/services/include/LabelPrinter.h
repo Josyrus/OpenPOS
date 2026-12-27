@@ -1,12 +1,14 @@
 #pragma once
 #include "../models/Product.h"
+#include <QImage>
+#include <QMap>
+#include <QRectF>
 #include <QSize>
 #include <QSizeF>
 #include <QVector>
 
 class QPainter;
 class QPrinter;
-class QRectF;
 
 // Etiquetas de productos: varias por hoja, en cuadrícula, o una por hoja (rollo de etiquetas). Medidas en mm.
 struct LabelOptions {
@@ -14,8 +16,17 @@ struct LabelOptions {
     QSizeF sheet;       // vacío = una etiqueta por hoja, del tamaño de la etiqueta
     double margin = 10; // de la hoja, por los cuatro lados
     double gap = 2;     // entre etiquetas
-    bool store = false, title = true, price = true, category = false, bars = true, number = true;
+    bool image = false, store = false, title = true, price = true, category = false, bars = true, number = true;
     bool cutLines = true;
+    QMap<QString, QRectF> places; // lo que se movió a mano, por LabelPart::key; lo demás se acomoda solo
+};
+// Una parte de la etiqueta y dónde va, en fracciones (0 a 1) de su espacio útil: sirve para cualquier tamaño.
+struct LabelPart {
+    QString key; // "image", "store", "title", "category", "price", "bars", "number"
+    QRectF place;
+    QString text;
+    bool bold = false;
+    QImage image;
 };
 struct LabelJob {
     Product product;
@@ -27,7 +38,10 @@ namespace LabelPrinter {
     QSize grid(const LabelOptions &o);
     // Si las barras caben a lo ancho con el grosor mínimo que imprime una térmica (1 punto a 203 ppp).
     bool barcodeFits(const QString &code, double labelWidth);
+    QVector<LabelPart> parts(const Product &p, const LabelOptions &o, const QString &storeName); // sin lo que el producto no tiene (foto, categoría)
+    QRectF usable(const QRectF &area, double mm); // la etiqueta sin su borde en blanco
     // Una etiqueta dentro de [area], en puntos de [painter]; [mm] = puntos por milímetro.
     void draw(QPainter &painter, const QRectF &area, double mm, const Product &p, const LabelOptions &o, const QString &storeName);
+    void draw(QPainter &painter, const QRectF &area, double mm, const QVector<LabelPart> &parts, const QString &barcode);
     bool paint(QPrinter &printer, const QVector<LabelJob> &jobs, const LabelOptions &o, const QString &storeName);
 }

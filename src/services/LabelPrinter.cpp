@@ -24,31 +24,55 @@ QSize LabelPrinter::grid(const LabelOptions &o) {
 }
 
 bool LabelPrinter::barcodeFits(const QString &code, double labelWidth) {
-    return modules(code, 2).width() * 25.4 / 203 <= labelWidth - 2 * Pad;
+    return modules(code, 2).width() * 25.4 / 203 <= labelWidth - 2 * Pad + 1e-6;
+}
+
+QRectF LabelPrinter::usable(const QRectF &area, double mm) { return area.adjusted(Pad * mm, Pad * mm, -Pad * mm, -Pad * mm); }
+
+QVector<LabelPart> LabelPrinter::parts(const Product &p, const LabelOptions &o, const QString &storeName) {
+    QVector<LabelPart> parts;
+    QVector<double> weights; // alto de cada renglón
+    const auto add = [&](double weight, const LabelPart &part) {
+        parts.append(part);
+        weights.append(weight);
+    };
+    if (o.image && !p.image.isEmpty())
+        if (const QImage photo = QImage::fromData(p.image); !photo.isNull()) add(45, {"image", {}, {}, false, photo});
+    if (o.store && !storeName.isEmpty()) add(12, {"store", {}, storeName});
+    if (o.title) add(17, {"title", {}, p.title, true});
+    if (o.category && !p.category.isEmpty()) add(12, {"category", {}, p.category});
+    if (o.price) add(22, {"price", {}, QString("$ %1%2").arg(p.soldByWeight ? p.price * 1000 : p.price, 0, 'f', 2).arg(p.soldByWeight ? QObject::tr("common_per_kg") : ""), true});
+    if (o.bars) add(40, {"bars", {}, {}});
+    if (o.number) add(12, {"number", {}, p.barcode});
+    double total = 0, y = 0;
+    for (double w : std::as_const(weights)) total += w;
+    for (int i = 0; i < parts.size(); ++i) {
+        parts[i].place = o.places.value(parts[i].key, QRectF(0, y, 1, weights[i] / total));
+        y += weights[i] / total; // mover una parte no recorre las demás
+    }
+    return parts;
 }
 
 void LabelPrinter::draw(QPainter &painter, const QRectF &area, double mm, const Product &p, const LabelOptions &o, const QString &storeName) {
-    const QRectF box = area.adjusted(Pad * mm, Pad * mm, -Pad * mm, -Pad * mm);
-    struct Row { double weight; QString text; bool bold; }; // sin texto: las barras
-    QVector<Row> rows;
-    if (o.store && !storeName.isEmpty()) rows.append({12, storeName, false});
-    if (o.title) rows.append({17, p.title, true});
-    if (o.category && !p.category.isEmpty()) rows.append({12, p.category, false});
-    if (o.price) rows.append({22, QString("$ %1%2").arg(p.soldByWeight ? p.price * 1000 : p.price, 0, 'f', 2).arg(p.soldByWeight ? QObject::tr("common_per_kg") : ""), true});
-    if (o.bars) rows.append({40, QString(), false});
-    if (o.number) rows.append({12, p.barcode, false});
-    double total = 0;
-    for (const Row &r : rows) total += r.weight;
+    draw(painter, area, mm, parts(p, o, storeName), p.barcode);
+}
 
+void LabelPrinter::draw(QPainter &painter, const QRectF &area, double mm, const QVector<LabelPart> &parts, const QString &barcode) {
+    const QRectF box = usable(area, mm);
     painter.save();
     painter.setClipRect(area);
-    double y = box.top();
-    for (const Row &r : rows) {
-        const QRectF line(box.left(), y, box.width(), box.height() * r.weight / total);
-        y = line.bottom();
-        if (r.text.isEmpty()) {
-            QImage code = modules(p.barcode, 3);
-            if (code.width() > line.width()) code = modules(p.barcode, 2);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    for (const LabelPart &r : parts) {
+        const QRectF line(box.left() + r.place.left() * box.width(), box.top() + r.place.top() * box.height(),
+                          r.place.width() * box.width(), r.place.height() * box.height());
+        if (r.key == "image") {
+            const QSizeF size = QSizeF(r.image.size()).scaled(line.size() * 0.96, Qt::KeepAspectRatio);
+            painter.drawImage(QRectF(line.center() - QPointF(size.width() / 2, size.height() / 2), size), r.image);
+            continue;
+        }
+        if (r.key == "bars") {
+            QImage code = modules(barcode, 3);
+            if (code.width() > line.width()) code = modules(barcode, 2);
             // Grosor entero en puntos: si una barra saliera más ancha que otra igual, el lector fallaría.
             const int bar = qMax(1, int(line.width() / code.width()));
             const int left = qRound(line.center().x() - code.width() * bar / 2.0), top = qRound(line.top());
@@ -63,7 +87,7 @@ void LabelPrinter::draw(QPainter &painter, const QRectF &area, double mm, const 
             return QFontMetricsF(font, painter.device()).horizontalAdvance(r.text);
         };
         const double full = line.height() * 0.78, wide = textWidth(full);
-        if (wide > line.width()) textWidth(full * qMax(0.6, line.width() / wide * 0.98)); // se encoge un poco; si no, se corta con "…"
+        if (wide > line.width()) textWidth(full * qMax(r.key == "price" ? 0.05 : 0.6, line.width() / wide * 0.98)); // se encoge un poco; si no, se corta con "…" (un precio nunca)
         painter.setFont(font);
         painter.setPen(Qt::black);
         painter.drawText(line, Qt::AlignCenter | Qt::TextSingleLine,
@@ -83,7 +107,8 @@ bool LabelPrinter::paint(QPrinter &printer, const QVector<LabelJob> &jobs, const
     if (!painter.begin(&printer)) return false;
     const double mm = printer.resolution() / 25.4, margin = sheet ? o.margin : 0;
     int n = 0;
-    for (const LabelJob &job : jobs)
+    for (const LabelJob &job : jobs) {
+        const QVector<LabelPart> label = parts(job.product, o, storeName); // la foto se lee una vez por producto
         for (int i = 0; i < job.count; ++i, ++n) {
             const int at = n % (g.width() * g.height());
             if (n > 0 && at == 0) printer.newPage();
@@ -93,7 +118,8 @@ bool LabelPrinter::paint(QPrinter &printer, const QVector<LabelJob> &jobs, const
                 painter.setPen(QPen(Qt::gray, 0.1 * mm, Qt::DashLine));
                 painter.drawRect(area);
             }
-            draw(painter, area, mm, job.product, o, storeName);
+            draw(painter, area, mm, label, job.product.barcode);
         }
+    }
     return painter.end();
 }

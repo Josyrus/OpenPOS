@@ -281,6 +281,7 @@ void ReturnsWidget::openSaleSearch() {
 
 void ReturnsWidget::searchSale(const QSet<int> &checked) {
     m_sale = SaleRepository::findSale(m_saleIdEdit->text().remove('#').trimmed().toInt());
+    if (m_sale && m_sale->pending) m_sale.reset(); // su número cambia al subirla: la devolución quedaría en otra venta
     m_lines.clear();
     m_itemsTable->setRowCount(0);
     m_wholeBtn->setChecked(false);
@@ -295,7 +296,8 @@ void ReturnsWidget::searchSale(const QSet<int> &checked) {
     m_saleInfo->setStyleSheet(QString());
     m_saleInfo->setText(QObject::tr("returns_sale_days_ago")
                             .arg(m_sale->id).arg(m_sale->timestamp.toString("dd/MM/yyyy HH:mm"))
-                            .arg(m_sale->timestamp.date().daysTo(QDate::currentDate())).arg(m_sale->sellerName));
+                            .arg(m_sale->timestamp.date().daysTo(QDate::currentDate())).arg(m_sale->sellerName)
+                        + (m_sale->cardReference.isEmpty() ? QString() : "\n" + QObject::tr("returns_refund_in_mercado_pago").arg(m_sale->cardReference)));
     // Se propone reembolsar como pagó; lo mixto, en efectivo.
     m_methodCombo->setCurrentIndex(qMax(0, m_methodCombo->findData(m_sale->paymentMethod)));
 

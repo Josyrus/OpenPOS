@@ -58,6 +58,14 @@
 #include <QSignalBlocker>
 #include <QImage>
 #include "include/Theme.h"
+#include "include/PointDialog.h"
+#include "include/CustomerDisplay.h"
+#include <QImageReader>
+#include <QScreen>
+#include "../services/include/PointPayment.h"
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 
 // Formulario con aire entre etiquetas y campos (el espaciado por defecto queda apretado).
 static QFormLayout *spaced(QFormLayout *form) {
@@ -243,6 +251,9 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     m_firewallBtn->setToolTip(QObject::tr("settings_open_ports_hint").arg(MenuServer::DefaultPort).arg(ScannerServer::DefaultPort));
     connect(m_firewallBtn, &QPushButton::clicked, this, [this] { openPorts(); });
     form->addRow("", m_firewallBtn);
+    m_tableMenuCheck = new QCheckBox(QObject::tr("settings_table_menu"));
+    m_tableMenuCheck->setCursor(Qt::PointingHandCursor);
+    m_tableMenuCheck->setToolTip(QObject::tr("settings_table_menu_hint"));
     m_menu3dCheck = new QCheckBox(QObject::tr("settings_3d_dishes_model_products"));
     m_menu3dCheck->setCursor(Qt::PointingHandCursor);
     m_gameTruthCheck = new QCheckBox(QObject::tr("settings_truth_dare"));
@@ -255,8 +266,9 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     const QStringList designNames{QObject::tr("settings_classic_orange_white"), QObject::tr("settings_elegant_navy_gold"), QObject::tr("settings_hand_drawn_cream_blue"),
                                   QObject::tr("settings_dark_bar_charcoal_red"), QObject::tr("settings_orange_black")};
     for (int i = 0; i < StoreConfig::MenuDesigns.size(); ++i) m_menuDesignCombo->addItem(designNames[i], StoreConfig::MenuDesigns[i]);
+    form->addRow(QObject::tr("settings_customer_menu"), m_tableMenuCheck);
     form->addRow(QObject::tr("settings_menu_design"), m_menuDesignCombo);
-    form->addRow(QObject::tr("settings_customer_menu"), m_menu3dCheck);
+    form->addRow("", m_menu3dCheck);
     form->addRow(QObject::tr("settings_games"), m_gameTruthCheck);
     form->addRow("", m_gameGuessCheck);
     m_blindCutCheck = new QCheckBox(QObject::tr("settings_blind_cash_count"));
@@ -476,6 +488,26 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     auto *copyHint = Theme::help(QObject::tr("settings_copy_brief"), QObject::tr("settings_prints_after_customer_receipt_short"));
     copyLayout->addWidget(copyHint);
     layout->addWidget(copyBox);
+    auto *pointBox = new QGroupBox(QObject::tr("point_settings"));
+    auto *pointForm = spaced(new QFormLayout(pointBox));
+    m_pointTokenEdit = new QLineEdit(PointDialog::token());
+    m_pointTokenEdit->setPlaceholderText(QObject::tr("point_token_hint"));
+    m_pointCombo = new QComboBox();
+    m_pointCombo->setCursor(Qt::PointingHandCursor);
+    m_pointCombo->addItem(QObject::tr("point_none"), QString());
+    if (const QString id = PointDialog::terminal(); !id.isEmpty()) {
+        m_pointCombo->addItem(id, id);
+        m_pointCombo->setCurrentIndex(1);
+    }
+    auto *findPointBtn = new QPushButton(QObject::tr("point_find"));
+    findPointBtn->setCursor(Qt::PointingHandCursor);
+    pointForm->addRow(QObject::tr("point_token"), maskedRow(m_pointTokenEdit));
+    pointForm->addRow(findPointBtn);
+    pointForm->addRow(QObject::tr("point_terminal_label"), m_pointCombo);
+    pointForm->addRow(Theme::help(QObject::tr("point_brief"), QObject::tr("point_help")));
+    layout->addWidget(pointBox);
+    connect(findPointBtn, &QPushButton::clicked, this, &StoreConfigWidget::findPointTerminals);
+    connect(m_pointCombo, &QComboBox::activated, this, &StoreConfigWidget::choosePointTerminal);
     // Cobro por transferencia: lo que esté puesto se muestra al cobrar; el cliente teclea el monto en su app.
     auto *transferBox = new QGroupBox(QObject::tr("settings_payments"));
     auto *transferForm = spaced(new QFormLayout(transferBox));
@@ -520,6 +552,9 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     });
     connect(removeCodiBtn, &QPushButton::clicked, this, [this] { setCodiPayload({}); m_autoSave->start(); });
 
+    layout->addStretch();
+    layout = addPage("photo", QObject::tr("display_title"), Perm::CfgTiendaVer, Perm::CfgTienda);
+    addDisplayOptions(layout);
     layout->addStretch();
     layout = addPage("receipt-refund", QObject::tr("settings_returns"), Perm::CfgDevolucionesVer, Perm::CfgDevoluciones);
     sections->item(sections->count() - 1)->setHidden(!me.has(Perm::CfgDevolucionesVer) || StoreConfigRepository::load().restaurant); // en restaurante no hay devoluciones
@@ -848,6 +883,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     m_transferHolderEdit->setText(cfg.transferHolder);
     m_transferBankEdit->setText(cfg.transferBank);
     setCodiPayload(cfg.codiPayload);
+    m_tableMenuCheck->setChecked(cfg.tableMenu);
     m_menu3dCheck->setChecked(cfg.menu3d);
     m_menuDesignCombo->setCurrentIndex(qMax(0, m_menuDesignCombo->findData(cfg.menuDesign)));
     m_gameTruthCheck->setChecked(cfg.gameTruth);
@@ -870,7 +906,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     for (QLineEdit *e : {m_nameEdit, m_contactEdit, m_wifiSsidEdit, m_wifiPasswordEdit, m_transferInfoEdit, m_transferHolderEdit, m_transferBankEdit, m_telegramTokenEdit, m_telegramChatIdEdit})
         connect(e, &QLineEdit::textEdited, this, schedule);
     connect(m_ticketDescEdit, &QTextEdit::textChanged, this, schedule);
-    for (QCheckBox *c : {m_menu3dCheck, m_gameTruthCheck, m_gameGuessCheck, m_blindCutCheck, m_paymentCopyCheck, m_telegramEnabledCheck, m_notifyReturnsCheck})
+    for (QCheckBox *c : {m_tableMenuCheck, m_menu3dCheck, m_gameTruthCheck, m_gameGuessCheck, m_blindCutCheck, m_paymentCopyCheck, m_telegramEnabledCheck, m_notifyReturnsCheck})
         connect(c, &QCheckBox::toggled, this, schedule);
     for (QCheckBox *c : m_sectionChecks) connect(c, &QCheckBox::toggled, this, schedule);
     for (QCheckBox *c : m_telegramChecks) connect(c, &QCheckBox::toggled, this, schedule);
@@ -892,7 +928,126 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     for (QListWidget *list : {m_menuCategories, m_prepCategories})
         connect(list, &QListWidget::itemChanged, this, [this, schedule] { updateMenuRows(); schedule(); });
     connect(m_typeCombo, &QComboBox::currentIndexChanged, this, &StoreConfigWidget::updateMenuRows);
+    connect(m_tableMenuCheck, &QCheckBox::toggled, this, &StoreConfigWidget::updateMenuRows);
     updateMenuRows();
+}
+
+void StoreConfigWidget::addDisplayOptions(QVBoxLayout *layout) {
+    auto *box = new QGroupBox(QObject::tr("display_this_computer"));
+    auto *form = spaced(new QFormLayout(box));
+    auto *where = new QComboBox();
+    where->setCursor(Qt::PointingHandCursor);
+    const auto fill = [this, where] {
+        const QString saved = QSettings().value("display/screen").toString();
+        where->clear();
+        where->addItem(QObject::tr("display_off"), QString());
+        for (const QScreen *s : QGuiApplication::screens())
+            if (s != screen()) where->addItem(QString("%1 (%2 × %3)").arg(s->name()).arg(s->size().width()).arg(s->size().height()), s->name());
+        where->addItem(QObject::tr("display_in_window"), "window");
+        if (where->findData(saved) < 0) where->addItem(QObject::tr("display_disconnected").arg(saved), saved); // no se pierde la elegida
+        where->setCurrentIndex(where->findData(saved));
+    };
+    fill();
+    connect(qApp, &QGuiApplication::screenAdded, where, fill, Qt::QueuedConnection);
+    connect(qApp, &QGuiApplication::screenRemoved, where, fill, Qt::QueuedConnection);
+    QTimer::singleShot(0, where, fill); // hasta que se ve la ventana no se sabe en qué monitor quedó
+    connect(where, &QComboBox::activated, this, [where] {
+        QSettings().setValue("display/screen", where->currentData());
+        CustomerDisplay::reload();
+    });
+    form->addRow(QObject::tr("display_where"), where);
+
+    auto *mode = new QComboBox();
+    mode->setCursor(Qt::PointingHandCursor);
+    mode->addItem(QObject::tr("display_products"), "products");
+    mode->addItem(QObject::tr("display_image"), "image");
+    mode->setCurrentIndex(qMax(0, mode->findData(QSettings().value("display/mode").toString())));
+    form->addRow(QObject::tr("display_mode"), mode);
+    auto *preview = new QLabel();
+    auto *choose = new QPushButton(Theme::icon("photo"), QObject::tr("display_choose_image"));
+    choose->setCursor(Qt::PointingHandCursor);
+    const auto showImage = [preview] {
+        QPixmap image(QSettings().value("display/image").toString());
+        if (image.isNull()) preview->setText(QObject::tr("display_no_image"));
+        else preview->setPixmap(image.scaled(240, 135, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    };
+    showImage();
+    form->addRow(choose, preview);
+    const auto updateRows = [form, choose, mode] { form->setRowVisible(choose, mode->currentData() == "image"); };
+    updateRows();
+    connect(mode, &QComboBox::activated, this, [mode, updateRows] {
+        QSettings().setValue("display/mode", mode->currentData());
+        updateRows();
+        CustomerDisplay::reload();
+    });
+    connect(choose, &QPushButton::clicked, this, [this, showImage] {
+        const QString path = QFileDialog::getOpenFileName(this, QObject::tr("display_choose_image"), QString(), QObject::tr("common_images_png_jpg_jpeg_bmp"));
+        if (path.isEmpty()) return;
+        if (!QImageReader(path).canRead()) return void(QMessageBox::warning(this, QObject::tr("display_title"), QObject::tr("display_bad_image")));
+        QSettings().setValue("display/image", path);
+        showImage();
+        CustomerDisplay::reload();
+    });
+
+    const auto message = [this, form](const QString &label, const QString &key, const QString &placeholder) {
+        auto *edit = new QLineEdit(QSettings().value(key).toString());
+        edit->setPlaceholderText(placeholder);
+        edit->setMaxLength(120);
+        form->addRow(label, edit);
+        connect(edit, &QLineEdit::textChanged, this, [key](const QString &text) {
+            QSettings().setValue(key, text.trimmed());
+            CustomerDisplay::reload();
+        });
+    };
+    message(QObject::tr("display_welcome"), "display/welcome", QObject::tr("display_default_welcome"));
+    message(QObject::tr("display_thanks"), "display/thanks", QObject::tr("display_default_thanks"));
+    form->addRow(Theme::help(QObject::tr("display_brief"), QObject::tr("display_help")));
+    layout->addWidget(box);
+}
+
+void StoreConfigWidget::findPointTerminals() {
+    const QString token = m_pointTokenEdit->text().trimmed();
+    DatabaseManager::setSecret("mercadopago/token", token);
+    if (token.isEmpty()) return void(QMessageBox::information(this, QObject::tr("point_settings"), QObject::tr("point_missing_token")));
+    auto *api = new PointApi(token, this);
+    api->send("GET", "/terminals/v1/list?limit=50", {}, {}, [this, api](int status, const QJsonObject &body) {
+        api->deleteLater();
+        if (status != 200) return void(QMessageBox::warning(this, QObject::tr("point_settings"), PointApi::errorText(status, body)));
+        const QString chosen = PointDialog::terminal();
+        const QJsonArray terminals = body["data"].toObject()["terminals"].toArray();
+        while (m_pointCombo->count() > 1) m_pointCombo->removeItem(1);
+        for (const QJsonValue &t : terminals) {
+            const QString id = t["id"].toString();
+            m_pointCombo->addItem(id, id);
+            m_pointCombo->setItemData(m_pointCombo->count() - 1, t["operating_mode"].toString(), Qt::UserRole + 1);
+        }
+        if (!chosen.isEmpty() && m_pointCombo->findData(chosen) < 0) m_pointCombo->addItem(chosen, chosen); // no se pierde la elegida
+        m_pointCombo->setCurrentIndex(qMax(0, m_pointCombo->findData(chosen)));
+        QMessageBox::information(this, QObject::tr("point_settings"),
+                                 terminals.isEmpty() ? QObject::tr("point_no_terminals") : QObject::tr("point_choose_terminal").arg(terminals.size()));
+    });
+}
+
+void StoreConfigWidget::choosePointTerminal() {
+    const QString id = m_pointCombo->currentData().toString();
+    if (id == PointDialog::terminal()) return;
+    if (id.isEmpty()) return QSettings().remove("mercadopago/terminal");
+    if (m_pointCombo->currentData(Qt::UserRole + 1).toString() == "PDV") return QSettings().setValue("mercadopago/terminal", id);
+    // Solo en modo PDV recibe cobros de la caja.
+    m_pointCombo->setEnabled(false);
+    auto *api = new PointApi(PointDialog::token(), this);
+    const QJsonObject mode{{"terminals", QJsonArray{QJsonObject{{"id", id}, {"operating_mode", "PDV"}}}}};
+    api->send("PATCH", "/terminals/v1/setup", QJsonDocument(mode).toJson(QJsonDocument::Compact), {}, [this, api, id](int status, const QJsonObject &body) {
+        api->deleteLater();
+        m_pointCombo->setEnabled(true);
+        if (status != 200) {
+            m_pointCombo->setCurrentIndex(qMax(0, m_pointCombo->findData(PointDialog::terminal())));
+            return void(QMessageBox::warning(this, QObject::tr("point_settings"), PointApi::errorText(status, body)));
+        }
+        QSettings().setValue("mercadopago/terminal", id);
+        m_pointCombo->setItemData(m_pointCombo->findData(id), "PDV", Qt::UserRole + 1);
+        QMessageBox::information(this, QObject::tr("point_settings"), QObject::tr("point_restart_terminal"));
+    });
 }
 
 static void fillCategories(QListWidget *list, const QStringList &saved) {
@@ -910,14 +1065,16 @@ static void fillCategories(QListWidget *list, const QStringList &saved) {
 // Lo que no aplica al tipo de negocio no se ve (lo guardado se conserva). En tienda, el wifi y el diseño salen al encender el menú.
 void StoreConfigWidget::updateMenuRows() {
     const bool restaurant = m_typeCombo->currentData().toBool(), counterMenu = !restaurant && !checkedNames(m_menuCategories).isEmpty();
-    for (QWidget *w : std::initializer_list<QWidget *>{m_menu3dCheck, m_gameTruthCheck, m_gameGuessCheck}) m_storeForm->setRowVisible(w, restaurant);
-    for (QWidget *w : std::initializer_list<QWidget *>{m_wifiSsidEdit, m_menuDesignCombo}) m_storeForm->setRowVisible(w, restaurant || counterMenu);
-    m_storeForm->setRowVisible(m_wifiPassRow, restaurant || counterMenu);
+    const bool tableMenu = restaurant && m_tableMenuCheck->isChecked();
+    m_storeForm->setRowVisible(m_tableMenuCheck, restaurant);
+    for (QWidget *w : std::initializer_list<QWidget *>{m_menu3dCheck, m_gameTruthCheck, m_gameGuessCheck}) m_storeForm->setRowVisible(w, tableMenu);
+    for (QWidget *w : std::initializer_list<QWidget *>{m_wifiSsidEdit, m_menuDesignCombo}) m_storeForm->setRowVisible(w, tableMenu || counterMenu);
+    m_storeForm->setRowVisible(m_wifiPassRow, tableMenu || counterMenu);
     m_menuBox->setVisible(!restaurant);
     m_barBox->setVisible(!restaurant);
     m_barPrinterBox->setVisible(!restaurant && !checkedNames(m_prepCategories).isEmpty());
     m_kitchenPrinterBox->setVisible(restaurant);
-    m_storeForm->setRowVisible(m_wifiBtn, restaurant || counterMenu);
+    m_storeForm->setRowVisible(m_wifiBtn, tableMenu || counterMenu);
     m_menuOptions->setVisible(m_menuCheck->isChecked());
     m_menuQrBtn->setEnabled(counterMenu);
 }
@@ -1061,6 +1218,7 @@ StoreConfig StoreConfigWidget::formConfig() const {
     cfg.transferHolder = m_transferHolderEdit->text().trimmed();
     cfg.transferBank = m_transferBankEdit->text().trimmed();
     cfg.codiPayload = m_codiPayload;
+    cfg.tableMenu = m_tableMenuCheck->isChecked();
     cfg.menu3d = m_menu3dCheck->isChecked();
     cfg.menuDesign = m_menuDesignCombo->currentData().toString();
     cfg.menuCategories = checkedNames(m_menuCategories);

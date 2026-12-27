@@ -28,6 +28,7 @@ private:
     void showBill(const DiningTable &table);
 
     QGridLayout *m_grid;
+    QVector<QPushButton *> m_qrButtons;                  // solo con el menú de clientes encendido
     QVector<int> m_ids;                                  // mesas dibujadas, en orden
     QHash<int, std::pair<QPushButton *, QLabel *>> m_cells; // mesa -> botón y cadena de juntadas
 };

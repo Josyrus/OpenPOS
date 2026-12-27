@@ -10,6 +10,12 @@
 #include <QImage>
 #include <QBuffer>
 
+static QString wholesaleJson(const Product &p) {
+    QJsonArray tiers;
+    for (auto it = p.wholesale.cbegin(); it != p.wholesale.cend(); ++it) tiers.append(QJsonArray{it.key(), it.value()});
+    return QString::fromUtf8(QJsonDocument(tiers).toJson(QJsonDocument::Compact));
+}
+
 static Product fromQuery(QSqlQuery &q) {
     Product p;
     p.id = q.value("id").toInt();
@@ -25,6 +31,8 @@ static Product fromQuery(QSqlQuery &q) {
     p.minStock = q.value("min_stock").toDouble();
     p.active = q.value("active").toBool();
     p.custom = QJsonDocument::fromJson(q.value("custom_fields").toByteArray()).object().toVariantMap();
+    const QJsonArray tiers = QJsonDocument::fromJson(q.value("wholesale_prices").toByteArray()).array();
+    for (const QJsonValue &t : tiers) p.wholesale.insert(t[0].toDouble(), t[1].toDouble());
     p.compositeExtra = q.value("composite_extra").toDouble();
     p.warrantyDays = qMax(0, q.value("warranty_days").toInt());
     return p;
@@ -86,8 +94,8 @@ bool ProductRepository::create(Product &product) {
 
     QSqlQuery q(DatabaseManager::instance().db());
     q.prepare(R"(
-        INSERT INTO products (barcode, title, description, image, price, sold_by_weight, stock, track_stock, min_stock, active, custom_fields, category, warranty_days)
-        VALUES (:bc, :t, :d, :img, :p, :w, :s, :ts, :ms, :a, :cf, :cat, :wd) RETURNING id
+        INSERT INTO products (barcode, title, description, image, price, sold_by_weight, stock, track_stock, min_stock, active, custom_fields, category, warranty_days, wholesale_prices)
+        VALUES (:bc, :t, :d, :img, :p, :w, :s, :ts, :ms, :a, :cf, :cat, :wd, :wp) RETURNING id
     )");
     q.bindValue(":bc", product.barcode);
     q.bindValue(":t", product.title);
@@ -102,6 +110,7 @@ bool ProductRepository::create(Product &product) {
     q.bindValue(":a", product.active);
     q.bindValue(":wd", qMax(0, product.warrantyDays));
     q.bindValue(":cf", QString(QJsonDocument(QJsonObject::fromVariantMap(product.custom)).toJson(QJsonDocument::Compact)));
+    q.bindValue(":wp", wholesaleJson(product));
 
     const int newId = DatabaseManager::insertReturningId(q);
     if (newId < 0) return false;
@@ -113,7 +122,7 @@ bool ProductRepository::update(const Product &product) {
     QSqlQuery q(DatabaseManager::instance().db());
     q.prepare(R"(
         UPDATE products SET barcode=:bc, title=:t, description=:d, image=:img,
-            price=:p, sold_by_weight=:w, stock=:s, track_stock=:ts, min_stock=:ms, active=:a, custom_fields=:cf, category=:cat, warranty_days=:wd
+            price=:p, sold_by_weight=:w, stock=:s, track_stock=:ts, min_stock=:ms, active=:a, custom_fields=:cf, category=:cat, warranty_days=:wd, wholesale_prices=:wp
         WHERE id=:id
     )");
     q.bindValue(":bc", product.barcode);
@@ -129,6 +138,7 @@ bool ProductRepository::update(const Product &product) {
     q.bindValue(":a", product.active);
     q.bindValue(":wd", qMax(0, product.warrantyDays));
     q.bindValue(":cf", QString(QJsonDocument(QJsonObject::fromVariantMap(product.custom)).toJson(QJsonDocument::Compact)));
+    q.bindValue(":wp", wholesaleJson(product));
     q.bindValue(":id", product.id);
     return q.exec() && recalcCompositePrices(DatabaseManager::instance().db()); // si es componente, cambia su compuesto
 }

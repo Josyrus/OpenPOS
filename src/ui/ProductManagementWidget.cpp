@@ -384,6 +384,19 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
         static_cast<QLabel *>(form->labelForField(m_priceSpin))->setText(byWeight ? QObject::tr("products_price_per_kg") : QObject::tr("products_sale_price"));
     });
     form->addRow(m_soldByWeightCheck);
+    m_wholesaleLayout = new QVBoxLayout();
+    m_wholesaleLayout->setSpacing(6);
+    auto *addWholesaleBtn = new QPushButton(Theme::icon("plus"), QObject::tr("products_add_wholesale_price"));
+    addWholesaleBtn->setToolTip(QObject::tr("products_wholesale_hint"));
+    addWholesaleBtn->setCursor(Qt::PointingHandCursor);
+    m_wholesaleLayout->addWidget(addWholesaleBtn); // siempre al final: los renglones se insertan antes
+    form->addRow(m_wholesaleLayout);
+    connect(addWholesaleBtn, &QPushButton::clicked, this, [this] {
+        addWholesaleRow(0, 0);
+        m_wholesaleRows.last().from->setFocus();
+        m_wholesaleRows.last().from->selectAll();
+    });
+    connect(m_soldByWeightCheck, &QCheckBox::toggled, this, &ProductManagementWidget::updateWholesaleUnits);
     form->addRow(m_trackStockCheck);
     form->addRow(QObject::tr("products_stock"), m_stockSpin);
     form->addRow(QObject::tr("products_minimum_stock_label"), m_minStockSpin);
@@ -504,7 +517,7 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     // Sin editar productos, el formulario solo consulta: no hay con qué guardar ni tocar categorías.
     const User &me = SessionManager::instance().currentUser();
     for (QWidget *w : {static_cast<QWidget *>(m_saveBtn), static_cast<QWidget *>(newCategoryBtn), static_cast<QWidget *>(manageCategoriesBtn),
-                       static_cast<QWidget *>(addFieldBtn)})
+                       static_cast<QWidget *>(addFieldBtn), static_cast<QWidget *>(addWholesaleBtn)})
         w->setVisible(me.has(Perm::Productos));
     importBtn->setVisible(me.has(Perm::ProductosCsv));
     exportBtn->setVisible(me.has(Perm::ProductosCsv));
@@ -583,6 +596,7 @@ void ProductManagementWidget::onNew() {
     m_categoryCombo->setCurrentIndex(0);
     for (QWidget *w : std::as_const(m_customEdits)) setCustomValue(w, QString());
     m_priceSpin->setValue(0);
+    clearWholesaleRows();
     m_soldByWeightCheck->setChecked(false);
     m_trackStockCheck->setChecked(false);
     m_stockSpin->setValue(0);
@@ -610,6 +624,9 @@ void ProductManagementWidget::loadIntoForm(const Product &p) {
         setCustomValue(it.value(), p.custom.value(it.key()).toString());
     m_soldByWeightCheck->setChecked(p.soldByWeight);
     m_priceSpin->setValue(p.soldByWeight ? p.price * 1000 : p.price); // por peso: la BD guarda precio por gramo
+    clearWholesaleRows();
+    for (auto it = p.wholesale.cbegin(); it != p.wholesale.cend(); ++it)
+        addWholesaleRow(p.soldByWeight ? it.key() / 1000 : it.key(), p.soldByWeight ? it.value() * 1000 : it.value());
     m_trackStockCheck->setChecked(p.trackStock);
     m_stockSpin->setValue(p.stock);
     m_loadedStock = m_stockSpin->value();
@@ -638,6 +655,9 @@ Product ProductManagementWidget::formToProduct() const {
         p.custom[it.key()] = customValue(it.value());
     p.soldByWeight = m_soldByWeightCheck->isChecked(); // antes del precio: por peso se guarda por gramo
     p.price = p.soldByWeight ? m_priceSpin->value() / 1000 : m_priceSpin->value();
+    for (const WholesaleRow &r : m_wholesaleRows)
+        p.wholesale.insert(p.soldByWeight ? qRound(r.from->value() * 1000) : r.from->value(),
+                           p.soldByWeight ? r.price->value() / 1000 : r.price->value());
     p.trackStock = m_trackStockCheck->isChecked();
     p.stock = m_stockSpin->value();
     p.minStock = m_minStockSpin->value();
@@ -667,6 +687,10 @@ void ProductManagementWidget::onSave() {
         QMessageBox::warning(this, QObject::tr("products_invalid_price"), QObject::tr("products_sale_price_must_greater_zero"));
         return;
     }
+    bool wholesaleOk = p.wholesale.size() == m_wholesaleRows.size(); // menos = dos con la misma cantidad
+    for (double price : std::as_const(p.wholesale)) wholesaleOk = wholesaleOk && price > 0 && price < p.price;
+    if (!wholesaleOk)
+        return void(QMessageBox::warning(this, QObject::tr("products_invalid_price"), QObject::tr("products_wholesale_invalid")));
 
     const bool created = p.id <= 0;
     bool ok;
@@ -923,8 +947,10 @@ QVariantList ProductManagementWidget::formState() const {
     QVariantMap custom;
     for (auto it = p.custom.cbegin(); it != p.custom.cend(); ++it)
         if (!it.value().toString().isEmpty()) custom[it.key()] = it.value(); // un campo recién creado y vacío no es un cambio
+    QVariantList wholesale;
+    for (auto it = p.wholesale.cbegin(); it != p.wholesale.cend(); ++it) wholesale << it.key() << it.value();
     return {p.barcode, p.title, p.description, p.category, p.image, p.price, p.soldByWeight, p.stock, p.trackStock, p.minStock,
-            p.warrantyDays, custom, m_compositeSwitch->isChecked(), components, m_extraSpin->value()};
+            p.warrantyDays, custom, QVariant(wholesale), m_compositeSwitch->isChecked(), components, m_extraSpin->value()};
 }
 
 void ProductManagementWidget::selectEditing() {
@@ -1142,6 +1168,58 @@ void ProductManagementWidget::updateCompositePrice() {
     m_componentSumLabel->setText(QObject::tr("products_sum_products").arg(sum, 0, 'f', 2));
     m_compositePriceLabel->setText(QObject::tr("products_sale_price_value").arg(sum + m_extraSpin->value(), 0, 'f', 2));
     if (m_compositeSwitch->isChecked()) m_priceSpin->setValue(sum + m_extraSpin->value());
+}
+
+void ProductManagementWidget::addWholesaleRow(double from, double price) {
+    // Renglón: desde qué cantidad, a qué precio y × para quitarlo.
+    auto *row = new QWidget();
+    auto *lay = new QHBoxLayout(row);
+    lay->setContentsMargins(0, 0, 0, 0);
+    lay->setSpacing(6);
+    auto *fromSpin = new QDoubleSpinBox();
+    fromSpin->setCursor(Qt::PointingHandCursor);
+    fromSpin->setAccessibleName(QObject::tr("products_wholesale_from_quantity"));
+    fromSpin->setToolTip(QObject::tr("products_wholesale_hint"));
+    auto *priceSpin = new QDoubleSpinBox();
+    priceSpin->setCursor(Qt::PointingHandCursor);
+    priceSpin->setRange(0, 999999);
+    priceSpin->setPrefix("$ ");
+    priceSpin->setAccessibleName(QObject::tr("products_wholesale_price"));
+    priceSpin->setToolTip(QObject::tr("products_wholesale_price"));
+    auto *removeBtn = new QPushButton(QStringLiteral("×"));
+    removeBtn->setToolTip(QObject::tr("products_wholesale_remove"));
+    removeBtn->setAccessibleName(QObject::tr("products_wholesale_remove"));
+    removeBtn->setCursor(Qt::PointingHandCursor);
+    removeBtn->setFixedWidth(removeBtn->sizeHint().height()); // cuadrado
+    connect(removeBtn, &QPushButton::clicked, this, [this, row] {
+        m_wholesaleRows.removeIf([row](const WholesaleRow &r) { return r.widget == row; });
+        row->hide();
+        row->deleteLater(); // diferido: el clic viene de un botón suyo
+    });
+    lay->addWidget(new QLabel(QObject::tr("products_wholesale_from")));
+    lay->addWidget(fromSpin, 1);
+    lay->addWidget(priceSpin, 1);
+    lay->addWidget(removeBtn);
+    m_wholesaleLayout->insertWidget(m_wholesaleLayout->count() - 1, row);
+    m_wholesaleRows.append({row, fromSpin, priceSpin});
+    updateWholesaleUnits(); // antes del valor: los decimales lo redondearían
+    fromSpin->setValue(from);
+    priceSpin->setValue(price);
+}
+
+void ProductManagementWidget::clearWholesaleRows() {
+    for (const WholesaleRow &r : std::as_const(m_wholesaleRows)) delete r.widget;
+    m_wholesaleRows.clear();
+}
+
+void ProductManagementWidget::updateWholesaleUnits() {
+    const bool byWeight = m_soldByWeightCheck->isChecked();
+    for (const WholesaleRow &r : std::as_const(m_wholesaleRows)) {
+        r.from->setDecimals(byWeight ? 3 : 0);
+        r.from->setRange(byWeight ? 0.001 : 2, 99999); // desde 1 pieza sería el precio normal
+        r.from->setSuffix(byWeight ? QObject::tr("common_kg") : QString());
+        r.price->setSuffix(byWeight ? QObject::tr("common_per_kg") : QString());
+    }
 }
 
 void ProductManagementWidget::setCategory(const QString &name) {
@@ -1472,7 +1550,7 @@ void ProductManagementWidget::onImport() {
     QStringList errors, emptied; // emptied: valores que no eran del tipo de su campo y se dejaron vacíos
     for (int r = 0; r < rows.size(); ++r) {
         if (rows[r].join(QString()).trimmed().isEmpty()) continue;
-        const QString barcode = barcodeCol >= 0 ? rows[r].value(barcodeCol).trimmed() : QString();
+        const QString barcode = barcodeCol >= 0 ? ProductCsv::clean(rows[r].value(barcodeCol)) : QString();
         const auto existing = barcode.isEmpty() ? std::optional<Product>() : ProductRepository::findByBarcode(barcode);
         Product p = existing.value_or(Product());
         QStringList warnings;

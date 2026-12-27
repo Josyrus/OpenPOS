@@ -1883,6 +1883,70 @@ La base central debe estar vacía. El pos.db de esta computadora no se modifica.
         <translation>Nombre de la tienda</translation>
     </message>
     <message>
+        <source>labels_photo</source>
+        <translation>Foto del producto</translation>
+    </message>
+    <message>
+        <source>labels_design</source>
+        <translation>Diseño</translation>
+    </message>
+    <message>
+        <source>labels_design_hint</source>
+        <translation>Arrastra cada parte para moverla y jala su esquina para cambiar el tamaño.</translation>
+    </message>
+    <message>
+        <source>labels_design_reset</source>
+        <translation>Acomodo automático</translation>
+    </message>
+    <message>
+        <source>labels_without_photo</source>
+        <translation>Productos sin foto (se agrega en Productos): %1</translation>
+    </message>
+    <message>
+        <source>labels_template</source>
+        <translation>Plantilla</translation>
+    </message>
+    <message>
+        <source>labels_template_none</source>
+        <translation>Elegir plantilla…</translation>
+    </message>
+    <message>
+        <source>labels_template_save</source>
+        <translation>Guardar como plantilla</translation>
+    </message>
+    <message>
+        <source>labels_template_name</source>
+        <translation>Nombre de la plantilla:</translation>
+    </message>
+    <message>
+        <source>labels_template_replace</source>
+        <translation>Ya tienes una plantilla «%1». ¿Reemplazarla?</translation>
+    </message>
+    <message>
+        <source>labels_template_delete</source>
+        <translation>¿Eliminar la plantilla «%1»?</translation>
+    </message>
+    <message>
+        <source>labels_template_barcode</source>
+        <translation>Código de barras</translation>
+    </message>
+    <message>
+        <source>labels_template_photo_top</source>
+        <translation>Exhibición: foto arriba</translation>
+    </message>
+    <message>
+        <source>labels_template_photo_side</source>
+        <translation>Exhibición: foto a un lado</translation>
+    </message>
+    <message>
+        <source>labels_template_big_price</source>
+        <translation>Exhibición: precio grande</translation>
+    </message>
+    <message>
+        <source>labels_template_photo_barcode</source>
+        <translation>Foto, precio y código de barras</translation>
+    </message>
+    <message>
         <location filename="../src/ui/LoginWindow.cpp" line="66"/>
         <source>login_central_database</source>
         <translation>Base central: </translation>
@@ -2624,6 +2688,327 @@ Cambiar de usuario</translation>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="407"/>
         <source>products_add_custom_field</source>
         <translation>Agregar campo personalizado</translation>
+    </message>
+    <message>
+        <source>products_add_wholesale_price</source>
+        <translation>Agregar precio por mayoreo</translation>
+    </message>
+    <message>
+        <source>products_wholesale_from</source>
+        <translation>Desde</translation>
+    </message>
+    <message>
+        <source>products_wholesale_from_quantity</source>
+        <translation>Cantidad desde la que aplica el mayoreo</translation>
+    </message>
+    <message>
+        <source>products_wholesale_hint</source>
+        <translation>Al llevar esa cantidad o más en el ticket, todas las piezas (o kg) se cobran a ese precio.</translation>
+    </message>
+    <message>
+        <source>products_wholesale_invalid</source>
+        <translation>Cada precio por mayoreo necesita una cantidad distinta y un precio mayor a cero y menor al de venta.</translation>
+    </message>
+    <message>
+        <source>products_wholesale_price</source>
+        <translation>Precio por mayoreo</translation>
+    </message>
+    <message>
+        <source>products_wholesale_remove</source>
+        <translation>Quitar este precio por mayoreo</translation>
+    </message>
+    <message>
+        <source>point_already_solved</source>
+        <translation>Ya lo resolví</translation>
+    </message>
+    <message>
+        <source>point_bad_token</source>
+        <translation>Mercado Pago no aceptó la credencial. Revisa el Access Token en Configuración → Pagos.</translation>
+    </message>
+    <message>
+        <source>point_brief</source>
+        <translation>Manda el monto a la terminal y espera el pago.</translation>
+    </message>
+    <message>
+        <source>point_cancel_charge</source>
+        <translation>Cancelar cobro (Esc)</translation>
+    </message>
+    <message>
+        <source>point_cancel_on_terminal</source>
+        <translation>La terminal ya tiene el cobro: cancélalo ahí.</translation>
+    </message>
+    <message>
+        <source>point_canceled</source>
+        <translation>El cobro se canceló.</translation>
+    </message>
+    <message>
+        <source>point_cancelling</source>
+        <translation>Cancelando… se espera la confirmación de Mercado Pago.</translation>
+    </message>
+    <message>
+        <source>point_card_declined</source>
+        <translation>El pago fue rechazado. Pide otra tarjeta u otro medio de pago.</translation>
+    </message>
+    <message>
+        <source>point_charge_here</source>
+        <translation>Mandar lo de tarjeta a la terminal Mercado Pago</translation>
+    </message>
+    <message>
+        <source>point_checking_previous</source>
+        <translation>Un cobro anterior quedó sin registrar. Revisando con Mercado Pago…</translation>
+    </message>
+    <message>
+        <source>point_choose_terminal</source>
+        <translation>Terminales encontradas: %1. Elige abajo la de esta caja.</translation>
+    </message>
+    <message>
+        <source>point_discard_action</source>
+        <translation>Descartar un cobro de terminal sin registrar</translation>
+    </message>
+    <message>
+        <source>point_expired</source>
+        <translation>Nadie pagó en 5 minutos: el cobro venció.</translation>
+    </message>
+    <message>
+        <source>point_find</source>
+        <translation>Guardar y buscar terminales</translation>
+    </message>
+    <message>
+        <source>point_help</source>
+        <translation>En Mercado Pago, crea una aplicación y copia su Access Token de producción.
+La terminal debe estar ligada a una sucursal y una caja desde la app de Mercado Pago.
+Al elegirla aquí queda en modo PDV: recibe los cobros de esta caja.
+Las devoluciones se hacen desde Mercado Pago.</translation>
+    </message>
+    <message>
+        <source>point_leave</source>
+        <translation>Dejar pendiente y revisar después</translation>
+    </message>
+    <message>
+        <source>point_leave_hint</source>
+        <translation>La venta no se registra. Antes del siguiente cobro en la terminal se revisa si se pagó.</translation>
+    </message>
+    <message>
+        <source>point_missing_token</source>
+        <translation>Falta el Access Token de Mercado Pago (Configuración → Pagos).</translation>
+    </message>
+    <message>
+        <source>point_no_connection</source>
+        <translation>No hay conexión con Mercado Pago. Revisa el internet.</translation>
+    </message>
+    <message>
+        <source>point_no_terminals</source>
+        <translation>Esa cuenta no tiene terminales ligadas. Lígala primero en la app de Mercado Pago.</translation>
+    </message>
+    <message>
+        <source>point_none</source>
+        <translation>Sin terminal: se cobra a mano</translation>
+    </message>
+    <message>
+        <source>point_not_charged</source>
+        <translation>No se cobró. %1
+
+El ticket sigue abierto.</translation>
+    </message>
+    <message>
+        <source>point_on_terminal</source>
+        <translation>Listo en la terminal: el cliente puede pagar.</translation>
+    </message>
+    <message>
+        <source>point_paid_without_sale</source>
+        <translation>Un cobro de $%1 (%2, operación %3) sí se pagó, pero su venta no quedó registrada.
+
+Si es de este cliente, úsalo aquí. Si ya lo registraste a mano o lo devolviste en Mercado Pago, márcalo como resuelto.</translation>
+    </message>
+    <message>
+        <source>point_previous_unknown</source>
+        <translation>No se pudo confirmar si un cobro anterior de $%1 (%2) se pagó.
+
+Búscalo en la app de Mercado Pago. Si ya sabes qué pasó, márcalo como resuelto; si no, inténtalo más tarde.</translation>
+    </message>
+    <message>
+        <source>point_refunded</source>
+        <translation>El cobro se reembolsó.</translation>
+    </message>
+    <message>
+        <source>point_rejected_request</source>
+        <translation>Mercado Pago no aceptó la petición: %1</translation>
+    </message>
+    <message>
+        <source>point_restart_terminal</source>
+        <translation>Terminal lista en modo PDV. Reiníciala una vez para que empiece a recibir cobros.</translation>
+    </message>
+    <message>
+        <source>point_retrying</source>
+        <translation>Sin respuesta de Mercado Pago. Reintentando… no cobres otra vez.</translation>
+    </message>
+    <message>
+        <source>point_sending</source>
+        <translation>Enviando a la terminal…</translation>
+    </message>
+    <message>
+        <source>point_settings</source>
+        <translation>Terminal Mercado Pago (esta computadora)</translation>
+    </message>
+    <message>
+        <source>point_terminal</source>
+        <translation>Terminal Mercado Pago</translation>
+    </message>
+    <message>
+        <source>point_terminal_busy</source>
+        <translation>La terminal tiene otro cobro en espera. Termínalo o cancélalo ahí.</translation>
+    </message>
+    <message>
+        <source>point_terminal_label</source>
+        <translation>Terminal de esta caja:</translation>
+    </message>
+    <message>
+        <source>point_terminal_not_yours</source>
+        <translation>Esa terminal no está ligada a la cuenta del Access Token.</translation>
+    </message>
+    <message>
+        <source>point_token</source>
+        <translation>Access Token:</translation>
+    </message>
+    <message>
+        <source>point_token_hint</source>
+        <translation>Se guarda en el llavero de esta computadora</translation>
+    </message>
+    <message>
+        <source>point_unknown</source>
+        <translation>No se pudo confirmar el cobro de $%1. La venta NO quedó registrada y el ticket sigue abierto.
+
+Mira en la terminal si se pagó. Al volver a cobrar en ella, OpenPOS lo revisa primero.</translation>
+    </message>
+    <message>
+        <source>point_use_in_sale</source>
+        <translation>Usar en esta venta</translation>
+    </message>
+    <message>
+        <source>point_waiting</source>
+        <translation>Esperando a que la terminal lo reciba…</translation>
+    </message>
+    <message>
+        <source>display_title</source>
+        <translation>Pantalla del cliente</translation>
+    </message>
+    <message>
+        <source>display_this_computer</source>
+        <translation>Pantalla del cliente (esta computadora)</translation>
+    </message>
+    <message>
+        <source>display_off</source>
+        <translation>Apagada</translation>
+    </message>
+    <message>
+        <source>display_in_window</source>
+        <translation>En una ventana</translation>
+    </message>
+    <message>
+        <source>display_disconnected</source>
+        <translation>%1 (no conectado)</translation>
+    </message>
+    <message>
+        <source>display_where</source>
+        <translation>Mostrar en:</translation>
+    </message>
+    <message>
+        <source>display_mode</source>
+        <translation>Mientras compra:</translation>
+    </message>
+    <message>
+        <source>display_products</source>
+        <translation>Sus productos y el total</translation>
+    </message>
+    <message>
+        <source>display_image</source>
+        <translation>Una imagen y solo el total</translation>
+    </message>
+    <message>
+        <source>display_choose_image</source>
+        <translation>Elegir imagen</translation>
+    </message>
+    <message>
+        <source>display_no_image</source>
+        <translation>Sin imagen: se muestra el nombre de la tienda</translation>
+    </message>
+    <message>
+        <source>display_bad_image</source>
+        <translation>No se pudo abrir esa imagen.</translation>
+    </message>
+    <message>
+        <source>display_welcome</source>
+        <translation>Mensaje de bienvenida:</translation>
+    </message>
+    <message>
+        <source>display_thanks</source>
+        <translation>Mensaje al terminar:</translation>
+    </message>
+    <message>
+        <source>display_default_welcome</source>
+        <translation>¡Bienvenido!</translation>
+    </message>
+    <message>
+        <source>display_default_thanks</source>
+        <translation>¡Gracias por tu visita!</translation>
+    </message>
+    <message>
+        <source>display_total</source>
+        <translation>Total a pagar</translation>
+    </message>
+    <message>
+        <source>display_more_before</source>
+        <translation>… y %1 más</translation>
+    </message>
+    <message>
+        <source>display_change</source>
+        <translation>Tu cambio: %1</translation>
+    </message>
+    <message>
+        <source>display_ask_for_account</source>
+        <translation>Pide los datos de la cuenta en la caja.</translation>
+    </message>
+    <message>
+        <source>display_transfer_to_account</source>
+        <translation>Haz la transferencia a esta cuenta.</translation>
+    </message>
+    <message>
+        <source>display_transfer_not_confirmed</source>
+        <translation>No se confirmó tu transferencia. Consulta en la caja.</translation>
+    </message>
+    <message>
+        <source>display_one_moment</source>
+        <translation>Un momento, por favor…</translation>
+    </message>
+    <message>
+        <source>display_pay_on_terminal</source>
+        <translation>Paga con tu tarjeta en la terminal</translation>
+    </message>
+    <message>
+        <source>display_payment_failed</source>
+        <translation>No se realizó el cobro. Prueba de nuevo o con otro medio de pago.</translation>
+    </message>
+    <message>
+        <source>display_payment_unknown</source>
+        <translation>Aún no se confirma tu pago. No pagues otra vez: consulta en la caja.</translation>
+    </message>
+    <message>
+        <source>display_brief</source>
+        <translation>Un segundo monitor para el cliente.</translation>
+    </message>
+    <message>
+        <source>display_help</source>
+        <translation>Configura el monitor en el sistema como extendido, no duplicado.
+Al pagar por transferencia muestra el QR de CoDi y los datos de la cuenta (Configuración → Pagos).
+Si falla un pago lo avisa, y al terminar muestra el cambio y tu mensaje.</translation>
+    </message>
+    <message>
+        <source>returns_refund_in_mercado_pago</source>
+        <translation>Lo de tarjeta se devuelve desde Mercado Pago: operación %1</translation>
+    </message>
+    <message>
+        <source>ticket_card_reference</source>
+        <translation>Operación: %1</translation>
     </message>
     <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="478"/>
@@ -5738,6 +6123,14 @@ Esc borrar la búsqueda</translation>
         <translation>Menú de clientes:</translation>
     </message>
     <message>
+        <source>settings_table_menu</source>
+        <translation>Los clientes ven el menú y piden desde su teléfono</translation>
+    </message>
+    <message>
+        <source>settings_table_menu_hint</source>
+        <translation>Apagado: no salen los QR en Mesas y los ya impresos no abren el menú.</translation>
+    </message>
+    <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="227"/>
         <source>settings_customer_menu_design</source>
         <translation>Diseño del menú de clientes</translation>
@@ -8241,6 +8634,10 @@ Motivo: %4</translation>
         <location filename="../src/services/ProductCsv.cpp" line="193"/>
         <source>products_csv_price_above_zero</source>
         <translation>el precio debe ser mayor a cero</translation>
+    </message>
+    <message>
+        <source>products_csv_wholesale_invalid</source>
+        <translation>&quot;%1&quot; no es un precio por mayoreo válido. Se escribe cantidad=precio, por ejemplo 12=9.50; 50=8.00, sin repetir cantidades y con precios menores al de venta.</translation>
     </message>
     <message>
         <location filename="../src/services/ServerEncryption.cpp" line="74"/>
