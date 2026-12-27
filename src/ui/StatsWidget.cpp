@@ -107,6 +107,56 @@ static QFrame *kpiCard(const QString &label, const QString &value, const QString
     return frame;
 }
 
+// Ganancias, igual en tienda y restaurante: resumen y productos que más dejan.
+static void addProfits(QVBoxLayout *layout, QGridLayout *&money, QGridLayout *&products, QGridLayout *&losses) {
+    money = new QGridLayout();
+    money->setSpacing(16);
+    layout->addLayout(money);
+    for (QGridLayout **g : {&products, &losses}) {
+        *g = new QGridLayout();
+        (*g)->setHorizontalSpacing(12);
+        (*g)->setVerticalSpacing(10);
+        (*g)->setColumnStretch(1, 1);
+    }
+    layout->addWidget(card(QObject::tr("stats_most_profitable_products_top").arg(TopDishes), products, QObject::tr("stats_profit_hint")));
+    layout->addWidget(card(QObject::tr("stats_losing_products_top").arg(TopDishes), losses, QObject::tr("stats_losing_hint")));
+}
+
+static void fillProfits(QGridLayout *money, QGridLayout *products, QGridLayout *losses, const QDate &from, const QDate &to) {
+    const auto pesos = [](double v) { return (v < 0 ? "-$" : "$") + QString::number(qAbs(v), 'f', 2); };
+    const QVector<ProductProfit> all = SaleRepository::profits(from, to); // el que más dejó, primero
+    double sold = 0, cost = 0, uncosted = 0;
+    const auto addRow = [&](QGridLayout *grid, const ProductProfit &p, double top, const QString &color) {
+        const int row = grid->count() / 3; // tres celdas por renglón
+        auto *amount = new QLabel(QString("<b>%1</b>  <span style='color:%3'>%2%</span>")
+                                      .arg(pesos(p.profit())).arg(p.sold > 0 ? qRound(100 * p.profit() / p.sold) : 0).arg(Theme::color("muted").name()));
+        amount->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        grid->addWidget(new QLabel(QString("%1. %2").arg(row + 1).arg(p.title)), row, 0);
+        grid->addWidget(bar(qRound(1000 * p.profit() / top), 1000, color), row, 1);
+        grid->addWidget(amount, row, 2);
+    };
+    for (int i = 0; i < all.size(); ++i) {
+        sold += all[i].sold;
+        cost += all[i].cost;
+        uncosted += all[i].uncosted;
+        const ProductProfit &worst = all[all.size() - 1 - i];
+        if (i < TopDishes && all[i].profit() >= 0.005) addRow(products, all[i], all.first().profit(), Theme::color("accent").name());
+        if (i < TopDishes && worst.profit() <= -0.005) addRow(losses, worst, all.last().profit(), Theme::color("danger").name());
+    }
+    losses->parentWidget()->setVisible(losses->count() > 0); // sin pérdidas, la tarjeta no estorba
+    if (products->count() == 0) products->addWidget(new QLabel(QObject::tr("stats_no_profits_dates")), 0, 0);
+
+    const bool known = qAbs(sold) >= 0.005 || qAbs(cost) >= 0.005; // sin ningún costo capturado no hay ganancia que mostrar
+    const std::tuple<QString, QString, QString> kpis[] = {
+        {QObject::tr("stats_sold"), pesos(sold + uncosted), QObject::tr("stats_sold_note")},
+        {QObject::tr("products_cost"), known ? pesos(cost) : "—", QObject::tr("stats_cost_note")},
+        {QObject::tr("stats_profit"), known ? pesos(sold - cost) : "—",
+         qAbs(uncosted) >= 0.005 ? QObject::tr("stats_profit_uncosted").arg(pesos(uncosted)) : QObject::tr("stats_profit_note")},
+        {QObject::tr("stats_margin"), sold > 0 ? QString("%1%").arg(100 * (sold - cost) / sold, 0, 'f', 1) : "—", QObject::tr("stats_margin_note")}};
+    int col = 0;
+    for (const auto &[label, value, note] : kpis) money->addWidget(kpiCard(label, value, note), 0, col++);
+}
+
 static QString stars(int n) { return QString(n, QChar(0x2605)) + QString(5 - n, QChar(0x2606)); } // ★★★★☆
 
 StatsWidget::StatsWidget(QWidget *parent) : QWidget(parent) {
@@ -132,6 +182,7 @@ StatsWidget::StatsWidget(QWidget *parent) : QWidget(parent) {
     scroll->setWidget(content);
     outer->addWidget(scroll, 1);
 
+    addProfits(layout, m_money, m_profits, m_losses);
     m_summary = new QGridLayout();
     m_summary->setSpacing(16);
     layout->addLayout(m_summary);
@@ -167,8 +218,9 @@ void StatsWidget::showEvent(QShowEvent *event) {
 
 void StatsWidget::refresh() {
     const QDate from = m_from->date(), to = m_to->date();
-    for (QLayout *l : std::initializer_list<QLayout *>{m_summary, m_heat, m_dishes, m_waiters, m_comments}) clear(l);
+    for (QLayout *l : std::initializer_list<QLayout *>{m_money, m_profits, m_losses, m_summary, m_heat, m_dishes, m_waiters, m_comments}) clear(l);
 
+    fillProfits(m_money, m_profits, m_losses, from, to);
     const QVector<TableUsage> usage = RestaurantRepository::tableUsage(from, to);
     const QVector<DishStat> dishes = RestaurantRepository::topDishes(from, to, TopDishes);
     const QVector<WaiterStat> waiters = RestaurantRepository::waiterStats(from, to);
@@ -263,7 +315,7 @@ ReturnStatsWidget::ReturnStatsWidget(QWidget *parent) : QWidget(parent) {
     auto *outer = new QVBoxLayout(this);
     outer->setContentsMargins(24, 16, 24, 8);
     auto *top = new QHBoxLayout();
-    auto *title = new QLabel(QObject::tr("stats_returns_statistics"));
+    auto *title = new QLabel(QObject::tr("common_statistics"));
     title->setObjectName("pageTitle");
     top->addWidget(title);
     top->addStretch();
@@ -282,6 +334,7 @@ ReturnStatsWidget::ReturnStatsWidget(QWidget *parent) : QWidget(parent) {
     scroll->setWidget(content);
     outer->addWidget(scroll, 1);
 
+    addProfits(layout, m_money, m_profits, m_losses);
     m_summary = new QGridLayout();
     m_summary->setSpacing(16);
     layout->addLayout(m_summary);
@@ -340,8 +393,9 @@ static QString reasonOf(QString reason) {
 }
 
 void ReturnStatsWidget::refresh() {
-    for (QLayout *l : std::initializer_list<QLayout *>{m_summary, m_products, m_reasons, m_sellers}) clear(l);
+    for (QLayout *l : std::initializer_list<QLayout *>{m_money, m_profits, m_losses, m_summary, m_products, m_reasons, m_sellers}) clear(l);
     const QDate from = m_from->date(), to = m_to->date();
+    fillProfits(m_money, m_profits, m_losses, from, to);
     QMap<QString, Tally> products, reasons, sellers;
     QSet<int> tickets;
     int count = 0, defects = 0;

@@ -286,6 +286,11 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     m_priceSpin->setRange(0, 999999);
     m_priceSpin->setDecimals(2);
     m_priceSpin->setPrefix("$ ");
+    m_costSpin = new QDoubleSpinBox();
+    m_costSpin->setCursor(Qt::PointingHandCursor);
+    m_costSpin->setRange(0, 999999);
+    m_costSpin->setPrefix("$ ");
+    m_costSpin->setToolTip(QObject::tr("products_cost_hint"));
     m_soldByWeightCheck = new QCheckBox(QObject::tr("products_sold_grams_weight"));
     m_soldByWeightCheck->setCursor(Qt::PointingHandCursor);
     m_trackStockCheck = new QCheckBox(QObject::tr("products_track_stock"));
@@ -371,6 +376,7 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     connect(m_compositeSwitch, &QCheckBox::toggled, this, [this, form](bool on) {
         m_compositePanel->setVisible(on);
         form->setRowVisible(m_priceSpin, !on);
+        form->setRowVisible(m_costSpin, !on); // la suma de sus componentes
         form->setRowVisible(m_soldByWeightCheck, !on);
         if (on) {
             m_soldByWeightCheck->setChecked(false);
@@ -380,8 +386,10 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     });
 
     form->addRow(QObject::tr("products_sale_price"), m_priceSpin);
+    form->addRow(QObject::tr("products_cost_label"), m_costSpin);
     connect(m_soldByWeightCheck, &QCheckBox::toggled, this, [this, form](bool byWeight) {
         static_cast<QLabel *>(form->labelForField(m_priceSpin))->setText(byWeight ? QObject::tr("products_price_per_kg") : QObject::tr("products_sale_price"));
+        static_cast<QLabel *>(form->labelForField(m_costSpin))->setText(byWeight ? QObject::tr("products_cost_per_kg") : QObject::tr("products_cost_label"));
     });
     form->addRow(m_soldByWeightCheck);
     m_wholesaleLayout = new QVBoxLayout();
@@ -596,6 +604,7 @@ void ProductManagementWidget::onNew() {
     m_categoryCombo->setCurrentIndex(0);
     for (QWidget *w : std::as_const(m_customEdits)) setCustomValue(w, QString());
     m_priceSpin->setValue(0);
+    m_costSpin->setValue(0);
     clearWholesaleRows();
     m_soldByWeightCheck->setChecked(false);
     m_trackStockCheck->setChecked(false);
@@ -624,6 +633,7 @@ void ProductManagementWidget::loadIntoForm(const Product &p) {
         setCustomValue(it.value(), p.custom.value(it.key()).toString());
     m_soldByWeightCheck->setChecked(p.soldByWeight);
     m_priceSpin->setValue(p.soldByWeight ? p.price * 1000 : p.price); // por peso: la BD guarda precio por gramo
+    m_costSpin->setValue(p.soldByWeight ? p.cost * 1000 : p.cost);
     clearWholesaleRows();
     for (auto it = p.wholesale.cbegin(); it != p.wholesale.cend(); ++it)
         addWholesaleRow(p.soldByWeight ? it.key() / 1000 : it.key(), p.soldByWeight ? it.value() * 1000 : it.value());
@@ -655,6 +665,7 @@ Product ProductManagementWidget::formToProduct() const {
         p.custom[it.key()] = customValue(it.value());
     p.soldByWeight = m_soldByWeightCheck->isChecked(); // antes del precio: por peso se guarda por gramo
     p.price = p.soldByWeight ? m_priceSpin->value() / 1000 : m_priceSpin->value();
+    p.cost = p.soldByWeight ? m_costSpin->value() / 1000 : m_costSpin->value();
     for (const WholesaleRow &r : m_wholesaleRows)
         p.wholesale.insert(p.soldByWeight ? qRound(r.from->value() * 1000) : r.from->value(),
                            p.soldByWeight ? r.price->value() / 1000 : r.price->value());
@@ -949,7 +960,7 @@ QVariantList ProductManagementWidget::formState() const {
         if (!it.value().toString().isEmpty()) custom[it.key()] = it.value(); // un campo recién creado y vacío no es un cambio
     QVariantList wholesale;
     for (auto it = p.wholesale.cbegin(); it != p.wholesale.cend(); ++it) wholesale << it.key() << it.value();
-    return {p.barcode, p.title, p.description, p.category, p.image, p.price, p.soldByWeight, p.stock, p.trackStock, p.minStock,
+    return {p.barcode, p.title, p.description, p.category, p.image, p.price, p.cost, p.soldByWeight, p.stock, p.trackStock, p.minStock,
             p.warrantyDays, custom, QVariant(wholesale), m_compositeSwitch->isChecked(), components, m_extraSpin->value()};
 }
 
@@ -1034,7 +1045,7 @@ void ProductManagementWidget::refreshTable() {
         }
         for (int c = 0; c < cells.size(); ++c) {
             auto *item = new SortItem(cells[c].simplified()); // la descripción puede traer saltos de línea
-            const bool numeric = c == 0 || c == 1 + ProductCsv::Price || c == 1 + ProductCsv::Stock || c == 1 + ProductCsv::MinStock
+            const bool numeric = c == 0 || c == 1 + ProductCsv::Price || c == 1 + ProductCsv::Cost || c == 1 + ProductCsv::Stock || c == 1 + ProductCsv::MinStock
                                  || (c >= firstCustom && m_customTypes.value(customNames[c - firstCustom]) == "numero");
             if (numeric) item->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
             bool isNumber = false;

@@ -1,6 +1,6 @@
 # Documentación técnica de OpenPOS
 
-Describe la versión 1.2.0 (esquema de base de datos 7). Los diagramas se editan en
+Describe la versión 1.2.0 (esquema de base de datos 8). Los diagramas se editan en
 [`OpenPOS.drawio`](OpenPOS.drawio), una página por diagrama; las imágenes de `diagramas/` se exportan de ahí
 (ver [Actualizar los diagramas](#actualizar-los-diagramas)). Instalación y uso: [README](../README.md).
 

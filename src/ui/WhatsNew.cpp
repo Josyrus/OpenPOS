@@ -24,6 +24,7 @@ const Page News[] = {
     {"1.2.0", "cash-register", QT_TRANSLATE_NOOP("QObject", "whatsnew_point_title"), QT_TRANSLATE_NOOP("QObject", "whatsnew_point_text"), false},
     {"1.2.0", "shopping-cart", QT_TRANSLATE_NOOP("QObject", "whatsnew_display_title"), QT_TRANSLATE_NOOP("QObject", "whatsnew_display_text"), false},
     {"1.2.0", "package", QT_TRANSLATE_NOOP("QObject", "whatsnew_labels_title"), QT_TRANSLATE_NOOP("QObject", "whatsnew_labels_text"), false},
+    {"1.2.0", "cash-register", QT_TRANSLATE_NOOP("QObject", "whatsnew_profit_title"), QT_TRANSLATE_NOOP("QObject", "whatsnew_profit_text"), false},
     {"1.1.1", "package", QT_TRANSLATE_NOOP("QObject", "whatsnew_fixes_title"), QT_TRANSLATE_NOOP("QObject", "whatsnew_fixes_text"), false},
     {"1.1.1", "receipt-refund", QT_TRANSLATE_NOOP("QObject", "whatsnew_store_fixes_title"), QT_TRANSLATE_NOOP("QObject", "whatsnew_store_fixes_text"), true},
     {"1.1.0", "shopping-cart", QT_TRANSLATE_NOOP("QObject", "whatsnew_sales_title"), QT_TRANSLATE_NOOP("QObject", "whatsnew_sales_text"), false},

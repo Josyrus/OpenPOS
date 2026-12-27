@@ -10,6 +10,7 @@
 #include <QVariant>
 #include <QUuid>
 #include <QSet>
+#include <QDebug>
 #include <algorithm>
 
 static Sale fromSaleQuery(QSqlQuery &q);
@@ -79,11 +80,14 @@ static int insertSale(QSqlDatabase &db, Sale &sale, QString *error) {
         QSqlQuery iq(db);
         // Producto ya eliminado (p. ej. en otra caja, con esta venta hecha sin conexión): queda sin producto, con su título.
         iq.prepare(R"(
-            INSERT INTO sale_items (sale_id, product_id, title, quantity, unit_price, discount, promotion_id, note)
-            VALUES (:sid, (SELECT id FROM products WHERE id = :pid), :t, :q, :up, :d, :promo, :note)
+            INSERT INTO sale_items (sale_id, product_id, title, quantity, unit_price, discount, promotion_id, note, unit_cost)
+            VALUES (:sid, (SELECT id FROM products WHERE id = :pid), :t, :q, :up, :d, :promo, :note,
+                    COALESCE(:cost, (SELECT NULLIF(cost, 0) FROM products WHERE id = :pid2)))
         )");
         iq.bindValue(":sid", saleId);
         iq.bindValue(":pid", item.productId > 0 ? QVariant(item.productId) : QVariant());
+        iq.bindValue(":pid2", item.productId > 0 ? QVariant(item.productId) : QVariant());
+        iq.bindValue(":cost", item.unitCost > 0 ? QVariant(item.unitCost) : QVariant()); // ya lo trae la hecha sin conexión
         iq.bindValue(":t", item.title);
         iq.bindValue(":q", item.quantity);
         iq.bindValue(":up", item.unitPrice);
@@ -171,6 +175,7 @@ int SaleRepository::uploadPending(QString *error) {
             it.quantity = items.value("quantity").toDouble();
             it.unitPrice = items.value("unit_price").toDouble();
             it.discount = items.value("discount").toDouble();
+            it.unitCost = items.value("unit_cost").toDouble();
             it.note = items.value("note").toString();
             it.promotionId = items.value("promotion_id").isNull() ? -1 : items.value("promotion_id").toInt();
             s.items << it;
@@ -260,6 +265,41 @@ QVector<SellerTotals> SaleRepository::salesBySeller(const QDateTime &since) {
     if (!q.exec()) return result;
     while (q.next())
         result.append({q.value(0).toString(), q.value(1).toDouble(), q.value(2).toDouble(), q.value(3).toDouble(), q.value(4).toDouble()});
+    return result;
+}
+
+QVector<ProductProfit> SaleRepository::profits(const QDate &from, const QDate &to) {
+    QVector<ProductProfit> result;
+    QSqlQuery q(DatabaseManager::instance().db());
+    // Lo vendido antes de capturar el costo se calcula con el actual. Lo devuelto se resta el día en que se devolvió; si fue
+    // merma no regresa el costo: se perdió. CAST: PostgreSQL solo redondea a centavos los NUMERIC.
+    q.prepare(R"(
+        SELECT product_id, MAX(title), SUM(CASE WHEN cost IS NULL THEN 0 ELSE amount END), SUM(COALESCE(pieces * cost, 0)),
+               SUM(CASE WHEN cost IS NULL THEN amount ELSE 0 END)
+        FROM (
+            SELECT si.product_id AS product_id, si.title AS title, si.quantity AS pieces,
+                   ROUND(CAST(si.quantity * si.unit_price - si.discount AS NUMERIC), 2) AS amount,
+                   COALESCE(si.unit_cost, NULLIF(p.cost, 0)) AS cost
+            FROM sale_items si JOIN sales s ON s.id = si.sale_id LEFT JOIN products p ON p.id = si.product_id
+            WHERE s.timestamp >= :from1 AND s.timestamp < :to1
+            UNION ALL
+            SELECT r.product_id, r.product_title, CASE WHEN r.restock THEN -r.quantity ELSE 0 END, CAST(-r.refund AS NUMERIC),
+                   COALESCE((SELECT MAX(i.unit_cost) FROM sale_items i WHERE i.sale_id = r.sale_id AND i.product_id = r.product_id),
+                            NULLIF(p.cost, 0))
+            FROM returns r LEFT JOIN products p ON p.id = r.product_id
+            WHERE r.timestamp >= :from2 AND r.timestamp < :to2
+        ) moves GROUP BY product_id
+    )");
+    for (const char *name : {":from1", ":from2"}) q.bindValue(name, from.toString(Qt::ISODate));
+    for (const char *name : {":to1", ":to2"}) q.bindValue(name, to.addDays(1).toString(Qt::ISODate));
+    if (!q.exec()) {
+        qWarning() << "ganancias:" << q.lastError().text();
+        return result;
+    }
+    while (q.next())
+        result.append({q.value(0).isNull() ? -1 : q.value(0).toInt(), q.value(1).toString(), q.value(2).toDouble(),
+                       q.value(3).toDouble(), q.value(4).toDouble()});
+    std::sort(result.begin(), result.end(), [](const ProductProfit &a, const ProductProfit &b) { return a.profit() > b.profit(); });
     return result;
 }
 

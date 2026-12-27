@@ -514,6 +514,75 @@ private slots:
         for (const Product &p : {pan, jamon, torta, otra}) QVERIFY(ProductRepository::setActive(p.id, false));
     }
 
+    void costAndProfit() {
+        const User admin = *UserRepository::findByUsername("admin");
+        const QDate day(2020, 5, 10); // sin ventas de otras pruebas
+        const auto make = [](const QString &code, double price, double cost) {
+            Product p = product(code, code);
+            p.price = price;
+            p.cost = cost;
+            [&] { QVERIFY(ProductRepository::create(p)); }();
+            return p;
+        };
+        const auto sell = [&](const QDate &when, const QVector<SaleItem> &items) {
+            Sale s;
+            s.timestamp = QDateTime(when, QTime(23, 59, 59));
+            s.userId = admin.id;
+            s.sellerName = admin.fullName;
+            s.items = items;
+            [&] { QVERIFY(SaleRepository::create(s)); }();
+            return s.id;
+        };
+        const auto of = [](const QVector<ProductProfit> &all, int id) {
+            for (const ProductProfit &p : all) if (p.productId == id) return p;
+            return ProductProfit();
+        };
+        Product pan = make("costo-pan", 10, 6), jam = make("costo-jamon", 0.2, 0.12), sin = make("costo-sin", 5, 0);
+        Product torta = make("costo-torta", 1, 0);
+        QString error;
+        QVERIFY2(ProductRepository::setComposite(torta.id, {{pan.id, 1}, {jam.id, 50}}, 5, &error), qPrintable(error));
+        QCOMPARE(ProductRepository::findById(torta.id)->cost, 12.0); // 6 + 50 × 0.12
+        QVERIFY(ProductRepository::setComposite(torta.id, {{pan.id, 1}, {sin.id, 1}}, 5, &error));
+        QCOMPARE(ProductRepository::findById(torta.id)->cost, 0.0); // falta el de uno: no se sabe
+
+        const int first = sell(day, {{pan.id, "Pan", 4, 10, 2}, {jam.id, "Jamón", 250, 0.2}, {sin.id, "Sin", 2, 5}, {-1, "Varios", 1, 3}});
+        sell(day.addDays(1), {{pan.id, "Pan", 1, 10}}); // fuera del periodo
+        pan.cost = 9; // subió después: lo ya vendido no cambia
+        QVERIFY(ProductRepository::update(pan));
+        auto all = SaleRepository::profits(day, day);
+        QCOMPARE(all.size(), 4);
+        QCOMPARE(all.first().productId, jam.id); // 50 - 30 = 20: el que más dejó
+        QCOMPARE(all.first().profit(), 20.0);
+        QCOMPARE(of(all, pan.id).profit(), 14.0); // 38 - 24
+        QCOMPARE(of(all, sin.id).uncosted, 10.0);
+        QCOMPARE(of(all, sin.id).profit(), 0.0);
+        QCOMPARE(of(all, -1).uncosted, 3.0);
+        sin.cost = 4; // capturado tarde: se usa el actual
+        QVERIFY(ProductRepository::update(sin));
+        QCOMPARE(of(SaleRepository::profits(day, day), sin.id).profit(), 2.0);
+
+        ReturnRecord r;
+        r.saleId = first;
+        r.productId = pan.id;
+        r.quantity = 1;
+        r.userId = admin.id;
+        r.sellerName = admin.fullName;
+        r.timestamp = QDateTime(day.addDays(2), QTime(12, 0));
+        QVERIFY2(SaleRepository::createReturn(r, &error), qPrintable(error)); // vuelve al inventario, con el costo de su venta
+        QCOMPARE(of(SaleRepository::profits(day.addDays(2), day.addDays(2)), pan.id).profit(), -3.5); // -9.50 + 6
+        r.restock = false; // merma: el costo no se recupera
+        r.quantity = 1;
+        QVERIFY2(SaleRepository::createReturn(r, &error), qPrintable(error));
+        QCOMPARE(of(SaleRepository::profits(day.addDays(2), day.addDays(2)), pan.id).profit(), -13.0);
+        QCOMPARE(of(SaleRepository::profits(day, day.addDays(2)), pan.id).profit(), 5.0); // 14 + 4 - 13
+        // Fuera de las listas que revisan las demás pruebas.
+        for (const char *sql : {"DELETE FROM returns WHERE timestamp < '2021'", "DELETE FROM cash_movements WHERE timestamp < '2021'",
+                                "DELETE FROM sale_items WHERE sale_id IN (SELECT id FROM sales WHERE timestamp < '2021')",
+                                "DELETE FROM sales WHERE timestamp < '2021'"})
+            QVERIFY(QSqlQuery(DatabaseManager::instance().db()).exec(sql));
+        for (const Product &p : {pan, jam, sin, torta}) QVERIFY(ProductRepository::setActive(p.id, false));
+    }
+
     void ticketAgainstReturns() {
         const auto item = [](int id, const QString &title, double quantity, double price) {
             SaleItem it;
@@ -1484,6 +1553,7 @@ private slots:
         s.userId = admin.id;
         s.sellerName = admin.fullName;
         s.items << SaleItem{before.id, before.title, 10, 0.02, 0, true};
+        s.items.last().unitCost = 0.015;
         QVERIFY(SaleRepository::create(s));
         QVERIFY(s.pending && SaleRepository::findSale(s.id)->pending); // su número aún no es el definitivo
         QCOMPARE(SaleRepository::salesSince(QDate::currentDate().startOfDay()).size(), 3); // la lista para reimprimir
@@ -1504,6 +1574,7 @@ private slots:
         QVERIFY(!mgr.syncError().isEmpty()); // se ve en la barra de estado y al intentar el corte
         QCOMPARE(central("SELECT COUNT(*) FROM sales").toInt(), salesBefore + 2);
         QCOMPARE(central(QString("SELECT seller_name FROM sales WHERE uuid = '%1'").arg(orphan.uuid)).toString(), QString("Cajero borrado"));
+        QCOMPARE(central(QString("SELECT unit_cost FROM sale_items WHERE product_id = %1 ORDER BY id DESC LIMIT 1").arg(before.id)).toDouble(), 0.015);
         QVERIFY(QSqlQuery(mgr.cache()).exec("DELETE FROM sale_items") && QSqlQuery(mgr.cache()).exec("DELETE FROM sales"));
         QCOMPARE(central(QString("SELECT stock FROM products WHERE id = %1").arg(before.id)).toDouble(), before.stock - 10);
 

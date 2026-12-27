@@ -13,6 +13,7 @@ struct Product {
     QString category;       // vacío = sin categoría; se elige de las existentes o se crea una nueva
     QByteArray image;       // opcional, bytes PNG/JPEG guardados en la BD
     double price = 0.0;     // precio de venta por pieza o POR GRAMO (en pantalla se muestra y captura por kg)
+    double cost = 0.0;      // lo que le cuesta a la tienda, por pieza o por gramo como price; 0 = sin capturar. En un compuesto se calcula
     bool soldByWeight = false; // true = se vende por gramos, false = por unidades/piezas
     double stock = 0.0;     // unidades o gramos disponibles (opcional, puede ser ilimitado si <0)
     bool trackStock = false; // si avisa al llegar a minStock

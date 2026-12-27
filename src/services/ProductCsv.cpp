@@ -101,6 +101,7 @@ QStringList fields(const Product &p) {
         wholesale << QString::number(it.key() / scale, 'g', 15) + "=" + QString::number(it.value() * scale, 'f', 2);
     return {p.barcode, p.title, p.description, p.category,
             QString::number(p.soldByWeight ? p.price * 1000 : p.price, 'f', 2),
+            p.cost > 0 ? QString::number(p.cost * scale, 'f', 2) : QString(), // vacío = sin capturar
             yesNo(p.soldByWeight), QString::number(p.stock, 'g', 15), yesNo(p.trackStock),
             QString::number(p.minStock, 'g', 15), yesNo(p.active), wholesale.join("; ")};
 }
@@ -157,7 +158,7 @@ QString guessType(const QStringList &values) {
 QString applyRow(Product &p, const QStringList &row, const QVector<QVariant> &targets, const QMap<QString, QString> &types,
                  QStringList *warnings) {
     static const QRegularExpression scientific("^\\d+([.,]\\d+)?E\\+?\\d+$", QRegularExpression::CaseInsensitiveOption);
-    std::optional<double> price;
+    std::optional<double> price, cost;
     QString wholesale;
     for (int c = 0; c < targets.size(); ++c) {
         const QVariant &t = targets[c];
@@ -185,6 +186,7 @@ QString applyRow(Product &p, const QStringList &row, const QVector<QVariant> &ta
         case Description: p.description = v; break;
         case Category: p.category = v; break;
         case Price: price = parseNumber(v, &ok); break;
+        case Cost: cost = parseNumber(v, &ok); break;
         case SoldByWeight: p.soldByWeight = parseBool(v); break;
         case Stock: p.stock = parseNumber(v, &ok); break;
         case TrackStock: p.trackStock = parseBool(v); break;
@@ -195,6 +197,8 @@ QString applyRow(Product &p, const QStringList &row, const QVector<QVariant> &ta
         if (!ok) return QObject::tr("products_csv_not_a_number").arg(v);
     }
     if (price) p.price = p.soldByWeight ? *price / 1000 : *price; // la BD guarda precio por gramo
+    if (cost) p.cost = p.soldByWeight ? *cost / 1000 : *cost;
+    if (p.cost < 0) return QObject::tr("products_csv_cost_negative");
     if (p.title.isEmpty()) return QObject::tr("products_csv_missing_title");
     if (p.price <= 0) return QObject::tr("products_csv_price_above_zero");
     if (!wholesale.isEmpty()) {

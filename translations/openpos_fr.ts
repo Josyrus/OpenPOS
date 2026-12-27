@@ -6851,6 +6851,88 @@ S&apos;il y a un ticket ouvert dans Ventes, il est abandonné.</translation>
         <translation>30 jours</translation>
     </message>
     <message>
+        <source>products_cost</source>
+        <translation>Coût</translation>
+    </message>
+    <message>
+        <source>products_cost_label</source>
+        <translation>Coût :</translation>
+    </message>
+    <message>
+        <source>products_cost_per_kg</source>
+        <translation>Coût par kg :</translation>
+    </message>
+    <message>
+        <source>products_cost_hint</source>
+        <translation>Facultatif : ce qu’il vous coûte. Les statistiques s’en servent pour calculer le bénéfice. 0 = non saisi.</translation>
+    </message>
+    <message>
+        <source>products_csv_cost_negative</source>
+        <translation>Le coût ne peut pas être négatif.</translation>
+    </message>
+    <message>
+        <source>stats_sold</source>
+        <translation>Vendu</translation>
+    </message>
+    <message>
+        <source>stats_sold_note</source>
+        <translation>retours déjà déduits</translation>
+    </message>
+    <message>
+        <source>stats_cost_note</source>
+        <translation>coût des produits vendus</translation>
+    </message>
+    <message>
+        <source>stats_profit</source>
+        <translation>Bénéfice</translation>
+    </message>
+    <message>
+        <source>stats_profit_note</source>
+        <translation>vendu moins coût</translation>
+    </message>
+    <message>
+        <source>stats_profit_uncosted</source>
+        <translation>hors %1 de produits sans coût</translation>
+    </message>
+    <message>
+        <source>stats_margin</source>
+        <translation>Marge</translation>
+    </message>
+    <message>
+        <source>stats_margin_note</source>
+        <translation>bénéfice pour 100 $ vendus</translation>
+    </message>
+    <message>
+        <source>stats_most_profitable_products_top</source>
+        <translation>Produits les plus rentables (top %1)</translation>
+    </message>
+    <message>
+        <source>stats_profit_hint</source>
+        <translation>Les dépenses comme le loyer, les salaires ou les commissions ne sont pas déduites. Les ventes antérieures à la saisie du coût utilisent le coût actuel.</translation>
+    </message>
+    <message>
+        <source>stats_no_profits_dates</source>
+        <translation>Aucun bénéfice à ces dates. Saisissez le coût dans Produits pour le calculer.</translation>
+    </message>
+    <message>
+        <source>whatsnew_profit_title</source>
+        <translation>Coûts et bénéfices</translation>
+    </message>
+    <message>
+        <source>whatsnew_profit_text</source>
+        <translation>Chaque produit peut avoir son coût ; pour les composés, celui des composants est additionné.
+Les statistiques montrent vos ventes, leur coût, votre bénéfice et les produits les plus rentables.
+Le coût est aussi importé et exporté dans le CSV.</translation>
+    </message>
+    <message>
+        <source>stats_losing_products_top</source>
+        <translation>Produits à perte (top %1)</translation>
+    </message>
+    <message>
+        <source>stats_losing_hint</source>
+        <translation>Vendus en dessous de leur coût, ou avec des retours ou des pertes à ces dates.</translation>
+    </message>
+    <message>
         <location filename="../src/ui/StatsWidget.cpp" line="66"/>
         <source>stats_7_days</source>
         <translation>7 jours</translation>
@@ -7000,11 +7082,6 @@ S&apos;il y a un ticket ouvert dans Ventes, il est abandonné.</translation>
         <location filename="../src/ui/StatsWidget.cpp" line="303"/>
         <source>stats_registered_return</source>
         <translation>Qui a enregistré le retour.</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="266"/>
-        <source>stats_returns_statistics</source>
-        <translation>Statistiques des retours</translation>
     </message>
     <message>
         <location filename="../src/ui/StatsWidget.cpp" line="154"/>

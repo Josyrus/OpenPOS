@@ -25,6 +25,7 @@ static Product fromQuery(QSqlQuery &q) {
     p.category = q.value("category").toString();
     p.image = q.value("image").toByteArray();
     p.price = q.value("price").toDouble();
+    p.cost = q.value("cost").toDouble();
     p.soldByWeight = q.value("sold_by_weight").toBool();
     p.stock = q.value("stock").toDouble();
     p.trackStock = q.value("track_stock").toBool();
@@ -94,8 +95,8 @@ bool ProductRepository::create(Product &product) {
 
     QSqlQuery q(DatabaseManager::instance().db());
     q.prepare(R"(
-        INSERT INTO products (barcode, title, description, image, price, sold_by_weight, stock, track_stock, min_stock, active, custom_fields, category, warranty_days, wholesale_prices)
-        VALUES (:bc, :t, :d, :img, :p, :w, :s, :ts, :ms, :a, :cf, :cat, :wd, :wp) RETURNING id
+        INSERT INTO products (barcode, title, description, image, price, sold_by_weight, stock, track_stock, min_stock, active, custom_fields, category, warranty_days, wholesale_prices, cost)
+        VALUES (:bc, :t, :d, :img, :p, :w, :s, :ts, :ms, :a, :cf, :cat, :wd, :wp, :co) RETURNING id
     )");
     q.bindValue(":bc", product.barcode);
     q.bindValue(":t", product.title);
@@ -111,6 +112,7 @@ bool ProductRepository::create(Product &product) {
     q.bindValue(":wd", qMax(0, product.warrantyDays));
     q.bindValue(":cf", QString(QJsonDocument(QJsonObject::fromVariantMap(product.custom)).toJson(QJsonDocument::Compact)));
     q.bindValue(":wp", wholesaleJson(product));
+    q.bindValue(":co", product.cost);
 
     const int newId = DatabaseManager::insertReturningId(q);
     if (newId < 0) return false;
@@ -122,7 +124,7 @@ bool ProductRepository::update(const Product &product) {
     QSqlQuery q(DatabaseManager::instance().db());
     q.prepare(R"(
         UPDATE products SET barcode=:bc, title=:t, description=:d, image=:img,
-            price=:p, sold_by_weight=:w, stock=:s, track_stock=:ts, min_stock=:ms, active=:a, custom_fields=:cf, category=:cat, warranty_days=:wd, wholesale_prices=:wp
+            price=:p, sold_by_weight=:w, stock=:s, track_stock=:ts, min_stock=:ms, active=:a, custom_fields=:cf, category=:cat, warranty_days=:wd, wholesale_prices=:wp, cost=:co
         WHERE id=:id
     )");
     q.bindValue(":bc", product.barcode);
@@ -139,6 +141,7 @@ bool ProductRepository::update(const Product &product) {
     q.bindValue(":wd", qMax(0, product.warrantyDays));
     q.bindValue(":cf", QString(QJsonDocument(QJsonObject::fromVariantMap(product.custom)).toJson(QJsonDocument::Compact)));
     q.bindValue(":wp", wholesaleJson(product));
+    q.bindValue(":co", product.cost);
     q.bindValue(":id", product.id);
     return q.exec() && recalcCompositePrices(DatabaseManager::instance().db()); // si es componente, cambia su compuesto
 }
@@ -431,10 +434,14 @@ QSet<int> ProductRepository::withModel() {
 
 bool ProductRepository::recalcCompositePrices(QSqlDatabase &db) {
     QSqlQuery q(db);
+    // El costo, solo si se sabe el de todos sus componentes: con uno sin capturar, la ganancia saldría de más.
     return q.exec(R"(
         UPDATE products SET price = composite_extra + (
             SELECT SUM(pc.quantity * c.price) FROM product_components pc JOIN products c ON c.id = pc.component_id
-            WHERE pc.product_id = products.id)
+            WHERE pc.product_id = products.id),
+        cost = (
+            SELECT CASE WHEN MIN(c.cost) > 0 THEN SUM(pc.quantity * c.cost) ELSE 0 END
+            FROM product_components pc JOIN products c ON c.id = pc.component_id WHERE pc.product_id = products.id)
         WHERE id IN (SELECT product_id FROM product_components)
     )");
 }

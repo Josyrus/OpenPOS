@@ -29,6 +29,7 @@ struct SaleItem {
             if (it.key() <= total + 1e-6) price = qMin(price, it.value()); // 1e-6: gramos calculados desde un importe
         return price;
     }
+    double unitCost = 0.0; // costo al venderse. 0 = al guardar la venta se toma el del producto
     // A centavos: por peso (0.347 kg × $23.50) daría 8.1545 y el corte no cuadraría con los tickets.
     double subtotal() const { return std::round((quantity * unitPrice - discount) * 100) / 100; }
 };
@@ -96,6 +97,16 @@ struct TicketLine {
     bool byWeight = false;
     double sold = 0.0, returned = 0.0; // sold 0 = se devolvió algo que no está en el ticket
     double paid = 0.0, refunded = 0.0;
+};
+
+// Lo vendido de un producto en un periodo, ya sin lo devuelto. Sin producto ("Varios"), todos juntos con productId -1.
+struct ProductProfit {
+    int productId = -1;
+    QString title;
+    double sold = 0.0;     // de lo que se sabe el costo
+    double cost = 0.0;
+    double uncosted = 0.0; // vendido sin saber su costo: no entra en la ganancia
+    double profit() const { return sold - cost; }
 };
 
 // Lo que cobró un usuario en el turno de una caja, por medio de pago.

@@ -6851,6 +6851,88 @@ If there is an open ticket in Sales, it is discarded.</translation>
         <translation>30 days</translation>
     </message>
     <message>
+        <source>products_cost</source>
+        <translation>Cost</translation>
+    </message>
+    <message>
+        <source>products_cost_label</source>
+        <translation>Cost:</translation>
+    </message>
+    <message>
+        <source>products_cost_per_kg</source>
+        <translation>Cost per kg:</translation>
+    </message>
+    <message>
+        <source>products_cost_hint</source>
+        <translation>Optional: what it costs you. Statistics uses it to work out the profit. 0 = not entered.</translation>
+    </message>
+    <message>
+        <source>products_csv_cost_negative</source>
+        <translation>The cost cannot be negative.</translation>
+    </message>
+    <message>
+        <source>stats_sold</source>
+        <translation>Sold</translation>
+    </message>
+    <message>
+        <source>stats_sold_note</source>
+        <translation>returns already subtracted</translation>
+    </message>
+    <message>
+        <source>stats_cost_note</source>
+        <translation>what the goods sold cost</translation>
+    </message>
+    <message>
+        <source>stats_profit</source>
+        <translation>Profit</translation>
+    </message>
+    <message>
+        <source>stats_profit_note</source>
+        <translation>sold minus cost</translation>
+    </message>
+    <message>
+        <source>stats_profit_uncosted</source>
+        <translation>excludes %1 from products without a cost</translation>
+    </message>
+    <message>
+        <source>stats_margin</source>
+        <translation>Margin</translation>
+    </message>
+    <message>
+        <source>stats_margin_note</source>
+        <translation>profit per $100 sold</translation>
+    </message>
+    <message>
+        <source>stats_most_profitable_products_top</source>
+        <translation>Most profitable products (top %1)</translation>
+    </message>
+    <message>
+        <source>stats_profit_hint</source>
+        <translation>Expenses such as rent, wages or fees are not subtracted. Sales made before the cost was entered use the current cost.</translation>
+    </message>
+    <message>
+        <source>stats_no_profits_dates</source>
+        <translation>No profits on these dates. Enter each cost in Products to calculate them.</translation>
+    </message>
+    <message>
+        <source>whatsnew_profit_title</source>
+        <translation>Costs and profits</translation>
+    </message>
+    <message>
+        <source>whatsnew_profit_text</source>
+        <translation>Each product can have its cost; bundles add up the cost of their components.
+Statistics shows how much you sold, what it cost, your profit and the most profitable products.
+The cost is also imported and exported in the CSV.</translation>
+    </message>
+    <message>
+        <source>stats_losing_products_top</source>
+        <translation>Products losing money (top %1)</translation>
+    </message>
+    <message>
+        <source>stats_losing_hint</source>
+        <translation>Sold below their cost, or had returns or shrinkage on these dates.</translation>
+    </message>
+    <message>
         <location filename="../src/ui/StatsWidget.cpp" line="66"/>
         <source>stats_7_days</source>
         <translation>7 days</translation>
@@ -7000,11 +7082,6 @@ If there is an open ticket in Sales, it is discarded.</translation>
         <location filename="../src/ui/StatsWidget.cpp" line="303"/>
         <source>stats_registered_return</source>
         <translation>Who registered the return.</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="266"/>
-        <source>stats_returns_statistics</source>
-        <translation>Returns statistics</translation>
     </message>
     <message>
         <location filename="../src/ui/StatsWidget.cpp" line="154"/>

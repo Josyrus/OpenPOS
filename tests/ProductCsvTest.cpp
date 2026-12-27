@@ -26,6 +26,7 @@ private slots:
         p.description = "a, b";
         p.category = "Lácteos";
         p.price = 0.0125; // por gramo = 12.50 /kg
+        p.cost = 0.008;
         p.soldByWeight = true;
         p.stock = -3;
         p.minStock = 4;
@@ -49,6 +50,7 @@ private slots:
         QCOMPARE(q.description, p.description);
         QCOMPARE(q.category, p.category);
         QCOMPARE(q.price, p.price);
+        QCOMPARE(q.cost, p.cost);
         QCOMPARE(q.stock, p.stock);
         QCOMPARE(q.minStock, p.minStock);
         QCOMPARE(fields(q), fields(p));
@@ -102,6 +104,16 @@ private slots:
         for (const char *bad : {"12", "abc=9", "12=10", "12=0", "1=9", "2.5=9", "12=9; 12=8"})
             QVERIFY2(applyRow(p, {bad, "Pan", "10"}, targets).contains("mayoreo"), bad);
         QCOMPARE(p.wholesale, tiers);
+    }
+
+    void cost() {
+        const QVector<QVariant> targets{int(Cost), int(Title), int(Price)};
+        Product p;
+        QCOMPARE(applyRow(p, {"$6,50", "Pan", "10"}, targets), QString());
+        QCOMPARE(p.cost, 6.5);
+        QCOMPARE(applyRow(p, {"", "Pan", "10"}, targets), QString());
+        QCOMPARE(p.cost, 6.5); // vacía conserva
+        QVERIFY(applyRow(p, {"-1", "Pan", "10"}, targets).contains("costo"));
     }
 
     void rowErrorsAndEmptyCells() {

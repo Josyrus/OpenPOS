@@ -18,6 +18,8 @@ con una app de Android y un menú con código QR para los clientes.
   el pago falló y agradece la visita (Configuración → Pantalla del cliente).
 - **Pedidos y cotizaciones** para entregar y cobrar después.
 - **Devoluciones, inventario y corte de caja** al final del turno.
+- **Costos y ganancias:** captura lo que te cuesta cada producto y Estadísticas calcula la
+  ganancia, el margen y los productos que más dejan.
 - **Imprimir** tickets y etiquetas con código de barras.
 - **Usuarios con roles:** administrador, gerente y vendedor (y mesero, recepcionista y
   cocinero en restaurantes), con permisos que puedes cambiar (ver "Quién puede hacer qué").

@@ -16,6 +16,8 @@ public:
     static QVector<Sale> salesForDay(const QDate &day, int userId = -1);
     // Lo cobrado en esta caja desde una fecha, por usuario.
     static QVector<SellerTotals> salesBySeller(const QDateTime &since);
+    // Por producto, de todas las cajas, el que más dejó primero. Los dos días cuentan completos.
+    static QVector<ProductProfit> profits(const QDate &from, const QDate &to);
 
     // Devoluciones
     static bool exists(const QString &uuid); // también entre las que faltan subir

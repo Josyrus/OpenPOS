@@ -73,6 +73,7 @@ private:
     QMap<QString, QString> m_customTypes;    // nombre -> tipo (ProductCsv::CustomTypes); sin tipo = texto
     QMap<QString, QWidget *> m_customRows;   // renglón de cada campo: control, botón de tipo y ×
     QDoubleSpinBox *m_priceSpin;
+    QDoubleSpinBox *m_costSpin;
     QCheckBox *m_soldByWeightCheck;
     struct WholesaleRow { QWidget *widget; QDoubleSpinBox *from, *price; };
     QVector<WholesaleRow> m_wholesaleRows; // sin límite: uno por precio de mayoreo

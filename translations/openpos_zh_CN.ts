@@ -6851,6 +6851,88 @@ Esc 清除搜索</translation>
         <translation>30 天</translation>
     </message>
     <message>
+        <source>products_cost</source>
+        <translation>成本</translation>
+    </message>
+    <message>
+        <source>products_cost_label</source>
+        <translation>成本：</translation>
+    </message>
+    <message>
+        <source>products_cost_per_kg</source>
+        <translation>每公斤成本：</translation>
+    </message>
+    <message>
+        <source>products_cost_hint</source>
+        <translation>可选：您的进货成本。统计页用它计算利润。0 = 未填写。</translation>
+    </message>
+    <message>
+        <source>products_csv_cost_negative</source>
+        <translation>成本不能为负数。</translation>
+    </message>
+    <message>
+        <source>stats_sold</source>
+        <translation>销售额</translation>
+    </message>
+    <message>
+        <source>stats_sold_note</source>
+        <translation>已扣除退货</translation>
+    </message>
+    <message>
+        <source>stats_cost_note</source>
+        <translation>已售商品的成本</translation>
+    </message>
+    <message>
+        <source>stats_profit</source>
+        <translation>利润</translation>
+    </message>
+    <message>
+        <source>stats_profit_note</source>
+        <translation>销售额减成本</translation>
+    </message>
+    <message>
+        <source>stats_profit_uncosted</source>
+        <translation>不含未填成本商品的 %1</translation>
+    </message>
+    <message>
+        <source>stats_margin</source>
+        <translation>利润率</translation>
+    </message>
+    <message>
+        <source>stats_margin_note</source>
+        <translation>每售出 $100 的利润</translation>
+    </message>
+    <message>
+        <source>stats_most_profitable_products_top</source>
+        <translation>利润最高的商品（前 %1 名）</translation>
+    </message>
+    <message>
+        <source>stats_profit_hint</source>
+        <translation>未扣除房租、工资或手续费等支出。填写成本之前的销售按当前成本计算。</translation>
+    </message>
+    <message>
+        <source>stats_no_profits_dates</source>
+        <translation>这些日期没有利润。请在“商品”中填写成本以便计算。</translation>
+    </message>
+    <message>
+        <source>whatsnew_profit_title</source>
+        <translation>成本与利润</translation>
+    </message>
+    <message>
+        <source>whatsnew_profit_text</source>
+        <translation>每个商品可填写成本；组合商品按其组成部分的成本相加。
+统计页显示销售额、成本、利润以及利润最高的商品。
+成本也可通过 CSV 导入和导出。</translation>
+    </message>
+    <message>
+        <source>stats_losing_products_top</source>
+        <translation>亏损商品（前 %1 名）</translation>
+    </message>
+    <message>
+        <source>stats_losing_hint</source>
+        <translation>售价低于成本，或在这些日期内有退货或损耗。</translation>
+    </message>
+    <message>
         <location filename="../src/ui/StatsWidget.cpp" line="66"/>
         <source>stats_7_days</source>
         <translation>7 天</translation>
@@ -7000,11 +7082,6 @@ Esc 清除搜索</translation>
         <location filename="../src/ui/StatsWidget.cpp" line="303"/>
         <source>stats_registered_return</source>
         <translation>登记退货的人。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="266"/>
-        <source>stats_returns_statistics</source>
-        <translation>退货统计</translation>
     </message>
     <message>
         <location filename="../src/ui/StatsWidget.cpp" line="154"/>

@@ -6851,6 +6851,88 @@ Se houver um ticket aberto em Vendas, será descartado.</translation>
         <translation>30 dias</translation>
     </message>
     <message>
+        <source>products_cost</source>
+        <translation>Custo</translation>
+    </message>
+    <message>
+        <source>products_cost_label</source>
+        <translation>Custo:</translation>
+    </message>
+    <message>
+        <source>products_cost_per_kg</source>
+        <translation>Custo por kg:</translation>
+    </message>
+    <message>
+        <source>products_cost_hint</source>
+        <translation>Opcional: quanto custa para você. Com ele, Estatísticas calcula o lucro. 0 = não informado.</translation>
+    </message>
+    <message>
+        <source>products_csv_cost_negative</source>
+        <translation>O custo não pode ser negativo.</translation>
+    </message>
+    <message>
+        <source>stats_sold</source>
+        <translation>Vendido</translation>
+    </message>
+    <message>
+        <source>stats_sold_note</source>
+        <translation>já sem as devoluções</translation>
+    </message>
+    <message>
+        <source>stats_cost_note</source>
+        <translation>quanto custou o que foi vendido</translation>
+    </message>
+    <message>
+        <source>stats_profit</source>
+        <translation>Lucro</translation>
+    </message>
+    <message>
+        <source>stats_profit_note</source>
+        <translation>vendido menos custo</translation>
+    </message>
+    <message>
+        <source>stats_profit_uncosted</source>
+        <translation>sem contar %1 de produtos sem custo</translation>
+    </message>
+    <message>
+        <source>stats_margin</source>
+        <translation>Margem</translation>
+    </message>
+    <message>
+        <source>stats_margin_note</source>
+        <translation>lucro a cada $100 vendidos</translation>
+    </message>
+    <message>
+        <source>stats_most_profitable_products_top</source>
+        <translation>Produtos que mais dão lucro (top %1)</translation>
+    </message>
+    <message>
+        <source>stats_profit_hint</source>
+        <translation>Não desconta gastos como aluguel, salários ou taxas. O que foi vendido antes de informar o custo usa o custo atual.</translation>
+    </message>
+    <message>
+        <source>stats_no_profits_dates</source>
+        <translation>Sem lucros nestas datas. Informe o custo em Produtos para calculá-los.</translation>
+    </message>
+    <message>
+        <source>whatsnew_profit_title</source>
+        <translation>Custos e lucros</translation>
+    </message>
+    <message>
+        <source>whatsnew_profit_text</source>
+        <translation>Cada produto pode ter seu custo; nos compostos soma-se o dos componentes.
+Estatísticas mostra quanto você vendeu, quanto custou, seu lucro e os produtos que mais rendem.
+O custo também é importado e exportado no CSV.</translation>
+    </message>
+    <message>
+        <source>stats_losing_products_top</source>
+        <translation>Produtos com prejuízo (top %1)</translation>
+    </message>
+    <message>
+        <source>stats_losing_hint</source>
+        <translation>Foram vendidos abaixo do custo, ou tiveram devoluções ou perdas nestas datas.</translation>
+    </message>
+    <message>
         <location filename="../src/ui/StatsWidget.cpp" line="66"/>
         <source>stats_7_days</source>
         <translation>7 dias</translation>
@@ -7000,11 +7082,6 @@ Se houver um ticket aberto em Vendas, será descartado.</translation>
         <location filename="../src/ui/StatsWidget.cpp" line="303"/>
         <source>stats_registered_return</source>
         <translation>Quem registrou a devolução.</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/StatsWidget.cpp" line="266"/>
-        <source>stats_returns_statistics</source>
-        <translation>Estatísticas de devoluções</translation>
     </message>
     <message>
         <location filename="../src/ui/StatsWidget.cpp" line="154"/>
