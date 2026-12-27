@@ -27,6 +27,36 @@ Transfert des données vers la base centrale corrigé.
 Le guide (en anglais) est dans Configuration → Aide.</translation>
     </message>
     <message>
+        <source>whatsnew_point_title</source>
+        <translation>Terminal Mercado Pago</translation>
+    </message>
+    <message>
+        <source>whatsnew_point_text</source>
+        <translation>Pour un paiement par carte, le montant arrive directement sur votre terminal Point.
+Si le réseau coupe pendant l’encaissement, OpenPOS vérifie s’il a été payé avant de recommencer.
+À configurer dans Paramètres → Paiements.</translation>
+    </message>
+    <message>
+        <source>whatsnew_display_title</source>
+        <translation>Écran client</translation>
+    </message>
+    <message>
+        <source>whatsnew_display_text</source>
+        <translation>Sur un second écran, le client voit ses produits et le total, ou une image de votre choix.
+Pour les virements, il affiche le QR CoDi et les coordonnées du compte.
+Il signale un paiement échoué et affiche à la fin la monnaie et votre message.</translation>
+    </message>
+    <message>
+        <source>whatsnew_labels_title</source>
+        <translation>Gros et étiquettes</translation>
+    </message>
+    <message>
+        <source>whatsnew_labels_text</source>
+        <translation>Chaque produit peut avoir plusieurs prix de gros ; à la vente, celui de la quantité s’applique.
+Les étiquettes peuvent inclure la photo du produit, et vous placez chaque partie en la faisant glisser.
+Des modèles d’étiquettes sont prêts et vous pouvez enregistrer les vôtres.</translation>
+    </message>
+    <message>
         <location filename="../src/ui/WhatsNew.cpp" line="1"/>
         <source>whatsnew_store_fixes_title</source>
         <translation>Améliorations pour votre magasin</translation>

@@ -27,6 +27,36 @@
 使用指南（英文）位于“设置 → 帮助”。</translation>
     </message>
     <message>
+        <source>whatsnew_point_title</source>
+        <translation>Mercado Pago 终端</translation>
+    </message>
+    <message>
+        <source>whatsnew_point_text</source>
+        <translation>刷卡收款时，金额会直接发送到您的 Point 终端。
+如果收款途中断网，OpenPOS 会先确认是否已付款，再重新收款。
+在“设置 → 付款”中配置。</translation>
+    </message>
+    <message>
+        <source>whatsnew_display_title</source>
+        <translation>顾客显示屏</translation>
+    </message>
+    <message>
+        <source>whatsnew_display_text</source>
+        <translation>在第二台显示器上，顾客可看到商品和总额，或您设置的图片。
+转账付款时显示 CoDi 二维码和账户信息。
+付款失败时会提示，完成后显示找零和您的留言。</translation>
+    </message>
+    <message>
+        <source>whatsnew_labels_title</source>
+        <translation>批发价和标签</translation>
+    </message>
+    <message>
+        <source>whatsnew_labels_text</source>
+        <translation>每个商品可设置多个批发价，销售时按数量自动适用。
+标签可包含商品图片，拖动即可调整各部分的位置。
+内置多种标签模板，也可以保存自己的模板。</translation>
+    </message>
+    <message>
         <location filename="../src/ui/WhatsNew.cpp" line="1"/>
         <source>whatsnew_store_fixes_title</source>
         <translation>商店改进</translation>

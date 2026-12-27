@@ -27,6 +27,36 @@ Corrigida a passagem de dados para a base central.
 O manual (em inglês) está em Configuração → Ajuda.</translation>
     </message>
     <message>
+        <source>whatsnew_point_title</source>
+        <translation>Terminal Mercado Pago</translation>
+    </message>
+    <message>
+        <source>whatsnew_point_text</source>
+        <translation>Ao cobrar com cartão, o valor vai direto para o seu terminal Point.
+Se a rede cair no meio da cobrança, o OpenPOS verifica se foi paga antes de cobrar de novo.
+Configure em Configurações → Pagamentos.</translation>
+    </message>
+    <message>
+        <source>whatsnew_display_title</source>
+        <translation>Tela do cliente</translation>
+    </message>
+    <message>
+        <source>whatsnew_display_text</source>
+        <translation>Em um segundo monitor, o cliente vê os produtos e o total, ou uma imagem sua.
+Em transferências mostra o QR CoDi e os dados da conta.
+Avisa se um pagamento falhar e, ao terminar, mostra o troco e a sua mensagem.</translation>
+    </message>
+    <message>
+        <source>whatsnew_labels_title</source>
+        <translation>Atacado e etiquetas</translation>
+    </message>
+    <message>
+        <source>whatsnew_labels_text</source>
+        <translation>Cada produto pode ter vários preços de atacado; na venda aplica-se o que corresponde à quantidade.
+As etiquetas podem levar a foto do produto, e você organiza cada parte arrastando.
+Há modelos de etiquetas prontos e você pode salvar os seus.</translation>
+    </message>
+    <message>
         <location filename="../src/ui/WhatsNew.cpp" line="1"/>
         <source>whatsnew_store_fixes_title</source>
         <translation>Melhorias para sua loja</translation>

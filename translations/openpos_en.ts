@@ -27,6 +27,36 @@ Fixed moving data to the central database.
 The user guide is in Settings → Help.</translation>
     </message>
     <message>
+        <source>whatsnew_point_title</source>
+        <translation>Mercado Pago terminal</translation>
+    </message>
+    <message>
+        <source>whatsnew_point_text</source>
+        <translation>When charging by card, the amount goes straight to your Point terminal.
+If the network drops mid-charge, OpenPOS checks whether it was paid before charging again.
+Set it up in Settings → Payments.</translation>
+    </message>
+    <message>
+        <source>whatsnew_display_title</source>
+        <translation>Customer display</translation>
+    </message>
+    <message>
+        <source>whatsnew_display_text</source>
+        <translation>On a second monitor, customers see their products and the total, or an image of yours.
+For transfers it shows the CoDi QR code and the account details.
+It says when a payment fails, and at the end shows the change and your message.</translation>
+    </message>
+    <message>
+        <source>whatsnew_labels_title</source>
+        <translation>Wholesale and labels</translation>
+    </message>
+    <message>
+        <source>whatsnew_labels_text</source>
+        <translation>Each product can have several wholesale prices; when selling, the one for that quantity is applied.
+Labels can include the product photo, and you arrange each part by dragging it.
+There are ready-made label templates and you can save your own.</translation>
+    </message>
+    <message>
         <location filename="../src/ui/WhatsNew.cpp" line="1"/>
         <source>whatsnew_store_fixes_title</source>
         <translation>Improvements for your store</translation>

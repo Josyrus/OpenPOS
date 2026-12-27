@@ -338,7 +338,7 @@ primera vez copia tu base de `~/.local/share/QtPOS/` y la clave del escáner
 Cambia `VERSION`. Si trae novedades, agrega sus pantallas a la lista `News` de
 `src/ui/WhatsNew.cpp`: cada caja las muestra una vez al actualizar, y se pueden volver a ver en
 **Configuración → Acerca de → Ver novedades**. También salen, en español, en las notas del
-Release (para verlas antes: `node scripts/release_notes.js 1.1.1`).
+Release (para verlas antes: `node scripts/release_notes.js 1.2.0`).
 
 El instructivo se escribe en el repo `OpenPOS-Page` (`instructivo/*.tex`; la versión está en `estilo.tex`).
 Al cambiarlo, corre `pdflatex` dos veces y copia aquí los PDF reducidos (de 4 MB a 1 MB):
