@@ -111,8 +111,8 @@ void UserManagementWidget::onCreate() {
         QMessageBox::warning(this, QObject::tr("common_missing_information"), QObject::tr("common_fill_user_name_password"));
         return;
     }
-    if (password.length() < 4) {
-        QMessageBox::warning(this, QObject::tr("users_weak_password"), QObject::tr("common_use_least_4_characters"));
+    if (password.length() < 6) {
+        QMessageBox::warning(this, QObject::tr("users_weak_password"), QObject::tr("common_use_least_6_characters"));
         return;
     }
 
@@ -182,11 +182,11 @@ void UserManagementWidget::onResetPassword() {
     bool ok;
     QString newPass = QInputDialog::getText(this, QObject::tr("users_reset_password"),
         QObject::tr("users_new_password").arg(username), QLineEdit::Password, "", &ok);
-    if (ok && newPass.length() >= 4) {
+    if (ok && newPass.length() >= 6) {
         UserRepository::changePassword(userOpt->id, newPass);
         QMessageBox::information(this, QObject::tr("common_done"), QObject::tr("users_password_updated"));
     } else if (ok) {
-        QMessageBox::warning(this, QObject::tr("users_weak_password"), QObject::tr("common_use_least_4_characters"));
+        QMessageBox::warning(this, QObject::tr("users_weak_password"), QObject::tr("common_use_least_6_characters"));
     }
 }
 

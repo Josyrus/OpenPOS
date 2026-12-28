@@ -24,6 +24,7 @@
 #include "../services/include/TelegramService.h"
 #include "../services/include/MenuServer.h"
 #include "../database/include/DatabaseManager.h"
+#include <QSettings>
 #include <QTimer>
 #include <QFileInfo>
 #include "../database/include/StoreConfigRepository.h"
@@ -246,7 +247,8 @@ void MainWindow::buildNavigationForRole() {
     const bool restaurant = cfg.restaurant;
     const auto on = [&cfg](const char *section) { return !cfg.hiddenSections.contains(section); }; // el admin la apagó
     PhoneApi::setKitchenPrinter(restaurant ? &TicketPrinter::printKitchenOrder : nullptr);
-    if (restaurant) QTimer::singleShot(0, this, &TicketPrinter::prepareKitchenPrinter); // tras mostrar la ventana
+    if (restaurant || !QSettings().value("ticket/printer").toString().isEmpty())
+        QTimer::singleShot(0, this, &TicketPrinter::preparePrinter); // tras mostrar la ventana
 
     // Ventas va primero: Mesas cobra pasando la cuenta a la sección 0. Sin permiso de vender (mesero), no hay ventas.
     if (user.canSell()) addSection("shopping-cart", QObject::tr("returns_sales"), new SalesWidget());

@@ -15,6 +15,7 @@
 #include <QPrinterInfo>
 #include <QSettings>
 #include <functional>
+#include <memory>
 #include <utility>
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -122,15 +123,26 @@ bool paintRoll(QPrinter &printer, const QVector<Section> &sections, int paper = 
     return painter.end();
 }
 
+// Crear un QPrinter tarda ~1 s (pregunta al sistema por la predeterminada): uno solo para todo lo que sale sin ventana.
+// [name] vacío = la predeterminada del sistema. nullptr si no está disponible.
+// shortcut: si cambian la predeterminada o las opciones del controlador con el POS abierto, se nota al reiniciarlo.
+QPrinter *directPrinter(QString name) {
+    static auto printer = std::make_unique<QPrinter>(QPrinter::HighResolution);
+    static const QString systemDefault = printer->printerName();
+    if (name.isEmpty()) name = systemDefault;
+    if (name.isEmpty() || QPrinterInfo::printerInfo(name).isNull()) return nullptr;
+    if (!printer->isValid()) printer = std::make_unique<QPrinter>(QPrinter::HighResolution); // al crearlo no había ninguna instalada
+    if (printer->printerName() != name) printer->setPrinterName(name); // si falla, Qt pone otra: se compara abajo
+    return printer->isValid() && printer->printerName() == name ? printer.get() : nullptr;
+}
+
 // Directo a la impresora elegida en Configuración; sin elegir, o si no está disponible, con vista previa.
 void printRoll(QVector<Section> sections, QWidget *parentWidget) {
     const QString name = QSettings().value("ticket/printer").toString();
     if (!name.isEmpty()) {
-        if (!QPrinterInfo::printerInfo(name).isNull()) {
-            QPrinter printer(QPrinter::HighResolution);
-            printer.setPrinterName(name);
+        if (QPrinter *printer = directPrinter(name)) {
             // Un trabajo por papel: cada uno sale de su largo y la impresora corta entre ellos.
-            while (!sections.isEmpty() && paintRoll(printer, {sections.first()})) sections.removeFirst();
+            while (!sections.isEmpty() && paintRoll(*printer, {sections.first()})) sections.removeFirst();
         }
         if (sections.isEmpty()) return;
         QMessageBox::warning(parentWidget, QObject::tr("common_printer"),
@@ -460,21 +472,7 @@ void printVouchers(const QVector<Voucher> &vouchers, const StoreConfig &config, 
     printRoll(sections, parentWidget);
 }
 
-// Buscar la impresora tarda ~1 s (lo pregunta al sistema): se busca una vez y se reusa, así el teléfono no espera en cada comanda.
-// shortcut: si cambian la predeterminada del sistema con el POS abierto, se nota al volver a iniciar sesión.
-static QPrinter &kitchenPrinter() {
-    static QPrinter printer(QPrinter::HighResolution);
-    return printer;
-}
-// Pone la elegida en Configuración (kitchen/printer); sin elegir, la predeterminada. false si no está disponible.
-static bool useKitchenPrinter() {
-    QPrinter &printer = kitchenPrinter();
-    static const QString systemDefault = printer.printerName();
-    const QString chosen = QSettings().value("kitchen/printer").toString(), name = chosen.isEmpty() ? systemDefault : chosen;
-    if (printer.printerName() != name) printer.setPrinterName(name); // si ya no existe, Qt pone otra: se compara abajo
-    return printer.isValid() && printer.printerName() == name;
-}
-void prepareKitchenPrinter() { useKitchenPrinter(); }
+void preparePrinter() { directPrinter({}); }
 
 QImage logo(const QString &path) {
     const QImage img(path);
@@ -487,8 +485,8 @@ QImage logo(const QString &path) {
 }
 
 bool printKitchenOrder(const DiningTable &table, const QVector<TableItem> &items) {
-    if (!useKitchenPrinter()) return false;
-    return paintRoll(kitchenPrinter(), {[&](Roll &roll) {
+    QPrinter *printer = directPrinter(QSettings().value("kitchen/printer").toString());
+    return printer && paintRoll(*printer, {[&](Roll &roll) {
         const QFont big = mono(18, true), normal = mono(13);
         roll.text(big, QObject::tr("ticket_guests").arg(table.name).arg(table.guests));
         roll.text(normal, QObject::tr("ticket_waiter").arg(table.waiterName, QDateTime::currentDateTime().toString("HH:mm")));
@@ -508,19 +506,18 @@ static QVector<SaleItem> toPrepare(const Sale &sale, const QStringList &categori
 }
 
 bool printBarOrder(const Sale &sale, const QStringList &categories, QWidget *parentWidget) {
-    if (toPrepare(sale, categories).isEmpty()) return true; // antes de buscar la impresora, que tarda
+    if (toPrepare(sale, categories).isEmpty()) return true;
     QString name = QSettings().value("bar/printer").toString();
     if (name.isEmpty()) name = QSettings().value("ticket/printer").toString();
-    QPrinter printer(QPrinter::HighResolution);
     if (name.isEmpty()) {
+        QPrinter printer(QPrinter::HighResolution);
         int width = paperWidth();
         showPrintDialog(printer, QObject::tr("settings_bar_order"), "bar", &width,
                         [&](QPrinter &p) { return paintBarOrder(p, sale, categories, width); }, parentWidget);
         return true; // cerrarla sin imprimir es decisión del cajero, no una falla
     }
-    if (QPrinterInfo::printerInfo(name).isNull()) return false;
-    printer.setPrinterName(name);
-    return printer.isValid() && paintBarOrder(printer, sale, categories);
+    QPrinter *printer = directPrinter(name);
+    return printer && paintBarOrder(*printer, sale, categories);
 }
 
 bool paintBarOrder(QPrinter &printer, const Sale &sale, const QStringList &categories, int paper) {

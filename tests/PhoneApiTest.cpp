@@ -331,6 +331,24 @@ private slots:
         QCOMPARE(call("POST", "/mesa/atender", "t=" + ana + mesa + first + "&ok=1").status, 404); // no se manda dos veces
         QCOMPARE(RestaurantRepository::table(id)->total, 50.0);
         QCOMPARE(RestaurantRepository::items(RestaurantRepository::table(id)->sessionId).first().note, QString("sin cebolla"));
+        { // se dejó de vender uno de la preorden: no se confirma a medias
+            Product off;
+            off.barcode = "750333";
+            off.title = "Pozole";
+            off.price = 80;
+            QVERIFY(ProductRepository::create(off));
+            const int session = RestaurantRepository::table(id)->sessionId;
+            const double before = RestaurantRepository::table(id)->total;
+            const QString req = QString("&req=%1").arg(again[1].toObject().value("id").toInt());
+            QVERIFY(RestaurantRepository::setPreorder(session, again[1].toObject().value("id").toInt(),
+                                                      QJsonDocument::fromJson(R"([{"code":"750222","qty":1},{"code":"750333","qty":1}])").array()));
+            auto sold = ProductRepository::findByBarcode("750333");
+            sold->active = false;
+            QVERIFY(ProductRepository::update(*sold));
+            QCOMPARE(call("POST", "/mesa/atender", "t=" + ana + mesa + req + "&ok=1").status, 409);
+            QCOMPARE(RestaurantRepository::table(id)->total, before);
+            QVERIFY(RestaurantRepository::setPreorder(session, again[1].toObject().value("id").toInt(), QJsonDocument::fromJson(two).array()));
+        }
         { // cuentas separadas por teléfono: el nombre viaja con cada platillo hasta la cuenta
             QVector<TableItem> mine;
             QVERIFY(RestaurantRepository::parseOrder(QJsonDocument::fromJson(R"([{"code":"750222","qty":1,"diner":")" + QByteArray(21, 'a') + R"("}])").array(), &mine).has_value());

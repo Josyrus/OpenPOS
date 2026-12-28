@@ -40,8 +40,8 @@ namespace TicketPrinter {
     // Sin nada que preparar no imprime. false si había algo y no se pudo.
     bool printBarOrder(const Sale &sale, const QStringList &categories, QWidget *parentWidget = nullptr);
     bool paintBarOrder(QPrinter &printer, const Sale &sale, const QStringList &categories, int paper = 0); // mm; 0 = el de Configuración
-    // Busca la impresora de comandas por adelantado (tarda ~1 s), para que la primera comanda no haga esperar.
-    void prepareKitchenPrinter();
+    // Prepara la impresión directa por adelantado (tarda ~1 s), para que el primer ticket o comanda no haga esperar.
+    void preparePrinter();
     // Tarjeta para cada mesa: QR del wifi de clientes y QR de su menú (urls en el mismo orden que tables).
     void printTableCards(const QVector<DiningTable> &tables, const QStringList &urls, const StoreConfig &config, QWidget *parentWidget);
     // Vales de despensa, uno por hoja, con su código de barras para escanearlo en Ventas.

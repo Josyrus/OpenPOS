@@ -214,6 +214,22 @@ private slots:
     }
 #endif
 
+    // Una impresora que ya no existe se avisa: nada sale por otra. Dos veces, porque la conexión se reutiliza.
+    void missingPrinterIsReported() {
+        for (const char *key : {"bar/printer", "kitchen/printer"}) QSettings().setValue(key, "No existe");
+        Sale sale;
+        SaleItem it;
+        it.title = "Café";
+        it.category = "Barra";
+        it.quantity = 1;
+        sale.items = {it};
+        bool printed = false;
+        for (int i = 0; i < 2; ++i)
+            printed = TicketPrinter::printBarOrder(sale, {"Barra"}) || TicketPrinter::printKitchenOrder({}, {}) || printed;
+        for (const char *key : {"bar/printer", "kitchen/printer"}) QSettings().remove(key);
+        QVERIFY(!printed);
+    }
+
     // La ventana de imprimir pinta la vista previa y, si se cancela, no recuerda ni imprime nada.
     void printDialogPreviewsAndCancels() {
         for (bool paper : {false, true}) {

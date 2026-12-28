@@ -157,6 +157,7 @@ void PointPayment::handleOrder(const QJsonObject &order) {
     if (status == "canceled") return finish(NotPaid, QObject::tr("point_canceled"));
     if (status == "expired") return finish(NotPaid, QObject::tr("point_expired"));
     if (status == "refunded") return finish(NotPaid, QObject::tr("point_refunded"));
+    if (status == "action_required") return finish(Unknown); // Mercado Pago ya no lo actualiza: solo la terminal dice si se pagó
     if (m_cancel && !m_cancelSent) sendCancel();
     else if (!m_cancel) emit stateChanged(status == "created" ? Waiting : OnTerminal);
     later(&PointPayment::poll);

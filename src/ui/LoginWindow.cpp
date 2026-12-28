@@ -87,7 +87,7 @@ bool LoginWindow::createAdmin() {
     const QString password = m_passEdit->text();
     QString problem;
     if (u.username.isEmpty() || u.fullName.isEmpty() || password.isEmpty()) problem = QObject::tr("common_fill_user_name_password");
-    else if (password.length() < 4) problem = QObject::tr("common_use_least_4_characters");
+    else if (password.length() < 6) problem = QObject::tr("common_use_least_6_characters");
     else if (password != m_confirmEdit->text()) problem = QObject::tr("login_passwords_not_match");
     else if (UserRepository::findByUsername(u.username)) problem = QObject::tr("common_username_already_use");
     else if (!UserRepository::create(u, password)) problem = QObject::tr("common_could_not_create_user");

@@ -469,7 +469,8 @@ static TableRequest requestFromRow(const QSqlQuery &q) {
     const QString payload = q.value(2).toString();
     if (r.kind == "preorden") {
         r.raw = QJsonDocument::fromJson(payload.toUtf8()).array();
-        RestaurantRepository::parseOrder(r.raw, &r.lines);
+        // Con uno que ya no se vende, ninguno: confirmar solo los anteriores perdería el resto sin que nadie lo note.
+        if (RestaurantRepository::parseOrder(r.raw, &r.lines)) r.lines.clear();
     }
     else r.note = payload;
     return r;

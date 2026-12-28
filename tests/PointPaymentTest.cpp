@@ -118,7 +118,7 @@ private slots:
     void cleanupTestCase() { PointPayment::clear(); }
 
     void approved() {
-        m_mp->next = {"created", "at_terminal", "action_required", "processed"};
+        m_mp->next = {"created", "at_terminal", "processed"};
         PointPayment p("secreto");
         QCOMPARE(wait(p, [&] {
             p.start("venta-1", 1250.5, "NEWLAND_N950__1");
@@ -134,6 +134,14 @@ private slots:
         QCOMPARE(PointPayment::pending()->reference, QString("987654"));
         PointPayment::clear();
         QVERIFY(!PointPayment::pending());
+    }
+
+    // Mercado Pago no supo en qué terminó: ni se da por cobrada ni se espera para siempre.
+    void checkOnTerminalIsUnknown() {
+        m_mp->next = {"created", "action_required"};
+        PointPayment p("secreto");
+        QCOMPARE(wait(p, [&] { p.start("venta-1", 10, "NEWLAND_N950__1"); }), PointPayment::Unknown);
+        QVERIFY(PointPayment::pending());
     }
 
     void declinedOrExpiredIsNotASale_data() {

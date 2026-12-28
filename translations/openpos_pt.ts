@@ -1068,8 +1068,8 @@ Verificar a conexão?</translation>
         <location filename="../src/ui/LoginWindow.cpp" line="90"/>
         <location filename="../src/ui/UserManagementWidget.cpp" line="115"/>
         <location filename="../src/ui/UserManagementWidget.cpp" line="189"/>
-        <source>common_use_least_4_characters</source>
-        <translation>Use pelo menos 4 caracteres.</translation>
+        <source>common_use_least_6_characters</source>
+        <translation>Use pelo menos 6 caracteres.</translation>
     </message>
     <message>
         <location filename="../src/ui/Authorization.cpp" line="35"/>
