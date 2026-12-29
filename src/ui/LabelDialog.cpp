@@ -4,11 +4,15 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialog>
+#include <QDir>
 #include <QDoubleSpinBox>
+#include <QFileDialog>
+#include <QFileInfo>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QImageReader>
 #include <QInputDialog>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -21,6 +25,7 @@
 #include <QPrinter>
 #include <QPushButton>
 #include <QSettings>
+#include <QSignalBlocker>
 #include <QTableWidget>
 
 static constexpr double MinWidth = 15, MinHeight = 10; // mm de la etiqueta más chica
@@ -56,7 +61,7 @@ protected:
         label.fill(Qt::white);
         {
             QPainter p(&label);
-            LabelPrinter::draw(p, QRectF(label.rect()), mm, m_parts, m_product.barcode);
+            LabelPrinter::draw(p, QRectF(label.rect()), mm, m_parts, m_product.barcode, m_o.background ? m_o.backgroundImage : QImage());
         }
         QPainter p(this);
         p.setRenderHints(QPainter::SmoothPixmapTransform | QPainter::Antialiasing);
@@ -140,7 +145,7 @@ private:
         } else {
             // De fábrica cada parte ocupa todo el ancho: al llevarla a un lado su espacio se angosta, y el contenido sigue al cursor.
             double narrowest = 0.3;
-            if (const LabelPart *part = selected(); part->key == "image") // la foto, sin achicarse
+            if (const LabelPart *part = selected(); !part->image.isNull()) // una imagen, sin achicarse
                 narrowest = place.height() * box().height() * part->image.width() / part->image.height() / box().width();
             narrowest = qMin(narrowest, place.width());
             const double center = qBound(narrowest / 2, place.center().x() + dx, 1 - narrowest / 2);
@@ -175,6 +180,14 @@ const Template Ready[] = {
     {QT_TRANSLATE_NOOP("QObject", "labels_template_photo_barcode"),
      R"({"parts":["image","title","price","bars"],"places":{"image":[0,0,0.35,0.6],"title":[0.38,0,0.62,0.26],"price":[0.38,0.27,0.62,0.33],"bars":[0,0.64,1,0.36]}})"}};
 
+QImage readPicture(const QString &path) {
+    QImageReader reader(path);
+    reader.setAutoTransform(true); // fotos del teléfono
+    constexpr int Side = 2500; // alcanza para una hoja carta a 230 ppp; una de 50 megapixeles no se queda completa en memoria
+    if (const QSize size = reader.size(); size.width() > Side || size.height() > Side) reader.setScaledSize(size.scaled(Side, Side, Qt::KeepAspectRatio));
+    return reader.read();
+}
+
 bool insideLabel(const QRectF &place) { return place.isValid() && QRectF(-0.001, -0.001, 1.002, 1.002).contains(place); }
 } // namespace
 
@@ -192,7 +205,8 @@ void showLabelDialog(const QVector<Product> &products, const QString &storeName,
     table->verticalHeader()->hide();
     table->verticalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
     table->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    table->setSelectionMode(QAbstractItemView::NoSelection);
+    table->setSelectionBehavior(QAbstractItemView::SelectRows);
+    table->setSelectionMode(QAbstractItemView::SingleSelection); // resaltado: el que se ve en el diseño
     table->setFocusPolicy(Qt::NoFocus);
     QVector<QSpinBox *> counts;
     for (int row = 0; row < products.size(); ++row) {
@@ -246,6 +260,43 @@ void showLabelDialog(const QVector<Product> &products, const QString &storeName,
     addCheck(dataLayout, "number", QObject::tr("labels_barcode_number"), &o.number);
     addCheck(dataLayout, "category", QObject::tr("common_category"), &o.category);
     addCheck(dataLayout, "store", QObject::tr("labels_store_name"), &o.store);
+    // Las que son iguales en todas: un logo o anuncio, y el fondo. Se guarda dónde está el archivo.
+    QMap<QString, QString> files;
+    const auto addPicture = [&](const char *key, const QString &text, bool *value, QImage *image) {
+        auto *row = new QHBoxLayout();
+        auto *check = addCheck(nullptr, key, text, value);
+        auto *choose = new QPushButton(QObject::tr("settings_choose_image"));
+        choose->setObjectName(QString(key) + "Choose");
+        choose->setAutoDefault(false);
+        choose->setCursor(Qt::PointingHandCursor);
+        choose->setAccessibleName(text + ": " + choose->text());
+        row->addWidget(check, 1);
+        row->addWidget(choose);
+        dataLayout->addLayout(row);
+        files[key] = settings.value(QString(key) + "File").toString();
+        if (!files[key].isEmpty()) *image = readPicture(files[key]);
+        choose->setToolTip(files[key]);
+        if (image->isNull()) check->setChecked(false); // sin elegir, o el archivo ya no está
+        const auto pick = [&dlg, &files, key, check, choose, image] {
+            const QString path = QFileDialog::getOpenFileName(&dlg, QObject::tr("settings_choose_image"), files[key], QObject::tr("common_images_png_jpg_jpeg_bmp"));
+            if (path.isEmpty()) return;
+            const QImage chosen = readPicture(path);
+            if (chosen.isNull()) return void(QMessageBox::warning(&dlg, QObject::tr("products_invalid_image"), QObject::tr("products_could_not_read_image")));
+            *image = chosen;
+            files[key] = path;
+            choose->setToolTip(QDir::toNativeSeparators(path));
+            check->setChecked(false); // que el cambio se vea aunque ya estuviera marcada
+            check->setChecked(true);
+        };
+        QObject::connect(choose, &QPushButton::clicked, &dlg, pick);
+        QObject::connect(check, &QCheckBox::clicked, &dlg, [check, image, pick](bool on) { // marcarla sin haber elegido: se elige
+            if (!on || !image->isNull()) return;
+            pick();
+            if (image->isNull()) check->setChecked(false);
+        });
+    };
+    addPicture("picture", QObject::tr("labels_picture"), &o.picture, &o.pictureImage);
+    addPicture("background", QObject::tr("labels_background"), &o.background, &o.backgroundImage);
 
     // Diseño: lo que se movió a mano
     settings.beginGroup("places");
@@ -372,7 +423,7 @@ void showLabelDialog(const QVector<Product> &products, const QString &storeName,
             places[it.key()] = QJsonArray{it->x(), it->y(), it->width(), it->height()};
         return QJsonObject{{"parts", parts}, {"places", places}, {"width", width->value()}, {"height", height->value()}};
     };
-    int shown = -1; // producto de la vista previa: el del último clic en la tabla
+    int shown = -1; // producto de la vista previa: el elegido en la tabla
     bool updating = false;
     const auto update = [&] {
         if (updating) return; // los límites de abajo pueden cambiar valores y volver a llamar
@@ -409,7 +460,7 @@ void showLabelDialog(const QVector<Product> &products, const QString &storeName,
         QString problem;
         if (total == 0) problem = QObject::tr("labels_add_least_one_label");
         else if (total > MaxLabels) problem = QObject::tr("labels_labels_maximum_per_print").arg(total).arg(MaxLabels);
-        else if (!o.image && !o.title && !o.price && !o.bars && !o.number && !o.category && !o.store) problem = QObject::tr("labels_choose_least_one_item_label");
+        else if (!o.image && !o.title && !o.price && !o.bars && !o.number && !o.category && !o.store && !(o.picture && !o.pictureImage.isNull())) problem = QObject::tr("labels_choose_least_one_item_label");
         else if (!tooNarrow.isEmpty()) problem = QObject::tr("labels_barcode_not_fit_width_scanner").arg(tooNarrow);
         next->setEnabled(problem.isEmpty() && per > 0);
         summary->setText(!problem.isEmpty() ? problem
@@ -418,7 +469,12 @@ void showLabelDialog(const QVector<Product> &products, const QString &storeName,
         if (problem.isEmpty() && noPhoto > 0) summary->setText(summary->text() + "\n" + QObject::tr("labels_without_photo").arg(noPhoto));
         int first = 0;
         while (first < products.size() - 1 && counts[first]->value() == 0) ++first;
-        editor->show(products[shown >= 0 ? shown : first]);
+        const int current = shown >= 0 ? shown : first;
+        editor->show(products[current]);
+        if (!table->selectionModel()->isRowSelected(current)) {
+            const QSignalBlocker block(table); // no es un clic del usuario
+            table->selectRow(current);
+        }
         // La lista dice qué plantilla está puesta; al cambiarle algo, ninguna.
         const QJsonObject design = currentDesign();
         int match = -1;
@@ -435,8 +491,8 @@ void showLabelDialog(const QVector<Product> &products, const QString &storeName,
     for (const auto &c : std::as_const(checks)) QObject::connect(c.first, &QCheckBox::toggled, &dlg, update);
     for (QDoubleSpinBox *s : {sheetW, sheetH, margin, gap, width, height}) QObject::connect(s, &QDoubleSpinBox::valueChanged, &dlg, update);
     QObject::connect(sheet, &QComboBox::currentIndexChanged, &dlg, update);
-    QObject::connect(table, &QTableWidget::cellClicked, &dlg, [&](int row) {
-        shown = row;
+    QObject::connect(table, &QTableWidget::itemSelectionChanged, &dlg, [&] {
+        shown = table->currentRow();
         update();
     });
     editor->onMoved = update;
@@ -490,6 +546,7 @@ void showLabelDialog(const QVector<Product> &products, const QString &storeName,
             if (counts[i]->value() > 0) jobs.append({products[i], counts[i]->value()});
         for (const auto &c : std::as_const(checks)) settings.setValue(c.first->objectName(), c.first->isChecked());
         for (QDoubleSpinBox *s : {sheetW, sheetH, margin, gap, width, height}) settings.setValue(s->objectName(), s->value());
+        for (auto it = files.cbegin(); it != files.cend(); ++it) settings.setValue(it.key() + "File", it.value());
         settings.setValue("sheet", sheet->currentIndex());
         settings.remove("places");
         for (auto it = o.places.cbegin(); it != o.places.cend(); ++it) settings.setValue("places/" + it.key(), it.value());

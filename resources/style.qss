@@ -91,6 +91,7 @@ QLineEdit, QSpinBox, QDoubleSpinBox, QDateEdit, QComboBox, QTextEdit, QPlainText
     background: @surface@; border: 1px solid @field-border@; border-radius: 6px; padding: 6px 8px;
     selection-background-color: @selection@; selection-color: @selection-text@;
 }
+QLineEdit:disabled, QAbstractSpinBox:disabled, QComboBox:disabled, QTextEdit:disabled, QPlainTextEdit:disabled { color: @disabled@; background: @header@; }
 /* Campos de una línea, todos del mismo alto que un botón (36 px), para que formularios y filas se vean parejos. */
 QLineEdit, QAbstractSpinBox, QComboBox { min-height: 22px; max-height: 22px; }
 QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QDateEdit:focus, QComboBox:focus, QTextEdit:focus, QPlainTextEdit:focus {

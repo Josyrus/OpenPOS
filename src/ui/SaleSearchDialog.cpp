@@ -85,7 +85,7 @@ SaleSearchDialog::SaleSearchDialog(QWidget *parent, bool reprint) : QDialog(pare
     m_barBtn->setAutoDefault(false);
     m_barBtn->setEnabled(false);
     buttons->addWidget(m_barBtn);
-    m_barBtn->setVisible(!m_prepCategories.isEmpty());
+    if (m_prepCategories.isEmpty()) m_barBtn->hide();
     buttons->addWidget(cancel);
     buttons->addWidget(m_useBtn);
     layout->addLayout(buttons);

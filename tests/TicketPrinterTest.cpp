@@ -19,6 +19,7 @@
 #include <QPrinter>
 #include <QSettings>
 #include <QStandardPaths>
+#include <QTableWidget>
 #include <QTemporaryDir>
 #include "../src/services/include/BarcodeGenerator.h"
 #include "../src/services/include/TicketPrinter.h"
@@ -393,6 +394,41 @@ private slots:
         QCOMPARE(img.pixelColor(100, 40), QColor(Qt::white));
     }
 
+    // La imagen general es una parte más; el fondo llena la etiqueta y, aunque sea negro, el código se sigue leyendo.
+    void labelPictureAndBackground() {
+        Product p;
+        p.title = "Pan";
+        p.barcode = "75012345678";
+        p.price = 3;
+        LabelOptions o;
+        o.picture = o.background = true;
+        QCOMPARE(LabelPrinter::parts(p, o, "").size(), 4); // sin elegirlas no dejan hueco
+        o.pictureImage = QImage(40, 40, QImage::Format_RGB32);
+        o.pictureImage.fill(Qt::red);
+        o.backgroundImage = QImage(300, 30, QImage::Format_RGB32); // muy alargada: se recorta, sin dejar orillas
+        o.backgroundImage.fill(Qt::black);
+        QCOMPARE(LabelPrinter::parts(p, o, "").first().key, QString("picture"));
+        o.places["picture"] = QRectF(0, 0, 0.2, 0.2);
+        const double mm = 203 / 25.4;
+        QImage img((o.label * mm).toSize(), QImage::Format_RGB32);
+        img.fill(Qt::white);
+        {
+            QPainter painter(&img);
+            LabelPrinter::draw(painter, QRectF(img.rect()), mm, p, o, "");
+        }
+        const QString keep = qEnvironmentVariable("OPENPOS_TEST_TICKETS");
+        if (!keep.isEmpty()) img.save(keep + "/etiqueta-fondo.png");
+        QCOMPARE(img.pixelColor(1, 1), QColor(Qt::black));
+        QCOMPARE(img.pixelColor(img.width() - 2, img.height() - 2), QColor(Qt::black));
+        const QRectF box = LabelPrinter::usable(QRectF(img.rect()), mm);
+        QCOMPARE(img.pixelColor(int(box.left() + box.width() * 0.1), int(box.top() + box.height() * 0.1)), QColor(Qt::red));
+        const QImage gray = img.convertToFormat(QImage::Format_Grayscale8);
+        const ZXing::ImageView view(gray.constBits(), gray.width(), gray.height(), ZXing::ImageFormat::Lum, int(gray.bytesPerLine()));
+        const auto result = ZXing::ReadBarcode(view, ZXing::ReaderOptions().setFormats(ZXing::BarcodeFormat::Code39));
+        QVERIFY(result.isValid());
+        QVERIFY(QString::fromStdString(result.text()).contains(p.barcode));
+    }
+
     // Arrastrar, cambiar de tamaño, el teclado y restablecer; nada se sale de la etiqueta.
     void labelDesignIsDragged() {
         Product p;
@@ -532,6 +568,7 @@ private slots:
         b.barcode = "75087654321";
         double width = 0, height = 0, narrowed = 0;
         QString text, zero;
+        int firstRow = -1, clickedRow = -1; // el resaltado en la lista: el que se ve en el diseño
         bool ran = false, blocked = false;
         QTimer::singleShot(500, qApp, [&] {
             QWidget *dlg = QApplication::activeModalWidget();
@@ -545,6 +582,14 @@ private slots:
             QList<QPushButton *> steps = dlg->findChildren<QPushButton *>("small"); // −, +, −, +
             for (int i = 0; i < 24; ++i) steps[1]->click();
             text = summary->text(); // 25 + 1 en carta, 24 por hoja
+            auto *table = dlg->findChild<QTableWidget *>();
+            const auto highlighted = [&] {
+                const QModelIndexList rows = table->selectionModel()->selectedRows();
+                return rows.size() == 1 ? rows.first().row() : -1;
+            };
+            firstRow = highlighted();
+            QTest::mouseClick(table->viewport(), Qt::LeftButton, {}, table->visualItemRect(table->item(1, 0)).center());
+            clickedRow = highlighted();
             const QString keep = qEnvironmentVariable("OPENPOS_TEST_TICKETS");
             if (!keep.isEmpty()) dlg->grab().save(keep + "/etiquetas.png");
             spin("width")->setValue(900);
@@ -563,6 +608,8 @@ private slots:
         showLabelDialog({a, b}, "Tienda", nullptr);
         QVERIFY(ran);
         QCOMPARE(text, QString("Etiquetas: 26 · Por hoja: 24 · Hojas: 2"));
+        QCOMPARE(firstRow, 0);
+        QCOMPARE(clickedRow, 1);
         QCOMPARE(width, 195.9);
         QCOMPARE(height, 259.4);
         QCOMPARE(narrowed, 60.0); // 80 - 2 × 10

@@ -86,6 +86,7 @@ private:
     void findPointTerminals();
     void choosePointTerminal();
     void addDisplayOptions(QVBoxLayout *layout); // pantalla del cliente, por computadora
+    void addStoreData(QVBoxLayout *layout);
     QCheckBox *m_blindCutCheck;
     QSpinBox *m_returnDaysSpin;
     QCheckBox *m_notifyReturnsCheck;

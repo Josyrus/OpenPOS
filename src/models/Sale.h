@@ -106,6 +106,7 @@ struct ProductProfit {
     double sold = 0.0;     // de lo que se sabe el costo
     double cost = 0.0;
     double uncosted = 0.0; // vendido sin saber su costo: no entra en la ganancia
+    double quantity = 0.0; // piezas o gramos
     double profit() const { return sold - cost; }
 };
 

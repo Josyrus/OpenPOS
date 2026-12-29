@@ -42,7 +42,7 @@ Set it up in Settings → Payments.</translation>
     </message>
     <message>
         <source>whatsnew_display_text</source>
-        <translation>On a second monitor, customers see their products and the total, or an image of yours.
+        <translation>On a second monitor, customers see their products and the total; between sales, a carousel of your images.
 For transfers it shows the CoDi QR code and the account details.
 It says when a payment fails, and at the end shows the change and your message.</translation>
     </message>
@@ -2736,6 +2736,90 @@ Switch user</translation>
         <translation>When the ticket has that quantity or more, every piece (or kg) is charged at that price.</translation>
     </message>
     <message>
+        <source>products_import_sale_types</source>
+        <translation>These texts in the file are not recognized. Choose how each one is sold; it is remembered on this computer.
+Rows with a text left unchosen are not imported.</translation>
+    </message>
+    <message>
+        <source>products_import_choose</source>
+        <translation>Choose…</translation>
+    </message>
+    <message>
+        <source>products_by_piece</source>
+        <translation>By piece</translation>
+    </message>
+    <message>
+        <source>products_import_wholesale_all</source>
+        <translation>Wholesale for all products</translation>
+    </message>
+    <message>
+        <source>products_import_wholesale_all_hint</source>
+        <translation>Calculates the wholesale price with that discount on the sale price.
+Rows that already have a wholesale price keep theirs. For existing products, it replaces the one they had.</translation>
+    </message>
+    <message>
+        <source>products_import_discount_suffix</source>
+        <translation> % discount</translation>
+    </message>
+    <message>
+        <source>products_import_quantity_suffix</source>
+        <translation> pieces or kg</translation>
+    </message>
+    <message>
+        <source>products_import_summary</source>
+        <translation>Import summary</translation>
+    </message>
+    <message>
+        <source>products_import_summary_brief</source>
+        <translation>Nothing has been saved yet. Products with a price change: %1. With a cost or wholesale change: %2.
+Check that the old and new names are the same product: another supplier may use the same code.</translation>
+    </message>
+    <message>
+        <source>products_import_summary_repeated</source>
+        <translation>Rows with a code repeated in the file: %1. The last one is kept.</translation>
+    </message>
+    <message>
+        <source>products_new_title</source>
+        <translation>New title</translation>
+    </message>
+    <message>
+        <source>products_previous_price</source>
+        <translation>Previous price</translation>
+    </message>
+    <message>
+        <source>products_new_price</source>
+        <translation>New price</translation>
+    </message>
+    <message>
+        <source>products_price_change</source>
+        <translation>Change</translation>
+    </message>
+    <message>
+        <source>products_import_tab_updated</source>
+        <translation>Updated (%1)</translation>
+    </message>
+    <message>
+        <source>products_import_tab_new</source>
+        <translation>New (%1)</translation>
+    </message>
+    <message>
+        <source>products_import_tab_missing</source>
+        <translation>Not in the file, left as is (%1)</translation>
+    </message>
+    <message>
+        <source>products_import_tab_errors</source>
+        <translation>Not imported (%1)</translation>
+    </message>
+    <message>
+        <source>products_sale_type</source>
+        <translation>Sold by</translation>
+    </message>
+    <message>
+        <source>products_import_wholesale_from</source>
+        <translation>The file has the wholesale price without the quantity.
+From how many pieces (or kg, if sold by weight) does it apply?</translation>
+    </message>
+    <message>
         <source>products_wholesale_invalid</source>
         <translation>Each wholesale price needs a different quantity and a price above zero and below the sale price.</translation>
     </message>
@@ -2956,15 +3040,15 @@ Check on the terminal whether it was paid. Next time you charge there, OpenPOS c
     </message>
     <message>
         <source>display_choose_image</source>
-        <translation>Choose image</translation>
+        <translation>Add images…</translation>
     </message>
     <message>
         <source>display_no_image</source>
-        <translation>No image: the store name is shown</translation>
+        <translation>No images: the store name is shown</translation>
     </message>
     <message>
         <source>display_bad_image</source>
-        <translation>That image could not be opened.</translation>
+        <translation>These images could not be opened:</translation>
     </message>
     <message>
         <source>display_welcome</source>
@@ -3030,7 +3114,9 @@ Check on the terminal whether it was paid. Next time you charge there, OpenPOS c
         <source>display_help</source>
         <translation>Set the monitor in your system as extended, not mirrored.
 For transfers it shows the CoDi QR code and the account details (Settings → Payments).
-If a payment fails it says so, and when done it shows the change and your message.</translation>
+If a payment fails it says so, and when done it shows the change and your message.
+The carousel plays when the ticket has no products, and each purchase ends with the next image and your message.
+Images are shown in list order: drag them to change it. Do not move or delete them from their folder.</translation>
     </message>
     <message>
         <source>returns_refund_in_mercado_pago</source>
@@ -3094,11 +3180,6 @@ If a payment fails it says so, and when done it shows the change and your messag
         <translation>Calendar days from the sale; by law, at least %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="548"/>
-        <source>products_cancel_editing</source>
-        <translation>Cancel editing</translation>
-    </message>
-    <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="1237"/>
         <source>products_import_brief</source>
         <translation>Choose the field for each column. Preview: %1 of %2 rows.</translation>
@@ -3135,16 +3216,6 @@ Preview: %1 of %2 rows.</translation>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="783"/>
         <source>products_choose_save_product_first</source>
         <translation>Choose or save the product first.</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="548"/>
-        <source>products_clear</source>
-        <translation>Clear</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="549"/>
-        <source>products_clears_form</source>
-        <translation>Clears the form</translation>
     </message>
     <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="1260"/>
@@ -3376,11 +3447,6 @@ Updated: %2</translation>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="843"/>
         <source>products_discard_changes</source>
         <translation>Discard changes</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="549"/>
-        <source>products_discards_changes_goes_back_creating</source>
-        <translation>Discards the changes and goes back to creating a new product</translation>
     </message>
     <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="786"/>
@@ -3625,7 +3691,7 @@ They were imported, but %1 values were not of their field&apos;s type and were l
     <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="840"/>
         <source>products_new_product_not_saved_what</source>
-        <translation>The new product has not been saved. What you typed will be lost if you open another product.</translation>
+        <translation>The new product has not been saved. If you continue, what you typed will be lost.</translation>
     </message>
     <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="269"/>
@@ -3896,6 +3962,11 @@ Change the type anyway?</translation>
         <translation>Type of %1</translation>
     </message>
     <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="840"/>
+        <source>products_several_marked</source>
+        <translation>%1 products checked. Leave only one to edit it.</translation>
+    </message>
+    <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="838"/>
         <source>products_unsaved_changes</source>
         <translation>Unsaved changes</translation>
@@ -3903,7 +3974,7 @@ Change the type anyway?</translation>
     <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="839"/>
         <source>products_unsaved_changes_lost_open_another</source>
-        <translation>There are unsaved changes in &quot;%1&quot;. They will be lost if you open another product.</translation>
+        <translation>There are unsaved changes in &quot;%1&quot;. If you continue they will be lost.</translation>
     </message>
     <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="1298"/>
@@ -6805,7 +6876,7 @@ If there is an open ticket in Sales, it is discarded.</translation>
     <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="622"/>
         <source>settings_backup_brief</source>
-        <translation>A copy at each cash count. Best on a USB drive or network folder.</translation>
+        <translation>A copy at each cash count and another automatic one. Best on a USB drive or network folder.</translation>
     </message>
     <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="660"/>
@@ -8930,7 +9001,7 @@ Do this on the server computer, with server = localhost.</translation>
     <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="622"/>
         <source>settings_backup_hint</source>
-        <translation>Every cash count saves a copy of all data; the 30 most recent are kept. Choose a USB drive or a network folder: if this computer&apos;s disk fails, a copy stored on it is lost too. The copy includes customers and users: keep it somewhere safe.</translation>
+        <translation>Every cash count saves a copy of all data, and the 5 most recent are kept. When OpenPOS closes, another is made in parts: products and customers only if they changed, and sales with all the history, one per day, week or month. To recover it, import the sales file (ventas) with the other two in the same folder. Choose a USB drive or a network folder: if this computer&apos;s disk fails, a copy stored on it is lost too. The copy includes customers and users: keep it somewhere safe.</translation>
     </message>
     <message>
         <location filename="../src/ui/SalesWidget.cpp" line="1415"/>
@@ -9037,6 +9108,381 @@ For card, transfer or voucher payments, a business copy can be printed.</transla
         <location filename="../src/ui/WhatsNew.cpp" line="100"/>
         <source>whatsnew_next</source>
         <translation>Next</translation>
+    </message>
+    <message>
+        <source>store_data</source>
+        <translation>Store data</translation>
+    </message>
+    <message>
+        <source>store_export</source>
+        <translation>Export store…</translation>
+    </message>
+    <message>
+        <source>store_import</source>
+        <translation>Import store…</translation>
+    </message>
+    <message>
+        <source>store_delete</source>
+        <translation>Delete store…</translation>
+    </message>
+    <message>
+        <source>store_brief</source>
+        <translation>Move the store to another computer or start over.</translation>
+    </message>
+    <message>
+        <source>store_hint</source>
+        <translation>Export saves all products, sales, customers, users, settings and the logo to a file: keep it somewhere safe. It does not include the Telegram and Mercado Pago tokens or this computer&apos;s own settings. If you are moving to another computer, do the cash count first. Import replaces this computer&apos;s store with the one in the file; a backup works too. With a central database you can only export.</translation>
+    </message>
+    <message>
+        <source>store_exported</source>
+        <translation>The store was exported to %1</translation>
+    </message>
+    <message>
+        <source>store_import_confirm</source>
+        <translation>EVERYTHING in this store is replaced with the contents of %1, and the Telegram and Mercado Pago tokens are removed.
+Open tickets are discarded. A copy of the current store is saved first.
+
+To continue, enter your password:</translation>
+    </message>
+    <message>
+        <source>store_delete_confirm</source>
+        <translation>The store “%1” is deleted from this computer: products, sales, customers, users and settings.
+Open tickets are discarded. A copy is saved, unless you check the box.
+
+To continue, enter your password:</translation>
+    </message>
+    <message>
+        <source>store_replaced</source>
+        <translation>Done. The previous store was saved to %1
+
+OpenPOS will now restart.</translation>
+    </message>
+    <message>
+        <source>store_nothing_changed</source>
+        <translation>Nothing was changed: %1</translation>
+    </message>
+    <message>
+        <source>store_only_local</source>
+        <translation>The central database belongs to all registers: it cannot be imported into or deleted from here.</translation>
+    </message>
+    <message>
+        <source>store_not_a_store</source>
+        <translation>The file is not an OpenPOS store.</translation>
+    </message>
+    <message>
+        <source>store_newer_version</source>
+        <translation>The file is from a newer version of OpenPOS. Update this computer first.</translation>
+    </message>
+    <message>
+        <source>display_images</source>
+        <translation>Carousel:</translation>
+    </message>
+    <message>
+        <source>display_seconds</source>
+        <translation>Change image every:</translation>
+    </message>
+    <message>
+        <source>store_delete_backups</source>
+        <translation>Also delete the backups: the store can no longer be recovered</translation>
+    </message>
+    <message>
+        <source>store_deleted_with_backups</source>
+        <translation>Done. The store and its backups were deleted.
+
+OpenPOS will now restart.</translation>
+    </message>
+    <message>
+        <source>store_backups_left</source>
+        <translation>The store was deleted, but these backups were not (legal hold, no access or disconnected folder):
+%1
+
+OpenPOS will now restart.</translation>
+    </message>
+    <message>
+        <source>settings_auto_update</source>
+        <translation>Update automatically</translation>
+    </message>
+    <message>
+        <source>settings_auto_update_hint</source>
+        <translation>Looks for new versions and downloads them without interrupting you. They are used the next time you open OpenPOS. Only when installed with the installer or the AppImage.</translation>
+    </message>
+    <message>
+        <source>update_already_running</source>
+        <translation>An update is already being downloaded. Wait a few minutes.</translation>
+    </message>
+    <message>
+        <source>settings_error_log</source>
+        <translation>Error log</translation>
+    </message>
+    <message>
+        <source>settings_error_log_hint</source>
+        <translation>If OpenPOS fails or closes by itself, save this file and send it to support. It may contain some store data: open it before sending if that concerns you.</translation>
+    </message>
+    <message>
+        <source>settings_error_log_save</source>
+        <translation>Save error log…</translation>
+    </message>
+    <message>
+        <source>settings_error_log_saved</source>
+        <translation>Saved to %1
+
+Send it to support.</translation>
+    </message>
+    <message>
+        <source>backup_auto_failed</source>
+        <translation>The automatic backup could not be made: %1</translation>
+    </message>
+    <message>
+        <source>settings_backup_every</source>
+        <translation>Automatic backup:</translation>
+    </message>
+    <message>
+        <source>settings_backup_daily</source>
+        <translation>Daily</translation>
+    </message>
+    <message>
+        <source>settings_backup_weekly</source>
+        <translation>Weekly</translation>
+    </message>
+    <message>
+        <source>settings_backup_monthly</source>
+        <translation>Monthly</translation>
+    </message>
+    <message>
+        <source>backup_closing</source>
+        <translation>Backing up… OpenPOS will close by itself when done.</translation>
+    </message>
+    <message>
+        <source>store_choose_sales_file</source>
+        <translation>This file is only one part of the backup. Choose the one that starts with “ventas-”.</translation>
+    </message>
+    <message>
+        <source>store_parts_missing</source>
+        <translation>The backup file %1 is missing. Put it in the same folder as the sales file.</translation>
+    </message>
+    <message>
+        <source>display_fit</source>
+        <translation>Image fit:</translation>
+    </message>
+    <message>
+        <source>display_fit_whole</source>
+        <translation>Whole image, with borders if needed</translation>
+    </message>
+    <message>
+        <source>display_fit_fill</source>
+        <translation>Fill the screen (crops the rest)</translation>
+    </message>
+    <message>
+        <source>display_show_welcome</source>
+        <translation>Show the welcome message</translation>
+    </message>
+    <message>
+        <source>display_preview</source>
+        <translation>Preview (selected image):</translation>
+    </message>
+    <message>
+        <source>products_close_form</source>
+        <translation>Close</translation>
+    </message>
+    <message>
+        <source>products_more</source>
+        <translation>More</translation>
+    </message>
+    <message>
+        <source>products_more_options</source>
+        <translation>More options</translation>
+    </message>
+    <message>
+        <source>products_more_options_used</source>
+        <translation>More options (used by this product)</translation>
+    </message>
+    <message>
+        <source>products_more_options_hint</source>
+        <translation>Description, bundle, wholesale prices, warranty and custom fields</translation>
+    </message>
+    <message>
+        <source>report_export</source>
+        <translation>Export CSV</translation>
+    </message>
+    <message>
+        <source>report_empty</source>
+        <translation>There is no data for those dates.</translation>
+    </message>
+    <message>
+        <source>report_saved</source>
+        <translation>%1 rows were saved.</translation>
+    </message>
+    <message>
+        <source>report_daily</source>
+        <translation>Sales by day</translation>
+    </message>
+    <message>
+        <source>report_products</source>
+        <translation>Products and profit</translation>
+    </message>
+    <message>
+        <source>report_customers</source>
+        <translation>Top customers</translation>
+    </message>
+    <message>
+        <source>report_sales</source>
+        <translation>Sales receipts</translation>
+    </message>
+    <message>
+        <source>report_returns</source>
+        <translation>Returns</translation>
+    </message>
+    <message>
+        <source>report_cuts</source>
+        <translation>Cash counts</translation>
+    </message>
+    <message>
+        <source>report_inventory</source>
+        <translation>Inventory value</translation>
+    </message>
+    <message>
+        <source>report_piece</source>
+        <translation>pc</translation>
+    </message>
+    <message>
+        <source>report_unit</source>
+        <translation>Unit</translation>
+    </message>
+    <message>
+        <source>report_tickets</source>
+        <translation>Receipts</translation>
+    </message>
+    <message>
+        <source>report_time</source>
+        <translation>Time</translation>
+    </message>
+    <message>
+        <source>report_cash</source>
+        <translation>Cash</translation>
+    </message>
+    <message>
+        <source>report_transfer</source>
+        <translation>Transfer</translation>
+    </message>
+    <message>
+        <source>report_vouchers</source>
+        <translation>Vouchers</translation>
+    </message>
+    <message>
+        <source>report_refunded</source>
+        <translation>Refunded</translation>
+    </message>
+    <message>
+        <source>report_net</source>
+        <translation>Net</translation>
+    </message>
+    <message>
+        <source>report_barcode</source>
+        <translation>Barcode</translation>
+    </message>
+    <message>
+        <source>report_cost</source>
+        <translation>Cost</translation>
+    </message>
+    <message>
+        <source>report_margin</source>
+        <translation>Margin %</translation>
+    </message>
+    <message>
+        <source>report_uncosted</source>
+        <translation>Sold with no cost entered</translation>
+    </message>
+    <message>
+        <source>report_bought</source>
+        <translation>Bought</translation>
+    </message>
+    <message>
+        <source>report_average</source>
+        <translation>Average purchase</translation>
+    </message>
+    <message>
+        <source>report_last_purchase</source>
+        <translation>Last purchase</translation>
+    </message>
+    <message>
+        <source>report_reason</source>
+        <translation>Reason</translation>
+    </message>
+    <message>
+        <source>report_waste</source>
+        <translation>Waste</translation>
+    </message>
+    <message>
+        <source>report_register</source>
+        <translation>Register</translation>
+    </message>
+    <message>
+        <source>report_opening</source>
+        <translation>Opening cash</translation>
+    </message>
+    <message>
+        <source>report_cash_sales</source>
+        <translation>Cash sales</translation>
+    </message>
+    <message>
+        <source>report_cash_in</source>
+        <translation>Cash in</translation>
+    </message>
+    <message>
+        <source>report_cash_out</source>
+        <translation>Cash out</translation>
+    </message>
+    <message>
+        <source>report_expected</source>
+        <translation>Expected</translation>
+    </message>
+    <message>
+        <source>report_counted</source>
+        <translation>Counted</translation>
+    </message>
+    <message>
+        <source>report_difference</source>
+        <translation>Difference</translation>
+    </message>
+    <message>
+        <source>report_notes</source>
+        <translation>Notes</translation>
+    </message>
+    <message>
+        <source>report_stock</source>
+        <translation>Stock</translation>
+    </message>
+    <message>
+        <source>report_minimum</source>
+        <translation>Minimum</translation>
+    </message>
+    <message>
+        <source>report_restock</source>
+        <translation>Needs restocking</translation>
+    </message>
+    <message>
+        <source>report_unit_cost</source>
+        <translation>Unit cost</translation>
+    </message>
+    <message>
+        <source>report_unit_price</source>
+        <translation>Sale price</translation>
+    </message>
+    <message>
+        <source>report_value_cost</source>
+        <translation>Value at cost</translation>
+    </message>
+    <message>
+        <source>report_value_price</source>
+        <translation>Value at sale price</translation>
+    </message>
+    <message>
+        <source>labels_picture</source>
+        <translation>Shared image (logo)</translation>
+    </message>
+    <message>
+        <source>labels_background</source>
+        <translation>Custom background</translation>
     </message>
 </context>
 </TS>

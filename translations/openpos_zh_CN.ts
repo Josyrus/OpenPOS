@@ -42,7 +42,7 @@
     </message>
     <message>
         <source>whatsnew_display_text</source>
-        <translation>在第二台显示器上，顾客可看到商品和总额，或您设置的图片。
+        <translation>在第二台显示器上，顾客可看到商品和总额；无销售时轮播您的图片。
 转账付款时显示 CoDi 二维码和账户信息。
 付款失败时会提示，完成后显示找零和您的留言。</translation>
     </message>
@@ -2736,6 +2736,90 @@
         <translation>小票中达到该数量后，所有件数（或千克）均按此价格计算。</translation>
     </message>
     <message>
+        <source>products_import_sale_types</source>
+        <translation>无法识别文件中的这些文字。请选择每一项的销售方式，此电脑会记住您的选择。
+未选择的文字所在行不会导入。</translation>
+    </message>
+    <message>
+        <source>products_import_choose</source>
+        <translation>请选择…</translation>
+    </message>
+    <message>
+        <source>products_by_piece</source>
+        <translation>按件</translation>
+    </message>
+    <message>
+        <source>products_import_wholesale_all</source>
+        <translation>为所有商品设置批发价</translation>
+    </message>
+    <message>
+        <source>products_import_wholesale_all_hint</source>
+        <translation>按售价和此折扣计算批发价。
+已有批发价的行保留原值；对于已存在的商品，将替换原有批发价。</translation>
+    </message>
+    <message>
+        <source>products_import_discount_suffix</source>
+        <translation> % 折扣</translation>
+    </message>
+    <message>
+        <source>products_import_quantity_suffix</source>
+        <translation> 件或公斤</translation>
+    </message>
+    <message>
+        <source>products_import_summary</source>
+        <translation>导入摘要</translation>
+    </message>
+    <message>
+        <source>products_import_summary_brief</source>
+        <translation>尚未保存任何内容。价格有变化的商品：%1。成本或批发价有变化的商品：%2。
+请确认原名称和新名称是同一商品：其他供应商可能使用相同的编码。</translation>
+    </message>
+    <message>
+        <source>products_import_summary_repeated</source>
+        <translation>文件中编码重复的行：%1。以最后一行为准。</translation>
+    </message>
+    <message>
+        <source>products_new_title</source>
+        <translation>新名称</translation>
+    </message>
+    <message>
+        <source>products_previous_price</source>
+        <translation>原价格</translation>
+    </message>
+    <message>
+        <source>products_new_price</source>
+        <translation>新价格</translation>
+    </message>
+    <message>
+        <source>products_price_change</source>
+        <translation>变化</translation>
+    </message>
+    <message>
+        <source>products_import_tab_updated</source>
+        <translation>更新 (%1)</translation>
+    </message>
+    <message>
+        <source>products_import_tab_new</source>
+        <translation>新增 (%1)</translation>
+    </message>
+    <message>
+        <source>products_import_tab_missing</source>
+        <translation>文件中没有，保持不变 (%1)</translation>
+    </message>
+    <message>
+        <source>products_import_tab_errors</source>
+        <translation>不导入 (%1)</translation>
+    </message>
+    <message>
+        <source>products_sale_type</source>
+        <translation>销售方式</translation>
+    </message>
+    <message>
+        <source>products_import_wholesale_from</source>
+        <translation>文件中的批发价没有注明数量。
+从多少件（按重量销售则为公斤）起适用？</translation>
+    </message>
+    <message>
         <source>products_wholesale_invalid</source>
         <translation>每个批发价的数量必须不同，且价格须大于零并低于售价。</translation>
     </message>
@@ -2956,7 +3040,7 @@
     </message>
     <message>
         <source>display_choose_image</source>
-        <translation>选择图片</translation>
+        <translation>添加图片…</translation>
     </message>
     <message>
         <source>display_no_image</source>
@@ -2964,7 +3048,7 @@
     </message>
     <message>
         <source>display_bad_image</source>
-        <translation>无法打开该图片。</translation>
+        <translation>无法打开以下图片：</translation>
     </message>
     <message>
         <source>display_welcome</source>
@@ -3030,7 +3114,9 @@
         <source>display_help</source>
         <translation>请在系统中将显示器设为扩展模式，而非复制模式。
 转账付款时显示 CoDi 二维码和账户信息（设置 → 付款）。
-付款失败时会提示，完成后显示找零和您的留言。</translation>
+付款失败时会提示，完成后显示找零和您的留言。
+小票中没有商品时播放轮播；每次购物结束时显示下一张图片和您的留言。
+图片按列表顺序播放：拖动即可调整顺序。请勿将图片移出或从其文件夹中删除。</translation>
     </message>
     <message>
         <source>returns_refund_in_mercado_pago</source>
@@ -3094,11 +3180,6 @@
         <translation>自销售起的自然日；依法至少 %1 天</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="548"/>
-        <source>products_cancel_editing</source>
-        <translation>取消编辑</translation>
-    </message>
-    <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="1237"/>
         <source>products_import_brief</source>
         <translation>选择每列对应的字段。预览：%1 / %2 行。</translation>
@@ -3135,16 +3216,6 @@
         <location filename="../src/ui/ProductManagementWidget.cpp" line="783"/>
         <source>products_choose_save_product_first</source>
         <translation>请先选择或保存商品。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="548"/>
-        <source>products_clear</source>
-        <translation>清空</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="549"/>
-        <source>products_clears_form</source>
-        <translation>清空表单</translation>
     </message>
     <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="1260"/>
@@ -3376,11 +3447,6 @@
         <location filename="../src/ui/ProductManagementWidget.cpp" line="843"/>
         <source>products_discard_changes</source>
         <translation>放弃更改</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="549"/>
-        <source>products_discards_changes_goes_back_creating</source>
-        <translation>放弃更改，回到新建商品</translation>
     </message>
     <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="786"/>
@@ -3625,7 +3691,7 @@
     <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="840"/>
         <source>products_new_product_not_saved_what</source>
-        <translation>新商品尚未保存。如果打开其他商品，已输入的内容将丢失。</translation>
+        <translation>新商品尚未保存。如果继续，您输入的内容将丢失。</translation>
     </message>
     <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="269"/>
@@ -3896,6 +3962,11 @@
         <translation>%1 的类型</translation>
     </message>
     <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp" line="840"/>
+        <source>products_several_marked</source>
+        <translation>已勾选 %1 个商品。仅保留一个即可编辑。</translation>
+    </message>
+    <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="838"/>
         <source>products_unsaved_changes</source>
         <translation>未保存的更改</translation>
@@ -3903,7 +3974,7 @@
     <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="839"/>
         <source>products_unsaved_changes_lost_open_another</source>
-        <translation>“%1”有未保存的更改。如果打开其他商品，这些更改将丢失。</translation>
+        <translation>“%1”有未保存的更改。如果继续，更改将丢失。</translation>
     </message>
     <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="1298"/>
@@ -6805,7 +6876,7 @@ Esc 清除搜索</translation>
     <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="622"/>
         <source>settings_backup_brief</source>
-        <translation>每次结账备份一份。建议存到 U 盘或网络文件夹。</translation>
+        <translation>每次结账备份一份，另有自动备份。建议存到 U 盘或网络文件夹。</translation>
     </message>
     <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="660"/>
@@ -8930,7 +9001,7 @@ $%2</translation>
     <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="622"/>
         <source>settings_backup_hint</source>
-        <translation>每次结账都会保存全部数据的副本，并保留最近 30 份。请选择 U 盘或网络文件夹：如果本机硬盘损坏，存放在其中的副本也会丢失。副本包含客户和用户信息，请妥善保管。</translation>
+        <translation>每次结账都会保存全部数据的副本，并保留最近 5 份。关闭 OpenPOS 时还会分部分备份：商品和客户仅在有变化时备份，销售及全部历史记录每天、每周或每月保留一份。恢复时，请导入销售文件（ventas），并将另外两个文件放在同一文件夹中。请选择 U 盘或网络文件夹：如果本机硬盘损坏，存放在其中的副本也会丢失。副本包含客户和用户信息，请妥善保管。</translation>
     </message>
     <message>
         <location filename="../src/ui/SalesWidget.cpp" line="1415"/>
@@ -9037,6 +9108,381 @@ $%2</translation>
         <location filename="../src/ui/WhatsNew.cpp" line="100"/>
         <source>whatsnew_next</source>
         <translation>下一步</translation>
+    </message>
+    <message>
+        <source>store_data</source>
+        <translation>店铺数据</translation>
+    </message>
+    <message>
+        <source>store_export</source>
+        <translation>导出店铺…</translation>
+    </message>
+    <message>
+        <source>store_import</source>
+        <translation>导入店铺…</translation>
+    </message>
+    <message>
+        <source>store_delete</source>
+        <translation>删除店铺…</translation>
+    </message>
+    <message>
+        <source>store_brief</source>
+        <translation>将店铺迁移到另一台电脑，或重新开始。</translation>
+    </message>
+    <message>
+        <source>store_hint</source>
+        <translation>导出会把所有商品、销售、客户、用户、设置和徽标保存到一个文件中，请妥善保管。其中不包含 Telegram 和 Mercado Pago 令牌以及本机设置。如果要更换电脑，请先结账。导入会用文件中的店铺替换本机的店铺，也可以使用备份文件。使用中央数据库时只能导出。</translation>
+    </message>
+    <message>
+        <source>store_exported</source>
+        <translation>店铺已导出到 %1</translation>
+    </message>
+    <message>
+        <source>store_import_confirm</source>
+        <translation>本店铺的全部内容将被 %1 的内容替换，并移除 Telegram 和 Mercado Pago 令牌。
+未结的小票将被丢弃。系统会先保存当前店铺的副本。
+
+如要继续，请输入您的密码：</translation>
+    </message>
+    <message>
+        <source>store_delete_confirm</source>
+        <translation>将从本机删除店铺“%1”：商品、销售、客户、用户和设置。
+未结的小票将被丢弃。除非勾选下方选项，否则会保存一份副本。
+
+如要继续，请输入您的密码：</translation>
+    </message>
+    <message>
+        <source>store_replaced</source>
+        <translation>完成。之前的店铺已保存到 %1
+
+OpenPOS 即将重新启动。</translation>
+    </message>
+    <message>
+        <source>store_nothing_changed</source>
+        <translation>未做任何更改：%1</translation>
+    </message>
+    <message>
+        <source>store_only_local</source>
+        <translation>中央数据库由所有收银台共用：无法在此导入或删除。</translation>
+    </message>
+    <message>
+        <source>store_not_a_store</source>
+        <translation>该文件不是 OpenPOS 店铺。</translation>
+    </message>
+    <message>
+        <source>store_newer_version</source>
+        <translation>该文件来自更新版本的 OpenPOS。请先更新本机。</translation>
+    </message>
+    <message>
+        <source>display_images</source>
+        <translation>轮播：</translation>
+    </message>
+    <message>
+        <source>display_seconds</source>
+        <translation>切换图片间隔：</translation>
+    </message>
+    <message>
+        <source>store_delete_backups</source>
+        <translation>同时删除备份：店铺将无法恢复</translation>
+    </message>
+    <message>
+        <source>store_deleted_with_backups</source>
+        <translation>完成。店铺及其备份已删除。
+
+OpenPOS 即将重新启动。</translation>
+    </message>
+    <message>
+        <source>store_backups_left</source>
+        <translation>店铺已删除，但以下备份未删除（依法保留、无法访问或文件夹未连接）：
+%1
+
+OpenPOS 即将重新启动。</translation>
+    </message>
+    <message>
+        <source>settings_auto_update</source>
+        <translation>自动更新</translation>
+    </message>
+    <message>
+        <source>settings_auto_update_hint</source>
+        <translation>自动查找并下载新版本，不会打断您的工作。下次打开 OpenPOS 时生效。仅适用于通过安装程序或 AppImage 安装的版本。</translation>
+    </message>
+    <message>
+        <source>update_already_running</source>
+        <translation>正在下载更新，请稍等几分钟。</translation>
+    </message>
+    <message>
+        <source>settings_error_log</source>
+        <translation>错误日志</translation>
+    </message>
+    <message>
+        <source>settings_error_log_hint</source>
+        <translation>如果 OpenPOS 出错或自行关闭，请保存此文件并发送给技术支持。文件可能包含店铺的部分数据：如有顾虑，请在发送前打开查看。</translation>
+    </message>
+    <message>
+        <source>settings_error_log_save</source>
+        <translation>保存错误日志…</translation>
+    </message>
+    <message>
+        <source>settings_error_log_saved</source>
+        <translation>已保存到 %1
+
+请发送给技术支持。</translation>
+    </message>
+    <message>
+        <source>backup_auto_failed</source>
+        <translation>无法完成自动备份：%1</translation>
+    </message>
+    <message>
+        <source>settings_backup_every</source>
+        <translation>自动备份：</translation>
+    </message>
+    <message>
+        <source>settings_backup_daily</source>
+        <translation>每天</translation>
+    </message>
+    <message>
+        <source>settings_backup_weekly</source>
+        <translation>每周</translation>
+    </message>
+    <message>
+        <source>settings_backup_monthly</source>
+        <translation>每月</translation>
+    </message>
+    <message>
+        <source>backup_closing</source>
+        <translation>正在备份……完成后 OpenPOS 会自动关闭。</translation>
+    </message>
+    <message>
+        <source>store_choose_sales_file</source>
+        <translation>该文件只是备份的一部分。请选择以“ventas-”开头的文件。</translation>
+    </message>
+    <message>
+        <source>store_parts_missing</source>
+        <translation>缺少备份文件 %1。请将其放到与销售文件相同的文件夹中。</translation>
+    </message>
+    <message>
+        <source>display_fit</source>
+        <translation>图片适应方式：</translation>
+    </message>
+    <message>
+        <source>display_fit_whole</source>
+        <translation>完整显示，必要时留边</translation>
+    </message>
+    <message>
+        <source>display_fit_fill</source>
+        <translation>铺满屏幕（裁掉多余部分）</translation>
+    </message>
+    <message>
+        <source>display_show_welcome</source>
+        <translation>显示欢迎语</translation>
+    </message>
+    <message>
+        <source>display_preview</source>
+        <translation>预览（所选图片）：</translation>
+    </message>
+    <message>
+        <source>products_close_form</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <source>products_more</source>
+        <translation>更多</translation>
+    </message>
+    <message>
+        <source>products_more_options</source>
+        <translation>更多选项</translation>
+    </message>
+    <message>
+        <source>products_more_options_used</source>
+        <translation>更多选项（此商品已使用）</translation>
+    </message>
+    <message>
+        <source>products_more_options_hint</source>
+        <translation>描述、组合商品、批发价、保修和自定义字段</translation>
+    </message>
+    <message>
+        <source>report_export</source>
+        <translation>导出 CSV</translation>
+    </message>
+    <message>
+        <source>report_empty</source>
+        <translation>所选日期没有数据。</translation>
+    </message>
+    <message>
+        <source>report_saved</source>
+        <translation>已保存 %1 行。</translation>
+    </message>
+    <message>
+        <source>report_daily</source>
+        <translation>每日销售</translation>
+    </message>
+    <message>
+        <source>report_products</source>
+        <translation>商品与利润</translation>
+    </message>
+    <message>
+        <source>report_customers</source>
+        <translation>最佳客户</translation>
+    </message>
+    <message>
+        <source>report_sales</source>
+        <translation>销售小票</translation>
+    </message>
+    <message>
+        <source>report_returns</source>
+        <translation>退货</translation>
+    </message>
+    <message>
+        <source>report_cuts</source>
+        <translation>结账记录</translation>
+    </message>
+    <message>
+        <source>report_inventory</source>
+        <translation>库存价值</translation>
+    </message>
+    <message>
+        <source>report_piece</source>
+        <translation>件</translation>
+    </message>
+    <message>
+        <source>report_unit</source>
+        <translation>单位</translation>
+    </message>
+    <message>
+        <source>report_tickets</source>
+        <translation>小票数</translation>
+    </message>
+    <message>
+        <source>report_time</source>
+        <translation>时间</translation>
+    </message>
+    <message>
+        <source>report_cash</source>
+        <translation>现金</translation>
+    </message>
+    <message>
+        <source>report_transfer</source>
+        <translation>转账</translation>
+    </message>
+    <message>
+        <source>report_vouchers</source>
+        <translation>代金券</translation>
+    </message>
+    <message>
+        <source>report_refunded</source>
+        <translation>已退款</translation>
+    </message>
+    <message>
+        <source>report_net</source>
+        <translation>净额</translation>
+    </message>
+    <message>
+        <source>report_barcode</source>
+        <translation>条形码</translation>
+    </message>
+    <message>
+        <source>report_cost</source>
+        <translation>成本</translation>
+    </message>
+    <message>
+        <source>report_margin</source>
+        <translation>利润率 %</translation>
+    </message>
+    <message>
+        <source>report_uncosted</source>
+        <translation>未录入成本的销售额</translation>
+    </message>
+    <message>
+        <source>report_bought</source>
+        <translation>购买金额</translation>
+    </message>
+    <message>
+        <source>report_average</source>
+        <translation>平均消费</translation>
+    </message>
+    <message>
+        <source>report_last_purchase</source>
+        <translation>最近购买</translation>
+    </message>
+    <message>
+        <source>report_reason</source>
+        <translation>原因</translation>
+    </message>
+    <message>
+        <source>report_waste</source>
+        <translation>损耗</translation>
+    </message>
+    <message>
+        <source>report_register</source>
+        <translation>收银台</translation>
+    </message>
+    <message>
+        <source>report_opening</source>
+        <translation>期初现金</translation>
+    </message>
+    <message>
+        <source>report_cash_sales</source>
+        <translation>现金销售</translation>
+    </message>
+    <message>
+        <source>report_cash_in</source>
+        <translation>现金存入</translation>
+    </message>
+    <message>
+        <source>report_cash_out</source>
+        <translation>现金支出</translation>
+    </message>
+    <message>
+        <source>report_expected</source>
+        <translation>应有</translation>
+    </message>
+    <message>
+        <source>report_counted</source>
+        <translation>实点</translation>
+    </message>
+    <message>
+        <source>report_difference</source>
+        <translation>差额</translation>
+    </message>
+    <message>
+        <source>report_notes</source>
+        <translation>备注</translation>
+    </message>
+    <message>
+        <source>report_stock</source>
+        <translation>库存</translation>
+    </message>
+    <message>
+        <source>report_minimum</source>
+        <translation>最低库存</translation>
+    </message>
+    <message>
+        <source>report_restock</source>
+        <translation>需要补货</translation>
+    </message>
+    <message>
+        <source>report_unit_cost</source>
+        <translation>单位成本</translation>
+    </message>
+    <message>
+        <source>report_unit_price</source>
+        <translation>售价</translation>
+    </message>
+    <message>
+        <source>report_value_cost</source>
+        <translation>按成本计价值</translation>
+    </message>
+    <message>
+        <source>report_value_price</source>
+        <translation>按售价计价值</translation>
+    </message>
+    <message>
+        <source>labels_picture</source>
+        <translation>通用图片（徽标）</translation>
+    </message>
+    <message>
+        <source>labels_background</source>
+        <translation>自定义背景</translation>
     </message>
 </context>
 </TS>

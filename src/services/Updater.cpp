@@ -10,10 +10,57 @@
 #include <QJsonObject>
 #include <QNetworkReply>
 #include <QProcess>
+#include <QSettings>
 #include <QStandardPaths>
 #include <QSysInfo>
 #include <QVersionNumber>
 #include <filesystem>
+
+QPointer<Updater> Updater::s_active;
+
+Updater::Updater(QObject *parent) : QObject(parent) {
+    const auto done = [this] { if (s_active == this) s_active = nullptr; };
+    connect(this, &Updater::upToDate, this, done);
+    connect(this, &Updater::failed, this, done);
+    connect(this, &Updater::ready, this, done);
+}
+
+bool Updater::canUpdateItself() {
+    if (assetSuffix().isEmpty()) return false;
+#ifdef Q_OS_WIN
+    return QFile::exists(QCoreApplication::applicationDirPath() + "/unins000.exe"); // lo deja el instalador
+#else
+    return !Launcher::runningAppImage().isEmpty();
+#endif
+}
+
+bool Updater::automatic() { return canUpdateItself() && QSettings().value("update/auto", true).toBool(); }
+void Updater::setAutomatic(bool on) { QSettings().setValue("update/auto", on); }
+
+static QByteArray fileHash(const QString &path) {
+    QFile f(path);
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    return f.open(QIODevice::ReadOnly) && hash.addData(&f) ? hash.result().toHex() : QByteArray();
+}
+
+void Updater::installLater(const QString &installer, const QString &current) {
+    QSettings s;
+    s.setValue("update/installer", installer);
+    s.setValue("update/sha256", fileHash(installer)); // está en la carpeta temporal: al correrlo debe ser el mismo
+    s.setValue("update/from", current);
+}
+
+QString Updater::takePending(const QString &current) {
+    QSettings s;
+    const QString installer = s.value("update/installer").toString(), from = s.value("update/from").toString();
+    const QByteArray sha256 = s.value("update/sha256").toByteArray();
+    for (const char *key : {"update/installer", "update/sha256", "update/from"}) s.remove(key);
+    s.sync(); // antes de correrlo: el que se reabre no debe encontrarlo otra vez
+    // Otra versión: ya se actualizó con el botón.
+    return !installer.isEmpty() && from == current && !sha256.isEmpty() && fileHash(installer) == sha256 ? installer : QString();
+}
+
+QStringList Updater::installerArgs() { return {"/SILENT", "/NORESTART", "/REABRIR=1"}; }
 
 QString Updater::assetSuffix() {
     if (QSysInfo::buildCpuArchitecture() != "x86_64") return {};
@@ -64,6 +111,9 @@ QNetworkReply *Updater::get(const QUrl &url) {
 }
 
 void Updater::start(const QString &current) {
+    if (s_active == this) return;
+    if (s_active) return emit failed(QObject::tr("update_already_running"));
+    s_active = this;
     emit message(QObject::tr("update_looking_latest_published_version"));
     // "latest" no incluye borradores ni preliminares.
     QNetworkReply *reply = get(QUrl("https://api.github.com/repos/Josyrus/OpenPOS/releases/latest"));
@@ -134,7 +184,7 @@ void Updater::install(const QByteArray &data) {
         proc->deleteLater();
         if (!output.isEmpty()) emit message(output);
 #ifdef Q_OS_WIN
-        emit ready(file, {"/SILENT", "/NORESTART", "/REABRIR=1"});
+        emit ready(file, installerArgs());
 #else
         std::error_code error;
         std::filesystem::rename(file.toStdString(), target.toStdString(), error); // QFile::rename no reemplaza

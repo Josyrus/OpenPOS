@@ -62,8 +62,8 @@ CashCutWidget::CashCutWidget(QWidget *parent) : QWidget(parent) {
     m_outBtn = new QPushButton(QObject::tr("cut_register_out"));
     m_outBtn->setToolTip(QObject::tr("cut_money_leaves_register_without_return"));
     const User &me = SessionManager::instance().currentUser();
-    m_inBtn->setVisible(me.canSell());
-    m_outBtn->setVisible(me.has(Perm::Retiros));
+    if (!me.canSell()) m_inBtn->hide();
+    if (!me.has(Perm::Retiros)) m_outBtn->hide();
     titleRow->addWidget(m_openBtn);
     titleRow->addWidget(m_inBtn);
     titleRow->addWidget(m_outBtn);
@@ -142,7 +142,7 @@ CashCutWidget::CashCutWidget(QWidget *parent) : QWidget(parent) {
     cutRow->addWidget(m_notesEdit, 1);
     m_cutBtn = new QPushButton(Theme::icon("cash-w"), QObject::tr("cut_close_out_send_administrator"));
     m_cutBtn->setObjectName("primary");
-    m_cutBtn->setVisible(SessionManager::instance().currentUser().has(Perm::Corte));
+    if (!SessionManager::instance().currentUser().has(Perm::Corte)) m_cutBtn->hide();
     cutRow->addWidget(m_cutBtn);
     layout->addLayout(cutRow);
 

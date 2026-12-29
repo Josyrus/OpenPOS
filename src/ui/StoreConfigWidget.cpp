@@ -8,11 +8,13 @@
 #include "../services/include/SessionManager.h"
 #include "../services/include/TicketPrinter.h"
 #include "../services/include/Updater.h"
+#include "../services/include/ErrorLog.h"
 #include "include/AboutWidget.h"
 #include "../services/include/Launcher.h"
 #include "include/CharactersWidget.h"
 #include "include/PromptsWidget.h"
 #include "../database/include/StoreConfigRepository.h"
+#include "../database/include/UserRepository.h"
 #include "../models/Product.h"
 #include "../services/include/TelegramService.h"
 #include <QVBoxLayout>
@@ -25,6 +27,7 @@
 #include <QPushButton>
 #include <QLabel>
 #include <QDialog>
+#include <QDialogButtonBox>
 #include <QFileDialog>
 #include <QMessageBox>
 #include <QPixmap>
@@ -50,6 +53,7 @@
 #include "../database/include/DatabaseManager.h"
 #include "../third_party/qrcodegen/qrcodegen.hpp"
 #include <QFileInfo>
+#include <QDateTime>
 #include <QSettings>
 #include <QUrlQuery>
 #include <QPainter>
@@ -60,7 +64,6 @@
 #include "include/Theme.h"
 #include "include/PointDialog.h"
 #include "include/CustomerDisplay.h"
-#include <QImageReader>
 #include <QScreen>
 #include "../services/include/PointPayment.h"
 #include <QJsonArray>
@@ -151,10 +154,11 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
         auto *content = new QWidget();
         content->setAutoFillBackground(false);
         content->setEnabled(me.has(edit) && !me.needsAuthorization(edit));
-        content->setVisible(me.has(view) && !me.needsAuthorization(view));
+        const bool shown = me.has(view) && !me.needsAuthorization(view);
+        if (!shown) content->hide(); // mostrarlo aquí, sin padre, lo abría un instante como ventana suelta
         // Candado: una vez por página (se guarda sola; pedirlo en cada cambio estorbaría).
         if (me.needsAuthorization(view) || (me.has(edit) && me.needsAuthorization(edit))) {
-            auto *unlock = new QPushButton(Theme::icon("lock"), content->isVisible() ? QObject::tr("settings_authorize_edit") : QObject::tr("common_authorize_view"));
+            auto *unlock = new QPushButton(Theme::icon("lock"), shown ? QObject::tr("settings_authorize_edit") : QObject::tr("common_authorize_view"));
             unlock->setCursor(Qt::PointingHandCursor);
             holderLayout->addWidget(unlock, 0, Qt::AlignLeft);
             connect(unlock, &QPushButton::clicked, this, [this, unlock, content, name, view, edit] {
@@ -750,10 +754,21 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     backupButtons->addWidget(backupChoose);
     backupButtons->addWidget(backupDefault);
     backupButtons->addStretch();
+    auto *backupEvery = new QComboBox();
+    backupEvery->setCursor(Qt::PointingHandCursor);
+    backupEvery->addItem(QObject::tr("settings_backup_daily"), "day");
+    backupEvery->addItem(QObject::tr("settings_backup_weekly"), "week");
+    backupEvery->addItem(QObject::tr("settings_backup_monthly"), "month");
+    backupEvery->setCurrentIndex(backupEvery->findData(DatabaseManager::backupEvery()));
+    connect(backupEvery, &QComboBox::currentIndexChanged, this, [backupEvery] { QSettings().setValue("backup/every", backupEvery->currentData()); });
+    auto *backupForm = spaced(new QFormLayout());
+    backupForm->addRow(QObject::tr("settings_backup_every"), backupEvery);
+    backupLayout->addLayout(backupForm);
     backupLayout->addWidget(backupPath);
     backupLayout->addLayout(backupButtons);
     backupLayout->addWidget(backupHint);
     layout->addWidget(backupBox);
+    if (me.isAdmin()) addStoreData(layout); // lleva todos los datos, también los usuarios: no basta el permiso de la página
     layout->addStretch();
     const auto showBackupDir = [backupPath, backupDefault] {
         backupPath->setText(QObject::tr("settings_backup_folder") + " " + QDir::toNativeSeparators(DatabaseManager::cutBackupDir()));
@@ -801,6 +816,15 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     updateLog->setMinimumHeight(260);
     updateLog->setAccessibleName(QObject::tr("settings_update_progress"));
     updateLog->setStyleSheet("font-family: monospace;");
+    auto *autoCheck = new QCheckBox(QObject::tr("settings_auto_update"));
+    autoCheck->setChecked(Updater::automatic());
+    autoCheck->setEnabled(Updater::canUpdateItself()); // compilado no se reemplaza solo
+    connect(autoCheck, &QCheckBox::toggled, this, [](bool on) { Updater::setAutomatic(on); });
+    auto *autoHint = new QLabel(QObject::tr("settings_auto_update_hint"));
+    autoHint->setWordWrap(true);
+    autoHint->setObjectName("hint");
+    updateLayout->addWidget(autoCheck);
+    updateLayout->addWidget(autoHint);
     updateLayout->addWidget(updateHint);
     updateLayout->addWidget(updateBtn, 0, Qt::AlignLeft);
     updateLayout->addWidget(updateLog);
@@ -827,7 +851,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
         const QString question = QObject::tr("settings_done_restart_openpos_now_use");
 #endif
         if (QMessageBox::question(this, QObject::tr("settings_update"), question) != QMessageBox::Yes) return;
-        if (QProcess::startDetached(program, args)) qApp->exit(); // no quit(): ya confirmó, y MainWindow volvería a preguntar
+        if (QProcess::startDetached(program, args)) qApp->exit(Launcher::Restarting); // no quit(): ya confirmó, y MainWindow volvería a preguntar
         else QMessageBox::warning(this, QObject::tr("settings_update"), QObject::tr("settings_could_not_open_new_version"));
     });
 
@@ -842,6 +866,28 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     helpLayout->addWidget(helpHint);
     helpLayout->addWidget(guideBtn, 0, Qt::AlignLeft);
     layout->addWidget(helpBox);
+    auto *errorBox = new QGroupBox(QObject::tr("settings_error_log"));
+    auto *errorLayout = new QVBoxLayout(errorBox);
+    auto *errorHint = new QLabel(QObject::tr("settings_error_log_hint"));
+    errorHint->setWordWrap(true);
+    errorHint->setObjectName("hint");
+    auto *errorBtn = new QPushButton(Theme::icon("file-text"), QObject::tr("settings_error_log_save"));
+    errorBtn->setCursor(Qt::PointingHandCursor);
+    errorLayout->addWidget(errorHint);
+    errorLayout->addWidget(errorBtn, 0, Qt::AlignLeft);
+    layout->addWidget(errorBox);
+    connect(errorBtn, &QPushButton::clicked, this, [this] {
+        // .txt: se abre y se manda desde cualquier lado.
+        const QString name = "/OpenPOS-errores-" + QDateTime::currentDateTime().toString("yyyy-MM-dd-HHmmss") + ".txt";
+        const QString path = QFileDialog::getSaveFileName(this, QObject::tr("settings_error_log_save"),
+                                                          QStandardPaths::writableLocation(QStandardPaths::DesktopLocation) + name, "TXT (*.txt)");
+        if (path.isEmpty()) return;
+        QFile log(ErrorLog::path()), copy(path);
+        if (!log.open(QIODevice::ReadOnly) || !copy.open(QIODevice::WriteOnly) || copy.write(log.readAll()) < 0 || !copy.flush())
+            return void(QMessageBox::warning(this, QObject::tr("settings_error_log"),
+                                             QObject::tr("update_could_not_write").arg(QDir::toNativeSeparators(path), copy.errorString())));
+        QMessageBox::information(this, QObject::tr("settings_error_log"), QObject::tr("settings_error_log_saved").arg(QDir::toNativeSeparators(path)));
+    });
     layout->addStretch();
     connect(guideBtn, &QPushButton::clicked, this, [this] {
         // Solo hay en español y en inglés. El lector de PDF no ve los recursos: se copia afuera.
@@ -932,9 +978,104 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     updateMenuRows();
 }
 
+// Exportar, importar y eliminar la tienda: todo lo que hay en la base de esta computadora.
+void StoreConfigWidget::addStoreData(QVBoxLayout *layout) {
+    auto *box = new QGroupBox(QObject::tr("store_data"));
+    auto *boxLayout = new QVBoxLayout(box);
+    auto *exportBtn = new QPushButton(Theme::icon("file-text"), QObject::tr("store_export"));
+    auto *importBtn = new QPushButton(Theme::icon("refresh"), QObject::tr("store_import"));
+    auto *deleteBtn = new QPushButton(Theme::icon("trash"), QObject::tr("store_delete"));
+    for (QPushButton *b : {importBtn, deleteBtn}) b->setEnabled(!DatabaseManager::instance().isCentral()); // es de todas las cajas
+    auto *buttons = new QHBoxLayout();
+    for (QPushButton *b : {exportBtn, importBtn, deleteBtn}) buttons->addWidget(b);
+    buttons->addStretch();
+    boxLayout->addLayout(buttons);
+    boxLayout->addWidget(Theme::help(QObject::tr("store_brief"), QObject::tr("store_hint")));
+    layout->addWidget(box);
+
+    connect(exportBtn, &QPushButton::clicked, this, [this] {
+        if (m_autoSave->isActive()) { m_autoSave->stop(); onSave(); } // que lleve lo recién escrito
+        const QString name = "OpenPOS-" + QDateTime::currentDateTime().toString("yyyy-MM-dd-HHmmss") + ".db";
+        const QString dir = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+        // Sin ofrecer reemplazar: backup() nunca escribe encima de otro archivo.
+        QString path = QFileDialog::getSaveFileName(this, QObject::tr("store_export"), dir + "/" + name, "OpenPOS (*.db)", nullptr,
+                                                    QFileDialog::DontConfirmOverwrite);
+        if (path.isEmpty()) return;
+        if (QFileInfo(path).suffix().isEmpty()) path += ".db";
+        QApplication::setOverrideCursor(Qt::WaitCursor);
+        const QString error = DatabaseManager::backup(DatabaseManager::localPath(), path);
+        QApplication::restoreOverrideCursor();
+        if (error.isEmpty()) QMessageBox::information(this, QObject::tr("store_data"), QObject::tr("store_exported").arg(QDir::toNativeSeparators(path)));
+        else QMessageBox::warning(this, QObject::tr("store_data"), error);
+    });
+
+    const auto replace = [this](const QString &title, const QString &warning, const QString &source) {
+        QDialog dlg(this);
+        dlg.setWindowTitle(title);
+        auto *form = new QVBoxLayout(&dlg);
+        auto *text = new QLabel(warning);
+        text->setTextFormat(Qt::PlainText); // lleva el nombre de la tienda o del archivo
+        text->setWordWrap(true);
+        auto *password = new QLineEdit();
+        password->setEchoMode(QLineEdit::Password);
+        password->setAccessibleName(QObject::tr("common_password"));
+        auto *purge = new QCheckBox(QObject::tr("store_delete_backups"));
+        auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+        connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
+        connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+        form->addWidget(text);
+        form->addWidget(password);
+        form->addWidget(purge);
+        purge->setVisible(source.isEmpty()); // solo al eliminar
+        form->addWidget(buttons);
+        password->setFocus();
+        if (dlg.exec() != QDialog::Accepted) return;
+        if (!UserRepository::authenticate(SessionManager::instance().currentUser().username, password->text()))
+            return void(QMessageBox::warning(this, title, QObject::tr("common_wrong_user_password_user_disabled")));
+        if (m_autoSave->isActive()) { m_autoSave->stop(); onSave(); } // que la copia de la actual lleve lo recién escrito
+        QApplication::setOverrideCursor(Qt::WaitCursor);
+        QString saved;
+        const QString error = DatabaseManager::instance().replaceStore(source, &saved);
+        // La copia se hace aunque se vaya a borrar: si algo falla antes de terminar, no se pierde la tienda.
+        const QStringList left = error.isEmpty() && purge->isChecked() ? DatabaseManager::instance().removeBackups(saved) : QStringList();
+        QApplication::restoreOverrideCursor();
+        if (!error.isEmpty()) return void(QMessageBox::warning(this, title, QObject::tr("store_nothing_changed").arg(error)));
+        if (!purge->isChecked()) QMessageBox::information(this, title, QObject::tr("store_replaced").arg(QDir::toNativeSeparators(saved)));
+        else if (left.isEmpty()) QMessageBox::information(this, title, QObject::tr("store_deleted_with_backups"));
+        else QMessageBox::warning(this, title, QObject::tr("store_backups_left").arg(QDir::toNativeSeparators(left.join("\n"))));
+        QProcess::startDetached(Launcher::program(), {});
+        qApp->exit(Launcher::Restarting); // no quit(): ya confirmó, y MainWindow volvería a preguntar
+    };
+    connect(importBtn, &QPushButton::clicked, this, [this, replace] {
+        const QString source = QFileDialog::getOpenFileName(this, QObject::tr("store_import"), QString(), "OpenPOS (*.db)");
+        if (!source.isEmpty()) replace(QObject::tr("store_import"), QObject::tr("store_import_confirm").arg(QFileInfo(source).fileName()), source);
+    });
+    connect(deleteBtn, &QPushButton::clicked, this, [replace] {
+        replace(QObject::tr("store_delete"), QObject::tr("store_delete_confirm").arg(StoreConfigRepository::load().storeName), {});
+    });
+}
+
 void StoreConfigWidget::addDisplayOptions(QVBoxLayout *layout) {
     auto *box = new QGroupBox(QObject::tr("display_this_computer"));
     auto *form = spaced(new QFormLayout(box));
+    auto *list = new QListWidget();
+    auto *preview = new QLabel();
+    const auto showPreview = [list, preview] { // la elegida en la lista, o la primera
+        const QListWidgetItem *item = list->currentItem() ? list->currentItem() : list->item(0);
+        const double ratio = preview->devicePixelRatioF();
+        QPixmap shot = CustomerDisplay::preview(item ? item->data(Qt::UserRole).toString() : QString());
+        shot = shot.scaled(QSize(384, 240) * ratio, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        shot.setDevicePixelRatio(ratio);
+        preview->setPixmap(shot);
+    };
+    auto *previewSoon = new QTimer(preview); // al escribir el mensaje no relee la foto con cada letra
+    previewSoon->setSingleShot(true);
+    previewSoon->setInterval(200);
+    previewSoon->callOnTimeout(preview, showPreview);
+    const auto refresh = [previewSoon] {
+        CustomerDisplay::reload();
+        previewSoon->start();
+    };
     auto *where = new QComboBox();
     where->setCursor(Qt::PointingHandCursor);
     const auto fill = [this, where] {
@@ -951,9 +1092,9 @@ void StoreConfigWidget::addDisplayOptions(QVBoxLayout *layout) {
     connect(qApp, &QGuiApplication::screenAdded, where, fill, Qt::QueuedConnection);
     connect(qApp, &QGuiApplication::screenRemoved, where, fill, Qt::QueuedConnection);
     QTimer::singleShot(0, where, fill); // hasta que se ve la ventana no se sabe en qué monitor quedó
-    connect(where, &QComboBox::activated, this, [where] {
+    connect(where, &QComboBox::activated, this, [where, refresh] {
         QSettings().setValue("display/screen", where->currentData());
-        CustomerDisplay::reload();
+        refresh();
     });
     form->addRow(QObject::tr("display_where"), where);
 
@@ -963,44 +1104,111 @@ void StoreConfigWidget::addDisplayOptions(QVBoxLayout *layout) {
     mode->addItem(QObject::tr("display_image"), "image");
     mode->setCurrentIndex(qMax(0, mode->findData(QSettings().value("display/mode").toString())));
     form->addRow(QObject::tr("display_mode"), mode);
-    auto *preview = new QLabel();
-    auto *choose = new QPushButton(Theme::icon("photo"), QObject::tr("display_choose_image"));
-    choose->setCursor(Qt::PointingHandCursor);
-    const auto showImage = [preview] {
-        QPixmap image(QSettings().value("display/image").toString());
-        if (image.isNull()) preview->setText(QObject::tr("display_no_image"));
-        else preview->setPixmap(image.scaled(240, 135, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    // Carrusel de cuando no hay productos en el ticket: con una sola imagen, se queda fija.
+    auto *carousel = new QWidget();
+    auto *carouselLayout = new QVBoxLayout(carousel);
+    carouselLayout->setContentsMargins(0, 0, 0, 0);
+    list->setIconSize(QSize(96, 54));
+    list->setFixedHeight(220);
+    list->setDragDropMode(QAbstractItemView::InternalMove);
+    list->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    list->setAccessibleName(QObject::tr("display_images"));
+    auto *empty = new QLabel(QObject::tr("display_no_image"));
+    auto *add = new QPushButton(Theme::icon("photo"), QObject::tr("display_choose_image"));
+    auto *remove = new QPushButton(Theme::icon("trash"), QObject::tr("common_remove"));
+    auto *imageButtons = new QHBoxLayout();
+    imageButtons->addWidget(add);
+    imageButtons->addWidget(remove);
+    imageButtons->addStretch();
+    carouselLayout->addWidget(list);
+    carouselLayout->addWidget(empty);
+    carouselLayout->addLayout(imageButtons);
+    form->addRow(QObject::tr("display_images"), carousel);
+    auto *seconds = new QSpinBox();
+    seconds->setCursor(Qt::PointingHandCursor);
+    seconds->setRange(1, 3600);
+    seconds->setSuffix(" s");
+    seconds->setValue(CustomerDisplay::secondsPerImage());
+    form->addRow(QObject::tr("display_seconds"), seconds);
+    const auto addImage = [list](const QString &path) {
+        const QImage image = CustomerDisplay::readImage(path, 192);
+        auto *item = new QListWidgetItem(image.isNull() ? Theme::icon("photo") : QIcon(QPixmap::fromImage(image)), QFileInfo(path).fileName(), list);
+        item->setData(Qt::UserRole, path);
+        item->setToolTip(QDir::toNativeSeparators(path));
+        item->setFlags(item->flags() & ~Qt::ItemIsDropEnabled); // se suelta entre dos, no encima de otra
+        return !image.isNull();
     };
-    showImage();
-    form->addRow(choose, preview);
-    const auto updateRows = [form, choose, mode] { form->setRowVisible(choose, mode->currentData() == "image"); };
-    updateRows();
-    connect(mode, &QComboBox::activated, this, [mode, updateRows] {
+    for (const QString &path : CustomerDisplay::images()) addImage(path); // una que ya no está se queda en la lista: puede ser de una USB
+    empty->setVisible(list->count() == 0);
+    const auto saveImages = [list, empty, refresh] {
+        QStringList paths;
+        for (int i = 0; i < list->count(); ++i) paths << list->item(i)->data(Qt::UserRole).toString();
+        QSettings().setValue("display/image", paths);
+        empty->setVisible(paths.isEmpty());
+        refresh();
+    };
+    connect(mode, &QComboBox::activated, this, [mode, refresh] {
         QSettings().setValue("display/mode", mode->currentData());
-        updateRows();
-        CustomerDisplay::reload();
+        refresh();
     });
-    connect(choose, &QPushButton::clicked, this, [this, showImage] {
-        const QString path = QFileDialog::getOpenFileName(this, QObject::tr("display_choose_image"), QString(), QObject::tr("common_images_png_jpg_jpeg_bmp"));
-        if (path.isEmpty()) return;
-        if (!QImageReader(path).canRead()) return void(QMessageBox::warning(this, QObject::tr("display_title"), QObject::tr("display_bad_image")));
-        QSettings().setValue("display/image", path);
-        showImage();
-        CustomerDisplay::reload();
+    connect(add, &QPushButton::clicked, this, [this, list, addImage, saveImages] {
+        QStringList bad;
+        for (const QString &path : QFileDialog::getOpenFileNames(this, QObject::tr("display_choose_image"), QString(), QObject::tr("common_images_png_jpg_jpeg_bmp"))) {
+            if (addImage(path)) continue;
+            delete list->takeItem(list->count() - 1);
+            bad << QFileInfo(path).fileName();
+        }
+        saveImages();
+        if (!bad.isEmpty()) QMessageBox::warning(this, QObject::tr("display_title"), QObject::tr("display_bad_image") + "\n" + bad.join("\n"));
+    });
+    connect(remove, &QPushButton::clicked, this, [list, saveImages] {
+        qDeleteAll(list->selectedItems());
+        saveImages();
+    });
+    connect(list->model(), &QAbstractItemModel::rowsMoved, this, saveImages); // se arrastran para ordenarlas
+    connect(seconds, &QSpinBox::valueChanged, this, [refresh](int value) {
+        QSettings().setValue("display/seconds", value);
+        refresh();
     });
 
-    const auto message = [this, form](const QString &label, const QString &key, const QString &placeholder) {
+    const auto message = [this, form, refresh](const QString &label, const QString &key, const QString &placeholder) {
         auto *edit = new QLineEdit(QSettings().value(key).toString());
         edit->setPlaceholderText(placeholder);
         edit->setMaxLength(120);
         form->addRow(label, edit);
-        connect(edit, &QLineEdit::textChanged, this, [key](const QString &text) {
+        connect(edit, &QLineEdit::textChanged, this, [key, refresh](const QString &text) {
             QSettings().setValue(key, text.trimmed());
-            CustomerDisplay::reload();
+            refresh();
         });
+        return edit;
     };
-    message(QObject::tr("display_welcome"), "display/welcome", QObject::tr("display_default_welcome"));
+    auto *fit = new QComboBox();
+    fit->setCursor(Qt::PointingHandCursor);
+    fit->addItem(QObject::tr("display_fit_whole"), "whole");
+    fit->addItem(QObject::tr("display_fit_fill"), "fill");
+    fit->setCurrentIndex(qMax(0, fit->findData(QSettings().value("display/fit").toString())));
+    connect(fit, &QComboBox::activated, this, [fit, refresh] {
+        QSettings().setValue("display/fit", fit->currentData());
+        refresh();
+    });
+    form->addRow(QObject::tr("display_fit"), fit);
+
+    auto *showWelcome = new QCheckBox(QObject::tr("display_show_welcome"));
+    showWelcome->setCursor(Qt::PointingHandCursor);
+    showWelcome->setChecked(QSettings().value("display/showWelcome", true).toBool());
+    form->addRow(showWelcome);
+    auto *welcome = message(QObject::tr("display_welcome"), "display/welcome", QObject::tr("display_default_welcome"));
+    welcome->setEnabled(showWelcome->isChecked());
+    connect(showWelcome, &QCheckBox::toggled, this, [welcome, refresh](bool on) {
+        QSettings().setValue("display/showWelcome", on);
+        welcome->setEnabled(on);
+        refresh();
+    });
     message(QObject::tr("display_thanks"), "display/thanks", QObject::tr("display_default_thanks"));
+    preview->setAccessibleName(QObject::tr("display_preview"));
+    form->addRow(QObject::tr("display_preview"), preview);
+    connect(list, &QListWidget::currentItemChanged, preview, showPreview);
+    previewSoon->start(); // ya con el nombre de la tienda
     form->addRow(Theme::help(QObject::tr("display_brief"), QObject::tr("display_help")));
     layout->addWidget(box);
 }

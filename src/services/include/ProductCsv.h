@@ -4,6 +4,7 @@
 #include <QVector>
 #include <QVariant>
 #include <QMap>
+#include <optional>
 
 // Importar/exportar productos en CSV, que Excel abre y guarda sin librerías extra.
 namespace ProductCsv {
@@ -24,6 +25,13 @@ inline constexpr const char *FieldKeys[] = {
 
 QString decode(const QByteArray &bytes);       // UTF-8, o ANSI si Excel lo guardó así
 QVector<QStringList> parse(QString text);      // separador , ; o tabulador, detectado de la cabecera
+int headerRow(const QVector<QStringList> &rows); // se salta los títulos sueltos de arriba ("PRECIOS MAYOREO", versión...)
+// Campo (Field) de cada columna según su nombre, o -1. names: los nombres de cada campo, en el orden de FieldNames.
+// Sin distinguir acentos ni mayúsculas; también reconoce los nombres comunes en listas de proveedores.
+// "Por peso" se reconoce además por el contenido de la columna (rows, sin la cabecera), se llame como se llame.
+QVector<int> guessFields(const QStringList &headers, const QVector<QStringList> &rows, const QVector<QStringList> &names);
+// Interpreta cómo se vende: "A granel", "Peso", "Por kilo" = true; "Pieza", "Unidad", "Pza." = false; sin valor si no se entiende.
+std::optional<bool> saleByWeight(const QString &text);
 QString toCsv(const QVector<QStringList> &rows);
 QString clean(QString v);                      // deshace lo que toCsv agrega a una celda para Excel
 QStringList fields(const Product &p);          // en el orden de FieldNames; precio y costo por kg si es por peso; mayoreo "12=9.50; 50=8.00"
@@ -40,4 +48,7 @@ QString guessType(const QStringList &values); // el tipo más específico que ac
 // existente = conserva el suyo) y su aviso se agrega a warnings.
 QString applyRow(Product &p, const QStringList &row, const QVector<QVariant> &targets, const QMap<QString, QString> &types = {},
                  QStringList *warnings = nullptr);
+// Mayoreo calculado: percent menos que el precio de venta desde `from` piezas (o kg), a centavos. Reemplaza el que tenía;
+// si con el redondeo no queda más barato, no lo toca.
+void applyWholesaleDiscount(Product &p, int from, double percent);
 }

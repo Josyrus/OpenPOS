@@ -77,7 +77,7 @@ UserManagementWidget::UserManagementWidget(QWidget *parent) : QWidget(parent) {
     auto *roleBtn = new QPushButton(QObject::tr("users_change_role_more"));
     actionsRow->addWidget(roleBtn);
     connect(roleBtn, &QPushButton::clicked, this, &UserManagementWidget::onChangeRole);
-    for (int i = 0; i < actionsRow->count(); ++i) actionsRow->itemAt(i)->widget()->setVisible(edits);
+    for (int i = 0; !edits && i < actionsRow->count(); ++i) actionsRow->itemAt(i)->widget()->hide();
     if (current.has(Perm::Roles)) {
         auto *rolesBtn = new QPushButton(QObject::tr("users_roles"));
         actionsRow->addWidget(rolesBtn);

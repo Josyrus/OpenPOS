@@ -365,7 +365,8 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     reprintBtn->setCursor(Qt::PointingHandCursor);
     reprintBtn->setFocusPolicy(Qt::NoFocus); // el foco se queda en el campo del escáner
     reprintBtn->setToolTip(QObject::tr("sell_print_receipt_completed_sale_again"));
-    reprintBtn->setVisible(SessionManager::instance().currentUser().has(Perm::Reimprimir));
+    // hide() y no setVisible(true): sin padre todavía, mostrarlo lo abre un instante como ventana suelta. Igual en las demás secciones.
+    if (!SessionManager::instance().currentUser().has(Perm::Reimprimir)) reprintBtn->hide();
     auto *newBtn = new QPushButton(Theme::icon("plus"), QObject::tr("sell_new_f5"));
     newBtn->setObjectName("small");
     newBtn->setCursor(Qt::PointingHandCursor);
@@ -448,8 +449,8 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     Theme::tint(quantityBtn, "success", "plus");
     Theme::tint(discountBtn, "warning", "discount");
     const User &me = SessionManager::instance().currentUser();
-    discountBtn->setVisible(me.has(Perm::Descuentos)); // sin el permiso, ni el botón (el atajo avisa que no puede)
-    removeBtn->setVisible(me.has(Perm::Cancelar));
+    if (!me.has(Perm::Descuentos)) discountBtn->hide(); // sin el permiso, ni el botón (el atajo avisa que no puede)
+    if (!me.has(Perm::Cancelar)) removeBtn->hide();
     btnRow->addWidget(quantityBtn, 0, 0);
     btnRow->addWidget(removeBtn, 0, 1);
     btnRow->addWidget(discountBtn, 0, 2);
@@ -496,7 +497,7 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     cancelBtn->setObjectName("cancel");
     Theme::makeDanger(cancelBtn);
     cancelBtn->setToolTip(QObject::tr("sell_clear_ticket"));
-    cancelBtn->setVisible(me.has(Perm::Cancelar));
+    if (!me.has(Perm::Cancelar)) cancelBtn->hide();
     m_chargeBtn = new QPushButton(Theme::icon("cash-w"), QObject::tr("sell_charge_button"));
     m_chargeBtn->setObjectName("charge");
     m_chargeBtn->setIconSize(QSize(22, 22));
@@ -1298,7 +1299,7 @@ void SalesWidget::onFinishSale() {
     auto *terminalCheck = new QCheckBox(QObject::tr("point_charge_here")); // sin marcar: a mano, en cualquier terminal
     terminalCheck->setCursor(Qt::PointingHandCursor);
     terminalCheck->setChecked(!PointDialog::terminal().isEmpty());
-    terminalCheck->setVisible(terminalCheck->isChecked());
+    if (!terminalCheck->isChecked()) terminalCheck->hide();
     askLayout->addWidget(terminalCheck);
     auto partsSum = [&parts] {
         double sum = 0;

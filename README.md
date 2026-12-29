@@ -13,11 +13,16 @@ con una app de Android y un menú con código QR para los clientes.
   con vales, o combinando varios. El ticket dice el método de pago. Si no es
   solo efectivo, sale además un comprobante corto para el negocio (se apaga en
   Configuración → Pagos).
-- **Pantalla del cliente** en un segundo monitor: sus productos y el total, o una imagen
-  tuya y el total. Al pagar muestra el QR de CoDi y los datos de la transferencia, avisa si
-  el pago falló y agradece la visita (Configuración → Pantalla del cliente).
+- **Pantalla del cliente** en un segundo monitor: sus productos y el total, o una
+  imagen y el total. Sin productos en el ticket pasa tus imágenes en carrusel (las que
+  quieras, con los segundos que elijas), y cada compra termina con una de ellas. Al pagar
+  muestra el QR de CoDi y los datos de la transferencia, avisa si el pago falló
+  y agradece la visita (Configuración → Pantalla del cliente). Ahí eliges si las imágenes se ven completas
+  o llenan la pantalla, si sale el mensaje de bienvenida, y ves cómo queda en la vista previa. No se cierra por accidente: se apaga ahí mismo.
 - **Pedidos y cotizaciones** para entregar y cobrar después.
 - **Devoluciones, inventario y corte de caja** al final del turno.
+- **Reportes en CSV para Excel** (Estadísticas → Exportar CSV): ventas por día, productos y ganancia,
+  clientes, tickets, devoluciones, cortes de caja y valor del inventario.
 - **Costos y ganancias:** captura lo que te cuesta cada producto y Estadísticas calcula la
   ganancia, el margen y los productos que más dejan.
 - **Imprimir** tickets y etiquetas con código de barras.
@@ -190,17 +195,69 @@ completa y la instala:
   y el menú abre ese en adelante. Usa los mismos datos. Para seguir compilando, mira
   "Actualizar desde la terminal".
 
+**Actualizaciones automáticas.** Vienen encendidas; se apagan en esa misma página, en
+cada computadora. OpenPOS busca una versión nueva un minuto después de entrar y cada 12
+horas, la descarga sin interrumpir y la usa la próxima vez que lo abras (en Windows, el
+instalador corre en ese momento). Si lo compilaste tú, no se actualiza solo.
+
 Antes de actualizar, OpenPOS guarda un respaldo de tus datos en la carpeta
 `backups`, junto a los datos. Se quedan los 10 más recientes. Para conservar uno
 para siempre, crea junto a él un archivo con el mismo nombre más `.hold` (por
 ejemplo `pos-2026-12-01-093000.db.hold`).
 
-Además, **cada corte de caja respalda todos los datos** y conserva los 30 más
-recientes. Al principio van a `backups/cortes`, en esta misma computadora: en
-**Configuración → Sistema → Respaldos** elige una USB o una carpeta de red, para
+Además, **cada corte de caja respalda todos los datos** y conserva los 5 más
+recientes. También hay un **respaldo automático al cerrar OpenPOS**. Va en partes, para no repetir las
+fotos de los productos cada día:
+
+| Archivo | Qué lleva | Cuándo se hace | Cuántos se quedan |
+|---|---|---|---|
+| `productos-….db` | Productos con fotos y existencias | Si cambió algo | El último y el anterior |
+| `clientes-….db` | Clientes | Si cambió algo | Los 30 más recientes |
+| `ventas-….db` | Ventas, devoluciones, cortes, movimientos de inventario, pedidos, mesas, promociones, bitácoras, usuarios y configuración | En cada cierre; reemplaza al del mismo día, semana o mes | 30 |
+
+Un archivo de ventas por día, semana o mes se elige en **Configuración → Sistema → Respaldos**.
+Para recuperarlos, usa **Importar tienda** y elige el de ventas que quieras, con los otros dos en la
+misma carpeta. Las existencias pueden quedar más recientes que las ventas si eliges uno viejo. Si se
+apagó la computadora sin cerrar OpenPOS, o nunca se cierra, el respaldo se hace con la caja abierta
+cuando el último es de antes de ayer.
+
+Al principio los respaldos van a `backups/cortes` y `backups/automaticos`, en esta misma computadora: en **Configuración → Sistema →
+Respaldos** elige una USB o una carpeta de red, para
 que sobrevivan si falla el disco. Cada caja usa ahí su propia carpeta
 (`OpenPOS-<equipo>`). Si no se puede respaldar, el corte se guarda igual y sale un
 aviso. La copia lleva clientes, usuarios y la configuración: cuídala como a la base.
+
+## Si OpenPOS falla o se cierra solo
+
+Los errores quedan en `errores.log`, junto a los datos; si el programa se cierra por uno,
+también dice en qué parte pasó. Para mandarlo a soporte: **Configuración → Ayuda →
+Guardar registro de errores**. OpenPOS no lo envía por su cuenta. Puede llevar mensajes de la
+base de datos con algún dato de la tienda: ábrelo antes de mandarlo si te preocupa. Se
+conserva cerca de 1 MB; lo más viejo se borra al abrir.
+
+## Exportar, importar o eliminar la tienda
+
+En **Configuración → Sistema → Datos de la tienda**, solo para administradores:
+
+- **Exportar** guarda en un archivo `.db` todo lo de la tienda: productos con sus
+  fotos, ventas, clientes, usuarios, configuración y logo. No lleva los tokens
+  de Telegram y Mercado Pago ni los ajustes de la computadora (impresora, tema).
+- **Importar** cambia la tienda de esta computadora por la de un archivo exportado
+  o un respaldo. Entras con los usuarios de esa tienda.
+- **Eliminar** borra la tienda de esta computadora y deja OpenPOS como recién instalado.
+
+Importar y eliminar piden tu contraseña, quitan los tokens de Telegram y Mercado Pago
+y reinician OpenPOS. Antes guardan la tienda actual en `backups/tiendas`, junto a los
+datos: para volver a ella, impórtala. Con base central solo se puede exportar.
+
+Al eliminar puedes marcar **Borrar también los respaldos**: se van esa copia y los
+respaldos de cortes, automáticos y de actualizaciones, y la tienda ya no se puede recuperar. Se quedan
+los que tengan un archivo `.hold`, las copias anteriores de `backups/tiendas` (pueden
+ser de otra tienda) y los archivos que hayas exportado. Antes de marcarla, revisa que ya
+no debas conservar las ventas (ver "Retención de datos").
+
+Si vas a pasar la tienda a otra computadora, haz antes el corte de caja: el corte
+solo cuenta lo vendido en la misma computadora.
 
 ## Quién puede hacer qué
 
@@ -261,7 +318,7 @@ Pensados para vender sin soltar el teclado ni el lector. Cada atajo está escrit
 | Esc | Ventas | Borra la búsqueda |
 | Enter | Devoluciones | Del código pasa a la cantidad, y de ahí al motivo |
 | Ctrl+Enter | Devoluciones | Registra la devolución |
-| Shift+clic / Ctrl+clic | Productos | Marca varios productos a la vez; un clic normal marca solo ese y la casilla suma o quita uno |
+| Shift+clic / Ctrl+clic | Productos | Marca varios productos a la vez; un clic normal marca solo ese y la casilla suma o quita uno. Con varios marcados el formulario se bloquea |
 | Esc | Productos | Con el foco en la tabla, quita todas las marcas |
 | Supr | Productos | Elimina los marcados o, sin marcas, el que está abierto |
 
@@ -275,7 +332,9 @@ Cuánto tiempo se guarda cada cosa. Confirma los plazos con el contador de la ti
 | Clientes (nombre, teléfono, correo, RFC) | Hasta que se borran a mano | En **Clientes → Eliminar**, cuando el cliente lo pide o ya no compra. Su nombre sigue en sus ventas viejas (es parte del registro contable). |
 | Usuarios | Mientras tengan historial | Solo se pueden eliminar sin ventas, devoluciones, cortes ni entradas; si no, se desactivan. |
 | Bitácora de borrados | Para siempre | No se borra. |
-| Respaldos de cada corte (`backups/cortes/` o la carpeta elegida) | Los 30 más recientes de cada caja | Al hacer corte se borran los más viejos, salvo los que tengan un archivo `.hold`. |
+| Respaldos de cada corte (`backups/cortes/` o la carpeta elegida) | Los 5 más recientes de cada caja | Al hacer corte se borran los más viejos, salvo los que tengan un archivo `.hold`. |
+| Tiendas eliminadas o reemplazadas (`backups/tiendas/`) | Hasta que se borran a mano | La app nunca las borra. Al eliminar una tienda, la casilla **Borrar también los respaldos** quita su copia y los respaldos de cortes, automáticos y de actualizaciones. |
+| Respaldos automáticos (`backups/automaticos/`, o `automaticos` en la carpeta elegida) | De productos, 2; de clientes y de ventas, los 30 más recientes de cada caja | Al hacer uno nuevo se borran los más viejos, salvo los que tengan un archivo `.hold`. |
 | Respaldos (`backups/`) | Los 10 más recientes de cada tipo | Al actualizar se borran los más viejos, salvo los que tengan un archivo `.hold` (ver "Actualizar"). |
 
 **Bitácora de borrados.** Cada vez que alguien elimina un usuario, un cliente,
@@ -447,7 +506,11 @@ Debian/Ubuntu).
 - **Lo que se guarda no cambia con el idioma:** motivos de devolución y de inventario, roles
   iniciales, `Sí`/`No` y nombres de tema se guardan siempre en español y se traducen al
   mostrarlos (`src/models/StoredText.h`). Para guardar un motivo propio nuevo, agrégalo ahí.
-- **CSV de productos:** se exporta en el idioma de la pantalla y se importa en cualquiera.
+- **CSV de productos:** se exporta en el idioma de la pantalla y se importa en cualquiera. También acepta listas de
+  proveedores: se salta los títulos de arriba, reconoce nombres como `codigo`, `Linea` o `Precio Publico`,
+  interpreta si se vende por peso (`A granel`/`Pieza`, `Peso`/`Unidad`, `Kg`/`Pza`...; si no
+  conoce un texto, pregunta qué es y lo recuerda en esa computadora) y, si el mayoreo viene sin cantidad, la pregunta. Si no trae mayoreo, se puede
+  poner un mismo descuento para todos. Antes de guardar muestra un resumen: precios que cambian, nuevos, los que no vienen y errores. Los `.xls` hay que guardarlos antes como CSV.
 
 ## Varias cajas: detalles técnicos
 
@@ -530,7 +593,7 @@ src/
   models/       Structs simples: User, Product, Sale/SaleItem, ReturnRecord,
                 CashCut, StoreConfig.
   database/     DatabaseManager (esquema SQLite) + un Repository por entidad
-                (UserRepository, ProductRepository, SaleRepository,
+                (UserRepository, ProductRepository, SaleRepository, ReportRepository,
                 StoreConfigRepository). Toda la SQL vive aquí.
   services/     Lógica que no es de UI ni de BD:
                 - PasswordUtil: hash PBKDF2-SHA256 + salt por usuario.
@@ -705,6 +768,11 @@ el patrón de barras con `QPainter` sin ninguna librería externa (tabla Code39
 completa), así que puedes imprimir etiquetas para productos que no traen
 código de barras de fábrica.
 
+**Crear y editar productos**: en Productos, la tabla usa toda la ventana. **Nuevo producto**, o un clic en
+uno de la tabla, abre el mismo formulario a la derecha. Lo que pocos productos usan (descripción, compuesto,
+mayoreo, garantía y campos personalizados) está en **Más opciones**; el historial, importar y exportar, en **Más**. El buscador deja a la vista los que coinciden
+por nombre o código; Enter, o el lector, abre el producto.
+
 **Entradas y salidas de inventario**: en Productos, **Entrada de inventario** suma
 existencias (busca o escanea cada producto y pon la cantidad) y **Salida de
 inventario** arma un ticket con lo que sale sin venderse, con motivo obligatorio y
@@ -722,7 +790,9 @@ devolvió de más o no está en el ticket).
 
 **Etiquetas en serie**: en Productos, marca la casilla de cada producto y usa
 **Imprimir etiquetas**: cuántas de cada uno, qué datos llevan, su tamaño y el de
-la hoja. Para exhibición pueden llevar la foto del producto. En **Diseño** arrastras cada
+la hoja. Para exhibición pueden llevar la foto del producto,
+una imagen general igual en todas (un logo) y un fondo propio. El producto resaltado en la
+lista es el que se ve en **Diseño**; clic en otro para cambiarlo. Ahí arrastras cada
 parte para moverla y jalas su esquina para cambiarle el tamaño; se recuerda en esa
 computadora. Hay plantillas ya hechas (`Ready`, en `LabelDialog.cpp`) y puedes guardar las
 tuyas. `LabelPrinter` las acomoda en cuadrícula, sin pasarse de los márgenes.
@@ -744,8 +814,8 @@ historial no se borran: se ofrece desactivarlos.
    oculta las secciones no permitidas, pero si quieres blindarlo más (por si
    alguien manipula la UI), conviene revalidar el rol también dentro de cada
    repositorio antes de escribir en la BD.
-3. **Backups**: se hacen al actualizar y en cada corte de caja (ver "Actualizar"). Una
-   tienda que nunca hace corte no tiene respaldo diario.
+3. **Backups**: se hacen al actualizar, en cada corte de caja y al cerrar OpenPOS (ver
+   "Actualizar").
 4. El logo del ticket se guarda como ruta de archivo, no dentro de la base.
 
 # Licencia

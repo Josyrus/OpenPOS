@@ -1,6 +1,14 @@
 #include "include/Theme.h"
 #include "include/StatsWidget.h"
 #include "include/TablesWidget.h"
+#include "include/Authorization.h"
+#include "../database/include/ReportRepository.h"
+#include "../services/include/ProductCsv.h"
+#include "../services/include/SessionManager.h"
+#include <QFileDialog>
+#include <QMenu>
+#include <QMessageBox>
+#include <QSaveFile>
 #include "../database/include/RestaurantRepository.h"
 #include "../database/include/SaleRepository.h"
 #include "../models/StoredText.h"
@@ -88,6 +96,38 @@ QHBoxLayout *periodRow(QWidget *owner, QDateEdit *from, QDateEdit *to, const std
     return top;
 }
 
+static void exportReport(QWidget *owner, ReportRepository::Report report, const QDate &from, const QDate &to) {
+    const QString title = ReportRepository::title(report);
+    if (!Authorization::request(owner, ReportRepository::permission(report), title)) return;
+    QString error;
+    const QVector<QStringList> rows = ReportRepository::rows(report, from, to, &error);
+    if (rows.isEmpty()) return void(QMessageBox::critical(owner, title, error));
+    if (rows.size() == 1) return void(QMessageBox::information(owner, title, QObject::tr("report_empty")));
+    QString name = title.toLower().replace(' ', '-');
+    name += report == ReportRepository::Inventory ? "_" + QDate::currentDate().toString(Qt::ISODate)
+                                                  : "_" + from.toString(Qt::ISODate) + "_" + to.toString(Qt::ISODate);
+    const QString path = QFileDialog::getSaveFileName(owner, title, name + ".csv", QObject::tr("products_csv_csv"));
+    if (path.isEmpty()) return;
+    QSaveFile f(path);
+    // El BOM hace que Excel lea los acentos como UTF-8.
+    if (!f.open(QIODevice::WriteOnly) || f.write("\xEF\xBB\xBF" + ProductCsv::toCsv(rows).toUtf8()) < 0 || !f.commit())
+        return void(QMessageBox::critical(owner, title, QObject::tr("products_could_not_save_file")));
+    QMessageBox::information(owner, title, QObject::tr("report_saved").arg(rows.size() - 1));
+}
+
+// Botón para llevarse a Excel lo de esas fechas.
+static QPushButton *exportButton(QWidget *owner, QDateEdit *from, QDateEdit *to) {
+    auto *button = new QPushButton(QObject::tr("report_export"));
+    button->setCursor(Qt::PointingHandCursor);
+    auto *menu = new QMenu(button);
+    for (const auto report : {ReportRepository::Daily, ReportRepository::Products, ReportRepository::Customers, ReportRepository::Sales,
+                              ReportRepository::Returns, ReportRepository::Cuts, ReportRepository::Inventory})
+        if (SessionManager::instance().currentUser().has(ReportRepository::permission(report)))
+            menu->addAction(ReportRepository::title(report), owner, [owner, from, to, report] { exportReport(owner, report, from->date(), to->date()); });
+    button->setMenu(menu);
+    return button;
+}
+
 // Tarjeta de un número grande con su explicación debajo.
 static QFrame *kpiCard(const QString &label, const QString &value, const QString &note) {
     auto *frame = new QFrame();
@@ -170,6 +210,7 @@ StatsWidget::StatsWidget(QWidget *parent) : QWidget(parent) {
     m_from = new QDateEdit(QDate::currentDate().addDays(-30));
     m_to = new QDateEdit(QDate::currentDate());
     top->addLayout(periodRow(this, m_from, m_to, [this] { refresh(); })); // atajos: lo que más se consulta, a un clic
+    top->addWidget(exportButton(this, m_from, m_to));
     outer->addLayout(top);
 
     auto *scroll = new QScrollArea();
@@ -322,6 +363,7 @@ ReturnStatsWidget::ReturnStatsWidget(QWidget *parent) : QWidget(parent) {
     m_from = new QDateEdit(QDate::currentDate().addDays(-30));
     m_to = new QDateEdit(QDate::currentDate());
     top->addLayout(periodRow(this, m_from, m_to, [this] { refresh(); }));
+    top->addWidget(exportButton(this, m_from, m_to));
     outer->addLayout(top);
 
     auto *scroll = new QScrollArea();

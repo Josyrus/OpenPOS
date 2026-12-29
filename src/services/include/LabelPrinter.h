@@ -17,12 +17,15 @@ struct LabelOptions {
     double margin = 10; // de la hoja, por los cuatro lados
     double gap = 2;     // entre etiquetas
     bool image = false, store = false, title = true, price = true, category = false, bars = true, number = true;
+    bool picture = false, background = false; // las mismas para todas las etiquetas
+    QImage pictureImage;    // un logo o un anuncio: una parte más, se mueve igual
+    QImage backgroundImage; // llena la etiqueta, detrás de todo; lo que sobra se recorta
     bool cutLines = true;
     QMap<QString, QRectF> places; // lo que se movió a mano, por LabelPart::key; lo demás se acomoda solo
 };
 // Una parte de la etiqueta y dónde va, en fracciones (0 a 1) de su espacio útil: sirve para cualquier tamaño.
 struct LabelPart {
-    QString key; // "image", "store", "title", "category", "price", "bars", "number"
+    QString key; // "picture", "image", "store", "title", "category", "price", "bars", "number"
     QRectF place;
     QString text;
     bool bold = false;
@@ -42,6 +45,6 @@ namespace LabelPrinter {
     QRectF usable(const QRectF &area, double mm); // la etiqueta sin su borde en blanco
     // Una etiqueta dentro de [area], en puntos de [painter]; [mm] = puntos por milímetro.
     void draw(QPainter &painter, const QRectF &area, double mm, const Product &p, const LabelOptions &o, const QString &storeName);
-    void draw(QPainter &painter, const QRectF &area, double mm, const QVector<LabelPart> &parts, const QString &barcode);
+    void draw(QPainter &painter, const QRectF &area, double mm, const QVector<LabelPart> &parts, const QString &barcode, const QImage &background = {});
     bool paint(QPrinter &printer, const QVector<LabelJob> &jobs, const LabelOptions &o, const QString &storeName);
 }

@@ -6,6 +6,7 @@
 #include <QSqlError>
 #include <QDebug>
 #include <QDateTime>
+#include <QLockFile>
 #include <QFile>
 #include <QSettings>
 #include <QSysInfo>
@@ -16,6 +17,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QSaveFile>
+#include <QImageReader>
 #include <QSslSocket>
 #include <QDataStream>
 #include <QCryptographicHash>
@@ -26,7 +28,13 @@
 #include <QSet>
 #include <QCoreApplication>
 #include <qt6keychain/keychain.h>
+#include <filesystem>
 #include <memory>
+
+// Versión del esquema que esta versión de OpenPOS necesita; la de cada base está en schema_version.
+// Para cambiarlo: súbela en uno y agrega al final de migrate() un bloque if (version < N). No edites los pasos anteriores: las
+// bases que ya pasaron por ellos no los repiten. Solo agregar (columnas, tablas): puede haber cajas con la versión anterior.
+constexpr int SchemaVersion = 8;
 
 DatabaseManager &DatabaseManager::instance() {
     static DatabaseManager mgr;
@@ -342,22 +350,300 @@ QString DatabaseManager::backup(const QString &sqlitePath, const QString &dest) 
     }
     QSqlDatabase::removeDatabase("openpos-respaldo");
     QSqlDatabase::removeDatabase("openpos-respaldo-central");
+    if (error.isEmpty()) error = packLogo(dest);
     if (!error.isEmpty()) QFile::remove(dest); // no dejar un respaldo a medias que parezca bueno
     return error;
+}
+
+QString DatabaseManager::packLogo(const QString &file) {
+    const auto pack = [&file]() -> QString {
+        QSqlDatabase db = QSqlDatabase::addDatabase("QSQLITE", "openpos-logo");
+        db.setDatabaseName(file);
+        if (!db.open()) return db.lastError().text();
+        if (db.tables().contains("store_logo")) return {}; // copia de un respaldo: ya trae el suyo
+        QString path;
+        {
+            QSqlQuery q(db);
+            if (q.exec("SELECT logo_path FROM store_config WHERE id = 1") && q.next()) path = q.value(0).toString();
+        }
+        QFile image(path);
+        if (path.isEmpty() || !QImageReader(path).canRead() || !image.open(QIODevice::ReadOnly)) return {}; // sin logo, o ya no está
+        QSqlQuery q(db);
+        if (!q.exec("CREATE TABLE store_logo (image BLOB NOT NULL)") || !q.prepare("INSERT INTO store_logo (image) VALUES (?)")) return q.lastError().text();
+        q.addBindValue(image.readAll());
+        return q.exec() ? QString() : q.lastError().text();
+    };
+    const QString error = pack();
+    QSqlDatabase::removeDatabase("openpos-logo");
+    return error;
+}
+
+QString DatabaseManager::unpackLogo(QSqlDatabase db, const QString &dir, QString *logo) {
+    if (!db.tables().contains("store_logo")) return {};
+    QByteArray image;
+    {
+        QSqlQuery q(db);
+        if (q.exec("SELECT image FROM store_logo") && q.next()) image = q.value(0).toByteArray();
+    }
+    if (!image.isEmpty()) {
+        const QString path = dir + "/logo-" + QCryptographicHash::hash(image, QCryptographicHash::Sha256).toHex().left(16) + ".png"; // Qt ve el formato en el contenido
+        QSaveFile f(path);
+        if (!f.open(QIODevice::WriteOnly) || f.write(image) != image.size() || !f.commit())
+            return QObject::tr("update_could_not_write").arg(path, f.errorString());
+        QSqlQuery q(db);
+        q.prepare("UPDATE store_config SET logo_path = ? WHERE id = 1");
+        q.addBindValue(path);
+        if (!q.exec()) return q.lastError().text();
+        *logo = path;
+    }
+    QSqlQuery drop(db);
+    return drop.exec("DROP TABLE store_logo") ? QString() : drop.lastError().text();
+}
+
+// Deja los keep más recientes. El nombre lleva fecha y hora: al revés, el más reciente primero. Los .hold ni se borran ni cuentan.
+static void prune(const QString &dir, const QString &kind, int keep) {
+    int kept = 0;
+    for (const QFileInfo &f : QDir(dir).entryInfoList({kind + "*.db"}, QDir::Files, QDir::Name | QDir::Reversed))
+        if (!QFile::exists(f.filePath() + ".hold") && ++kept > keep) QFile::remove(f.filePath());
 }
 
 QString DatabaseManager::backupTo(const QString &sqlitePath, const QString &dir, int keep, QString *path) {
     if (!QDir().mkpath(dir)) return QObject::tr("backup_folder_missing").arg(QDir::toNativeSeparators(dir));
     const QString kind = central().host.isEmpty() ? "pos-" : "central-";
     const QString dest = dir + "/" + kind + QDateTime::currentDateTime().toString("yyyy-MM-dd-HHmmss") + ".db";
-    const QString error = backup(sqlitePath, dest);
+    // Con otro nombre hasta terminar: si se apaga la computadora a la mitad, no queda uno incompleto que parezca bueno.
+    const QString partial = dest + ".parcial";
+    const QString error = QFile::exists(dest) ? QObject::tr("database_file_exists").arg(dest) : backup(sqlitePath, partial);
     if (!error.isEmpty()) return error;
+    if (!QFile::rename(partial, dest)) {
+        QFile::remove(partial);
+        return QObject::tr("update_could_not_write").arg(QDir::toNativeSeparators(dest), QString());
+    }
+    for (const QFileInfo &f : QDir(dir).entryInfoList({"*.db.parcial"}, QDir::Files)) // de otra vez que se cortó
+        if (f.lastModified().daysTo(QDateTime::currentDateTime()) > 1) QFile::remove(f.filePath());
     if (path) *path = dest;
     if (keep <= 0) return {};
-    int kept = 0; // el nombre lleva fecha y hora: al revés, el más reciente primero
-    for (const QFileInfo &f : QDir(dir).entryInfoList({kind + "*.db"}, QDir::Files, QDir::Name | QDir::Reversed))
-        if (!QFile::exists(f.filePath() + ".hold") && ++kept > keep) QFile::remove(f.filePath());
+    prune(dir, kind, keep);
     return {};
+}
+
+static const QStringList productTables = {"products", "custom_fields", "product_components", "product_models"};
+
+// Las mismas filas en las dos bases. Ante la duda dice que no: solo cuesta un respaldo de más.
+static bool sameRows(const QSqlDatabase &a, const QSqlDatabase &b, const QStringList &names) {
+    for (const QString &t : names) {
+        const QSqlRecord columns = b.record(t);
+        if (columns.isEmpty() || columns.count() != a.record(t).count()) return false;
+        QStringList cols;
+        for (int i = 0; i < columns.count(); ++i) cols << columns.fieldName(i);
+        const QString sql = "SELECT " + cols.join(", ") + " FROM " + t;
+        QSqlQuery qa(a), qb(b);
+        qa.setForwardOnly(true);
+        qb.setForwardOnly(true);
+        if (!qa.exec(sql) || !qb.exec(sql)) return false;
+        while (true) {
+            const bool more = qa.next();
+            if (more != qb.next()) return false;
+            if (!more) break;
+            for (int i = 0; i < cols.size(); ++i)
+                if (qa.value(i) != qb.value(i)) return false;
+        }
+    }
+    return true;
+}
+
+QString DatabaseManager::writePart(QSqlDatabase src, const QString &file, const QString &kind, const QStringList &partTables) {
+    const auto write = [&]() -> QString {
+        QSqlDatabase out = QSqlDatabase::addDatabase("QSQLITE", "openpos-parte");
+        out.setDatabaseName(file);
+        if (!out.open()) return out.lastError().text();
+        const QString schema = createSchema(out);
+        if (!schema.isEmpty()) return schema;
+        if (!out.transaction()) return out.lastError().text();
+        QSqlQuery q(out);
+        // backup_part: que al importarlo se sepa que le faltan las otras partes.
+        if (!q.exec("DELETE FROM store_config") || !q.exec("CREATE TABLE backup_part (kind TEXT NOT NULL)")
+            || !q.exec("INSERT INTO backup_part (kind) VALUES ('" + kind + "')")) return q.lastError().text();
+        int rows = 0;
+        for (const QString &t : partTables)
+            if (const QString e = copyTable(src, out, t, &rows); !e.isEmpty()) return e;
+        return out.commit() ? QString() : out.lastError().text();
+    };
+    const QString error = write();
+    QSqlDatabase::removeDatabase("openpos-parte");
+    return error;
+}
+
+QString DatabaseManager::backupParts(const QString &sqlitePath, const QString &dir) {
+    if (!QDir().mkpath(dir)) return QObject::tr("backup_folder_missing").arg(QDir::toNativeSeparators(dir));
+    QLockFile lock(sqlitePath + ".respaldando"); // si al cerrar todavía corre el de backUpIfMissed, se espera: usan la misma foto
+    lock.setStaleLockTime(0); // con muchas fotos puede tardar más de los 30 s que Qt da por muerto
+    lock.lock();
+    const QString stamp = QDateTime::currentDateTime().toString("yyyy-MM-dd-HHmmss");
+    // Las tres salen de una sola foto en el disco local: cuadran entre sí, y una USB lenta no detiene las ventas mientras se escribe.
+    const QString snapshot = sqlitePath + ".foto";
+    QFile::remove(snapshot); // de otra vez que se cortó
+    QString error = backup(sqlitePath, snapshot);
+    if (!error.isEmpty()) return error;
+    const auto newest = [&dir](const QString &kind) { return QDir(dir).entryList({kind + "-*.db"}, QDir::Files, QDir::Name | QDir::Reversed).value(0); };
+    const auto save = [&](QSqlDatabase src, const QString &kind, const QStringList &partTables) -> QString {
+        const QString dest = dir + "/" + kind + "-" + stamp + ".db", partial = dest + ".parcial";
+        QString e = writePart(src, partial, kind, partTables);
+        if (e.isEmpty() && kind == "ventas") e = packLogo(partial);
+        if (e.isEmpty() && !QFile::rename(partial, dest)) e = QObject::tr("update_could_not_write").arg(QDir::toNativeSeparators(dest), QString());
+        if (!e.isEmpty()) QFile::remove(partial);
+        return e;
+    };
+    const auto unchanged = [&](const QSqlDatabase &src, const QString &kind, const QStringList &partTables) {
+        const QString last = newest(kind);
+        if (last.isEmpty()) return false;
+        bool same = false;
+        {
+            QSqlDatabase old = QSqlDatabase::addDatabase("QSQLITE", "openpos-anterior");
+            old.setDatabaseName(dir + "/" + last);
+            old.setConnectOptions("QSQLITE_OPEN_READONLY");
+            same = old.open() && sameRows(src, old, partTables);
+        }
+        QSqlDatabase::removeDatabase("openpos-anterior");
+        return same;
+    };
+    {
+        QSqlDatabase src = QSqlDatabase::addDatabase("QSQLITE", "openpos-foto");
+        src.setDatabaseName(snapshot);
+        if (!src.open()) error = src.lastError().text();
+        if (error.isEmpty() && !unchanged(src, "productos", productTables)) error = save(src, "productos", productTables);
+        if (error.isEmpty() && !unchanged(src, "clientes", {"customers"})) error = save(src, "clientes", {"customers"});
+        if (error.isEmpty()) {
+            QStringList rest = tables;
+            rest.removeIf([](const QString &t) { return t == "customers" || productTables.contains(t); });
+            const QString last = newest("ventas");
+            error = save(src, "ventas", rest);
+            // Lleva todo lo del anterior y más: si es del mismo día, semana o mes, lo reemplaza.
+            if (error.isEmpty() && last >= "ventas-" + backupPeriodStart(backupEvery(), QDate::currentDate()).toString("yyyy-MM-dd")
+                && !QFile::exists(dir + "/" + last + ".hold")) QFile::remove(dir + "/" + last);
+        }
+        src.close();
+    }
+    QSqlDatabase::removeDatabase("openpos-foto");
+    QFile::remove(snapshot);
+    for (const QFileInfo &f : QDir(dir).entryInfoList({"*.db.parcial"}, QDir::Files)) // de otra vez que se cortó
+        if (f.lastModified().daysTo(QDateTime::currentDateTime()) > 1) QFile::remove(f.filePath());
+    if (!error.isEmpty()) return error;
+    prune(dir, "productos-", 2); // el anterior, por si el último ya llevaba un error
+    prune(dir, "clientes-", 30);
+    prune(dir, "ventas-", 30);
+    return {};
+}
+
+QString DatabaseManager::joinParts(QSqlDatabase db, const QString &source) {
+    if (!db.tables().contains("backup_part")) return {};
+    {
+        QSqlQuery q(db);
+        if (!q.exec("SELECT kind FROM backup_part") || !q.next() || q.value(0).toString() != "ventas") return QObject::tr("store_choose_sales_file");
+    }
+    const QFileInfo sales(source);
+    const QString stamp = sales.fileName().startsWith("ventas-") ? sales.completeBaseName().mid(7) : QString("9"); // con otro nombre: los más recientes
+    const std::pair<QString, QStringList> parts[] = {{"productos", productTables}, {"clientes", {"customers"}}};
+    for (const auto &[kind, partTables] : parts) {
+        // El que valía al hacer el de ventas; si ya se borró, el más viejo que quede.
+        const QStringList files = sales.dir().entryList({kind + "-*.db"}, QDir::Files, QDir::Name);
+        if (files.isEmpty()) return QObject::tr("store_parts_missing").arg(kind + "-….db");
+        QString chosen = files.first();
+        for (const QString &f : files)
+            if (f <= kind + "-" + stamp + ".db") chosen = f;
+        const QString copy = db.databaseName() + ".parte"; // se pone al día una copia: el respaldo no se toca
+        QFile::remove(copy);
+        QString error = backup(sales.dir().filePath(chosen), copy);
+        if (error.isEmpty()) {
+            QSqlDatabase from = QSqlDatabase::addDatabase("QSQLITE", "openpos-parte");
+            from.setDatabaseName(copy);
+            if (!from.open() || !db.transaction()) error = from.lastError().text() + db.lastError().text();
+            if (error.isEmpty()) error = createSchema(from);
+            int rows = 0;
+            for (const QString &t : partTables) {
+                QSqlQuery del(db);
+                if (error.isEmpty() && !del.exec("DELETE FROM " + t)) error = del.lastError().text();
+                if (error.isEmpty()) error = copyTable(from, db, t, &rows);
+            }
+            if (error.isEmpty() && !db.commit()) error = db.lastError().text();
+            from.close();
+        }
+        QSqlDatabase::removeDatabase("openpos-parte");
+        QFile::remove(copy);
+        if (!error.isEmpty()) return error;
+    }
+    QSqlQuery drop(db);
+    return drop.exec("DROP TABLE backup_part") ? QString() : drop.lastError().text();
+}
+
+QString DatabaseManager::replaceStore(const QString &source, QString *saved) {
+    // La central es de todas las cajas. También si se acaba de configurar y falta reiniciar: backup() respaldaría la otra base.
+    if (m_central || !central().host.isEmpty()) return QObject::tr("store_only_local");
+    const QString path = m_db.databaseName(), next = path + ".nuevo";
+    const QString dir = QFileInfo(path).path();
+    QString logo;
+    QFile::remove(next); // de un intento que se cortó
+    QString error = source.isEmpty() ? QString() : backup(source, next); // se revisa y actualiza una copia: source no se toca
+    if (error.isEmpty()) {
+        QSqlDatabase db = QSqlDatabase::addDatabase("QSQLITE", "openpos-tienda");
+        db.setDatabaseName(next);
+        if (!db.open()) error = db.lastError().text();
+        else if (!source.isEmpty()) {
+            const QStringList found = db.tables();
+            for (const char *t : {"users", "products", "sales", "store_config"})
+                if (!found.contains(t)) error = QObject::tr("store_not_a_store");
+            QSqlQuery q(db);
+            if (q.exec("SELECT version FROM schema_version") && q.next() && q.value(0).toInt() > SchemaVersion)
+                error = QObject::tr("store_newer_version");
+        }
+        if (error.isEmpty()) error = createSchema(db);
+        if (error.isEmpty()) error = joinParts(db, source);
+        if (error.isEmpty()) error = unpackLogo(db, dir, &logo);
+        db.close();
+    }
+    QSqlDatabase::removeDatabase("openpos-tienda");
+    if (error.isEmpty()) error = backupTo(path, dir + "/backups/tiendas", 0, saved);
+    if (error.isEmpty()) {
+        m_db.close(); // Windows no deja reemplazar un archivo abierto
+        std::error_code failed;
+        std::filesystem::rename(QFileInfo(next).filesystemFilePath(), QFileInfo(path).filesystemFilePath(), failed); // QFile::rename no reemplaza
+        if (failed) {
+            error = QObject::tr("update_could_not_write").arg(path, QString::fromStdString(failed.message()));
+            if (m_db.open()) QSqlQuery(m_db).exec("PRAGMA foreign_keys = ON;");
+        }
+    }
+    if (!error.isEmpty()) {
+        QFile::remove(next);
+        return error;
+    }
+    // Los automáticos se apartan: si no, las ventas de una tienda acabarían junto a los productos de la otra.
+    // shortcut: con la USB desconectada no se apartan; avisarlo si alguien cambia de tienda así.
+    const QString automatic = QSettings().value("backup/dir").toString().isEmpty() ? dir + "/backups/automaticos" : autoBackupDir();
+    QDir().rename(automatic, automatic + "-" + QFileInfo(*saved).completeBaseName().mid(4));
+    for (const QFileInfo &f : QDir(dir).entryInfoList({"logo-*.png"}, QDir::Files)) // el de la anterior ya va en su copia
+        if (f.filePath() != logo) QFile::remove(f.filePath());
+    // Eran de la tienda anterior: la nueva cobraría en su cuenta de Mercado Pago y avisaría por su bot.
+    for (const char *key : {"telegram/token", "mercadopago/token"}) setSecret(key, {});
+    QSettings().remove("mercadopago/terminal");
+    return {};
+}
+
+QStringList DatabaseManager::removeBackups(const QString &saved) {
+    QStringList left;
+    if (!QFile::remove(saved)) left << saved;
+    const QString dir = QFileInfo(m_db.databaseName()).path() + "/backups";
+    QStringList dirs = {dir, dir + "/cortes", dir + "/automaticos"}; // cortes: también los de antes de elegir otra carpeta
+    if (const QString chosen = QSettings().value("backup/dir").toString(); !chosen.isEmpty()) {
+        if (QDir(chosen).exists()) dirs << cutBackupDir() << autoBackupDir();
+        else left << chosen; // la USB no está: ahí siguen
+    }
+    const QString stamp = QFileInfo(saved).completeBaseName().mid(4); // los automáticos que apartó replaceStore
+    for (const QString &d : QStringList(dirs))
+        if (d.endsWith("/automaticos")) dirs << d + "-" + stamp;
+    for (const QString &d : std::as_const(dirs))
+        for (const QFileInfo &f : QDir(d).entryInfoList({"pos-*.db", "ventas-*.db", "productos-*.db", "clientes-*.db"}, QDir::Files))
+            if (QFile::exists(f.filePath() + ".hold") || !QFile::remove(f.filePath())) left << f.filePath();
+    return left;
 }
 
 QString DatabaseManager::cutBackupDir() {
@@ -366,11 +652,33 @@ QString DatabaseManager::cutBackupDir() {
     return chosen.isEmpty() ? QFileInfo(localPath()).path() + "/backups/cortes" : chosen + "/OpenPOS-" + registerName();
 }
 
-QString DatabaseManager::backupAfterCut() {
+QString DatabaseManager::autoBackupDir() {
+    return QSettings().value("backup/dir").toString().isEmpty() ? QFileInfo(localPath()).path() + "/backups/automaticos" : cutBackupDir() + "/automaticos";
+}
+
+QString DatabaseManager::backupEvery() {
+    const QString every = QSettings().value("backup/every").toString();
+    return every == "week" || every == "month" ? every : "day";
+}
+
+QDate DatabaseManager::backupPeriodStart(const QString &every, const QDate &today) {
+    return every == "week" ? today.addDays(1 - today.dayOfWeek()) : every == "month" ? QDate(today.year(), today.month(), 1) : today;
+}
+
+bool DatabaseManager::autoBackupDue() {
+    const QStringList made = QDir(autoBackupDir()).entryList({"ventas-*.db"}, QDir::Files, QDir::Name); // el nombre lleva la fecha: el último es el más reciente
+    return made.isEmpty() || made.last() < "ventas-" + QDate::currentDate().addDays(-1).toString("yyyy-MM-dd");
+}
+
+QString DatabaseManager::missingBackupDir() {
     // La elegida no se crea: si falta es que la USB no está, y el respaldo acabaría en el disco de esta computadora.
     const QString chosen = QSettings().value("backup/dir").toString();
-    if (!chosen.isEmpty() && !QDir(chosen).exists()) return QObject::tr("backup_folder_missing").arg(QDir::toNativeSeparators(chosen));
-    return backupTo(localPath(), cutBackupDir(), 30);
+    return chosen.isEmpty() || QDir(chosen).exists() ? QString() : QObject::tr("backup_folder_missing").arg(QDir::toNativeSeparators(chosen));
+}
+
+QString DatabaseManager::backupAfterCut() {
+    if (const QString missing = missingBackupDir(); !missing.isEmpty()) return missing;
+    return backupTo(localPath(), cutBackupDir(), 5); // completas, con fotos; el historial largo está en las partes
 }
 
 QString DatabaseManager::copyTable(QSqlDatabase src, QSqlDatabase dst, const QString &t, int *rows) {
@@ -633,11 +941,6 @@ void DatabaseManager::rollback() {
     m_inTransaction = false;
     m_db.rollback();
 }
-
-// Versión del esquema que esta versión de OpenPOS necesita; la de cada base está en schema_version.
-// Para cambiarlo: súbela en uno y agrega al final de migrate() un bloque if (version < N). No edites los pasos anteriores: las
-// bases que ya pasaron por ellos no los repiten. Solo agregar (columnas, tablas): puede haber cajas con la versión anterior.
-constexpr int SchemaVersion = 8;
 
 // Pone db al día. Todo o nada: si un paso falla, la base queda como estaba y se devuelve el error.
 QString DatabaseManager::createSchema(QSqlDatabase db) {

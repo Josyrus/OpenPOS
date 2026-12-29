@@ -157,9 +157,10 @@ El signo `-` indica privado; los demás miembros son públicos.
 | PostgreSQL | Todos los datos compartidos, cuando hay varias cajas |
 | `cache-central.db` (SQLite) | Copia de roles, usuarios, productos, clientes, promociones y configuración, más las ventas sin subir |
 | Llavero del sistema | Contraseña de la base central, token de Telegram y de Mercado Pago |
-| `QSettings` | Conexión, idioma, id de la caja, clave del escáner, terminal Point y su cobro sin registrar, pantalla del cliente (`display/…`) |
+| `QSettings` | Conexión, idioma, id de la caja, clave del escáner, terminal Point y su cobro sin registrar, pantalla del cliente (`display/…`), actualizaciones automáticas (`update/…`) |
+| `errores.log` | Avisos del programa y, si se cerró por un error, dónde pasó (`ErrorLog`) |
 
-`pos.db` y `cache-central.db` están en `~/.local/share/OpenPOS` (Linux) o `%LOCALAPPDATA%\OpenPOS` (Windows).
+`pos.db`, `cache-central.db` y `errores.log` están en `~/.local/share/OpenPOS` (Linux) o `%LOCALAPPDATA%\OpenPOS` (Windows).
 
 | Grupo | Tablas |
 |---|---|

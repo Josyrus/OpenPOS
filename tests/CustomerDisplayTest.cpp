@@ -55,6 +55,14 @@ private slots:
         CustomerDisplay::reload();
         QVERIFY(d().isVisible());
         QVERIFY(!d().testAttribute(Qt::WA_QuitOnClose));
+
+        QVERIFY(!d().close()); // por accidente, con la caja abierta
+        QVERIFY(d().isVisible());
+        m_cashier.hide();
+        QVERIFY(d().close()); // si no, OpenPOS no terminaría
+        m_cashier.show();
+        CustomerDisplay::reload();
+        QVERIFY(d().isVisible());
     }
 
     void ticket() {
@@ -86,6 +94,83 @@ private slots:
         CustomerDisplay::reload(); // la imagen ya no está: el nombre de la tienda, no los productos
         QVERIFY(shot("imagen_borrada") != four);
         QSettings().remove("display/mode");
+        CustomerDisplay::reload();
+    }
+
+    void carousel() {
+        const QStringList colors = {"#336699", "#993333"};
+        QStringList paths;
+        for (const QString &color : colors) {
+            paths << QDir::temp().filePath("openpos_display_test_" + color.mid(1) + ".png");
+            QImage picture(1600, 720, QImage::Format_RGB32);
+            picture.fill(QColor(color));
+            QVERIFY(picture.save(paths.last()));
+        }
+        paths.insert(1, "no-existe.png"); // se la salta
+        const auto shown = [this] { return shot("carrusel").pixelColor(480, 210).name(); };
+        QSettings().setValue("display/image", paths);
+        QSettings().setValue("display/seconds", 1);
+        CustomerDisplay::reload();
+        CustomerDisplay::showTicket({}); // sin productos en el ticket
+        QCOMPARE(shown(), colors[0]);
+        QTRY_COMPARE_WITH_TIMEOUT(shown(), colors[1], 3000);
+        QTRY_COMPARE_WITH_TIMEOUT(shown(), colors[0], 3000); // da la vuelta
+
+        CustomerDisplay::showTicket(items(2)); // con productos se ven ellos, y no avanza
+        QVERIFY(!colors.contains(shown()));
+        QTest::qWait(1500);
+        CustomerDisplay::showThanks(5); // cada compra termina con la siguiente
+        CustomerDisplay::showTicket({});
+        QCOMPARE(d().page(), CustomerDisplay::Thanks);
+        QCOMPARE(shown(), colors[1]);
+        shot("gracias_imagen");
+
+        QSettings().setValue("display/mode", "image"); // imagen y total: durante la venta se queda fija
+        CustomerDisplay::reload();
+        CustomerDisplay::showTicket(items(2));
+        QTest::qWait(1500);
+        QCOMPARE(shown(), colors[0]);
+
+        QSettings().setValue("display/image", paths.last()); // como se guardaba cuando era una sola
+        CustomerDisplay::reload();
+        QCOMPARE(CustomerDisplay::images(), QStringList(paths.last()));
+        QCOMPARE(shown(), colors[1]);
+        for (const QString &path : paths) QFile::remove(path);
+        for (const char *key : {"display/mode", "display/image", "display/seconds"}) QSettings().remove(key);
+        CustomerDisplay::reload();
+    }
+
+    void imageFillsTheScreen() {
+        const QString path = QDir::temp().filePath("openpos_display_fit.png"), blue = "#336699";
+        QImage picture(4000, 1000, QImage::Format_RGB32); // muy ancha
+        picture.fill(QColor(blue));
+        QVERIFY(picture.save(path));
+        QSettings().setValue("display/image", path);
+        CustomerDisplay::reload();
+        CustomerDisplay::showTicket(items(1)); // quita el "gracias"
+        CustomerDisplay::showTicket({});
+        const auto at = [](const QImage &image, double x, double y) { return image.pixelColor(int(image.width() * x), int(image.height() * y)).name(); };
+        const QString bar = at(shot("completa"), 0.01, 0.98);
+        QCOMPARE(at(shot("completa"), 0.5, 0.4), blue);
+        QVERIFY(at(shot("completa"), 0.5, 0.02) != blue); // bordes
+        QSettings().setValue("display/fit", "fill");
+        CustomerDisplay::reload();
+        QCOMPARE(at(shot("llena"), 0.5, 0.02), blue);
+        QCOMPARE(at(shot("llena"), 0.01, 0.98), bar); // no tapa la bienvenida
+        QSettings().setValue("display/showWelcome", false);
+        QCOMPARE(at(shot("llena_sin_bienvenida"), 0.01, 0.98), blue);
+
+        // La vista previa es igual, y no cambia lo que ve el cliente.
+        CustomerDisplay::showTicket(items(2));
+        const QImage ticket = shot("ticket_con_vista_previa");
+        const QImage preview = CustomerDisplay::preview(path).toImage();
+        QCOMPARE(at(preview, 0.5, 0.02), blue);
+        QCOMPARE(at(preview, 0.01, 0.98), blue);
+        QCOMPARE(shot("ticket_con_vista_previa"), ticket);
+        QCOMPARE(at(ticket, 0.01, 0.98), bar); // en la venta, el total siempre
+        QVERIFY(!CustomerDisplay::preview(QString()).isNull());
+        QFile::remove(path);
+        for (const char *key : {"display/image", "display/fit", "display/showWelcome"}) QSettings().remove(key);
         CustomerDisplay::reload();
     }
 

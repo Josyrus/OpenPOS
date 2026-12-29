@@ -3,6 +3,7 @@
 #include "../models/Product.h"
 #include "../services/include/BarcodeGenerator.h"
 #include <QApplication>
+#include <QCloseEvent>
 #include <QImageReader>
 #include <QPainter>
 #include <QScreen>
@@ -32,6 +33,9 @@ CustomerDisplay::CustomerDisplay() {
     setMinimumSize(320, 200);
     m_back.setSingleShot(true);
     m_back.callOnTimeout(this, [this] { setPage(Ticket); });
+    m_carousel.callOnTimeout(this, [this] {
+        if (isVisible() && m_page == Ticket && m_items.isEmpty()) nextImage(); // durante la venta y el cobro no avanza
+    });
     // Diferido: al desconectar un monitor, Qt mueve sus ventanas a otro después de avisar.
     connect(qApp, &QGuiApplication::screenAdded, this, [this] { place(); }, Qt::QueuedConnection);
     connect(qApp, &QGuiApplication::screenRemoved, this, [this] { place(); }, Qt::QueuedConnection);
@@ -50,19 +54,57 @@ void CustomerDisplay::open(QWidget *cashier, const QString &storeName) {
     reload();
 }
 
+QStringList CustomerDisplay::images() {
+    QStringList paths = QSettings().value("display/image").toStringList(); // de cuando era una sola, un texto: queda como lista de una
+    paths.removeAll(QString());
+    return paths;
+}
+
+int CustomerDisplay::secondsPerImage() { return qBound(1, QSettings().value("display/seconds", 8).toInt(), 3600); }
+
+QImage CustomerDisplay::readImage(const QString &path, int side) {
+    QImageReader reader(path);
+    reader.setAutoTransform(true); // fotos del teléfono
+    // Una foto de 50 megapixeles no se queda completa en memoria.
+    if (const QSize size = reader.size(); size.width() > side || size.height() > side) reader.setScaledSize(size.scaled(side, side, Qt::KeepAspectRatio));
+    return reader.read();
+}
+
+// Completa, o que llene la pantalla aunque se recorte.
+static bool fillsScreen() { return QSettings().value("display/fit").toString() == "fill"; }
+static int imageSide() { return fillsScreen() ? 3840 : 1920; } // una alargada, al recortarla, se agranda
+
+QPixmap CustomerDisplay::preview(const QString &image) {
+    QSize size(960, 540);
+    for (const QScreen *s : QGuiApplication::screens())
+        if (s->name() == QSettings().value("display/screen").toString()) size = s->size().scaled(960, 960, Qt::KeepAspectRatio);
+    CustomerDisplay d; // otra, que no se muestra: la del cliente sigue con lo suyo
+    d.setMinimumSize(0, 0);
+    d.m_storeName = instance().m_storeName;
+    if (!image.isEmpty()) d.m_image = readImage(image, imageSide());
+    d.resize(size);
+    return d.grab();
+}
+
 void CustomerDisplay::reload() {
     CustomerDisplay &d = instance();
-    d.m_image = {};
-    const QString path = QSettings().value("display/image").toString();
-    if (QSettings().value("display/mode").toString() == "image" && !path.isEmpty()) {
-        QImageReader reader(path);
-        reader.setAutoTransform(true); // fotos del teléfono
-        // Una foto de 50 megapixeles no se queda completa en memoria.
-        if (const QSize size = reader.size(); size.width() > 1920 || size.height() > 1920) reader.setScaledSize(size.scaled(1920, 1920, Qt::KeepAspectRatio));
-        d.m_image = reader.read();
-    }
+    d.m_imageIndex = -1;
+    d.nextImage();
+    if (images().size() > 1) d.m_carousel.start(secondsPerImage() * 1000);
+    else d.m_carousel.stop();
     d.place();
     d.update();
+}
+
+// shortcut: lee cada imagen del disco en el hilo de la caja, para no tener todas en memoria; pasarlo a otro hilo si se nota al cobrar.
+void CustomerDisplay::nextImage() {
+    const QStringList paths = images();
+    m_image = {};
+    for (int i = 0; i < paths.size() && m_image.isNull(); ++i) {
+        m_imageIndex = (m_imageIndex + 1) % paths.size();
+        m_image = readImage(paths[m_imageIndex], imageSide());
+    }
+    update();
 }
 
 void CustomerDisplay::place() {
@@ -75,7 +117,8 @@ void CustomerDisplay::place() {
     m_where = where;
     hide();
     if (where.isEmpty()) return;
-    setWindowFlags(target ? Qt::Window | Qt::FramelessWindowHint | Qt::WindowDoesNotAcceptFocus : Qt::Window);
+    setWindowFlags(target ? Qt::Window | Qt::FramelessWindowHint | Qt::WindowDoesNotAcceptFocus
+                          : Qt::Window | Qt::CustomizeWindowHint | Qt::WindowTitleHint | Qt::WindowMaximizeButtonHint); // sin ✕ ni minimizar
     if (target) {
         setScreen(target);
         setGeometry(target->geometry());
@@ -132,7 +175,13 @@ void CustomerDisplay::showThanks(double change) {
     d.m_amount = change;
     d.m_text = QSettings().value("display/thanks").toString();
     if (d.m_text.isEmpty()) d.m_text = QObject::tr("display_default_thanks");
+    if (d.isVisible()) d.nextImage(); // cada compra termina con la siguiente imagen
     d.setPage(Thanks, 20);
+}
+
+void CustomerDisplay::closeEvent(QCloseEvent *event) {
+    // Alt+F4, o la ✕ si el sistema la pone de todos modos. Con la caja ya cerrada sí se cierra: si no, OpenPOS no terminaría.
+    event->setAccepted(!m_cashier || !m_cashier->isVisible() || qApp->isSavingSession());
 }
 
 void CustomerDisplay::paintEvent(QPaintEvent *) {
@@ -145,9 +194,19 @@ void CustomerDisplay::paintEvent(QPaintEvent *) {
     else paintMessage(p, u);
 }
 
+void CustomerDisplay::paintImage(QPainter &p, double height) {
+    const QSizeF size = QSizeF(m_image.size()).scaled(QSizeF(width(), height), fillsScreen() ? Qt::KeepAspectRatioByExpanding : Qt::KeepAspectRatio);
+    p.setRenderHint(QPainter::SmoothPixmapTransform);
+    p.setClipRect(QRectF(0, 0, width(), height)); // lo que sobra no tapa la barra
+    p.drawImage(QRectF(QPointF((width() - size.width()) / 2, (height - size.height()) / 2), size), m_image);
+    p.setClipping(false);
+}
+
 void CustomerDisplay::paintTicket(QPainter &p, double u) {
     const double w = width(), pad = 4 * u;
-    const QRectF footer(0, height() - 18 * u, w, 18 * u);
+    const bool bare = m_items.isEmpty() && !QSettings().value("display/showWelcome", true).toBool(); // sin barra: todo para la imagen
+    const double footerHeight = bare ? 0 : 18 * u;
+    const QRectF footer(0, height() - footerHeight, w, footerHeight);
     const QRectF body(pad, pad, w - 2 * pad, footer.top() - 2 * pad);
     QString welcome = QSettings().value("display/welcome").toString();
     if (welcome.isEmpty()) welcome = QObject::tr("display_default_welcome");
@@ -157,21 +216,17 @@ void CustomerDisplay::paintTicket(QPainter &p, double u) {
     p.fillRect(footer, Theme::color("accent"));
     const QRectF bar = footer.adjusted(pad, 2 * u, -pad, -2 * u);
     if (m_items.isEmpty()) {
-        drawText(p, bar, Qt::AlignCenter | Qt::TextWordWrap, 8 * u, Qt::white, welcome, true);
+        if (!bare) drawText(p, bar, Qt::AlignCenter | Qt::TextWordWrap, 8 * u, Qt::white, welcome, true);
     } else {
         drawText(p, QRectF(bar.left(), bar.top(), bar.width() * 0.4, bar.height()), Qt::AlignLeft | Qt::AlignVCenter, 7 * u, Qt::white, QObject::tr("display_total"));
         drawText(p, QRectF(bar.left() + bar.width() * 0.4, bar.top(), bar.width() * 0.6, bar.height()), Qt::AlignRight | Qt::AlignVCenter, 13 * u, Qt::white, money(total), true);
     }
 
-    if (!m_image.isNull()) {
-        const QSizeF size = QSizeF(m_image.size()).scaled(QSizeF(w, footer.top()), Qt::KeepAspectRatio);
-        p.setRenderHint(QPainter::SmoothPixmapTransform);
-        p.drawImage(QRectF(QPointF((w - size.width()) / 2, (footer.top() - size.height()) / 2), size), m_image);
-        return;
-    }
-    // Sin productos, o con "imagen y total" y la imagen borrada: solo el nombre de la tienda.
-    if (m_items.isEmpty() || QSettings().value("display/mode").toString() == "image")
+    // Sin productos, el carrusel; con "imagen y total", la que se veía se queda durante la venta. Sin imágenes, el nombre de la tienda.
+    if (m_items.isEmpty() || QSettings().value("display/mode").toString() == "image") {
+        if (!m_image.isNull()) return paintImage(p, footer.top());
         return drawText(p, body, Qt::AlignCenter | Qt::TextWordWrap, 14 * u, Theme::color("text"), m_storeName, true);
+    }
 
     // Los más recientes abajo, a la vista: si no caben todos, los primeros se resumen en un renglón.
     const double row = 7.5 * u;
@@ -241,6 +296,14 @@ void CustomerDisplay::paintMessage(QPainter &p, double u) {
     if (thanks) p.fillRect(rect(), Theme::color("accent"));
     const QColor color = thanks ? QColor(Qt::white) : Theme::color("text");
     const bool amount = !thanks || m_amount >= 0.005;
+    if (thanks && !m_image.isNull()) { // la imagen arriba; el mensaje y el cambio, en la barra
+        const QRectF bar(4 * u, height() - 16 * u, width() - 8 * u, 14 * u);
+        paintImage(p, height() - 18 * u);
+        const QRectF left(bar.left(), bar.top(), amount ? bar.width() * 0.5 : bar.width(), bar.height());
+        drawText(p, left, (amount ? Qt::AlignLeft | Qt::AlignVCenter : Qt::AlignCenter) | Qt::TextWordWrap, 8 * u, color, m_text, true);
+        if (amount) drawText(p, QRectF(left.right(), bar.top(), bar.width() * 0.5, bar.height()), Qt::AlignRight | Qt::AlignVCenter, 9 * u, color, QObject::tr("display_change").arg(money(m_amount)), true);
+        return;
+    }
     const QRectF top(area.left(), area.top(), area.width(), area.height() * (amount ? 0.5 : 1));
     const QRectF bottom(area.left(), top.bottom(), area.width(), area.height() * 0.5);
     if (thanks) {

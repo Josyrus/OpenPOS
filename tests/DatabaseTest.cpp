@@ -3,11 +3,13 @@
 #include "../src/services/include/PasswordUtil.h"
 #include <QCryptographicHash>
 #include <QTemporaryDir>
+#include <QImage>
 #include <QSettings>
 #include <QTimer>
 #include "../src/database/include/DatabaseManager.h"
 #include "../src/database/include/ProductRepository.h"
 #include "../src/database/include/SaleRepository.h"
+#include "../src/database/include/ReportRepository.h"
 #include "../src/database/include/UserRepository.h"
 #include "../src/database/include/RoleRepository.h"
 #include "../src/database/include/StoreConfigRepository.h"
@@ -575,6 +577,35 @@ private slots:
         QVERIFY2(SaleRepository::createReturn(r, &error), qPrintable(error));
         QCOMPARE(of(SaleRepository::profits(day.addDays(2), day.addDays(2)), pan.id).profit(), -13.0);
         QCOMPARE(of(SaleRepository::profits(day, day.addDays(2)), pan.id).profit(), 5.0); // 14 + 4 - 13
+
+        // Los reportes para el dueño, con esas mismas ventas.
+        const auto report = [&](ReportRepository::Report kind, const QDate &from, const QDate &to) {
+            QString failed;
+            const QVector<QStringList> rows = ReportRepository::rows(kind, from, to, &failed);
+            [&] {
+                QVERIFY2(!rows.isEmpty(), qPrintable(failed));
+                for (const QStringList &row : rows) QCOMPARE(row.size(), rows.first().size()); // cada dato bajo su título
+            }();
+            return rows;
+        };
+        const auto daily = report(ReportRepository::Daily, day, day.addDays(2));
+        QCOMPARE(daily.size(), 4); // títulos y tres días: el último solo tuvo devoluciones
+        QCOMPARE(daily[1].mid(0, 4), QStringList({"2020-05-10", "1", "101.00", "101.00"})); // 38 + 50 + 10 + 3
+        QCOMPARE(daily[3].mid(7), QStringList({"19.00", "-19.00"}));
+        const auto products = report(ReportRepository::Products, day, day.addDays(2));
+        QCOMPARE(products.size(), 5);
+        const auto row = std::find_if(products.cbegin(), products.cend(), [](const QStringList &r) { return r[0] == "costo-pan"; });
+        QVERIFY(row != products.cend());
+        QCOMPARE(row->at(3), QString("3")); // 4 + 1 - 2 devueltos
+        QCOMPARE(row->at(7), QString("5.00"));
+        QCOMPARE(report(ReportRepository::Sales, day, day).size(), 2);
+        QCOMPARE(report(ReportRepository::Returns, day, day.addDays(2)).size(), 3);
+        QCOMPARE(report(ReportRepository::Customers, day, day.addDays(2)).size(), 1); // ventas sin cliente
+        report(ReportRepository::Cuts, day, QDate::currentDate());
+        const auto inventory = report(ReportRepository::Inventory, day, day);
+        const auto listed = [&](const QString &code) { return std::any_of(inventory.cbegin(), inventory.cend(), [&](const QStringList &r) { return r[0] == code; }); };
+        QVERIFY(listed("costo-pan") && !listed("costo-torta")); // un compuesto no tiene existencias propias
+
         // Fuera de las listas que revisan las demás pruebas.
         for (const char *sql : {"DELETE FROM returns WHERE timestamp < '2021'", "DELETE FROM cash_movements WHERE timestamp < '2021'",
                                 "DELETE FROM sale_items WHERE sale_id IN (SELECT id FROM sales WHERE timestamp < '2021')",
@@ -1339,6 +1370,62 @@ private slots:
         QSettings().setValue("backup/dir", dir.filePath("usb-desconectada"));
         QVERIFY(DatabaseManager::backupAfterCut().contains("usb-desconectada"));
         QVERIFY(!QDir(dir.filePath("usb-desconectada")).exists()); // no la inventa en el disco
+        QVERIFY(!DatabaseManager::missingBackupDir().isEmpty());
+
+        // El automático, por partes: productos y clientes solo si cambiaron; el de ventas reemplaza al de su día, semana o mes.
+        QSettings().setValue("backup/dir", dir.path());
+        QVERIFY(DatabaseManager::missingBackupDir().isEmpty());
+        const QString parts = DatabaseManager::autoBackupDir(), base = m_dir.filePath("pos.db");
+        const auto files = [&parts](const QString &part) { return QDir(parts).entryList({part + "-*.db"}, QDir::Files, QDir::Name); };
+        const auto touch = [&parts](const QString &part, const QDate &date) {
+            return QFile(parts + "/" + part + "-" + date.toString("yyyy-MM-dd") + "-000000.db").open(QIODevice::WriteOnly);
+        };
+        QVERIFY(DatabaseManager::autoBackupDue());
+        QCOMPARE(DatabaseManager::backupParts(base, parts), QString());
+        QVERIFY(!DatabaseManager::autoBackupDue());
+        const QStringList products = files("productos"), customers = files("clientes"), sales = files("ventas");
+        QCOMPARE(products.size(), 1);
+        QCOMPARE(customers.size(), 1);
+        QCOMPARE(sales.size(), 1);
+        QTest::qWait(1100); // el nombre lleva la hora al segundo
+        QCOMPARE(DatabaseManager::backupParts(base, parts), QString()); // nada cambió
+        QCOMPARE(files("productos"), products);
+        QCOMPARE(files("clientes"), customers);
+        QCOMPARE(files("ventas").size(), 1);
+        QVERIFY(files("ventas") != sales);
+        QVERIFY(QSqlQuery(DatabaseManager::instance().db()).exec("UPDATE products SET stock = stock + 1"));
+        QTest::qWait(1100);
+        QCOMPARE(DatabaseManager::backupParts(base, parts), QString());
+        QCOMPARE(files("productos").size(), 2); // el nuevo y el anterior
+        QCOMPARE(files("clientes"), customers);
+        QVERIFY(QSqlQuery(DatabaseManager::instance().db()).exec("UPDATE products SET stock = stock - 1"));
+        QVERIFY(QDir(parts).entryList({"*.parcial"}, QDir::Files).isEmpty() && !QFile::exists(base + ".foto"));
+
+        const QDate thursday(2026, 12, 31);
+        QCOMPARE(DatabaseManager::backupPeriodStart("day", thursday), thursday);
+        QCOMPARE(DatabaseManager::backupPeriodStart("week", thursday), QDate(2026, 12, 28));
+        QCOMPARE(DatabaseManager::backupPeriodStart("week", QDate(2027, 1, 3)), QDate(2026, 12, 28)); // domingo, y cambia el año
+        QCOMPARE(DatabaseManager::backupPeriodStart("month", thursday), QDate(2026, 12, 1));
+        for (const QString &every : {QString("day"), QString("week"), QString("month")}) {
+            QSettings().setValue("backup/every", every);
+            const QDate start = DatabaseManager::backupPeriodStart(every, QDate::currentDate());
+            for (const QDate &date : {start.addDays(-1), start}) {
+                for (const QString &old : files("ventas")) QFile::remove(parts + "/" + old);
+                QVERIFY(touch("ventas", date));
+                QTest::qWait(1100);
+                QCOMPARE(DatabaseManager::backupParts(base, parts), QString());
+                QCOMPARE(files("ventas").size(), date < start ? 2 : 1); // el del periodo anterior se queda
+            }
+        }
+        for (const QString &old : files("ventas")) QFile::remove(parts + "/" + old);
+        QVERIFY(touch("ventas", QDate::currentDate().addDays(-1)));
+        QVERIFY(!DatabaseManager::autoBackupDue()); // el de ayer, al cerrar: lo normal
+        for (const QString &old : files("ventas")) QFile::remove(parts + "/" + old);
+        QVERIFY(touch("ventas", QDate::currentDate().addDays(-2)));
+        QVERIFY(DatabaseManager::autoBackupDue());
+        QSettings().setValue("backup/every", "otra cosa");
+        QCOMPARE(DatabaseManager::backupEvery(), QString("day"));
+        QSettings().remove("backup/every");
         QSettings().remove("backup/dir");
     }
 
@@ -1583,6 +1670,128 @@ private slots:
         QCOMPARE(central("SELECT COUNT(*) FROM sales").toInt(), salesBefore + 2);
         QCOMPARE(central(QString("SELECT stock FROM products WHERE id = %1").arg(before.id)).toDouble(), before.stock - 10);
         control.close();
+    }
+
+    // Va al final: si sale bien, la base queda cerrada hasta reiniciar.
+    void replacesTheStore() {
+        auto &mgr = DatabaseManager::instance();
+        QString saved;
+        if (mgr.isCentral()) {
+            QVERIFY(!mgr.replaceStore({}, &saved).isEmpty()); // la central es de todas las cajas
+            return;
+        }
+        const auto value = [](const QString &file, const QString &sql) {
+            QVariant v;
+            {
+                QSqlDatabase db = QSqlDatabase::addDatabase("QSQLITE", "revisa-tienda");
+                db.setDatabaseName(file);
+                QSqlQuery q(db);
+                if (db.open() && q.exec(sql) && q.next()) v = q.value(0);
+            }
+            QSqlDatabase::removeDatabase("revisa-tienda");
+            return v;
+        };
+        const auto run = [](const QString &file, const QString &sql) {
+            bool ok = false;
+            {
+                QSqlDatabase db = QSqlDatabase::addDatabase("QSQLITE", "cambia-tienda");
+                db.setDatabaseName(file);
+                ok = db.open() && QSqlQuery(db).exec(sql);
+            }
+            QSqlDatabase::removeDatabase("cambia-tienda");
+            return ok;
+        };
+        const QString path = m_dir.filePath("pos.db"), other = m_dir.filePath("otra.db");
+        const int products = value(path, "SELECT COUNT(*) FROM products").toInt();
+        QVERIFY(products > 0);
+
+        // Lo que no es una tienda, o es de una versión más nueva, no cambia nada y la caja sigue trabajando.
+        const QString text = m_dir.filePath("texto.db"), foreign = m_dir.filePath("ajena.db"), newer = m_dir.filePath("nueva.db");
+        {
+            QFile f(text);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write(QByteArray(4096, 'x'));
+        }
+        QVERIFY(run(foreign, "CREATE TABLE users (id INTEGER)"));
+        QCOMPARE(DatabaseManager::backup(path, newer), QString());
+        QVERIFY(run(newer, "UPDATE schema_version SET version = 9999"));
+        for (const QString &bad : {text, foreign, newer, m_dir.filePath("no-existe.db")}) {
+            QVERIFY2(!mgr.replaceStore(bad, &saved).isEmpty(), qPrintable(bad));
+            QVERIFY(!QFile::exists(path + ".nuevo"));
+        }
+        QVERIFY(saved.isEmpty());
+        QVERIFY(UserRepository::authenticate("admin", "admin123").has_value());
+
+        // Importar: queda la otra tienda, y la que había en la copia.
+        const QString logo = m_dir.filePath("mi logo.jpg");
+        QImage picture(40, 20, QImage::Format_RGB32);
+        picture.fill(Qt::black);
+        QVERIFY(picture.save(logo));
+        QVERIFY(QSqlQuery(mgr.db()).exec("UPDATE store_config SET logo_path = '" + logo + "'"));
+        QCOMPARE(DatabaseManager::backup(path, other), QString());
+        QVERIFY(QFile::remove(logo)); // en otra computadora no existe
+        QVERIFY(run(other, "UPDATE store_config SET store_name = 'Importada'"));
+        DatabaseManager::setSecret("mercadopago/token", "de-la-anterior");
+        QCOMPARE(mgr.replaceStore(other, &saved), QString());
+        QCOMPARE(value(path, "SELECT store_name FROM store_config").toString(), QString("Importada"));
+        QCOMPARE(value(path, "SELECT COUNT(*) FROM products").toInt(), products);
+        QVERIFY(value(saved, "SELECT store_name FROM store_config").toString() != "Importada");
+        QVERIFY(QFile::exists(other));
+        const QString imported = value(path, "SELECT logo_path FROM store_config").toString(); // el logo viaja en el archivo
+        QCOMPARE(QFileInfo(imported).path(), QFileInfo(path).path());
+        QCOMPARE(QImage(imported).size(), QSize(40, 20));
+        QVERIFY(!value(path, "SELECT COUNT(*) FROM store_logo").isValid()); // solo en los respaldos
+        QVERIFY(DatabaseManager::secret("mercadopago/token").isEmpty()); // no se cobra en la cuenta de la otra
+        QVERIFY(!StoreConfigRepository::save(StoreConfig())); // cerrada: la sesión anterior ya no escribe
+
+        // Desde las partes del respaldo automático: queda completa.
+        QVERIFY(run(path, "INSERT INTO customers (name, phone) VALUES ('Ana', '5550000000')"));
+        const QString parts = m_dir.filePath("partes");
+        QCOMPARE(DatabaseManager::backupParts(path, parts), QString());
+        const auto part = [&parts](const QString &kind) { return parts + "/" + QDir(parts).entryList({kind + "-*.db"}, QDir::Files).value(0); };
+        const int customers = value(path, "SELECT COUNT(*) FROM customers").toInt(), sales = value(path, "SELECT COUNT(*) FROM sales").toInt();
+        QVERIFY(customers > 0 && sales > 0);
+        QCOMPARE(value(part("ventas"), "SELECT COUNT(*) FROM products").toInt(), 0); // sin repetir las fotos
+        QTest::qWait(1100);
+        QVERIFY(!mgr.replaceStore(part("productos"), &saved).isEmpty()); // hay que elegir el de ventas
+        const QString alone = m_dir.filePath("ventas-sola.db");
+        QVERIFY(QFile::copy(part("ventas"), alone));
+        QVERIFY(!mgr.replaceStore(alone, &saved).isEmpty()); // sin las otras no se importa a medias
+        QCOMPARE(mgr.replaceStore(part("ventas"), &saved), QString());
+        QCOMPARE(value(path, "SELECT COUNT(*) FROM products").toInt(), products);
+        QCOMPARE(value(path, "SELECT COUNT(*) FROM customers").toInt(), customers);
+        QCOMPARE(value(path, "SELECT COUNT(*) FROM sales").toInt(), sales);
+        QCOMPARE(value(path, "SELECT store_name FROM store_config").toString(), QString("Importada"));
+        QVERIFY(QFile::exists(imported));
+        QVERIFY(!value(path, "SELECT COUNT(*) FROM backup_part").isValid());
+
+        // Eliminar: una base nueva, sin usuarios (al abrir se crea el administrador).
+        QTest::qWait(1100); // el nombre de la copia lleva la hora al segundo
+        QCOMPARE(mgr.replaceStore({}, &saved), QString());
+        QCOMPARE(value(path, "SELECT COUNT(*) FROM users").toInt(), 0);
+        QCOMPARE(value(path, "SELECT COUNT(*) FROM products").toInt(), 0);
+        QCOMPARE(value(saved, "SELECT store_name FROM store_config").toString(), QString("Importada"));
+        QCOMPARE(value(saved, "SELECT COUNT(*) FROM store_logo").toInt(), 1);
+        QVERIFY(!QFile::exists(imported));
+
+        // Con la casilla: se van su copia y los respaldos, menos los de retención legal y las copias de otras tiendas.
+        QTemporaryDir usb;
+        QSettings().setValue("backup/dir", usb.path());
+        const QString cuts = DatabaseManager::cutBackupDir(), backups = QFileInfo(path).path() + "/backups";
+        const QStringList gone = {backups + "/pos-1.db", backups + "/cortes/pos-1.db", backups + "/automaticos/pos-1.db", cuts + "/pos-1.db", cuts + "/automaticos/ventas-1.db",
+                                  backups + "/automaticos-" + QFileInfo(saved).completeBaseName().mid(4) + "/clientes-1.db"};
+        const QStringList stay = {backups + "/pos-2.db", backups + "/pos-2.db.hold", backups + "/central-1.db", backups + "/tiendas/pos-1.db"};
+        for (const QString &file : gone + stay) {
+            QVERIFY(QDir().mkpath(QFileInfo(file).path()));
+            QVERIFY(QFile(file).open(QIODevice::WriteOnly));
+        }
+        QCOMPARE(mgr.removeBackups(saved), QStringList(backups + "/pos-2.db"));
+        QVERIFY(!QFile::exists(saved));
+        for (const QString &file : gone) QVERIFY2(!QFile::exists(file), qPrintable(file));
+        for (const QString &file : stay) QVERIFY2(QFile::exists(file), qPrintable(file));
+        QSettings().setValue("backup/dir", usb.filePath("desconectada"));
+        QVERIFY(mgr.removeBackups(saved).contains(usb.filePath("desconectada"))); // avisa que ahí siguen
+        QSettings().remove("backup/dir");
     }
 };
 

@@ -1,5 +1,7 @@
 #include <QTest>
 #include <QTemporaryDir>
+#include <QSettings>
+#include <QStandardPaths>
 #include "../src/services/include/Launcher.h"
 #include "../src/services/include/Updater.h"
 
@@ -31,6 +33,31 @@ private slots:
         QVERIFY(!Updater::isNewer("1.0.9", "1.0.9"));
         QVERIFY(!Updater::isNewer("1.0.5", "1.0.6")); // nunca baja de versión
     }
+    void pendingInstallerRunsOnce() {
+        QStandardPaths::setTestModeEnabled(true);
+        QCoreApplication::setOrganizationName("OpenPOSTest");
+        QCoreApplication::setApplicationName("UpdaterTest");
+        QSettings().clear();
+        QTemporaryDir dir;
+        const QString file = dir.filePath("setup.exe");
+        const auto write = [&file](const QByteArray &data) {
+            QFile f(file);
+            return f.open(QIODevice::WriteOnly) && f.write(data) == data.size();
+        };
+        QVERIFY(Updater::takePending("1.0.0").isEmpty());
+        QVERIFY(write("instalador"));
+        Updater::installLater(file, "1.0.0");
+        QCOMPARE(Updater::takePending("1.0.0"), file);
+        QVERIFY(Updater::takePending("1.0.0").isEmpty()); // si falló, no se repite cada vez que se abre
+        Updater::installLater(file, "1.0.0");
+        QVERIFY(Updater::takePending("1.0.1").isEmpty()); // ya se actualizó con el botón
+        Updater::installLater(file, "1.0.0");
+        QVERIFY(write("otro programa"));
+        QVERIFY(Updater::takePending("1.0.0").isEmpty()); // cambiado: no se corre
+        QVERIFY(!Updater::automatic()); // sin instalar no se actualiza solo
+        QSettings().clear();
+        QStandardPaths::setTestModeEnabled(false);
+    }
 #ifdef Q_OS_LINUX
     void onlyReplacesItsOwnAppImage() {
         qputenv("APPIMAGE", "/opt/otro.AppImage"); // heredadas de otro programa: ese archivo no se toca
@@ -38,6 +65,10 @@ private slots:
         QCOMPARE(Updater::appImagePath(), QDir::homePath() + "/.local/bin/OpenPOS.AppImage");
         qputenv("APPDIR", QCoreApplication::applicationDirPath().toLocal8Bit());
         QCOMPARE(Updater::appImagePath(), "/opt/otro.AppImage");
+        QCOMPARE(Updater::automatic(), !Updater::assetSuffix().isEmpty()); // encendidas de fábrica
+        Updater::setAutomatic(false);
+        QVERIFY(!Updater::automatic());
+        QSettings().clear();
         qunsetenv("APPIMAGE");
         qunsetenv("APPDIR");
     }

@@ -11,6 +11,7 @@ class QCheckBox;
 class QTableWidget;
 class QLabel;
 class QPushButton;
+class QToolButton;
 class QComboBox;
 class QFormLayout;
 class QVBoxLayout;
@@ -50,6 +51,9 @@ private:
     void updateMarkedButtons();
     bool markSelected(); // marca las casillas de las filas elegidas
     void openSelected(); // la fila actual, en el formulario
+    void filterTable();  // deja a la vista lo que coincide con m_search
+    void closeForm();    // vacío y escondido: la tabla usa toda la ventana
+    bool confirmDiscard(); // false = hay cambios sin guardar y se queda con ellos
     void updateMode(); // ajusta textos según se cree o edite
     void showImage();  // vista previa de m_image
     void setCategory(const QString &name); // la agrega a la lista si es nueva
@@ -94,11 +98,14 @@ private:
     QLabel *m_imagePreview;
     QByteArray m_image; // copia de la imagen que se guarda en la BD
 
+    QLineEdit *m_search;
     QTableWidget *m_table;
     int m_editingId = -1;
     double m_loadedStock = 0; // existencias que mostró el formulario al cargar: si no se tocan, guardar no las pisa
     QLabel *m_modeLabel;
-    QPushButton *m_newBtn;
+    QWidget *m_formPanel;      // el mismo para crear y editar; escondido mientras no se usa
+    QToolButton *m_moreToggle; // pliega lo que pocos productos usan
+    QPushButton *m_printLabelBtn;
     QPushButton *m_saveBtn;
     QPushButton *m_newBarcodeBtn;
     QPushButton *m_labelsBtn;

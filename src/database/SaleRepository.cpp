@@ -275,15 +275,15 @@ QVector<ProductProfit> SaleRepository::profits(const QDate &from, const QDate &t
     // merma no regresa el costo: se perdió. CAST: PostgreSQL solo redondea a centavos los NUMERIC.
     q.prepare(R"(
         SELECT product_id, MAX(title), SUM(CASE WHEN cost IS NULL THEN 0 ELSE amount END), SUM(COALESCE(pieces * cost, 0)),
-               SUM(CASE WHEN cost IS NULL THEN amount ELSE 0 END)
+               SUM(CASE WHEN cost IS NULL THEN amount ELSE 0 END), SUM(units)
         FROM (
-            SELECT si.product_id AS product_id, si.title AS title, si.quantity AS pieces,
+            SELECT si.product_id AS product_id, si.title AS title, si.quantity AS pieces, si.quantity AS units,
                    ROUND(CAST(si.quantity * si.unit_price - si.discount AS NUMERIC), 2) AS amount,
                    COALESCE(si.unit_cost, NULLIF(p.cost, 0)) AS cost
             FROM sale_items si JOIN sales s ON s.id = si.sale_id LEFT JOIN products p ON p.id = si.product_id
             WHERE s.timestamp >= :from1 AND s.timestamp < :to1
             UNION ALL
-            SELECT r.product_id, r.product_title, CASE WHEN r.restock THEN -r.quantity ELSE 0 END, CAST(-r.refund AS NUMERIC),
+            SELECT r.product_id, r.product_title, CASE WHEN r.restock THEN -r.quantity ELSE 0 END, -r.quantity, CAST(-r.refund AS NUMERIC),
                    COALESCE((SELECT MAX(i.unit_cost) FROM sale_items i WHERE i.sale_id = r.sale_id AND i.product_id = r.product_id),
                             NULLIF(p.cost, 0))
             FROM returns r LEFT JOIN products p ON p.id = r.product_id
@@ -298,7 +298,7 @@ QVector<ProductProfit> SaleRepository::profits(const QDate &from, const QDate &t
     }
     while (q.next())
         result.append({q.value(0).isNull() ? -1 : q.value(0).toInt(), q.value(1).toString(), q.value(2).toDouble(),
-                       q.value(3).toDouble(), q.value(4).toDouble()});
+                       q.value(3).toDouble(), q.value(4).toDouble(), q.value(5).toDouble()});
     std::sort(result.begin(), result.end(), [](const ProductProfit &a, const ProductProfit &b) { return a.profit() > b.profit(); });
     return result;
 }

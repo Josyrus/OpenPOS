@@ -64,8 +64,8 @@ CustomerWidget::CustomerWidget(QWidget *parent) : QWidget(parent) {
     btnRow->addWidget(deleteBtn);
     btnRow->addWidget(saveBtn);
     const User &me = SessionManager::instance().currentUser();
-    saveBtn->setVisible(me.has(Perm::Clientes));
-    deleteBtn->setVisible(me.has(Perm::ClientesBorrar));
+    if (!me.has(Perm::Clientes)) saveBtn->hide();
+    if (!me.has(Perm::ClientesBorrar)) deleteBtn->hide();
     layout->addLayout(btnRow);
     layout->addStretch();
 

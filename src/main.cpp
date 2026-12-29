@@ -13,6 +13,14 @@
 #include "database/include/UserRepository.h"
 #include <QTimer>
 #include "services/include/SessionManager.h"
+#include "services/include/ErrorLog.h"
+#include "services/include/Updater.h"
+#include "services/include/Launcher.h"
+#include <QEventLoop>
+#include <QLabel>
+#include <QProcess>
+#include <QStatusBar>
+#include <QDebug>
 #include "ui/include/DatabaseDialog.h"
 #include <QMessageBox>
 #include <QDir>
@@ -43,7 +51,8 @@ static void installTexts() {
 }
 
 // OpenPOS --backup <carpeta>: respalda la base en uso sin abrir ventanas y escribe la ruta del respaldo.
-// Lo usan el botón Actualizar, el instalador de Windows y scripts/update.cmake antes de actualizar.
+// En la carpeta de los automáticos, por partes (DatabaseManager::backupParts).
+// Lo usan el respaldo automático, el botón Actualizar, el instalador de Windows y scripts/update.cmake antes de actualizar.
 static int backup(int argc, char *argv[]) {
     QCoreApplication app(argc, argv);
     app.setApplicationName("OpenPOS");
@@ -56,11 +65,11 @@ static int backup(int argc, char *argv[]) {
     const bool central = !DatabaseManager::central().host.isEmpty();
     const QString local = DatabaseManager::localPath();
     if (!central && !QFile::exists(local)) return 0; // aún no hay datos
-    const QString dir = QString::fromLocal8Bit(argv[2]);
+    const QString dir = app.arguments().at(2); // no argv: en Windows pierde los acentos de la ruta
+    QString dest = dir, error;
+    if (QDir(dir) == QDir(DatabaseManager::autoBackupDir())) error = DatabaseManager::backupParts(local, dir);
     // En la carpeta de la app se quedan los 10 más recientes de cada tipo; en otra no se borra nada.
-    const int keep = QDir(dir) == QDir(QFileInfo(local).path() + "/backups") ? 10 : 0;
-    QString dest;
-    const QString error = DatabaseManager::backupTo(local, dir, keep, &dest);
+    else error = DatabaseManager::backupTo(local, dir, QDir(dir) == QDir(QFileInfo(local).path() + "/backups") ? 10 : 0, &dest);
     if (!error.isEmpty()) {
         fprintf(stderr, "No se pudo respaldar la base: %s\n", qPrintable(error));
         return 1;
@@ -69,12 +78,99 @@ static int backup(int argc, char *argv[]) {
     return 0;
 }
 
+// Actualizaciones automáticas: al rato de abrir y cada 12 horas. La versión nueva se usa la próxima vez que se abra OpenPOS.
+static void keepUpdated() {
+    auto *updater = new Updater(qApp);
+    auto *timer = new QTimer(qApp);
+    const auto check = [updater] { if (Updater::automatic()) updater->start(OPENPOS_VERSION); };
+    QObject::connect(updater, &Updater::failed, [](const QString &error) { qWarning() << "Actualización automática:" << error; });
+    QObject::connect(updater, &Updater::ready, [timer](const QString &program) {
+        timer->stop(); // ya está: buscar otra vez la bajaría de nuevo
+#ifdef Q_OS_WIN
+        Updater::installLater(program, OPENPOS_VERSION);
+#else
+        Q_UNUSED(program) // el AppImage ya se reemplazó
+#endif
+    });
+    QObject::connect(timer, &QTimer::timeout, updater, check);
+    timer->start(12 * 60 * 60 * 1000);
+    QTimer::singleShot(60 * 1000, updater, check); // que no estorbe al abrir la caja
+}
+
+// El respaldo automático se hace al cerrar (backUpOnClose). Este es por si no se pudo: se apagó la computadora sin cerrar OpenPOS, o nunca se
+// cierra. En otro proceso: puede tardar y la caja sigue vendiendo.
+static void backUpIfMissed() {
+    auto *process = new QProcess(qApp);
+    process->setProcessChannelMode(QProcess::MergedChannels);
+    const auto failed = [](const QString &error) {
+        qWarning() << "Respaldo automático:" << error;
+        for (QWidget *w : QApplication::topLevelWidgets())
+            if (auto *window = qobject_cast<QMainWindow *>(w); window && window->isVisible())
+                window->statusBar()->showMessage(QObject::tr("backup_auto_failed").arg(error.simplified()), 20000);
+    };
+    QObject::connect(process, &QProcess::errorOccurred, qApp, [process, failed](QProcess::ProcessError e) {
+        if (e == QProcess::FailedToStart) failed(process->errorString());
+    });
+    QObject::connect(process, &QProcess::finished, qApp, [process, failed](int code, QProcess::ExitStatus status) {
+        const QString output = QString::fromLocal8Bit(process->readAll());
+        if (status != QProcess::NormalExit || code != 0) failed(output);
+    });
+    const auto check = [process, failed] {
+        if (process->state() != QProcess::NotRunning || !DatabaseManager::autoBackupDue()) return;
+        if (const QString missing = DatabaseManager::missingBackupDir(); !missing.isEmpty()) return failed(missing);
+        process->start(QCoreApplication::applicationFilePath(), {"--backup", DatabaseManager::autoBackupDir()});
+    };
+    auto *timer = new QTimer(qApp);
+    QObject::connect(timer, &QTimer::timeout, qApp, check); // cada hora: si falló se reintenta, y si no se apaga nunca, ve que empezó otro día
+    timer->start(60 * 60 * 1000);
+    QTimer::singleShot(2 * 60 * 1000, qApp, check);
+}
+
+// Con la ventana ya cerrada; un letrero dice que falta poco, para que no se desconecte la USB.
+static void backUpOnClose() {
+    if (DatabaseManager::instance().isOffline()) return; // sin la central no hay qué copiar: se hará al volver a abrir
+    QString error = DatabaseManager::missingBackupDir();
+    if (error.isEmpty()) {
+        QApplication::setQuitOnLastWindowClosed(false); // cerrar el letrero no corta el respaldo
+        QLabel note(QObject::tr("backup_closing"));
+        note.setWindowTitle("OpenPOS");
+        note.setMargin(28);
+        note.show();
+        QProcess process;
+        process.setProcessChannelMode(QProcess::MergedChannels);
+        QEventLoop loop;
+        QObject::connect(&process, &QProcess::finished, &loop, &QEventLoop::quit);
+        QObject::connect(&process, &QProcess::errorOccurred, &loop, &QEventLoop::quit);
+        process.start(QCoreApplication::applicationFilePath(), {"--backup", DatabaseManager::autoBackupDir()});
+        if (process.state() != QProcess::NotRunning) loop.exec();
+        if (process.error() == QProcess::FailedToStart) error = process.errorString();
+        else if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) error = QString::fromLocal8Bit(process.readAll()).trimmed();
+        else return;
+    }
+    qWarning() << "Respaldo automático:" << error;
+    QMessageBox::warning(nullptr, "OpenPOS", QObject::tr("backup_auto_failed").arg(error));
+}
+
+// true si se abrió el instalador que quedó pendiente: él reabre OpenPOS al terminar.
+static bool installPendingUpdate(const QString &dbPath) {
+    const QString installer = Updater::takePending(OPENPOS_VERSION);
+    if (installer.isEmpty() || !Updater::automatic()) return false;
+    // El de cuando se descargó no lleva lo vendido después.
+    if (QFile::exists(dbPath) || !DatabaseManager::central().host.isEmpty())
+        if (const QString error = DatabaseManager::backupTo(dbPath, QFileInfo(dbPath).path() + "/backups", 10); !error.isEmpty()) {
+            qWarning() << "No se actualizó, no se pudo respaldar:" << error;
+            return false;
+        }
+    return QProcess::startDetached(installer, Updater::installerArgs());
+}
+
 int main(int argc, char *argv[]) {
     if (argc > 1 && QByteArray(argv[1]) == "--backup") return backup(argc, argv);
     QApplication app(argc, argv);
     app.setApplicationName("OpenPOS");
     app.setOrganizationName("OpenPOS");
     app.setDesktopFileName("OpenPOS"); // Wayland: el ícono de la ventana es el de OpenPOS.desktop
+    ErrorLog::install(QFileInfo(DatabaseManager::localPath()).path() + "/errores.log", OPENPOS_VERSION);
     static ButtonCursor buttonCursor;
     app.installEventFilter(&buttonCursor);
 
@@ -99,6 +195,7 @@ int main(int argc, char *argv[]) {
         QString oldKey = QSettings("QtPOS", "QtPOS").value("scanner/key").toString();
         if (!oldKey.isEmpty()) settings.setValue("scanner/key", oldKey);
     }
+    if (installPendingUpdate(dbPath)) return 0;
     // Sin base (p. ej. el servidor central apagado): ofrecer corregir la conexión en vez de cerrar sin decir nada.
     while (!DatabaseManager::instance().open(dbPath)) {
         const auto answer = QMessageBox::critical(nullptr, "OpenPOS",
@@ -120,5 +217,10 @@ int main(int argc, char *argv[]) {
 
     QTimer::singleShot(0, mainWindow, [mainWindow, firstRun] { WhatsNew::showIfUpdated(mainWindow, firstRun); }); // con la ventana ya a la vista
 
-    return app.exec();
+    keepUpdated();
+    backUpIfMissed();
+    const int code = app.exec();
+    if (code == Launcher::Restarting) return 0;
+    backUpOnClose();
+    return code;
 }

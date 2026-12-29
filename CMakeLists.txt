@@ -78,8 +78,11 @@ target_compile_definitions(OpenPOS PRIVATE OPENPOS_VERSION="${OPENPOS_VERSION}")
 
 # Los datos (pos.db) viven en ~/.local/share/OpenPOS (Linux) o %LOCALAPPDATA%/OpenPOS (Windows), no junto al ejecutable
 set_target_properties(OpenPOS PROPERTIES
-    WIN32_EXECUTABLE FALSE
+    WIN32_EXECUTABLE TRUE # si no, Windows abre una consola junto a la app
 )
+if(UNIX)
+    set_target_properties(OpenPOS PROPERTIES ENABLE_EXPORTS TRUE) # el registro de errores dice en qué función falló
+endif()
 
 # Pruebas (opcional): cmake --build build && ctest --test-dir build
 find_package(Qt6 QUIET COMPONENTS Test)
@@ -92,6 +95,9 @@ if(Qt6Test_FOUND)
     qt_add_executable(UpdaterTest tests/UpdaterTest.cpp src/services/Updater.cpp src/services/include/Updater.h src/services/Launcher.cpp)
     target_link_libraries(UpdaterTest PRIVATE Qt6::Network Qt6::Test)
     add_test(NAME UpdaterTest COMMAND UpdaterTest)
+    qt_add_executable(ErrorLogTest tests/ErrorLogTest.cpp src/services/ErrorLog.cpp)
+    target_link_libraries(ErrorLogTest PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME ErrorLogTest COMMAND ErrorLogTest)
     qt_add_executable(PermissionsTest tests/PermissionsTest.cpp)
     target_link_libraries(PermissionsTest PRIVATE Qt6::Test)
     add_test(NAME PermissionsTest COMMAND PermissionsTest)

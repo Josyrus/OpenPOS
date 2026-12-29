@@ -59,6 +59,63 @@ private slots:
         QCOMPARE(q.custom.value("Marca").toString(), QString("Lala"));
     }
 
+    void supplierPriceList() {
+        // Cotizador real de un proveedor: títulos arriba, nombres propios de columna y una columna sin nombre.
+        auto rows = parse("PRECIOS MAYOREO ,,,,,,,,\nV06042026,,,,,,,,\n"
+                          "codigo,Linea ,descripcion,Tipo de Vta,cantidad,Precio Publico,total precio publico,, total mayorista \n"
+                          "407,Cuerpo,GEL PEACH,A granel ,,1145,0,\"1,007.60\",0.00\n"
+                          "104,Linea Cosme,Desodorante,Pieza,,155,0,136.40,0.00\n");
+        QCOMPARE(headerRow(rows), 2);
+        QCOMPARE(headerRow({{"Título", "Precio"}, {"Pan", "5"}}), 0);
+        QCOMPARE(headerRow({{"Título"}, {"Pan"}}), 0);
+
+        QVector<QStringList> names;
+        for (const QString &name : FieldNames) names << QStringList{name};
+        const QVector<int> guessed = guessFields(rows[2], rows.mid(3), names);
+        QCOMPARE(guessed, QVector<int>({Barcode, Category, Title, SoldByWeight, -1, Price, -1, -1, -1}));
+        // Con los nombres propios, los alias no estorban y la descripción sigue siendo descripción.
+        QCOMPARE(guessFields({"Línea", "Categoría", "Título", "Descripción"}, {}, names), QVector<int>({-1, Category, Title, Description}));
+
+        QVector<QVariant> targets;
+        for (int f : guessed) targets << (f < 0 ? QVariant() : QVariant(f));
+        targets[7] = int(Wholesale);
+        rows[3][7].prepend("5="); // la cantidad la pregunta el diálogo de importar
+        Product bulk, piece;
+        QCOMPARE(applyRow(bulk, rows[3], targets), QString());
+        QVERIFY(bulk.soldByWeight);
+        QCOMPARE(bulk.barcode, QString("407"));
+        QCOMPARE(bulk.title, QString("GEL PEACH"));
+        QCOMPARE(bulk.price, 1.145); // por gramo
+        QCOMPARE(bulk.wholesale.value(5000), 1.0076);
+        targets[7] = int(Cost);
+        QCOMPARE(applyRow(piece, rows[4], targets), QString());
+        QVERIFY(!piece.soldByWeight);
+        QCOMPARE(piece.category, QString("Linea Cosme"));
+        QCOMPARE(piece.price, 155.0);
+        QCOMPARE(piece.cost, 136.4);
+    }
+
+    void interpretsSaleType() {
+        for (const char *v : {"A granel ", "PESO", "por peso", "Kg.", "Venta por kilo", "Weight"}) QVERIFY2(saleByWeight(v) == true, v);
+        for (const char *v : {"Pieza", "unidad", "Por unidad", "PZA.", "Unité"}) QVERIFY2(saleByWeight(v) == false, v);
+        for (const char *v : {"", "Lala", "unidad/peso", "bolsa 1 kg", "no granel"}) QVERIFY2(!saleByWeight(v), v);
+
+        // Por el contenido, con cualquier cabecera; una columna con otros textos no cuenta.
+        const QVector<QStringList> names(FieldNames.size());
+        const QVector<QStringList> rows{{"Unidad", "Pieza"}, {"Peso", "Bolsa 1 kg"}, {"", "Pieza"}};
+        QCOMPARE(guessFields({"Modo", "Presentación"}, rows, names), QVector<int>({SoldByWeight, -1}));
+
+        const QVector<QVariant> targets{int(Title), int(Price), int(SoldByWeight)};
+        Product p;
+        QCOMPARE(applyRow(p, {"Pan", "5", "Peso"}, targets), QString());
+        QVERIFY(p.soldByWeight);
+        QCOMPARE(applyRow(p, {"Pan", "5", "Unidad"}, targets), QString());
+        QVERIFY(!p.soldByWeight);
+        QCOMPARE(applyRow(p, {"Pan", "5", "Sí"}, targets), QString());
+        QVERIFY(p.soldByWeight);
+        QVERIFY(!applyRow(p, {"Pan", "5", "litro"}, targets).isEmpty());
+    }
+
     void customTypes() {
         QString e;
         QCOMPARE(normalizeCustom("numero", "1,5", &e), QString("1.5"));
@@ -104,6 +161,23 @@ private slots:
         for (const char *bad : {"12", "abc=9", "12=10", "12=0", "1=9", "2.5=9", "12=9; 12=8"})
             QVERIFY2(applyRow(p, {bad, "Pan", "10"}, targets).contains("mayoreo"), bad);
         QCOMPARE(p.wholesale, tiers);
+    }
+
+    void wholesaleDiscount() {
+        Product p;
+        p.price = 155;
+        applyWholesaleDiscount(p, 12, 12);
+        QCOMPARE(p.wholesale.size(), 1);
+        QCOMPARE(p.wholesale.value(12), 136.4);
+        p.soldByWeight = true;
+        p.price = 1.145; // 1145 por kg
+        applyWholesaleDiscount(p, 5, 12);
+        QCOMPARE(p.wholesale.size(), 1); // reemplaza
+        QCOMPARE(p.wholesale.value(5000), 1.0076);
+        Product cheap;
+        cheap.price = 0.01;
+        applyWholesaleDiscount(cheap, 12, 10); // redondeado quedaría igual al de venta
+        QVERIFY(cheap.wholesale.isEmpty());
     }
 
     void cost() {

@@ -1,6 +1,7 @@
 #pragma once
 #include <QNetworkAccessManager>
 #include <QObject>
+#include <QPointer>
 
 class QNetworkReply;
 
@@ -14,12 +15,21 @@ public:
         QUrl url;
         QByteArray sha256; // en hexadecimal
     };
-    explicit Updater(QObject *parent = nullptr) : QObject(parent) {}
+    explicit Updater(QObject *parent = nullptr);
     static QString assetSuffix(); // cómo termina el archivo de este sistema; vacío = no se publica para él
     // La respuesta de GitHub -> la versión y su archivo; error no vacío si no sirve (sin archivo o sin huella).
     static Release parse(const QByteArray &json, const QString &suffix, QString *error);
     static bool isNewer(const QString &version, const QString &current);
     static QString appImagePath(); // Linux: el AppImage abierto; si OpenPOS se compiló, el que se instalará en ~/.local/bin
+
+    // Automáticas (Configuración → Actualizar, por computadora): solo si OpenPOS se instaló; el compilado no se reemplaza solo.
+    static bool canUpdateItself();
+    static bool automatic(); // encendidas de fábrica
+    static void setAutomatic(bool on);
+    // Windows no deja reemplazar el programa abierto: el instalador se guarda y corre la próxima vez que se abra, sin interrumpir una venta.
+    static void installLater(const QString &installer, const QString &current);
+    static QString takePending(const QString &current); // una sola vez, para no repetirlo si falla; vacío si no hay o ya no sirve
+    static QStringList installerArgs();
 
     void start(const QString &current);
 
@@ -35,4 +45,5 @@ private:
     void download(const Release &release);
     void install(const QByteArray &data);
     QNetworkAccessManager m_net;
+    static QPointer<Updater> s_active; // una a la vez: el botón y la automática escriben el mismo archivo
 };

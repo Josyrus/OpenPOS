@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QPageSize>
 #include <QPainter>
+#include <QPainterPath>
 #include <QPrinter>
 #include <cmath>
 
@@ -36,6 +37,7 @@ QVector<LabelPart> LabelPrinter::parts(const Product &p, const LabelOptions &o, 
         parts.append(part);
         weights.append(weight);
     };
+    if (o.picture && !o.pictureImage.isNull()) add(30, {"picture", {}, {}, false, o.pictureImage});
     if (o.image && !p.image.isEmpty())
         if (const QImage photo = QImage::fromData(p.image); !photo.isNull()) add(45, {"image", {}, {}, false, photo});
     if (o.store && !storeName.isEmpty()) add(12, {"store", {}, storeName});
@@ -54,18 +56,22 @@ QVector<LabelPart> LabelPrinter::parts(const Product &p, const LabelOptions &o, 
 }
 
 void LabelPrinter::draw(QPainter &painter, const QRectF &area, double mm, const Product &p, const LabelOptions &o, const QString &storeName) {
-    draw(painter, area, mm, parts(p, o, storeName), p.barcode);
+    draw(painter, area, mm, parts(p, o, storeName), p.barcode, o.background ? o.backgroundImage : QImage());
 }
 
-void LabelPrinter::draw(QPainter &painter, const QRectF &area, double mm, const QVector<LabelPart> &parts, const QString &barcode) {
+void LabelPrinter::draw(QPainter &painter, const QRectF &area, double mm, const QVector<LabelPart> &parts, const QString &barcode, const QImage &background) {
     const QRectF box = usable(area, mm);
     painter.save();
     painter.setClipRect(area);
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    if (!background.isNull()) {
+        const QSizeF size = QSizeF(background.size()).scaled(area.size(), Qt::KeepAspectRatioByExpanding);
+        painter.drawImage(QRectF(area.center() - QPointF(size.width() / 2, size.height() / 2), size), background);
+    }
     for (const LabelPart &r : parts) {
         const QRectF line(box.left() + r.place.left() * box.width(), box.top() + r.place.top() * box.height(),
                           r.place.width() * box.width(), r.place.height() * box.height());
-        if (r.key == "image") {
+        if (!r.image.isNull()) {
             const QSizeF size = QSizeF(r.image.size()).scaled(line.size() * 0.96, Qt::KeepAspectRatio);
             painter.drawImage(QRectF(line.center() - QPointF(size.width() / 2, size.height() / 2), size), r.image);
             continue;
@@ -76,6 +82,8 @@ void LabelPrinter::draw(QPainter &painter, const QRectF &area, double mm, const 
             // Grosor entero en puntos: si una barra saliera más ancha que otra igual, el lector fallaría.
             const int bar = qMax(1, int(line.width() / code.width()));
             const int left = qRound(line.center().x() - code.width() * bar / 2.0), top = qRound(line.top());
+            if (!background.isNull()) // el lector necesita blanco detrás y 10 módulos a cada lado
+                painter.fillRect(QRect(left - 10 * bar, top, (code.width() + 20) * bar, qRound(line.height() * 0.95)), Qt::white);
             for (int x = 0; x < code.width(); ++x)
                 if (qGray(code.pixel(x, 0)) < 128) painter.fillRect(QRect(left + x * bar, top, bar, qRound(line.height() * 0.95)), Qt::black);
             continue;
@@ -88,10 +96,20 @@ void LabelPrinter::draw(QPainter &painter, const QRectF &area, double mm, const 
         };
         const double full = line.height() * 0.78, wide = textWidth(full);
         if (wide > line.width()) textWidth(full * qMax(r.key == "price" ? 0.05 : 0.6, line.width() / wide * 0.98)); // se encoge un poco; si no, se corta con "…" (un precio nunca)
+        const QFontMetricsF metrics(font, painter.device());
+        const QString text = metrics.elidedText(r.text, Qt::ElideRight, line.width());
+        if (!background.isNull()) { // con orilla blanca: se lee sobre cualquier foto
+            QPainterPath path;
+            path.addText(line.center().x() - metrics.horizontalAdvance(text) / 2, line.center().y() + (metrics.ascent() - metrics.descent()) / 2, font, text);
+            painter.setRenderHint(QPainter::Antialiasing);
+            painter.strokePath(path, QPen(Qt::white, font.pixelSize() * 0.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            painter.fillPath(path, Qt::black);
+            painter.setRenderHint(QPainter::Antialiasing, false); // las barras, sin suavizar
+            continue;
+        }
         painter.setFont(font);
         painter.setPen(Qt::black);
-        painter.drawText(line, Qt::AlignCenter | Qt::TextSingleLine,
-                         QFontMetricsF(font, painter.device()).elidedText(r.text, Qt::ElideRight, line.width()));
+        painter.drawText(line, Qt::AlignCenter | Qt::TextSingleLine, text);
     }
     painter.restore();
 }
@@ -118,7 +136,7 @@ bool LabelPrinter::paint(QPrinter &printer, const QVector<LabelJob> &jobs, const
                 painter.setPen(QPen(Qt::gray, 0.1 * mm, Qt::DashLine));
                 painter.drawRect(area);
             }
-            draw(painter, area, mm, label, job.product.barcode);
+            draw(painter, area, mm, label, job.product.barcode, o.background ? o.backgroundImage : QImage());
         }
     }
     return painter.end();

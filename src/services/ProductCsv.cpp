@@ -58,6 +58,74 @@ QVector<QStringList> parse(QString text) {
     return rows;
 }
 
+int headerRow(const QVector<QStringList> &rows) {
+    auto filled = [](const QStringList &row) {
+        int n = 0;
+        for (const QString &v : row) n += !v.trimmed().isEmpty();
+        return n;
+    };
+    int most = 0;
+    for (const QStringList &row : rows) most = qMax(most, filled(row));
+    for (int r = 0; r < rows.size(); ++r)
+        if (filled(rows[r]) * 2 >= most) return r; // un título llena una o dos celdas; la cabecera, casi todas
+    return 0;
+}
+
+// Sin acentos, mayúsculas ni espacios de más: "Código " = "codigo".
+static QString fold(const QString &s) {
+    static const QRegularExpression marks("\\p{Mn}");
+    return s.normalized(QString::NormalizationForm_D).remove(marks).simplified().toLower();
+}
+
+std::optional<bool> saleByWeight(const QString &text) {
+    static const QStringList weight = {"granel", "peso", "pesado", "kg", "kgs", "kilo", "kilos", "kilogramo", "kilogramos", "g", "gr", "grs",
+                                       "gramo", "gramos", "weight", "bulk", "gram", "grams", "poids", "vrac", "quilo", "quilos"};
+    static const QStringList piece = {"pieza", "piezas", "pza", "pzas", "pz", "unidad", "unidades", "unitario", "ud", "uds", "und", "caja", "paquete",
+                                      "piece", "pieces", "pc", "pcs", "unit", "units", "each", "unite", "peca", "pecas", "unidade"};
+    static const QRegularExpression separators("[^a-z0-9]+"), digit("\\d");
+    const QStringList words = fold(text).split(separators, Qt::SkipEmptyParts);
+    if (words.size() > 4) return std::nullopt; // una frase larga es una descripción, no un tipo de venta
+    bool byWeight = false, byPiece = false;
+    for (const QString &w : words) {
+        if (w == "no" || w == "sin" || w.contains(digit)) return std::nullopt; // "bolsa 1 kg" es una presentación
+        byWeight = byWeight || weight.contains(w);
+        byPiece = byPiece || piece.contains(w);
+    }
+    if (byWeight == byPiece) return std::nullopt; // ninguna, o las dos
+    return byWeight;
+}
+
+QVector<int> guessFields(const QStringList &headers, const QVector<QStringList> &rows, const QVector<QStringList> &names) {
+    static const QMap<int, QStringList> aliases = {
+        {Barcode, {"codigo", "clave", "sku"}},
+        {Title, {"nombre", "producto", "articulo"}},
+        {Category, {"linea", "departamento"}},
+        {Price, {"precio publico", "precio al publico", "precio de venta"}}};
+    QVector<int> found(headers.size(), -1);
+    for (int c = 0; c < headers.size(); ++c)
+        for (int f = 0; f < names.size(); ++f)
+            for (const QString &name : names[f])
+                if (!name.isEmpty() && fold(name) == fold(headers[c])) found[c] = f;
+    // El nombre propio del campo manda: un alias solo cuenta si ninguna otra columna ya es de ese campo.
+    for (int c = 0; c < headers.size(); ++c)
+        for (auto it = aliases.cbegin(); it != aliases.cend(); ++it)
+            if (found[c] < 0 && !found.contains(it.key()) && it.value().contains(fold(headers[c]))) found[c] = it.key();
+    for (int c = 0; c < headers.size() && !found.contains(int(SoldByWeight)); ++c) {
+        if (found[c] >= 0) continue;
+        bool any = false, all = true;
+        for (const QStringList &row : rows) {
+            const QString v = clean(row.value(c));
+            if (v.isEmpty()) continue;
+            any = true;
+            if (!saleByWeight(v)) { all = false; break; }
+        }
+        if (any && all) found[c] = SoldByWeight;
+    }
+    // Las listas de proveedores llaman "descripción" al nombre del producto.
+    if (const int c = found.indexOf(int(Description)); c >= 0 && !found.contains(int(Title))) found[c] = Title;
+    return found;
+}
+
 QString toCsv(const QVector<QStringList> &rows) {
     static const QRegularExpression longNumber("^\\d{12,}$");
     QString out;
@@ -187,7 +255,13 @@ QString applyRow(Product &p, const QStringList &row, const QVector<QVariant> &ta
         case Category: p.category = v; break;
         case Price: price = parseNumber(v, &ok); break;
         case Cost: cost = parseNumber(v, &ok); break;
-        case SoldByWeight: p.soldByWeight = parseBool(v); break;
+        case SoldByWeight: { // "A granel" / "Pieza", o Sí / No. Si no se entiende, error: suponer cobraría mal
+            QString error;
+            const auto byWeight = saleByWeight(v);
+            p.soldByWeight = byWeight ? *byWeight : normalizeCustom("sino", v, &error) == QStringLiteral("Sí");
+            if (!error.isEmpty()) return error;
+            break;
+        }
         case Stock: p.stock = parseNumber(v, &ok); break;
         case TrackStock: p.trackStock = parseBool(v); break;
         case MinStock: p.minStock = parseNumber(v, &ok); break;
@@ -220,6 +294,12 @@ QString applyRow(Product &p, const QStringList &row, const QVector<QVariant> &ta
         p.wholesale = tiers;
     }
     return QString();
+}
+
+void applyWholesaleDiscount(Product &p, int from, double percent) {
+    const double scale = p.soldByWeight ? 1000 : 1; // el precio por kg es el que se redondea, no el del gramo
+    const double each = qRound64(p.price * scale * (100 - percent)) / 100.0 / scale;
+    if (each > 0 && each < p.price) p.wholesale = {{from * scale, each}};
 }
 
 }
