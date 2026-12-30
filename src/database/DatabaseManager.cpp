@@ -34,7 +34,7 @@
 // Versión del esquema que esta versión de OpenPOS necesita; la de cada base está en schema_version.
 // Para cambiarlo: súbela en uno y agrega al final de migrate() un bloque if (version < N). No edites los pasos anteriores: las
 // bases que ya pasaron por ellos no los repiten. Solo agregar (columnas, tablas): puede haber cajas con la versión anterior.
-constexpr int SchemaVersion = 10;
+constexpr int SchemaVersion = 12;
 
 DatabaseManager &DatabaseManager::instance() {
     static DatabaseManager mgr;
@@ -1420,6 +1420,14 @@ QString DatabaseManager::migrate(QSqlDatabase db) {
         column("store_config", "tax_id TEXT"); // StoreConfig::taxId
         column("store_config", "address TEXT");
     }
+    if (version < 11) { // SaleUnit: con sold_by_weight, es por litro y no por kg
+        column("products", "sold_by_volume BOOLEAN NOT NULL DEFAULT FALSE");
+        column("order_items", "by_volume BOOLEAN NOT NULL DEFAULT FALSE");
+    }
+    // Antes track_stock solo encendía los avisos; ahora sin él no se cuentan existencias. A los que ya las llevaban se les enciende
+    // para que no dejen de contarse. De un compuesto cuentan las de sus componentes.
+    if (version < 12)
+        run("UPDATE products SET track_stock = TRUE WHERE stock > 0 AND track_stock = FALSE AND id NOT IN (SELECT product_id FROM product_components)");
 
     if (version < SchemaVersion) {
         run("DELETE FROM schema_version");

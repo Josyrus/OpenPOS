@@ -77,22 +77,27 @@ static QString fold(const QString &s) {
     return s.normalized(QString::NormalizationForm_D).remove(marks).simplified().toLower();
 }
 
-std::optional<bool> saleByWeight(const QString &text) {
+std::optional<SaleUnit> saleByWeight(const QString &text) {
     static const QStringList weight = {"granel", "peso", "pesado", "kg", "kgs", "kilo", "kilos", "kilogramo", "kilogramos", "g", "gr", "grs",
                                        "gramo", "gramos", "weight", "bulk", "gram", "grams", "poids", "vrac", "quilo", "quilos"};
     static const QStringList piece = {"pieza", "piezas", "pza", "pzas", "pz", "unidad", "unidades", "unitario", "ud", "uds", "und", "caja", "paquete",
                                       "piece", "pieces", "pc", "pcs", "unit", "units", "each", "unite", "peca", "pecas", "unidade"};
+    // Sin "l" sola: en una columna de tallas (S, M, L) se cobraría por litro. Si es la unidad, se pregunta al importar.
+    static const QStringList volume = {"litro", "litros", "lt", "lts", "ltr", "ml", "mililitro", "mililitros", "volumen", "liter", "liters", "litre",
+                                       "litres", "milliliter", "milliliters", "millilitre", "millilitres", "volume"};
+    if (text.trimmed() == QStringLiteral("升")) return ByVolume; // products_liters en chino: abajo solo quedan letras latinas
     static const QRegularExpression separators("[^a-z0-9]+"), digit("\\d");
     const QStringList words = fold(text).split(separators, Qt::SkipEmptyParts);
     if (words.size() > 4) return std::nullopt; // una frase larga es una descripción, no un tipo de venta
-    bool byWeight = false, byPiece = false;
+    bool byWeight = false, byPiece = false, byVolume = false;
     for (const QString &w : words) {
         if (w == "no" || w == "sin" || w.contains(digit)) return std::nullopt; // "bolsa 1 kg" es una presentación
         byWeight = byWeight || weight.contains(w);
         byPiece = byPiece || piece.contains(w);
+        byVolume = byVolume || volume.contains(w);
     }
-    if (byWeight == byPiece) return std::nullopt; // ninguna, o las dos
-    return byWeight;
+    if (byWeight + byPiece + byVolume != 1) return std::nullopt; // ninguna, o varias
+    return byVolume ? ByVolume : byWeight ? ByWeight : ByPiece;
 }
 
 QVector<int> guessFields(const QStringList &headers, const QVector<QStringList> &rows, const QVector<QStringList> &names) {
@@ -170,7 +175,7 @@ QStringList fields(const Product &p) {
     return {p.barcode, p.title, p.description, p.category,
             QString::number(p.soldByWeight ? p.price * 1000 : p.price, 'f', 2),
             p.cost > 0 ? QString::number(p.cost * scale, 'f', 2) : QString(), // vacío = sin capturar
-            yesNo(p.soldByWeight), QString::number(p.stock, 'g', 15), yesNo(p.trackStock),
+            p.soldByWeight == ByVolume ? QStringLiteral("Litros") : yesNo(p.soldByWeight), QString::number(p.stock, 'g', 15), yesNo(p.trackStock),
             QString::number(p.minStock, 'g', 15), yesNo(p.active), wholesale.join("; ")};
 }
 
@@ -255,10 +260,10 @@ QString applyRow(Product &p, const QStringList &row, const QVector<QVariant> &ta
         case Category: p.category = v; break;
         case Price: price = parseNumber(v, &ok); break;
         case Cost: cost = parseNumber(v, &ok); break;
-        case SoldByWeight: { // "A granel" / "Pieza", o Sí / No. Si no se entiende, error: suponer cobraría mal
+        case SoldByWeight: { // "A granel" / "Litros" / "Pieza", o Sí / No. Si no se entiende, error: suponer cobraría mal
             QString error;
             const auto byWeight = saleByWeight(v);
-            p.soldByWeight = byWeight ? *byWeight : normalizeCustom("sino", v, &error) == QStringLiteral("Sí");
+            p.soldByWeight = byWeight ? *byWeight : normalizeCustom("sino", v, &error) == QStringLiteral("Sí") ? ByWeight : ByPiece;
             if (!error.isEmpty()) return error;
             break;
         }
@@ -270,6 +275,8 @@ QString applyRow(Product &p, const QStringList &row, const QVector<QVariant> &ta
         }
         if (!ok) return QObject::tr("products_csv_not_a_number").arg(v);
     }
+    // El archivo trae existencias pero no dice si se controlan: sin encenderlo, no se contarían.
+    if (p.stock > 0 && targets.contains(int(Stock)) && !targets.contains(int(TrackStock))) p.trackStock = true;
     if (price) p.price = p.soldByWeight ? *price / 1000 : *price; // la BD guarda precio por gramo
     if (cost) p.cost = p.soldByWeight ? *cost / 1000 : *cost;
     if (p.cost < 0) return QObject::tr("products_csv_cost_negative");

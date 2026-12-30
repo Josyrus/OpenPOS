@@ -22,7 +22,7 @@ public:
     // Borra el producto con su receta, modelo 3D y promociones, y lo anota en Borrados. Falla (con error) si tiene
     // historial o es componente de otro: esos solo se desactivan.
     static bool remove(int id, const User &by, QString *error);
-    static bool adjustStock(int id, double deltaQuantity);
+    static bool adjustStock(int id, double deltaQuantity); // sin trackStock no cambia nada, como en las ventas
 
     // Compuestos. Vacío = deja de ser compuesto. Falla (con error) si un componente es compuesto, es él mismo, o si
     // este producto es componente de otro: así no hay compuestos anidados ni ciclos.

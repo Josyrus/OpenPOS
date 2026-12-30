@@ -1,4 +1,5 @@
 #pragma once
+#include "SaleUnit.h"
 #include <QString>
 #include <QByteArray>
 #include <QVariantMap>
@@ -12,11 +13,11 @@ struct Product {
     QString description;    // opcional
     QString category;       // vacío = sin categoría; se elige de las existentes o se crea una nueva
     QByteArray image;       // opcional, bytes PNG/JPEG guardados en la BD
-    double price = 0.0;     // precio de venta por pieza o POR GRAMO (en pantalla se muestra y captura por kg)
+    double price = 0.0;     // precio de venta por pieza o POR GRAMO o mililitro (en pantalla se muestra y captura por kg o litro)
     double cost = 0.0;      // lo que le cuesta a la tienda, por pieza o por gramo como price; 0 = sin capturar. En un compuesto se calcula
-    bool soldByWeight = false; // true = se vende por gramos, false = por unidades/piezas
-    double stock = 0.0;     // unidades o gramos disponibles (opcional, puede ser ilimitado si <0)
-    bool trackStock = false; // si avisa al llegar a minStock
+    SaleUnit soldByWeight = ByPiece; // por pieza, o a granel: por peso o por volumen
+    double stock = 0.0;     // piezas o gramos disponibles; solo cuenta con trackStock
+    bool trackStock = false; // lleva inventario; si no (un servicio), se vende siempre y nada suma ni resta en stock
     double minStock = 0.0;   // mínimo crítico: al bajar a este valor (o menos) se avisa; mismas unidades que stock
     bool active = true;
     QVariantMap custom;     // campos personalizados: nombre -> texto
@@ -25,9 +26,9 @@ struct Product {
     // Con garantía, la devolución por falla se acepta hasta esos días (si son más que el plazo general).
     static constexpr int MinWarrantyDays = 90;
     int warrantyDays = 0;
-    // Cantidad para mostrar: "3", "2.5" o, por peso, los gramos en kg: "1.250 kg".
-    static QString quantityText(double quantity, bool byWeight) {
-        return byWeight ? QString::number(quantity / 1000, 'f', 3) + " kg" : QString::number(quantity, 'g', 10);
+    // Cantidad para mostrar: "3", "2.5" o, a granel, en kg o litros: "1.250 kg".
+    static QString quantityText(double quantity, SaleUnit unit) {
+        return unit ? QString::number(quantity / 1000, 'f', 3) + " " + unitName(unit) : QString::number(quantity, 'g', 10);
     }
     double compositeExtra = 0.0; // compuesto: lo que se suma al costo de sus componentes (ver ProductRepository::setComposite)
 };
@@ -45,7 +46,7 @@ struct StockEntry {
     QDateTime timestamp;
     QString productTitle;
     double quantity = 0.0;  // piezas, o gramos si se vende por peso; negativa = salida
-    bool byWeight = false;
+    SaleUnit byWeight = ByPiece;
     QString reason;
     QString userName;
 };

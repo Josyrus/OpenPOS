@@ -101,7 +101,7 @@ static int insertSale(QSqlDatabase &db, Sale &sale, QString *error) {
         }
         if (item.productId > 0) {
             QSqlQuery stock(db);
-            stock.prepare("UPDATE products SET stock = stock - :q WHERE id = :id");
+            stock.prepare("UPDATE products SET stock = stock - :q WHERE id = :id AND track_stock = TRUE");
             stock.bindValue(":q", item.quantity);
             stock.bindValue(":id", item.productId);
             if (!stock.exec() || !ProductRepository::adjustComponentStock(db, item.productId, -item.quantity)) { // compuesto: sus componentes
@@ -499,7 +499,7 @@ static bool planCancel(QSqlDatabase &db, const ReturnRecord &ret, QVector<Return
     return true;
 }
 
-static SaleItem itemFromQuery(QSqlQuery &q) { // columnas: product_id, title, quantity, unit_price, discount, promotion_id; y sold_by_weight, note, category
+static SaleItem itemFromQuery(QSqlQuery &q) { // columnas: product_id, title, quantity, unit_price, discount, promotion_id; y sold_by_weight, sold_by_volume, note, category
     SaleItem it;
     it.productId = q.value(0).isNull() ? -1 : q.value(0).toInt();
     it.title = q.value(1).toString();
@@ -507,7 +507,7 @@ static SaleItem itemFromQuery(QSqlQuery &q) { // columnas: product_id, title, qu
     it.unitPrice = q.value(3).toDouble();
     it.discount = q.value(4).toDouble();
     it.promotionId = q.value(5).isNull() ? -1 : q.value(5).toInt();
-    it.byWeight = q.value("sold_by_weight").toBool();
+    it.byWeight = saleUnit(q.value("sold_by_weight").toBool(), q.value("sold_by_volume").toBool());
     it.note = q.value("note").toString();
     it.category = q.value("category").toString();
     return it;
@@ -534,12 +534,29 @@ std::optional<Sale> SaleRepository::findSale(int saleId) {
     if (!q.exec() || !q.next()) return std::nullopt;
     Sale s = fromSaleQuery(q);
     QSqlQuery items(db);
-    items.prepare("SELECT si.product_id, si.title, si.quantity, si.unit_price, si.discount, si.promotion_id, p.sold_by_weight, si.note, p.category "
+    items.prepare("SELECT si.product_id, si.title, si.quantity, si.unit_price, si.discount, si.promotion_id, p.sold_by_weight, p.sold_by_volume, si.note, p.category "
                   "FROM sale_items si LEFT JOIN products p ON p.id = si.product_id WHERE si.sale_id = :id ORDER BY si.id");
     items.bindValue(":id", saleId);
     if (!items.exec()) return std::nullopt;
     while (items.next()) s.items << itemFromQuery(items);
+    loadComponents(s.items);
     return s;
+}
+
+void SaleRepository::loadComponents(QVector<SaleItem> &items) {
+    QSqlQuery q(DatabaseManager::instance().readDb());
+    q.prepare("SELECT c.title, pc.quantity, c.sold_by_weight, c.sold_by_volume FROM product_components pc JOIN products c ON c.id = pc.component_id "
+              "WHERE pc.product_id = :p ORDER BY pc.id");
+    for (SaleItem &it : items) {
+        if (!it.components.isNull()) continue;
+        it.components = QStringLiteral(""); // ya buscado, aunque no sea compuesto
+        if (it.productId <= 0) continue;
+        q.bindValue(":p", it.productId);
+        if (!q.exec()) continue;
+        QStringList parts;
+        while (q.next()) parts << Product::quantityText(q.value(1).toDouble(), saleUnit(q.value(2).toBool(), q.value(3).toBool())) + " " + q.value(0).toString();
+        it.components += parts.join(", ");
+    }
 }
 
 QVector<Sale> SaleRepository::salesSince(const QDateTime &since, const QDateTime &until) {
@@ -558,7 +575,7 @@ QVector<Sale> SaleRepository::salesSince(const QDateTime &since, const QDateTime
         result << fromSaleQuery(q);
     }
     QSqlQuery items(db);
-    items.prepare("SELECT si.product_id, si.title, si.quantity, si.unit_price, si.discount, si.promotion_id, si.sale_id, p.sold_by_weight, si.note, p.category "
+    items.prepare("SELECT si.product_id, si.title, si.quantity, si.unit_price, si.discount, si.promotion_id, si.sale_id, p.sold_by_weight, p.sold_by_volume, si.note, p.category "
                   "FROM sale_items si JOIN sales s ON s.id = si.sale_id LEFT JOIN products p ON p.id = si.product_id "
                   "WHERE s.timestamp >= :since" + before("s.") + " ORDER BY si.id");
     items.bindValue(":since", since.toString(Qt::ISODate));
@@ -689,7 +706,7 @@ QVector<ReturnRecord> SaleRepository::allReturns(bool onlyUnnotified) {
 
 QVector<TicketLine> SaleRepository::compareWithReturns(const Sale &sale, const QVector<ReturnRecord> &returns) {
     QVector<TicketLine> lines;
-    const auto lineOf = [&](int productId, const QString &title, bool byWeight) -> TicketLine & {
+    const auto lineOf = [&](int productId, const QString &title, SaleUnit byWeight) -> TicketLine & {
         for (TicketLine &l : lines) // los "Varios" no tienen producto: se distinguen por su nombre
             if (l.productId == productId && (productId > 0 || l.title == title)) return l;
         lines.append({productId, title, byWeight});
@@ -701,7 +718,7 @@ QVector<TicketLine> SaleRepository::compareWithReturns(const Sale &sale, const Q
         l.paid += it.subtotal();
     }
     for (const ReturnRecord &r : returns) {
-        TicketLine &l = lineOf(r.productId, r.productTitle, false);
+        TicketLine &l = lineOf(r.productId, r.productTitle, ByPiece);
         l.returned += r.quantity;
         l.refunded += r.refund;
     }

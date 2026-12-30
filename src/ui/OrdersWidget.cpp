@@ -263,7 +263,7 @@ void OrdersWidget::showItems() {
         const OrderItem &it = order->items[r];
         m_items->setItem(r, Product, cell(it.productId > 0 ? it.title : QObject::tr("orders_custom").arg(it.title)));
         m_items->setItem(r, Details, cell(it.details));
-        m_items->setItem(r, Quantity, cell(it.byWeight ? QObject::tr("common_kg_value").arg(it.quantity / 1000, 0, 'f', 3) : QString::number(it.quantity, 'g', 6)));
+        m_items->setItem(r, Quantity, cell(it.byWeight ? QString::number(it.quantity / 1000, 'f', 3) + unitSuffix(it.byWeight) : QString::number(it.quantity, 'g', 6)));
         auto *price = cell(it.byWeight ? it.unitPrice * 1000 : it.unitPrice);
         price->setData(Qt::UserRole, it.id);
         // Solo lo personalizado de un pedido pendiente: lo del catálogo tiene su precio.

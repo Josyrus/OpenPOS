@@ -37,6 +37,7 @@ class DatabaseTest : public QObject {
         p.barcode = barcode;
         p.title = title;
         p.price = 10.5;
+        p.trackStock = true;
         return p;
     }
 
@@ -141,7 +142,7 @@ private slots:
 
     void products() {
         Product p = product("750111", "Leche Entera");
-        p.soldByWeight = true;
+        p.soldByWeight = ByWeight;
         p.category = "lácteos";
         p.custom["Marca"] = "Lala";
         const QMap<double, double> tiers{{5000, 0.018}, {10000, 0.0155}, {50000, 0.0123}};
@@ -160,7 +161,9 @@ private slots:
         QCOMPARE(found[0].wholesale, tiers);
         Product lala = found[0];
         lala.custom["Proveedor"] = "Lácteos SA";
+        lala.soldByWeight = ByVolume;
         QVERIFY(ProductRepository::update(lala));
+        QCOMPARE(ProductRepository::findById(p.id)->soldByWeight, ByVolume);
         QVERIFY(ProductRepository::removeCustomField("Marca")); // se va de todos; los demás campos se quedan
         QCOMPARE(ProductRepository::findById(p.id)->custom, QVariantMap({{"Proveedor", "Lácteos SA"}}));
         QVERIFY(ProductRepository::removeCustomField("No existe"));
@@ -471,7 +474,7 @@ private slots:
             p.barcode = bc;
             p.title = bc;
             p.price = price;
-            p.soldByWeight = byWeight;
+            p.soldByWeight = byWeight ? ByWeight : ByPiece;
             p.stock = stock;
             p.trackStock = true;
             p.active = true;
@@ -485,6 +488,12 @@ private slots:
         QVERIFY2(ProductRepository::setComposite(torta.id, {{pan.id, 2}, {jamon.id, 50}}, 5, &error), qPrintable(error));
         QCOMPARE(ProductRepository::findById(torta.id)->price, 2 * 3 + 50 * 0.2 + 5.0); // $21
         QCOMPARE(ProductRepository::components(torta.id).size(), 2);
+        QVector<SaleItem> lines(3); // la última, "Varios": sin producto
+        lines[0].productId = torta.id;
+        lines[1].productId = pan.id;
+        SaleRepository::loadComponents(lines);
+        QCOMPARE(lines[0].components, QString("2 comp-pan, 0.050 kg comp-jamon"));
+        QVERIFY(lines[1].components.isEmpty() && lines[2].components.isEmpty());
 
         pan.price = 4; // sube un componente: sube el compuesto
         QVERIFY(ProductRepository::update(pan));
@@ -660,7 +669,7 @@ private slots:
         Product a = product("can-a", "Taza"), b = product("can-b", "Azúcar can");
         a.stock = 10;
         b.stock = 1000;
-        b.soldByWeight = true;
+        b.soldByWeight = ByWeight;
         QVERIFY(ProductRepository::create(a) && ProductRepository::create(b));
         const auto item = [](int id, const QString &title, double quantity, double price, double discount = 0) {
             SaleItem it;
@@ -726,12 +735,55 @@ private slots:
         for (const Product &p : {a, b}) QVERIFY(ProductRepository::setActive(p.id, false));
     }
 
+    // Sin "Controlar inventario" (un servicio) nada mueve sus existencias; dentro de un compuesto, solo cuentan los demás.
+    void untrackedStockNeverMoves() {
+        const User admin = UserRepository::all().first();
+        Product cut = product("serv-corte", "Corte"), gel = product("serv-gel", "Gel"), kit = product("serv-kit", "Corte con gel");
+        cut.trackStock = kit.trackStock = false;
+        gel.stock = 10;
+        QVERIFY(ProductRepository::create(cut) && ProductRepository::create(gel) && ProductRepository::create(kit));
+        QString error;
+        QVERIFY(ProductRepository::setComposite(kit.id, {{cut.id, 1}, {gel.id, 2}}, 0, &error));
+        const auto stock = [](const Product &p) { return ProductRepository::findById(p.id)->stock; };
+
+        Sale s;
+        s.timestamp = QDateTime::currentDateTime();
+        s.userId = admin.id;
+        s.sellerName = admin.fullName;
+        s.items = {SaleItem{cut.id, cut.title, 3, 10.5}, SaleItem{kit.id, kit.title, 1, 31.5}};
+        QVERIFY(SaleRepository::create(s));
+        QCOMPARE(stock(cut), 0.0);
+        QCOMPARE(stock(kit), 0.0);
+        QCOMPARE(stock(gel), 8.0);
+        ReturnRecord r;
+        r.saleId = s.id;
+        r.productId = cut.id;
+        r.productTitle = cut.title;
+        r.quantity = 1;
+        r.userId = admin.id;
+        r.sellerName = admin.fullName;
+        r.timestamp = QDateTime::currentDateTime();
+        r.refundMethod = "efectivo";
+        QVERIFY2(SaleRepository::createReturn(r, &error), qPrintable(error));
+        QCOMPARE(stock(cut), 0.0);
+        const auto before = ProductRepository::stockEntries().size();
+        StockEntry e;
+        e.productId = kit.id;
+        e.productTitle = kit.title;
+        e.quantity = -1;
+        QVERIFY(ProductRepository::moveStock({e}, "Merma", admin) > 0);
+        QCOMPARE(stock(gel), 6.0);
+        QCOMPARE(ProductRepository::stockEntries().size(), before + 2); // el compuesto y el gel; el corte no
+        QVERIFY(SaleRepository::markReturnNotified(r.id));
+        for (const Product &p : {kit, cut, gel}) QVERIFY(ProductRepository::setActive(p.id, false));
+    }
+
     void stockMovements() {
         const User admin = *UserRepository::findByUsername("admin");
         Product a = product("inv-a", "Clavos"), b = product("inv-b", "Queso inv");
         a.stock = 10;
         b.stock = 5000;
-        b.soldByWeight = true;
+        b.soldByWeight = ByWeight;
         QVERIFY(ProductRepository::create(a) && ProductRepository::create(b));
         const auto before = ProductRepository::stockEntries().size();
         const auto entry = [](const Product &p, double quantity) {
@@ -751,8 +803,8 @@ private slots:
         QCOMPARE(log[1].folio, folio);
         QCOMPARE(log[0].reason, QString("Merma"));
         QVERIFY(log[0].byWeight && !log[1].byWeight);
-        QCOMPARE(Product::quantityText(log[0].quantity, true), QString("-1.250 kg"));
-        QCOMPARE(Product::quantityText(log[1].quantity, false), QString("-3"));
+        QCOMPARE(Product::quantityText(log[0].quantity, ByWeight), QString("-1.250 kg"));
+        QCOMPARE(Product::quantityText(log[1].quantity, ByPiece), QString("-3"));
 
         // Todo o nada: si un producto no existe, el otro no cambia ni queda anotado.
         StockEntry missing = entry(a, 1);
@@ -994,8 +1046,8 @@ private slots:
         o.sellerName = admin.fullName;
         o.customerName = "Rosa";
         o.customerPhone = "555 000 1111";
-        o.items.append({-1, cake.id, cake.title, QString(), 2, cake.price, 1, false});
-        o.items.append({-1, -1, "Pastel de 3 pisos", "Chocolate, para el sábado", 1, 0, 0, false}); // precio por acordar
+        o.items.append({-1, cake.id, cake.title, QString(), 2, cake.price, 1, ByPiece});
+        o.items.append({-1, -1, "Pastel de 3 pisos", "Chocolate, para el sábado", 1, 0, 0, ByPiece}); // precio por acordar
         QVERIFY(o.isQuote());
         Order empty = o;
         empty.items.clear();
@@ -1499,8 +1551,10 @@ private slots:
         line.title = "Pastel";
         line.quantity = 1;
         line.unitPrice = 300;
+        line.byWeight = ByVolume;
         o.items = {line};
         QVERIFY(OrderRepository::create(o));
+        QCOMPARE(OrderRepository::find(o.id)->items[0].byWeight, ByVolume);
         Sale s = newSale({SaleItem{-1, "Pastel", 1, 300}});
         s.orderId = o.id;
         QVERIFY(SaleRepository::create(s));
@@ -1593,6 +1647,12 @@ private slots:
             QVERIFY(QSqlQuery(db).exec("UPDATE sales SET card_amount = 0"));
             QCOMPARE(DatabaseManager::createSchema(db), QString()); // al volver a abrir no repite nada
             QCOMPARE(value(db, "SELECT card_amount FROM sales").toDouble(), 0.0);
+            // Al actualizar, lo que ya llevaba existencias se sigue contando; lo que no, queda sin inventario.
+            QVERIFY(QSqlQuery(db).exec("INSERT INTO products (barcode, title, price, stock) VALUES ('a', 'Pan', 1, 5), ('b', 'Corte', 1, -3)"));
+            QVERIFY(QSqlQuery(db).exec("UPDATE schema_version SET version = 11"));
+            QCOMPARE(DatabaseManager::createSchema(db), QString());
+            QVERIFY(value(db, "SELECT track_stock FROM products WHERE barcode = 'a'").toBool());
+            QVERIFY(!value(db, "SELECT track_stock FROM products WHERE barcode = 'b'").toBool());
 
             QSqlDatabase bad = openOld("mala"); // dos ventas con el mismo uuid: no se puede crear su índice único
             QVERIFY(QSqlQuery(bad).exec("INSERT INTO sales (timestamp, user_id, seller_name, total, uuid) VALUES ('hoy', 1, 'Ana', 1, 'a')"));
@@ -1650,7 +1710,7 @@ private slots:
         stuck.userId = admin.id;
         orphan.userId = 999999;
         stuck.sellerName = orphan.sellerName = "Cajero borrado";
-        stuck.items << SaleItem{-1, "Suelto", 1, 5, 0, false};
+        stuck.items << SaleItem{-1, "Suelto", 1, 5, 0, ByPiece};
         orphan.items = stuck.items;
         QVERIFY(SaleRepository::create(stuck));
         QVERIFY(QSqlQuery(mgr.cache()).exec("UPDATE sales SET voucher_code = 'NOEXISTE'"));
@@ -1659,7 +1719,7 @@ private slots:
         s.timestamp = QDateTime::currentDateTime();
         s.userId = admin.id;
         s.sellerName = admin.fullName;
-        s.items << SaleItem{before.id, before.title, 10, 0.02, 0, true};
+        s.items << SaleItem{before.id, before.title, 10, 0.02, 0, ByWeight};
         s.items.last().unitCost = 0.015;
         QVERIFY(SaleRepository::create(s));
         QVERIFY(s.pending && SaleRepository::findSale(s.id)->pending); // su número aún no es el definitivo

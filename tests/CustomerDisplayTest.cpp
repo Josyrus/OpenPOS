@@ -22,7 +22,7 @@ class CustomerDisplayTest : public QObject {
         for (int i = 1; i <= n; ++i) {
             SaleItem it;
             it.title = i % 4 ? QString("Producto %1").arg(i) : QString("Un producto con un nombre bastante largo que no cabe en su renglón %1").arg(i);
-            it.byWeight = i % 5 == 0;
+            it.byWeight = i % 5 == 0 ? ByWeight : ByPiece;
             it.quantity = it.byWeight ? 347 : i;
             it.unitPrice = it.byWeight ? 0.0235 : 12.5;
             it.discount = i == 2 ? 5 : 0;

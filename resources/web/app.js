@@ -8,7 +8,7 @@ const visitKey = 'visita-' + params.get('mesa'); // código de la visita: con é
 const browse = !params.get('mesa'); // modo tienda: sin mesa, el menú solo se consulta y se pide en el mostrador
 const $ = (id) => document.getElementById(id);
 const money = (v) => '$' + Number(v).toFixed(2);
-const priceOf = (p) => money(p.price) + (p.kg ? '/kg' : '');
+const priceOf = (p) => money(p.price) + (p.kg ? '/kg' : p.l ? '/L' : '');
 
 let menu = [];
 let category = '';

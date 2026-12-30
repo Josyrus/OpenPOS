@@ -71,6 +71,7 @@ private slots:
         QVERIFY(UserRepository::create(ana, "clave+ 1"));
         Product p;
         p.barcode = "750111";
+        p.trackStock = true;
         p.title = "Pan";
         p.price = 2;
         QVERIFY(ProductRepository::create(p));
@@ -92,6 +93,12 @@ private slots:
         QCOMPARE(call("GET", "/session", "t=" + admin).status, 200);
         QCOMPARE(call("POST", "/stock", "t=" + admin + "&code=750111&qty=5").status, 200);
         QCOMPARE(ProductRepository::stockEntries().first().userName, QString("Administrador"));
+        Product service = *ProductRepository::findByBarcode("750111"); // sin inventario no hay entrada que registrar
+        service.trackStock = false;
+        QVERIFY(ProductRepository::update(service));
+        QCOMPARE(call("POST", "/stock", "t=" + admin + "&code=750111&qty=5").status, 400);
+        service.trackStock = true;
+        QVERIFY(ProductRepository::update(service));
 
         // La computadora cambia a Ana: ahora el teléfono de Ana sí, el del admin no.
         SessionManager::instance().login(*UserRepository::findByUsername("ana"));
@@ -511,7 +518,7 @@ private slots:
         Product latte, bag, cookies;
         latte.barcode = "750901"; latte.title = "Latte"; latte.category = "Café, té"; latte.price = 45; latte.image = "foto-latte";
         bag.barcode = "750902"; bag.title = "Bolsa"; bag.category = "Varios"; bag.price = 2; bag.image = "foto-bolsa";
-        cookies.barcode = "750903"; cookies.title = "Galletas"; cookies.category = "Café, té"; cookies.price = 0.12; cookies.soldByWeight = true;
+        cookies.barcode = "750903"; cookies.title = "Galletas"; cookies.category = "Café, té"; cookies.price = 0.12; cookies.soldByWeight = ByWeight;
         QVERIFY(ProductRepository::create(latte) && ProductRepository::create(bag) && ProductRepository::create(cookies));
         cfg.menuCategories = cfg.prepCategories = QStringList{"Café, té"}; // con coma: no debe partirse
         QVERIFY(StoreConfigRepository::save(cfg));

@@ -1,4 +1,5 @@
 #pragma once
+#include "SaleUnit.h"
 #include <QString>
 #include <QDateTime>
 #include <QVector>
@@ -12,7 +13,7 @@ struct OrderItem {
     double quantity = 0.0;  // piezas o gramos
     double unitPrice = 0.0; // 0 = precio por acordar
     double discount = 0.0;  // el del ticket al crear el pedido
-    bool byWeight = false;
+    SaleUnit byWeight = ByPiece;
     double subtotal() const { return quantity * unitPrice - discount; }
     bool pricePending() const { return unitPrice < 0.005; }
 };

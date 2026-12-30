@@ -575,13 +575,6 @@ Check the connection?</translation>
         <translation> kg</translation>
     </message>
     <message>
-        <location filename="../src/ui/OrdersWidget.cpp" line="266"/>
-        <location filename="../src/ui/ReturnsWidget.cpp" line="72"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="1583"/>
-        <source>common_kg_value</source>
-        <translation>%1 kg</translation>
-    </message>
-    <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="458"/>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="465"/>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="473"/>
@@ -2713,7 +2706,7 @@ Switch user</translation>
     </message>
     <message>
         <source>products_wholesale_hint</source>
-        <translation>When the ticket has that quantity or more, every piece (or kg) is charged at that price.</translation>
+        <translation>When the ticket has that quantity or more, every piece (or kg, or liter) is charged at that price.</translation>
     </message>
     <message>
         <source>products_import_sale_types</source>
@@ -2743,7 +2736,7 @@ Rows that already have a wholesale price keep theirs. For existing products, it 
     </message>
     <message>
         <source>products_import_quantity_suffix</source>
-        <translation> pieces or kg</translation>
+        <translation> pieces, kg or liters</translation>
     </message>
     <message>
         <source>products_import_summary</source>
@@ -2797,7 +2790,7 @@ Check that the old and new names are the same product: another supplier may use 
     <message>
         <source>products_import_wholesale_from</source>
         <translation>The file has the wholesale price without the quantity.
-From how many pieces (or kg, if sold by weight) does it apply?</translation>
+From how many pieces (or kg or liters, if sold in bulk) does it apply?</translation>
     </message>
     <message>
         <source>products_wholesale_invalid</source>
@@ -3184,7 +3177,7 @@ Images are shown in list order: drag them to change it. Do not move or delete th
         <location filename="../src/ui/ProductManagementWidget.cpp" line="1238"/>
         <source>products_choose_above_each_column_field</source>
         <translation>Choose above each column which field it goes to. If the barcode already exists, the product is updated; if not, it is created.
-New columns are added as custom fields. The price of products sold by weight is per kg.
+New columns are added as custom fields. The price of products sold by weight is per kg; by volume, per liter.
 Preview: %1 of %2 rows.</translation>
     </message>
     <message>
@@ -3885,11 +3878,6 @@ Change the type anyway?</translation>
         <translation>Search product to add to the bundle</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="287"/>
-        <source>products_sold_grams_weight</source>
-        <translation>Sold by grams (weight)</translation>
-    </message>
-    <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="386"/>
         <source>products_stock</source>
         <translation>Stock:</translation>
@@ -3970,7 +3958,7 @@ Change the type anyway?</translation>
     <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="291"/>
         <source>products_warns_sale_leaves_stock_below</source>
-        <translation>Warns when a sale leaves stock at or below the critical minimum</translation>
+        <translation>Counts the stock and warns when a sale leaves it at or below the critical minimum. Unchecked (a service, for example), it can always be sold and is not counted.</translation>
     </message>
     <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="392"/>
@@ -5355,16 +5343,6 @@ Discount: $%1</translation>
         <location filename="../src/ui/SalesWidget.cpp" line="1582"/>
         <source>sell_item_line</source>
         <translation>%1 × %2 — $%3</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="774"/>
-        <source>sell_kg_sell</source>
-        <translation>Kg to sell</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="783"/>
-        <source>sell_kg_sell_label</source>
-        <translation>Kg to sell:</translation>
     </message>
     <message>
         <location filename="../src/ui/SalesWidget.cpp" line="1344"/>
@@ -7182,7 +7160,7 @@ The cost is also imported and exported in the CSV.</translation>
     <message>
         <location filename="../src/ui/StockDialog.cpp" line="95"/>
         <source>stock_composite_product_moves_products_made</source>
-        <translation>A composite product also moves the products it is made of.</translation>
+        <translation>A composite product also moves the products it is made of. Only products with &quot;Track stock&quot; checked are listed.</translation>
     </message>
     <message>
         <location filename="../src/ui/StockDialog.cpp" line="226"/>
@@ -9857,6 +9835,124 @@ Fixed: the Products form no longer shifts sideways or hides buttons.</translatio
         <location filename="../src/ui/StoreConfigWidget.cpp"/>
         <source>settings_address</source>
         <translation>Address:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>common_each_includes</source>
+        <translation>Each includes: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_ticket_components</source>
+        <translation>Show on the ticket what each bundle includes</translation>
+    </message>
+    <message>
+        <location filename="../src/models/SaleUnit.h"/>
+        <source>common_l</source>
+        <translation> L</translation>
+    </message>
+    <message>
+        <location filename="../src/models/SaleUnit.h"/>
+        <source>common_per_l</source>
+        <translation> /L</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp"/>
+        <source>products_volume</source>
+        <translation>By volume</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp"/>
+        <source>products_liters</source>
+        <translation>Liters</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp"/>
+        <source>products_price_per_liter</source>
+        <translation>Price per liter:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp"/>
+        <source>products_cost_per_liter</source>
+        <translation>Cost per liter:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_volume</source>
+        <translation>Volume</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_line_volume</source>
+        <translation>Line volume</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_click_change_volume_100_ml</source>
+        <translation>Click to change the volume · → 100 ml</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_click_change_volume_arrows</source>
+        <translation>Click to change the volume · ← → 100 ml</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>common_g</source>
+        <translation>g</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>common_ml</source>
+        <translation>ml</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_open_cash_drawer_movements</source>
+        <translation>Open the cash drawer on every cash in, cash out or cash refund</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CashCutWidget.cpp"/>
+        <source>cut_movement_recorded_but_drawer_could</source>
+        <translation>The movement was recorded, but the drawer could not be opened. Check the printer in Settings.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_bulk_title</source>
+        <translation>Selling by weight and volume</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_bulk_text</source>
+        <translation>In Products, Sold by offers by piece, by weight (kg) or by volume (L).
+When selling in bulk you can type the quantity in kg or g, or in L or ml; F4 switches the unit.
+The CSV also imports and exports products sold by the liter.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_services_title</source>
+        <translation>Services and stock</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_services_text</source>
+        <translation>With “Track stock” unchecked, a product can always be sold and its stock is not counted: ideal for services.
+When updating, the box was checked automatically on products that had stock. Review the rest.
+Products refreshes the stock when you come back from Sales.
+Fixed: a very long name no longer breaks the form layout.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_drawer_title</source>
+        <translation>Bundles and cash drawer</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_drawer_text</source>
+        <translation>Sales shows what each bundle includes; it can also be printed on the receipt.
+The drawer can open on every cash in, cash out or cash refund.
+Both options are turned on in Settings → Printer.
+The Telegram low-stock alert now says whether it is kg or L.</translation>
     </message>
 </context>
 </TS>

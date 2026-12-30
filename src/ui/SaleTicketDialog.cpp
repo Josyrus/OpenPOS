@@ -119,7 +119,7 @@ void showSaleTicket(int saleId, QWidget *parent, int returnId) {
         title(QObject::tr("sale_ticket_returns_sale"));
         auto *list = makeTable({QObject::tr("common_date"), QObject::tr("common_product"), QObject::tr("common_quantity"), QObject::tr("common_refund"), QObject::tr("sale_ticket_stock"),
                                 QObject::tr("common_cashier"), QObject::tr("returns_reason")}, QObject::tr("sale_ticket_returns_sale"), 6);
-        QHash<int, bool> byWeight;
+        QHash<int, SaleUnit> byWeight;
         for (const SaleItem &it : sale->items) byWeight[it.productId] = it.byWeight;
         for (const ReturnRecord &r : std::as_const(returns)) {
             addRow(list, {r.timestamp.toString("dd/MM/yyyy HH:mm"), r.productTitle, Product::quantityText(r.quantity, byWeight.value(r.productId)),

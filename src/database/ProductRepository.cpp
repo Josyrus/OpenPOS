@@ -26,7 +26,7 @@ static Product fromQuery(QSqlQuery &q) {
     p.image = q.value("image").toByteArray();
     p.price = q.value("price").toDouble();
     p.cost = q.value("cost").toDouble();
-    p.soldByWeight = q.value("sold_by_weight").toBool();
+    p.soldByWeight = saleUnit(q.value("sold_by_weight").toBool(), q.value("sold_by_volume").toBool());
     p.stock = q.value("stock").toDouble();
     p.trackStock = q.value("track_stock").toBool();
     p.minStock = q.value("min_stock").toDouble();
@@ -95,8 +95,8 @@ bool ProductRepository::create(Product &product) {
 
     QSqlQuery q(DatabaseManager::instance().db());
     q.prepare(R"(
-        INSERT INTO products (barcode, title, description, image, price, sold_by_weight, stock, track_stock, min_stock, active, custom_fields, category, warranty_days, wholesale_prices, cost)
-        VALUES (:bc, :t, :d, :img, :p, :w, :s, :ts, :ms, :a, :cf, :cat, :wd, :wp, :co) RETURNING id
+        INSERT INTO products (barcode, title, description, image, price, sold_by_weight, sold_by_volume, stock, track_stock, min_stock, active, custom_fields, category, warranty_days, wholesale_prices, cost)
+        VALUES (:bc, :t, :d, :img, :p, :w, :v, :s, :ts, :ms, :a, :cf, :cat, :wd, :wp, :co) RETURNING id
     )");
     q.bindValue(":bc", product.barcode);
     q.bindValue(":t", product.title);
@@ -104,7 +104,8 @@ bool ProductRepository::create(Product &product) {
     q.bindValue(":cat", product.category.isNull() ? QString("") : product.category); // QString nula = NULL, y la columna es NOT NULL
     q.bindValue(":img", product.image);
     q.bindValue(":p", product.price);
-    q.bindValue(":w", product.soldByWeight);
+    q.bindValue(":w", product.soldByWeight != ByPiece);
+    q.bindValue(":v", product.soldByWeight == ByVolume);
     q.bindValue(":s", product.stock);
     q.bindValue(":ts", product.trackStock);
     q.bindValue(":ms", product.minStock);
@@ -124,7 +125,7 @@ bool ProductRepository::update(const Product &product) {
     QSqlQuery q(DatabaseManager::instance().db());
     q.prepare(R"(
         UPDATE products SET barcode=:bc, title=:t, description=:d, image=:img,
-            price=:p, sold_by_weight=:w, stock=:s, track_stock=:ts, min_stock=:ms, active=:a, custom_fields=:cf, category=:cat, warranty_days=:wd, wholesale_prices=:wp, cost=:co
+            price=:p, sold_by_weight=:w, sold_by_volume=:v, stock=:s, track_stock=:ts, min_stock=:ms, active=:a, custom_fields=:cf, category=:cat, warranty_days=:wd, wholesale_prices=:wp, cost=:co
         WHERE id=:id
     )");
     q.bindValue(":bc", product.barcode);
@@ -133,7 +134,8 @@ bool ProductRepository::update(const Product &product) {
     q.bindValue(":cat", product.category.isNull() ? QString("") : product.category); // QString nula = NULL, y la columna es NOT NULL
     q.bindValue(":img", product.image);
     q.bindValue(":p", product.price);
-    q.bindValue(":w", product.soldByWeight);
+    q.bindValue(":w", product.soldByWeight != ByPiece);
+    q.bindValue(":v", product.soldByWeight == ByVolume);
     q.bindValue(":s", product.stock);
     q.bindValue(":ts", product.trackStock);
     q.bindValue(":ms", product.minStock);
@@ -176,7 +178,7 @@ bool ProductRepository::remove(int id, const User &by, QString *error) {
 
 bool ProductRepository::adjustStock(int id, double deltaQuantity) {
     QSqlQuery q(DatabaseManager::instance().db());
-    q.prepare("UPDATE products SET stock = stock + :d WHERE id = :id");
+    q.prepare("UPDATE products SET stock = stock + :d WHERE id = :id AND track_stock = TRUE");
     q.bindValue(":d", deltaQuantity);
     q.bindValue(":id", id);
     return q.exec();
@@ -330,10 +332,11 @@ QVector<StockEntry> ProductRepository::withComponents(const QVector<StockEntry> 
         result << e;
         for (const ProductComponent &c : components(e.productId)) {
             const auto p = findById(c.productId);
+            if (p && !p->trackStock) continue; // no se cuenta: no hay movimiento que anotar
             StockEntry part;
             part.productId = c.productId;
             part.productTitle = p ? p->title : QString("#%1").arg(c.productId);
-            part.byWeight = p && p->soldByWeight;
+            part.byWeight = p ? p->soldByWeight : ByPiece;
             part.quantity = e.quantity * c.quantity;
             part.reason = StoredText::ComponentOf + e.productTitle;
             result << part;
@@ -378,13 +381,13 @@ bool ProductRepository::logStockEdit(const Product &product, double before, cons
 
 QVector<StockEntry> ProductRepository::stockEntries() {
     QVector<StockEntry> result;
-    QSqlQuery q("SELECT e.*, p.sold_by_weight FROM stock_entries e LEFT JOIN products p ON p.id = e.product_id "
+    QSqlQuery q("SELECT e.*, p.sold_by_weight, p.sold_by_volume FROM stock_entries e LEFT JOIN products p ON p.id = e.product_id "
                 "ORDER BY e.timestamp DESC, e.id DESC", DatabaseManager::instance().db());
     while (q.next()) {
         StockEntry e;
         e.folio = q.value("folio").toInt() > 0 ? q.value("folio").toInt() : q.value("id").toInt();
         e.productId = q.value("product_id").toInt();
-        e.byWeight = q.value("sold_by_weight").toBool();
+        e.byWeight = saleUnit(q.value("sold_by_weight").toBool(), q.value("sold_by_volume").toBool());
         e.reason = q.value("reason").toString();
         e.timestamp = QDateTime::fromString(q.value("timestamp").toString(), Qt::ISODate);
         e.productTitle = q.value("product_title").toString();
@@ -451,7 +454,7 @@ bool ProductRepository::adjustComponentStock(QSqlDatabase &db, int productId, do
     q.prepare(R"(
         UPDATE products SET stock = stock + :d * (
             SELECT pc.quantity FROM product_components pc WHERE pc.product_id = :p1 AND pc.component_id = products.id)
-        WHERE id IN (SELECT component_id FROM product_components WHERE product_id = :p2)
+        WHERE track_stock = TRUE AND id IN (SELECT component_id FROM product_components WHERE product_id = :p2)
     )");
     q.bindValue(":d", delta);
     q.bindValue(":p1", productId);

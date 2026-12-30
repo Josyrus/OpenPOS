@@ -25,6 +25,7 @@ public:
     // Con sus renglones, la más reciente primero: desde since y, si se da, antes de until. Como mucho MaxSales.
     static constexpr int MaxSales = 2000;
     static QVector<Sale> salesSince(const QDateTime &since, const QDateTime &until = {});
+    static void loadComponents(QVector<SaleItem> &items); // llena SaleItem::components con los de hoy; lo ya buscado no se repite
     static QHash<int, double> returnedQuantities(int saleId); // por producto, lo ya devuelto de esa venta
     // Solo de lo que hubo en esa venta y no se ha devuelto; calcula refund. Si el producto entró en un NxM, registra
     // la promoción completa (all: cada producto, el escaneado primero). Si no se puede, false y el motivo en error.

@@ -1,6 +1,10 @@
 CRÉDITOS Y TECNOLOGÍAS DE TERCEROS
 OpenPOS (escritorio) y OpenPOS-App (Android)
 
+== Pruebas y sugerencias ==
+
+OrillaDPizza · https://github.com/OrillaDPizza
+
 == OpenPOS (escritorio) ==
 
 Qt 6 (Widgets, Sql, Network, PrintSupport, Svg; Test en las pruebas; Linguist para las traducciones)

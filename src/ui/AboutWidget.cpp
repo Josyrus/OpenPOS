@@ -1,6 +1,8 @@
 #include "include/AboutWidget.h"
 #include "include/WhatsNew.h"
+#include <QEvent>
 #include <QFile>
+#include <QApplication>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QIcon>
@@ -16,10 +18,10 @@ AboutWidget::AboutWidget(QWidget *parent) : QWidget(parent) {
 
     auto *aboutBox = new QGroupBox(QObject::tr("about_about_openpos"));
     auto *aboutLayout = new QVBoxLayout(aboutBox);
-    auto *logo = new QLabel();
-    logo->setPixmap(QIcon(":/icon.svg").pixmap(72, 72));
-    logo->setAlignment(Qt::AlignCenter);
-    aboutLayout->addWidget(logo);
+    m_logo = new QLabel();
+    m_logo->setPixmap(qApp->windowIcon().pixmap(72, 72)); // Theme::apply lo pinta con el acento
+    m_logo->setAlignment(Qt::AlignCenter);
+    aboutLayout->addWidget(m_logo);
     auto *title = new QLabel(QString("OpenPOS ") + OPENPOS_VERSION);
     title->setObjectName("pageTitle");
     title->setAlignment(Qt::AlignCenter);
@@ -57,6 +59,11 @@ AboutWidget::AboutWidget(QWidget *parent) : QWidget(parent) {
     credits->setAccessibleName(creditsBox->title());
     creditsLayout->addWidget(credits);
     layout->addWidget(creditsBox, 1);
+}
+
+void AboutWidget::changeEvent(QEvent *event) {
+    QWidget::changeEvent(event);
+    if (event->type() == QEvent::StyleChange && m_logo) m_logo->setPixmap(qApp->windowIcon().pixmap(72, 72));
 }
 
 // QLabel fija el color del enlace al recibir el texto: se vuelve a poner por si cambió el tema en otra sección.

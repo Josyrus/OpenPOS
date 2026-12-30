@@ -1,5 +1,6 @@
 #pragma once
 #include <cmath>
+#include "SaleUnit.h"
 #include <QString>
 #include <QMap>
 #include <QDateTime>
@@ -11,12 +12,13 @@ struct SaleItem {
     double quantity = 0.0;  // piezas o gramos
     double unitPrice = 0.0;
     double discount = 0.0;  // descuento en monto aplicado a esta línea
-    bool byWeight = false;  // no se guarda (al leer una venta sale del producto): para mostrar gramos y precio por kg
+    SaleUnit byWeight = ByPiece; // no se guarda (al leer una venta sale del producto): para mostrar kg o litros y su precio
     int tableItemId = -1;   // solo en memoria: línea de la cuenta de una mesa que se cobra con esta venta
     QString diner;          // solo en memoria: quién la pidió desde su teléfono (cuentas separadas)
     QString category;       // no se guarda (al leer una venta es la actual del producto): promociones y comanda de barra
     double manualDiscount = -1; // solo en memoria: descuento puesto a mano (F6); -1 = no hay, se calcula solo
     QString note;           // para quien lo prepara, sale en la comanda de barra ("leche de almendra")
+    QString components;     // no se guarda: "2 Pan, 0.050 kg Jamón", lo que lleva cada pieza de un compuesto (SaleRepository::loadComponents)
     int promotionId = -1;   // promoción NxM en la que entró (se guarda): en una devolución se regresa completa
     // Solo en memoria. Vacío = unitPrice fijo (sin mayoreo, cuenta de una mesa o pedido ya acordado).
     QMap<double, double> wholesale; // Product::wholesale
@@ -99,7 +101,7 @@ struct ReturnRecord {
 struct TicketLine {
     int productId = -1;
     QString title;
-    bool byWeight = false;
+    SaleUnit byWeight = ByPiece;
     double sold = 0.0, returned = 0.0; // sold 0 = se devolvió algo que no está en el ticket
     double paid = 0.0, refunded = 0.0;
 };

@@ -28,8 +28,8 @@ private:
         int productId;
         QString title;
         double sold = 0, available = 0; // piezas o gramos
-        bool byWeight = false;
-        QDoubleSpinBox *spin = nullptr; // a devolver (kg si es por peso)
+        SaleUnit byWeight = ByPiece;
+        QDoubleSpinBox *spin = nullptr; // a devolver (kg o litros si es a granel)
     };
     void searchSale(const QSet<int> &checked = {}); // los marcados ya salen elegidos
     void openSaleSearch();

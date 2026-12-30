@@ -5,6 +5,7 @@
 #include "../database/include/ProductRepository.h"
 #include "../database/include/PromotionRepository.h"
 #include "../services/include/TicketPrinter.h"
+#include "include/CashCutWidget.h"
 #include "../database/include/SaleRepository.h"
 #include "../database/include/RestaurantRepository.h"
 #include "../database/include/StoreConfigRepository.h"
@@ -67,9 +68,9 @@ static QFrame *kpiCard(const QString &title, QLabel **value, const QString &icon
     return frame;
 }
 
-// La base guarda gramos en lo que se vende por peso: se muestra en kg.
-static QString qtyText(double quantity, bool byWeight) {
-    return byWeight ? QObject::tr("common_kg_value").arg(quantity / 1000, 0, 'f', 3) : QObject::tr("returns_pcs").arg(quantity, 0, 'g', 6);
+// La base guarda gramos o mililitros en lo que va a granel: se muestra en kg o litros.
+static QString qtyText(double quantity, SaleUnit byWeight) {
+    return byWeight ? QString::number(quantity / 1000, 'f', 3) + unitSuffix(byWeight) : QObject::tr("returns_pcs").arg(quantity, 0, 'g', 6);
 }
 
 ReturnsWidget::ReturnsWidget(QWidget *parent) : QWidget(parent) {
@@ -308,7 +309,7 @@ void ReturnsWidget::searchSale(const QSet<int> &checked) {
         auto line = std::find_if(m_lines.begin(), m_lines.end(), [&](const Line &l) { return l.productId == it.productId; });
         if (line == m_lines.end()) {
             const auto product = ProductRepository::findById(it.productId);
-            m_lines.append({it.productId, it.title, 0, 0, product && product->soldByWeight});
+            m_lines.append({it.productId, it.title, 0, 0, product ? product->soldByWeight : ByPiece});
             line = m_lines.end() - 1;
         }
         line->sold += it.quantity;
@@ -332,7 +333,7 @@ void ReturnsWidget::searchSale(const QSet<int> &checked) {
         l.spin->setRange(l.byWeight ? 0.001 : 1, qMax(l.byWeight ? 0.001 : 1.0, l.byWeight ? l.available / 1000 : l.available));
         l.spin->setSingleStep(l.byWeight ? 0.1 : 1);
         l.spin->setValue(l.byWeight ? l.available / 1000 : 1);
-        l.spin->setSuffix(l.byWeight ? QObject::tr("common_kg") : QString());
+        l.spin->setSuffix(unitSuffix(l.byWeight));
         l.spin->setEnabled(title->checkState() == Qt::Checked);
         l.spin->setAccessibleName(QObject::tr("returns_quantity_return").arg(l.title));
         connect(l.spin, &QDoubleSpinBox::valueChanged, this, &ReturnsWidget::updateAmount);
@@ -453,7 +454,7 @@ void ReturnsWidget::registerReturn() {
         for (const ReturnRecord &r : std::as_const(rows.first())) {
             total += r.refund;
             const auto line = std::find_if(m_lines.cbegin(), m_lines.cend(), [&](const Line &l) { return l.productId == r.productId; });
-            list << QString("• %1: %2").arg(r.productTitle, qtyText(r.quantity, line != m_lines.cend() && line->byWeight));
+            list << QString("• %1: %2").arg(r.productTitle, qtyText(r.quantity, line != m_lines.cend() ? line->byWeight : ByPiece));
         }
         if (QMessageBox::question(this, QObject::tr("returns_cancel_whole_receipt"),
                                   QObject::tr("returns_cancel_receipt_cannot_undone_collect")
@@ -484,12 +485,18 @@ void ReturnsWidget::registerReturn() {
         return QObject::tr("returns_store_voucher").arg(v.first().code).arg(amount, 0, 'f', 2);
     };
 
+    // Lo reembolsado en efectivo queda como salida de caja.
+    const auto takeCash = [this](double amount) {
+        if (amount > 0 && m_methodCombo->currentData().toString() == "efectivo") CashCutWidget::popDrawer(this);
+    };
+
     // Cada producto en su transacción: si uno falla, los anteriores ya quedaron y se dice cuáles.
     double refund = 0;
     QStringList done;
     for (ReturnRecord &ret : returns) {
         QVector<ReturnRecord> saved;
         if (!(whole ? SaleRepository::cancelSale(ret, &saved, &error) : SaleRepository::createReturn(ret, &error, &saved))) {
+            takeCash(refund); // lo de los anteriores
             QMessageBox::warning(this, QObject::tr("returns_return_title"),
                                  (done.isEmpty() ? QString() : QObject::tr("returns_registered_refund").arg(done.join(", ")).arg(refund, 0, 'f', 2))
                                      + QObject::tr("returns_not_registered").arg(ret.productTitle, error) + issueVoucher(refund));
@@ -503,6 +510,7 @@ void ReturnsWidget::registerReturn() {
             done << r.productTitle;
         }
     }
+    takeCash(refund);
     if (whole) { // el ticket otra vez, ya como cancelado
         Sale cancelled = *m_sale;
         SaleRepository::loadCancellation(cancelled);
@@ -559,7 +567,7 @@ void ReturnsWidget::showEvent(QShowEvent *event) {
 
 void ReturnsWidget::refreshHistory() {
     const QVector<ReturnRecord> all = SaleRepository::allReturns();
-    QHash<int, bool> byWeight;
+    QHash<int, SaleUnit> byWeight;
     for (const Product &p : ProductRepository::all(false)) byWeight.insert(p.id, p.soldByWeight);
 
     const QDate today = QDate::currentDate();

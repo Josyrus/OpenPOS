@@ -13,7 +13,7 @@ static OrderItem itemFromRow(const QSqlQuery &q) {
     it.quantity = q.value("quantity").toDouble();
     it.unitPrice = q.value("unit_price").toDouble();
     it.discount = q.value("discount").toDouble();
-    it.byWeight = q.value("by_weight").toBool();
+    it.byWeight = saleUnit(q.value("by_weight").toBool(), q.value("by_volume").toBool());
     return it;
 }
 
@@ -70,8 +70,8 @@ bool OrderRepository::create(Order &order) {
     if (id < 0) return mgr.rollback(), false;
     for (OrderItem &it : order.items) {
         QSqlQuery iq(mgr.db());
-        iq.prepare("INSERT INTO order_items (order_id, product_id, title, details, quantity, unit_price, discount, by_weight) "
-                   "VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id");
+        iq.prepare("INSERT INTO order_items (order_id, product_id, title, details, quantity, unit_price, discount, by_weight, by_volume) "
+                   "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id");
         iq.addBindValue(id);
         iq.addBindValue(it.productId > 0 ? QVariant(it.productId) : QVariant());
         iq.addBindValue(it.title.trimmed());
@@ -79,7 +79,8 @@ bool OrderRepository::create(Order &order) {
         iq.addBindValue(it.quantity);
         iq.addBindValue(it.unitPrice);
         iq.addBindValue(it.discount);
-        iq.addBindValue(it.byWeight);
+        iq.addBindValue(it.byWeight != ByPiece);
+        iq.addBindValue(it.byWeight == ByVolume);
         it.id = DatabaseManager::insertReturningId(iq);
         if (it.id < 0) return mgr.rollback(), false;
     }

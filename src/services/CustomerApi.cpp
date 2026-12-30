@@ -58,9 +58,9 @@ static Reply counterMenu(const StoreConfig &cfg, const QString &path, const QUrl
     if (path == "/api/menu") {
         QJsonArray list;
         for (const Product &p : ProductRepository::all())
-            if (cfg.menuCategories.contains(p.category)) // por peso: el precio guardado es por gramo
+            if (cfg.menuCategories.contains(p.category)) // a granel: el precio guardado es por gramo o mililitro
                 list.append(QJsonObject{{"code", p.barcode}, {"title", p.title}, {"price", p.soldByWeight ? p.price * 1000 : p.price},
-                                        {"kg", p.soldByWeight}, {"category", p.category}, {"description", p.description},
+                                        {"kg", p.soldByWeight == ByWeight}, {"l", p.soldByWeight == ByVolume}, {"category", p.category}, {"description", p.description},
                                         {"img", !p.image.isEmpty()}});
         return json(QJsonDocument(list));
     }

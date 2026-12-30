@@ -310,6 +310,7 @@ Pensados para vender sin soltar el teclado ni el lector. Cada atajo está escrit
 | Shift+clic | Ventas | Agrega un producto de la cuadrícula pidiendo cuántas piezas |
 | ↑ ↓ | Ventas | Elige la línea del ticket |
 | F4 | Ventas | Cambia la cantidad de la línea elegida (o la última) |
+| F4 | Ventas, al pedir el peso o volumen | Cambia entre kg y g, o entre L y ml |
 | Supr | Ventas | Quita la línea elegida (con el buscador vacío) |
 | F5 | Ventas | Dejar el ticket en espera y empezar otro; Ctrl+Tab pasa de uno a otro |
 | F6 / F7 | Ventas | Descuento de la línea / elegir cliente |
@@ -634,8 +635,8 @@ usuario y la contraseña de quien autoriza. Quién puede administrar a quién es
 **Producto** (`models/Product.h`): id, código de barras (se genera uno único
 tipo `750XXXXXXXX` si lo dejas vacío), imagen opcional (se guarda una copia
 dentro de la BD, reducida a 400 px como máximo), precio de venta,
-`soldByWeight` (para venta por gramos: el precio se captura y muestra por kg,
-al venderlo se piden los kg y se ve el total) vs. unidades/piezas, `trackStock`
+`soldByWeight` (por pieza, por peso o por volumen, `models/SaleUnit.h`: a granel se guarda por gramo o
+mililitro, se captura y muestra por kg o litro, y al venderlo se ve el total), `trackStock`
 opcional, título y descripción opcional.
 
 **Venta**: en `SalesWidget` escaneas o tecleas el código de barras, indicas
@@ -779,6 +780,17 @@ uno de la tabla, abre el mismo formulario a la derecha. Lo que pocos productos u
 mayoreo, garantía y campos personalizados) está en **Más opciones**; el historial, importar y exportar, en **Más**. El buscador deja a la vista los que coinciden
 por nombre o código; Enter, o el lector, abre el producto.
 
+**Venta por peso o por volumen:** en Productos, **Tipo de venta** ofrece *Por pieza*, *Por peso (kg)* y *Por volumen (L)*.
+Por volumen, el precio, el costo y las existencias se capturan por litro, y al vender se pide la cantidad (en kg o g, en L o ml) o el importe.
+En el CSV, la columna **Por peso** dice `Sí`, `No` o `Litros`.
+
+**Servicios y otros productos sin inventario:** deja sin marcar **Controlar inventario**. Se venden siempre, y ni las ventas
+ni las devoluciones mueven sus existencias; no salen en Entrada/Salida de inventario ni en el reporte de inventario. Al
+actualizar, la casilla se marca sola en los productos que ya tenían existencias, para que se sigan contando.
+
+**Lo que incluye un producto compuesto** se ve en Ventas, bajo su nombre en el ticket en pantalla. Para que también salga
+impreso, márcalo en Configuración → Impresora (por computadora; viene apagado). Al reimprimir salen los componentes actuales.
+
 **Entradas y salidas de inventario**: en Productos, **Entrada de inventario** suma
 existencias (busca o escanea cada producto y pon la cantidad) y **Salida de
 inventario** arma un ticket con lo que sale sin venderse, con motivo obligatorio y
@@ -812,7 +824,8 @@ historial no se borran: se ofrece desactivarlos.
    Impresora**, con el ancho del rollo (80, 58 mm u otro), y el ticket sale directo.
    Se imprime con el controlador del sistema: el corte de papel se activa en las
    opciones de ese controlador. El cajón de dinero conectado a esa impresora se
-   abre en cada cobro con efectivo si se marca ahí mismo (comando ESC/POS).
+   abre en cada cobro con efectivo, y en cada entrada, salida o reembolso en efectivo, si se marca
+   ahí mismo (son dos casillas; comando ESC/POS).
    La comanda de barra (tienda) y la de cocina (restaurante) pueden tener ahí su propia
    impresora y su ancho. La de etiquetas y la de tarjetas
    con QR también se eligen ahí, pero siempre abren la vista previa.

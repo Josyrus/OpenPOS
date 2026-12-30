@@ -11,7 +11,7 @@
 static QString money(double v) { return QString::number(std::round(v * 100) / 100 + 0.0, 'f', 2); } // + 0.0: sin "-0.00"
 static QString amount(double v) { return QString::number(v, 'g', 12); }
 static QString yesNo(bool on) { return on ? QObject::tr("common_yes") : QObject::tr("common_no"); }
-static QString unit(bool byWeight) { return byWeight ? QStringLiteral("kg") : QObject::tr("report_piece"); }
+static QString unit(SaleUnit byWeight) { return byWeight ? unitName(byWeight) : QObject::tr("report_piece"); }
 static QString day(const QString &timestamp) { return timestamp.left(10); }
 static QString hour(const QString &timestamp) { return timestamp.mid(11, 8); }
 
@@ -68,10 +68,10 @@ QVector<QStringList> ReportRepository::rows(Report report, const QDate &from, co
                                money(number(6)), money(number(7)), money(number(2) - number(7))};
         break;
     case Products: {
-        struct Info { QString barcode, category; bool byWeight; };
+        struct Info { QString barcode, category; SaleUnit byWeight = ByPiece; };
         QHash<int, Info> info;
-        if (!run("SELECT id, barcode, category, sold_by_weight FROM products")) return {};
-        while (q.next()) info.insert(q.value(0).toInt(), {text(1), text(2), q.value(3).toBool()});
+        if (!run("SELECT id, barcode, category, sold_by_weight, sold_by_volume FROM products")) return {};
+        while (q.next()) info.insert(q.value(0).toInt(), {text(1), text(2), saleUnit(q.value(3).toBool(), q.value(4).toBool())});
         out << QStringList{QObject::tr("report_barcode"), QObject::tr("common_product"), QObject::tr("common_category"), QObject::tr("common_quantity"),
                            QObject::tr("report_unit"), QObject::tr("stats_sold"), QObject::tr("report_cost"), QObject::tr("stats_profit"),
                            QObject::tr("report_margin"), QObject::tr("report_uncosted")};
@@ -109,13 +109,13 @@ QVector<QStringList> ReportRepository::rows(Report report, const QDate &from, co
                                money(number(7)), money(number(8))};
         break;
     case Returns:
-        if (!run("SELECT r.timestamp, r.sale_id, r.product_title, r.quantity, p.sold_by_weight, r.reason, r.refund, r.restock, r.seller_name "
+        if (!run("SELECT r.timestamp, r.sale_id, r.product_title, r.quantity, p.sold_by_weight, r.reason, r.refund, r.restock, r.seller_name, p.sold_by_volume "
                  "FROM returns r LEFT JOIN products p ON p.id = r.product_id WHERE r.timestamp >= ? AND r.timestamp < ? ORDER BY r.timestamp, r.id")) return {};
         out << QStringList{QObject::tr("common_date"), QObject::tr("report_time"), QObject::tr("common_ticket"), QObject::tr("common_product"),
                            QObject::tr("common_quantity"), QObject::tr("report_unit"), QObject::tr("report_reason"), QObject::tr("report_refunded"),
                            QObject::tr("report_waste"), QObject::tr("common_cashier")};
         while (q.next()) {
-            const bool byWeight = q.value(4).toBool();
+            const SaleUnit byWeight = saleUnit(q.value(4).toBool(), q.value(9).toBool());
             out << QStringList{day(text(0)), hour(text(0)), text(1), text(2), amount(byWeight ? number(3) / 1000 : number(3)), unit(byWeight),
                                StoredText::showReason(text(5)), money(number(6)), yesNo(!q.value(7).toBool()), text(8)};
         }
@@ -133,17 +133,17 @@ QVector<QStringList> ReportRepository::rows(Report report, const QDate &from, co
                                money(number(10)), money(number(11)), text(12)};
         break;
     case Inventory:
-        // Sin los compuestos: sus existencias son las de sus componentes, y se contarían dos veces.
-        if (!run("SELECT barcode, title, category, sold_by_weight, stock, track_stock, min_stock, cost, price FROM products "
-                 "WHERE active = TRUE AND id NOT IN (SELECT product_id FROM product_components) ORDER BY title")) return {};
+        // Solo lo que lleva inventario, y sin los compuestos: sus existencias son las de sus componentes, y se contarían dos veces.
+        if (!run("SELECT barcode, title, category, sold_by_weight, stock, track_stock, min_stock, cost, price, sold_by_volume FROM products "
+                 "WHERE active = TRUE AND track_stock = TRUE AND id NOT IN (SELECT product_id FROM product_components) ORDER BY title")) return {};
         out << QStringList{QObject::tr("report_barcode"), QObject::tr("common_product"), QObject::tr("common_category"), QObject::tr("report_stock"),
                            QObject::tr("report_unit"), QObject::tr("report_minimum"), QObject::tr("report_restock"), QObject::tr("report_unit_cost"),
                            QObject::tr("report_unit_price"), QObject::tr("report_value_cost"), QObject::tr("report_value_price")};
         while (q.next()) {
-            const bool byWeight = q.value(3).toBool(), track = q.value(5).toBool();
+            const SaleUnit byWeight = saleUnit(q.value(3).toBool(), q.value(9).toBool());
             const double scale = byWeight ? 1000 : 1, stock = number(4), have = qMax(0.0, stock), cost = number(7);
-            out << QStringList{text(0), text(1), text(2), amount(stock / scale), unit(byWeight), track ? amount(number(6) / scale) : QString(),
-                               yesNo(track && stock <= number(6)), cost > 0 ? money(cost * scale) : QString(), money(number(8) * scale),
+            out << QStringList{text(0), text(1), text(2), amount(stock / scale), unit(byWeight), amount(number(6) / scale),
+                               yesNo(stock <= number(6)), cost > 0 ? money(cost * scale) : QString(), money(number(8) * scale),
                                cost > 0 ? money(have * cost) : QString(), money(have * number(8))};
         }
         break;

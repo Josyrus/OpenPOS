@@ -44,7 +44,11 @@ private slots:
     void onModel3d();
     void onMoveStock(bool out);
 
+protected:
+    void showEvent(QShowEvent *event) override;
+
 private:
+    void reload(); // la tabla y, si no tiene cambios sin guardar, el producto abierto
     void loadIntoForm(const Product &p);
     Product formToProduct() const;
     QVariantList formState() const; // todo lo capturado, para saber si cambió desde m_loaded
@@ -61,7 +65,8 @@ private:
     void ensureCustomField(const QString &name, int at = -1); // at: renglón del formulario; -1 = al final
     void addWholesaleRow(double from, double price); // en piezas o kg, y precio por pieza o por kg
     void clearWholesaleRows();
-    void updateWholesaleUnits(); // piezas o kg, según "se vende por peso"
+    SaleUnit formUnit() const;   // cómo se vende, según el formulario
+    void updateWholesaleUnits(); // piezas, kg o litros, según formUnit
     // Compuestos: una fila = producto, precio, cantidad (kg si es a granel), subtotal y ×; el precio se calcula.
     void addComponentRow(int productId, double quantity);
     void addSearchedComponent(); // Enter en el buscador: código exacto o el único nombre que coincide
@@ -79,7 +84,7 @@ private:
     QMap<QString, QWidget *> m_customRows;   // renglón de cada campo: control, botón de tipo y ×
     QDoubleSpinBox *m_priceSpin;
     QDoubleSpinBox *m_costSpin;
-    QCheckBox *m_soldByWeightCheck;
+    QComboBox *m_unitCombo; // SaleUnit
     struct WholesaleRow { QWidget *widget; QDoubleSpinBox *from, *price; };
     QVector<WholesaleRow> m_wholesaleRows; // sin límite: uno por precio de mayoreo
     QVBoxLayout *m_wholesaleLayout;

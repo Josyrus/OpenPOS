@@ -74,6 +74,7 @@ bool showStockDialog(bool out, QWidget *parent) {
 
     QVector<Product> choices = ProductRepository::all();
     const QSet<int> composites = ProductRepository::compositeIds();
+    choices.removeIf([&](const Product &p) { return !p.trackStock && !composites.contains(p.id); }); // no se cuentan (servicios)
     auto *model = new QStandardItemModel(&dlg);
     for (Product &p : choices) {
         p.image.clear();
@@ -96,6 +97,7 @@ bool showStockDialog(bool out, QWidget *parent) {
     const QString note = QObject::tr("stock_composite_product_moves_products_made");
     auto *hint = new QLabel(note);
     hint->setObjectName("hint");
+    hint->setWordWrap(true);
     layout->addWidget(hint);
 
     auto *table = makeTable({QObject::tr("common_product"), QObject::tr("common_stock"), QObject::tr("common_quantity"), QString()}, dlg.windowTitle());
@@ -147,7 +149,7 @@ bool showStockDialog(bool out, QWidget *parent) {
         table->insertRow(row);
         auto *name = new QTableWidgetItem(p->title);
         name->setData(Qt::UserRole, id);
-        name->setData(Qt::UserRole + 1, p->soldByWeight);
+        name->setData(Qt::UserRole + 1, int(p->soldByWeight));
         name->setToolTip(p->barcode);
         table->setItem(row, 0, name);
         auto *stock = new QTableWidgetItem(composites.contains(id) ? QObject::tr("common_composite") : Product::quantityText(p->stock, p->soldByWeight));
@@ -157,7 +159,7 @@ bool showStockDialog(bool out, QWidget *parent) {
         qty->setAccessibleName(QObject::tr("common_quantity_value").arg(p->title));
         qty->setDecimals(p->soldByWeight ? 3 : 0);
         qty->setRange(p->soldByWeight ? 0.001 : 1, 9999999);
-        qty->setSuffix(p->soldByWeight ? QObject::tr("common_kg") : QObject::tr("common_pcs"));
+        qty->setSuffix(p->soldByWeight ? unitSuffix(p->soldByWeight) : QObject::tr("common_pcs"));
         qty->setValue(1);
         table->setCellWidget(row, 2, qty);
         auto *remove = new QPushButton(QStringLiteral("×"));
@@ -208,7 +210,7 @@ bool showStockDialog(bool out, QWidget *parent) {
             StockEntry e;
             e.productId = name->data(Qt::UserRole).toInt();
             e.productTitle = name->text();
-            e.byWeight = name->data(Qt::UserRole + 1).toBool();
+            e.byWeight = SaleUnit(name->data(Qt::UserRole + 1).toInt());
             e.quantity = quantityAt(row)->value() * (e.byWeight ? 1000 : 1) * (out ? -1 : 1); // la BD guarda gramos
             items << e;
         }

@@ -43,7 +43,7 @@ QVector<LabelPart> LabelPrinter::parts(const Product &p, const LabelOptions &o, 
     if (o.store && !storeName.isEmpty()) add(12, {"store", {}, storeName});
     if (o.title) add(17, {"title", {}, p.title, true});
     if (o.category && !p.category.isEmpty()) add(12, {"category", {}, p.category});
-    if (o.price) add(22, {"price", {}, QString("$ %1%2").arg(p.soldByWeight ? p.price * 1000 : p.price, 0, 'f', 2).arg(p.soldByWeight ? QObject::tr("common_per_kg") : ""), true});
+    if (o.price) add(22, {"price", {}, QString("$ %1%2").arg(p.soldByWeight ? p.price * 1000 : p.price, 0, 'f', 2).arg(perUnitSuffix(p.soldByWeight)), true});
     if (o.bars) add(40, {"bars", {}, {}});
     if (o.number) add(12, {"number", {}, p.barcode});
     double total = 0, y = 0;

@@ -575,13 +575,6 @@
         <translation> 千克</translation>
     </message>
     <message>
-        <location filename="../src/ui/OrdersWidget.cpp" line="266"/>
-        <location filename="../src/ui/ReturnsWidget.cpp" line="72"/>
-        <location filename="../src/ui/SalesWidget.cpp" line="1583"/>
-        <source>common_kg_value</source>
-        <translation>%1 公斤</translation>
-    </message>
-    <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="458"/>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="465"/>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="473"/>
@@ -2713,7 +2706,7 @@
     </message>
     <message>
         <source>products_wholesale_hint</source>
-        <translation>小票中达到该数量后，所有件数（或千克）均按此价格计算。</translation>
+        <translation>小票中达到该数量后，所有件数（或千克、升）均按此价格计算。</translation>
     </message>
     <message>
         <source>products_import_sale_types</source>
@@ -2743,7 +2736,7 @@
     </message>
     <message>
         <source>products_import_quantity_suffix</source>
-        <translation> 件或公斤</translation>
+        <translation> 件、公斤或升</translation>
     </message>
     <message>
         <source>products_import_summary</source>
@@ -2797,7 +2790,7 @@
     <message>
         <source>products_import_wholesale_from</source>
         <translation>文件中的批发价没有注明数量。
-从多少件（按重量销售则为公斤）起适用？</translation>
+从多少件（散装则为公斤或升）起适用？</translation>
     </message>
     <message>
         <source>products_wholesale_invalid</source>
@@ -3184,7 +3177,7 @@
         <location filename="../src/ui/ProductManagementWidget.cpp" line="1238"/>
         <source>products_choose_above_each_column_field</source>
         <translation>请在每列上方选择对应的字段。条码已存在则更新商品，否则新建。
-新列将作为自定义字段添加。按重量销售的商品价格按公斤计。
+新列将作为自定义字段添加。按重量销售的商品价格按公斤计，按体积则按升计。
 预览：%2 行中的 %1 行。</translation>
     </message>
     <message>
@@ -3885,11 +3878,6 @@
         <translation>搜索要加入组合商品的商品</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="287"/>
-        <source>products_sold_grams_weight</source>
-        <translation>按克销售（称重）</translation>
-    </message>
-    <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="386"/>
         <source>products_stock</source>
         <translation>库存：</translation>
@@ -3970,7 +3958,7 @@
     <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="291"/>
         <source>products_warns_sale_leaves_stock_below</source>
-        <translation>当销售使库存达到或低于临界最低值时提醒</translation>
+        <translation>统计库存，并在销售使其达到或低于临界最低值时提醒。不勾选（例如服务）则始终可售，且不计库存。</translation>
     </message>
     <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="392"/>
@@ -5355,16 +5343,6 @@
         <location filename="../src/ui/SalesWidget.cpp" line="1582"/>
         <source>sell_item_line</source>
         <translation>%1 × %2 — $%3</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="774"/>
-        <source>sell_kg_sell</source>
-        <translation>销售千克数</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/SalesWidget.cpp" line="783"/>
-        <source>sell_kg_sell_label</source>
-        <translation>销售公斤数：</translation>
     </message>
     <message>
         <location filename="../src/ui/SalesWidget.cpp" line="1344"/>
@@ -7182,7 +7160,7 @@ Esc 清除搜索</translation>
     <message>
         <location filename="../src/ui/StockDialog.cpp" line="95"/>
         <source>stock_composite_product_moves_products_made</source>
-        <translation>组合商品也会变动其组成商品的库存。</translation>
+        <translation>组合商品也会变动其组成商品的库存。仅列出已勾选“管理库存”的商品。</translation>
     </message>
     <message>
         <location filename="../src/ui/StockDialog.cpp" line="226"/>
@@ -9857,6 +9835,124 @@ OpenPOS 即将重新启动。</translation>
         <location filename="../src/ui/StoreConfigWidget.cpp"/>
         <source>settings_address</source>
         <translation>地址：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>common_each_includes</source>
+        <translation>每份包含：%1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_ticket_components</source>
+        <translation>在小票上显示组合商品的内容</translation>
+    </message>
+    <message>
+        <location filename="../src/models/SaleUnit.h"/>
+        <source>common_l</source>
+        <translation> 升</translation>
+    </message>
+    <message>
+        <location filename="../src/models/SaleUnit.h"/>
+        <source>common_per_l</source>
+        <translation> /升</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp"/>
+        <source>products_volume</source>
+        <translation>按体积</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp"/>
+        <source>products_liters</source>
+        <translation>升</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp"/>
+        <source>products_price_per_liter</source>
+        <translation>每升价格：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp"/>
+        <source>products_cost_per_liter</source>
+        <translation>每升成本：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_volume</source>
+        <translation>体积</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_line_volume</source>
+        <translation>该行体积</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_click_change_volume_100_ml</source>
+        <translation>点击更改体积 · → 100 毫升</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_click_change_volume_arrows</source>
+        <translation>点击更改体积 · ← → 100 毫升</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>common_g</source>
+        <translation>克</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>common_ml</source>
+        <translation>毫升</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_open_cash_drawer_movements</source>
+        <translation>每次现金存入、取出或现金退款时打开钱箱</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CashCutWidget.cpp"/>
+        <source>cut_movement_recorded_but_drawer_could</source>
+        <translation>操作已登记，但无法打开钱箱。请在设置中检查打印机。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_bulk_title</source>
+        <translation>按重量和体积销售</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_bulk_text</source>
+        <translation>在“商品”中，销售方式可选按件、按重量（千克）或按体积（升）。
+散装销售时，可用千克或克、升或毫升输入数量；按 F4 切换单位。
+CSV 也可导入和导出按升销售的商品。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_services_title</source>
+        <translation>服务与库存</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_services_text</source>
+        <translation>不勾选“管理库存”时，商品始终可售且不计库存，适合服务类项目。
+更新时，已有库存的商品会自动勾选此项，请检查其余商品。
+从销售页返回时，“商品”会刷新库存。
+已修复：过长的名称不再影响表单布局。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_drawer_title</source>
+        <translation>组合商品与钱箱</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_drawer_text</source>
+        <translation>销售页会显示每个组合商品包含的内容，也可打印在小票上。
+每次现金存入、取出或现金退款时可自动打开钱箱。
+两个选项均在“设置 → 打印机”中启用。
+Telegram 低库存提醒现在会注明千克或升。</translation>
     </message>
 </context>
 </TS>

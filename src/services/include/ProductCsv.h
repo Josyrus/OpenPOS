@@ -30,11 +30,11 @@ int headerRow(const QVector<QStringList> &rows); // se salta los títulos suelto
 // Sin distinguir acentos ni mayúsculas; también reconoce los nombres comunes en listas de proveedores.
 // "Por peso" se reconoce además por el contenido de la columna (rows, sin la cabecera), se llame como se llame.
 QVector<int> guessFields(const QStringList &headers, const QVector<QStringList> &rows, const QVector<QStringList> &names);
-// Interpreta cómo se vende: "A granel", "Peso", "Por kilo" = true; "Pieza", "Unidad", "Pza." = false; sin valor si no se entiende.
-std::optional<bool> saleByWeight(const QString &text);
+// Interpreta cómo se vende: "A granel", "Peso", "Por kilo" = ByWeight; "Litros", "ml" = ByVolume; "Pieza", "Pza." = ByPiece; sin valor si no se entiende.
+std::optional<SaleUnit> saleByWeight(const QString &text);
 QString toCsv(const QVector<QStringList> &rows);
 QString clean(QString v);                      // deshace lo que toCsv agrega a una celda para Excel
-QStringList fields(const Product &p);          // en el orden de FieldNames; precio y costo por kg si es por peso; mayoreo "12=9.50; 50=8.00"
+QStringList fields(const Product &p);          // en el orden de FieldNames; precio y costo por kg o litro a granel; "Por peso" dice Sí, No o Litros; mayoreo "12=9.50; 50=8.00"
 double parseNumber(QString v, bool *ok);
 // Tipos de campo personalizado. El valor siempre se guarda como texto, en forma canónica:
 // número "12.5", fecha "aaaa-mm-dd", sí/no "Sí" o "No". Un campo sin tipo guardado es texto.

@@ -27,7 +27,7 @@ private slots:
         p.category = "Lácteos";
         p.price = 0.0125; // por gramo = 12.50 /kg
         p.cost = 0.008;
-        p.soldByWeight = true;
+        p.soldByWeight = ByWeight;
         p.stock = -3;
         p.minStock = 4;
         p.custom["Marca"] = "Lala";
@@ -96,9 +96,10 @@ private slots:
     }
 
     void interpretsSaleType() {
-        for (const char *v : {"A granel ", "PESO", "por peso", "Kg.", "Venta por kilo", "Weight"}) QVERIFY2(saleByWeight(v) == true, v);
-        for (const char *v : {"Pieza", "unidad", "Por unidad", "PZA.", "Unité"}) QVERIFY2(saleByWeight(v) == false, v);
-        for (const char *v : {"", "Lala", "unidad/peso", "bolsa 1 kg", "no granel"}) QVERIFY2(!saleByWeight(v), v);
+        for (const char *v : {"A granel ", "PESO", "por peso", "Kg.", "Venta por kilo", "Weight"}) QVERIFY2(saleByWeight(v) == ByWeight, v);
+        for (const char *v : {"Litros", "ML", "por litro", "Volumen", "Litres", "升"}) QVERIFY2(saleByWeight(v) == ByVolume, v);
+        for (const char *v : {"Pieza", "unidad", "Por unidad", "PZA.", "Unité"}) QVERIFY2(saleByWeight(v) == ByPiece, v);
+        for (const char *v : {"", "Lala", "unidad/peso", "bolsa 1 kg", "no granel", "L", "kg/litro"}) QVERIFY2(!saleByWeight(v), v);
 
         // Por el contenido, con cualquier cabecera; una columna con otros textos no cuenta.
         const QVector<QStringList> names(FieldNames.size());
@@ -113,7 +114,22 @@ private slots:
         QVERIFY(!p.soldByWeight);
         QCOMPARE(applyRow(p, {"Pan", "5", "Sí"}, targets), QString());
         QVERIFY(p.soldByWeight);
-        QVERIFY(!applyRow(p, {"Pan", "5", "litro"}, targets).isEmpty());
+        QVERIFY(!applyRow(p, {"Pan", "5", "galón"}, targets).isEmpty());
+        // Por volumen: el precio del archivo es por litro, y al exportar e importar sigue siendo por volumen.
+        QCOMPARE(applyRow(p, {"Cloro", "18", "litro"}, targets), QString());
+        QCOMPARE(p.soldByWeight, ByVolume);
+        QCOMPARE(p.price, 0.018);
+        Product again;
+        QCOMPARE(applyRow(again, {"Cloro", "18", fields(p)[SoldByWeight]}, targets), QString());
+        QCOMPARE(again.soldByWeight, ByVolume);
+        // Existencias sin decir si se controlan: se cuentan. Si el archivo lo dice, se respeta.
+        Product counted;
+        QCOMPARE(applyRow(counted, {"Pan", "5", "8"}, {int(Title), int(Price), int(Stock)}), QString());
+        QVERIFY(counted.trackStock);
+        Product service;
+        QCOMPARE(applyRow(service, {"Corte", "5", "8", "No"}, {int(Title), int(Price), int(Stock), int(TrackStock)}), QString());
+        QVERIFY(!service.trackStock);
+        QCOMPARE(Product::quantityText(1250, ByVolume), QString("1.250 L"));
     }
 
     void customTypes() {
@@ -169,7 +185,7 @@ private slots:
         applyWholesaleDiscount(p, 12, 12);
         QCOMPARE(p.wholesale.size(), 1);
         QCOMPARE(p.wholesale.value(12), 136.4);
-        p.soldByWeight = true;
+        p.soldByWeight = ByWeight;
         p.price = 1.145; // 1145 por kg
         applyWholesaleDiscount(p, 5, 12);
         QCOMPARE(p.wholesale.size(), 1); // reemplaza

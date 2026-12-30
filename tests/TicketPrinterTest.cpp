@@ -178,6 +178,27 @@ private slots:
         QVERIFY(TicketPrinter::previewSaleTicket(sale, config).height() > plain);
     }
 
+    // Lo que lleva un compuesto sale solo si está marcado en Configuración, también en un rollo angosto.
+    void componentsOnTicket() {
+        SaleItem combo;
+        combo.title = "Combo";
+        combo.quantity = 1;
+        combo.unitPrice = 50;
+        Sale plain, composite;
+        plain.items = {combo};
+        combo.components = "2 Pan, 0.050 kg Jamón";
+        composite.items = {combo};
+        const auto height = [](const Sale &s) { return TicketPrinter::previewSaleTicket(s, {}).height(); };
+        for (int width : {80, 44}) {
+            QSettings().setValue("ticket/paper", width);
+            QSettings().remove("ticket/components");
+            QCOMPARE(height(composite), height(plain));
+            QSettings().setValue("ticket/components", true);
+            QVERIFY(height(composite) > height(plain));
+        }
+        QSettings().remove("ticket/components");
+    }
+
     void amountsInWords() {
         const std::pair<double, const char *> cases[] = {
             {0, "Cero pesos 00/100 M.N."}, {1, "Un peso 00/100 M.N."}, {55, "Cincuenta y cinco pesos 00/100 M.N."},

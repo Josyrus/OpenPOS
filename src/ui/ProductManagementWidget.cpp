@@ -84,6 +84,7 @@ bool isFixedColumn(const QString &name) {
 
 // Lo guardado siempre es "Sí" o "No"; en pantalla y en el CSV va en el idioma elegido.
 QString yesNoText(const QString &saved) {
+    if (saved == QStringLiteral("Litros")) return QObject::tr("products_liters"); // "Por peso" de lo que va por volumen
     return saved == QStringLiteral("Sí") ? QObject::tr("common_yes") : saved == QStringLiteral("No") ? QObject::tr("common_no") : saved;
 }
 
@@ -200,7 +201,7 @@ QString plain(const QString &text) {
 }
 
 // Textos de la columna "Por peso" que el programa no entiende ("Tipo A"): quien importa dice qué es cada uno y las celdas
-// quedan en Sí/No. Lo elegido se recuerda en esta computadora y sale ya puesto la próxima vez. false = canceló.
+// quedan en Sí, No o Litros. Lo elegido se recuerda en esta computadora y sale ya puesto la próxima vez. false = canceló.
 bool askSaleTypes(QWidget *parent, QVector<QStringList> &rows, const QVector<QVariant> &targets) {
     QVector<int> columns;
     for (int c = 0; c < targets.size(); ++c)
@@ -216,7 +217,7 @@ bool askSaleTypes(QWidget *parent, QVector<QStringList> &rows, const QVector<QVa
     // Con tantos textos distintos, la columna no es de tipo de venta: cada fila sale con su error.
     if (unknown.isEmpty() || unknown.size() > 15) return true;
 
-    QVariantMap saved = QSettings().value("import/saleTypes").toMap(); // plain(texto) -> true = por peso
+    QVariantMap saved = QSettings().value("import/saleTypes").toMap(); // plain(texto) -> SaleUnit (antes, true = por peso)
     QDialog dlg(parent);
     dlg.setWindowTitle(QObject::tr("products_weight"));
     auto *form = new QFormLayout(&dlg);
@@ -227,9 +228,10 @@ bool askSaleTypes(QWidget *parent, QVector<QStringList> &rows, const QVector<QVa
     for (auto it = unknown.cbegin(); it != unknown.cend(); ++it) {
         auto *cb = new QComboBox();
         cb->setPlaceholderText(QObject::tr("products_import_choose"));
-        cb->addItem(QObject::tr("products_weight"), true);
-        cb->addItem(QObject::tr("products_by_piece"), false);
-        cb->setCurrentIndex(saved.contains(it.key()) ? (saved[it.key()].toBool() ? 0 : 1) : -1);
+        cb->addItem(QObject::tr("products_weight"), int(ByWeight));
+        cb->addItem(QObject::tr("products_volume"), int(ByVolume));
+        cb->addItem(QObject::tr("products_by_piece"), int(ByPiece));
+        cb->setCurrentIndex(saved.contains(it.key()) ? cb->findData(saved[it.key()].toInt()) : -1);
         cb->setAccessibleName(it.value());
         auto *label = new QLabel(it.value());
         label->setTextFormat(Qt::PlainText); // viene del archivo
@@ -244,12 +246,13 @@ bool askSaleTypes(QWidget *parent, QVector<QStringList> &rows, const QVector<QVa
     if (dlg.exec() != QDialog::Accepted) return false;
 
     for (auto it = combos.cbegin(); it != combos.cend(); ++it)
-        if (it.value()->currentIndex() >= 0) saved[it.key()] = it.value()->currentData().toBool();
+        if (it.value()->currentIndex() >= 0) saved[it.key()] = it.value()->currentData().toInt();
     QSettings().setValue("import/saleTypes", saved);
     for (QStringList &row : rows)
         for (int c : std::as_const(columns)) {
             const QComboBox *cb = combos.value(plain(ProductCsv::clean(row.value(c))));
-            if (cb && cb->currentIndex() >= 0) row[c] = cb->currentData().toBool() ? QStringLiteral("Sí") : QStringLiteral("No");
+            if (cb && cb->currentIndex() >= 0)
+                row[c] = cb->currentData().toInt() == ByVolume ? QStringLiteral("Litros") : cb->currentData().toInt() == ByWeight ? QStringLiteral("Sí") : QStringLiteral("No");
         }
     return true;
 }
@@ -261,15 +264,15 @@ struct ImportChange {
 };
 
 QString priceText(const Product &p) {
-    return QString("$%1%2").arg(p.soldByWeight ? p.price * 1000 : p.price, 0, 'f', 2).arg(p.soldByWeight ? QObject::tr("common_per_kg") : QString());
+    return QString("$%1%2").arg(p.soldByWeight ? p.price * 1000 : p.price, 0, 'f', 2).arg(perUnitSuffix(p.soldByWeight));
 }
 
 QString costText(const Product &p) { // vacío = sin capturar
     const QString cost = ProductCsv::fields(p)[ProductCsv::Cost];
-    return cost.isEmpty() ? cost : "$" + cost + (p.soldByWeight ? QObject::tr("common_per_kg") : QString());
+    return cost.isEmpty() ? cost : "$" + cost + perUnitSuffix(p.soldByWeight);
 }
 
-QString saleTypeText(const Product &p) { return p.soldByWeight ? QObject::tr("products_weight") : QObject::tr("products_by_piece"); }
+QString saleTypeText(const Product &p) { return p.soldByWeight == ByVolume ? QObject::tr("products_volume") : p.soldByWeight ? QObject::tr("products_weight") : QObject::tr("products_by_piece"); }
 
 // "$8.00 → $9.50", o vacío si no cambia.
 QString changeText(const QString &before, const QString &after) {
@@ -408,7 +411,8 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     auto *formLayout = new QVBoxLayout(formWidget);
     m_modeLabel = new QLabel();
     m_modeLabel->setObjectName("panelTitle");
-    m_modeLabel->setWordWrap(true); // un nombre largo no ensancha el panel
+    m_modeLabel->setWordWrap(true); // un nombre largo no ensancha el panel...
+    m_modeLabel->setMinimumWidth(1); // ...ni una sola palabra larga (sin espacios no hay dónde partirla): completo está en su campo
     panelLayout->addWidget(m_modeLabel);
     auto *form = new QFormLayout();
     form->setHorizontalSpacing(14);
@@ -463,8 +467,11 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     m_costSpin->setRange(0, 999999);
     m_costSpin->setPrefix("$ ");
     m_costSpin->setToolTip(QObject::tr("products_cost_hint"));
-    m_soldByWeightCheck = new QCheckBox(QObject::tr("products_sold_grams_weight"));
-    m_soldByWeightCheck->setCursor(Qt::PointingHandCursor);
+    m_unitCombo = new QComboBox();
+    m_unitCombo->setCursor(Qt::PointingHandCursor);
+    m_unitCombo->addItem(QObject::tr("products_by_piece"), int(ByPiece));
+    m_unitCombo->addItem(QObject::tr("products_weight") + " (kg)", int(ByWeight));
+    m_unitCombo->addItem(QObject::tr("products_volume") + " (L)", int(ByVolume));
     m_trackStockCheck = new QCheckBox(QObject::tr("products_track_stock"));
     m_trackStockCheck->setCursor(Qt::PointingHandCursor);
     m_trackStockCheck->setToolTip(QObject::tr("products_warns_sale_leaves_stock_below"));
@@ -550,9 +557,9 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
         m_compositePanel->setVisible(on);
         form->setRowVisible(m_priceSpin, !on);
         form->setRowVisible(m_costSpin, !on); // la suma de sus componentes
-        form->setRowVisible(m_soldByWeightCheck, !on);
+        form->setRowVisible(m_unitCombo, !on);
         if (on) {
-            m_soldByWeightCheck->setChecked(false);
+            m_unitCombo->setCurrentIndex(0);
             m_componentSearch->setFocus();
         }
         updateCompositePrice();
@@ -560,11 +567,12 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
 
     form->addRow(QObject::tr("products_sale_price"), m_priceSpin);
     form->addRow(QObject::tr("products_cost_label"), m_costSpin);
-    connect(m_soldByWeightCheck, &QCheckBox::toggled, this, [this, form](bool byWeight) {
-        static_cast<QLabel *>(form->labelForField(m_priceSpin))->setText(byWeight ? QObject::tr("products_price_per_kg") : QObject::tr("products_sale_price"));
-        static_cast<QLabel *>(form->labelForField(m_costSpin))->setText(byWeight ? QObject::tr("products_cost_per_kg") : QObject::tr("products_cost_label"));
+    connect(m_unitCombo, &QComboBox::currentIndexChanged, this, [this, form] {
+        const SaleUnit unit = formUnit();
+        static_cast<QLabel *>(form->labelForField(m_priceSpin))->setText(unit == ByVolume ? QObject::tr("products_price_per_liter") : unit ? QObject::tr("products_price_per_kg") : QObject::tr("products_sale_price"));
+        static_cast<QLabel *>(form->labelForField(m_costSpin))->setText(unit == ByVolume ? QObject::tr("products_cost_per_liter") : unit ? QObject::tr("products_cost_per_kg") : QObject::tr("products_cost_label"));
     });
-    form->addRow(m_soldByWeightCheck);
+    form->addRow(QObject::tr("products_sale_type") + ":", m_unitCombo);
     m_wholesaleLayout = new QVBoxLayout();
     m_wholesaleLayout->setSpacing(6);
     auto *addWholesaleBtn = new QPushButton(Theme::icon("plus"), QObject::tr("products_add_wholesale_price"));
@@ -577,13 +585,17 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
         m_wholesaleRows.last().from->setFocus();
         m_wholesaleRows.last().from->selectAll();
     });
-    connect(m_soldByWeightCheck, &QCheckBox::toggled, this, &ProductManagementWidget::updateWholesaleUnits);
+    connect(m_unitCombo, &QComboBox::currentIndexChanged, this, &ProductManagementWidget::updateWholesaleUnits);
     form->addRow(m_trackStockCheck);
     form->addRow(QObject::tr("products_stock"), m_stockSpin);
     form->addRow(QObject::tr("products_minimum_stock_label"), m_minStockSpin);
-    // El mínimo solo importa si se controla el inventario: sin la casilla, ni se ve.
+    // Sin la casilla no se cuentan existencias: ni se ven.
+    form->setRowVisible(m_stockSpin, false);
     form->setRowVisible(m_minStockSpin, false);
-    connect(m_trackStockCheck, &QCheckBox::toggled, this, [form, this](bool on) { form->setRowVisible(m_minStockSpin, on); });
+    connect(m_trackStockCheck, &QCheckBox::toggled, this, [form, this](bool on) {
+        form->setRowVisible(m_stockSpin, on);
+        form->setRowVisible(m_minStockSpin, on);
+    });
     // Garantía: la casilla activa los días; por ley no menos de Product::MinWarrantyDays.
     m_warrantyCheck = new QCheckBox(QObject::tr("products_warranty"));
     m_warrantyCheck->setCursor(Qt::PointingHandCursor);
@@ -889,7 +901,7 @@ void ProductManagementWidget::onNew() {
     m_priceSpin->setValue(0);
     m_costSpin->setValue(0);
     clearWholesaleRows();
-    m_soldByWeightCheck->setChecked(false);
+    m_unitCombo->setCurrentIndex(0);
     m_trackStockCheck->setChecked(false);
     m_stockSpin->setValue(0);
     m_minStockSpin->setValue(0);
@@ -914,7 +926,7 @@ void ProductManagementWidget::loadIntoForm(const Product &p) {
     setCategory(p.category);
     for (auto it = m_customEdits.cbegin(); it != m_customEdits.cend(); ++it)
         setCustomValue(it.value(), p.custom.value(it.key()).toString());
-    m_soldByWeightCheck->setChecked(p.soldByWeight);
+    m_unitCombo->setCurrentIndex(m_unitCombo->findData(int(p.soldByWeight)));
     m_priceSpin->setValue(p.soldByWeight ? p.price * 1000 : p.price); // por peso: la BD guarda precio por gramo
     m_costSpin->setValue(p.soldByWeight ? p.cost * 1000 : p.cost);
     clearWholesaleRows();
@@ -946,7 +958,7 @@ Product ProductManagementWidget::formToProduct() const {
     p.category = m_categoryCombo->currentData().toString();
     for (auto it = m_customEdits.cbegin(); it != m_customEdits.cend(); ++it)
         p.custom[it.key()] = customValue(it.value());
-    p.soldByWeight = m_soldByWeightCheck->isChecked(); // antes del precio: por peso se guarda por gramo
+    p.soldByWeight = formUnit(); // antes del precio: a granel se guarda por gramo o mililitro
     p.price = p.soldByWeight ? m_priceSpin->value() / 1000 : m_priceSpin->value();
     p.cost = p.soldByWeight ? m_costSpin->value() / 1000 : m_costSpin->value();
     for (const WholesaleRow &r : m_wholesaleRows)
@@ -1204,8 +1216,16 @@ void ProductManagementWidget::onDeleteMarked() {
 void ProductManagementWidget::onMoveStock(bool out) {
     if (!Authorization::request(this, Perm::Productos, out ? QObject::tr("products_record_stock_out") : QObject::tr("products_record_stock")))
         return;
+    if (showStockDialog(out, this)) reload();
+}
+
+void ProductManagementWidget::showEvent(QShowEvent *event) {
+    QWidget::showEvent(event);
+    reload(); // lo vendido o devuelto desde la última vez, aquí o en otra caja, cambió las existencias
+}
+
+void ProductManagementWidget::reload() {
     const bool clean = formState() == m_loaded;
-    if (!showStockDialog(out, this)) return;
     refreshTable();
     if (m_editingId <= 0) return;
     selectEditing();
@@ -1251,7 +1271,7 @@ QVariantList ProductManagementWidget::formState() const {
         if (!it.value().toString().isEmpty()) custom[it.key()] = it.value(); // un campo recién creado y vacío no es un cambio
     QVariantList wholesale;
     for (auto it = p.wholesale.cbegin(); it != p.wholesale.cend(); ++it) wholesale << it.key() << it.value();
-    return {p.barcode, p.title, p.description, p.category, p.image, p.price, p.cost, p.soldByWeight, p.stock, p.trackStock, p.minStock,
+    return {p.barcode, p.title, p.description, p.category, p.image, p.price, p.cost, int(p.soldByWeight), p.stock, p.trackStock, p.minStock,
             p.warrantyDays, custom, QVariant(wholesale), m_compositeSwitch->isChecked(), components, m_extraSpin->value()};
 }
 
@@ -1320,6 +1340,7 @@ void ProductManagementWidget::refreshTable() {
         QStringList cells = QStringList{QString::number(p.id)} + ProductCsv::fields(p);
         for (int f : {ProductCsv::SoldByWeight, ProductCsv::TrackStock, ProductCsv::Active}) // el CSV siempre dice Sí/No
             cells[1 + f] = yesNoText(cells[1 + f]);
+        if (!p.trackStock) cells[1 + ProductCsv::Stock] = cells[1 + ProductCsv::MinStock] = QStringLiteral("—");
         QVector<QVariant> keys(cells.size());
         for (const QString &name : customNames) {
             QString v = p.custom.value(name).toString();
@@ -1402,7 +1423,7 @@ void ProductManagementWidget::addComponentRow(int productId, double quantity) {
     name->setToolTip(c->barcode);
     m_componentTable->setItem(row, 0, name);
     const double unitPrice = c->soldByWeight ? c->price * 1000 : c->price;
-    auto *price = new QTableWidgetItem(QString("$%1%2").arg(unitPrice, 0, 'f', 2).arg(c->soldByWeight ? QObject::tr("common_per_kg") : QString()));
+    auto *price = new QTableWidgetItem(QString("$%1%2").arg(unitPrice, 0, 'f', 2).arg(perUnitSuffix(c->soldByWeight)));
     price->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
     m_componentTable->setItem(row, 1, price);
     auto *qty = new QDoubleSpinBox();
@@ -1411,7 +1432,7 @@ void ProductManagementWidget::addComponentRow(int productId, double quantity) {
     qty->setDecimals(c->soldByWeight ? 3 : 0);
     qty->setRange(c->soldByWeight ? 0.001 : 1, 9999);
     qty->setSingleStep(step);
-    qty->setSuffix(c->soldByWeight ? QObject::tr("common_kg") : QObject::tr("common_pcs"));
+    qty->setSuffix(c->soldByWeight ? unitSuffix(c->soldByWeight) : QObject::tr("common_pcs"));
     qty->setValue(quantity > 0 ? (c->soldByWeight ? quantity / 1000 : quantity) : step); // la BD guarda gramos
     m_componentTable->setCellWidget(row, 2, qty);
     auto *subtotal = new QTableWidgetItem();
@@ -1513,13 +1534,15 @@ void ProductManagementWidget::clearWholesaleRows() {
     m_wholesaleRows.clear();
 }
 
+SaleUnit ProductManagementWidget::formUnit() const { return SaleUnit(m_unitCombo->currentData().toInt()); }
+
 void ProductManagementWidget::updateWholesaleUnits() {
-    const bool byWeight = m_soldByWeightCheck->isChecked();
+    const SaleUnit unit = formUnit();
     for (const WholesaleRow &r : std::as_const(m_wholesaleRows)) {
-        r.from->setDecimals(byWeight ? 3 : 0);
-        r.from->setRange(byWeight ? 0.001 : 2, 99999); // desde 1 pieza sería el precio normal
-        r.from->setSuffix(byWeight ? QObject::tr("common_kg") : QString());
-        r.price->setSuffix(byWeight ? QObject::tr("common_per_kg") : QString());
+        r.from->setDecimals(unit ? 3 : 0);
+        r.from->setRange(unit ? 0.001 : 2, 99999); // desde 1 pieza sería el precio normal
+        r.from->setSuffix(unitSuffix(unit));
+        r.price->setSuffix(perUnitSuffix(unit));
     }
 }
 

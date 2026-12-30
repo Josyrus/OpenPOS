@@ -7,6 +7,7 @@
 #include "../services/include/SessionManager.h"
 #include "../services/include/TelegramService.h"
 #include "../services/include/TicketPrinter.h"
+#include <QSettings>
 #include <QVBoxLayout>
 #include <QFormLayout>
 #include <QGroupBox>
@@ -212,6 +213,11 @@ bool CashCutWidget::openDrawer(QWidget *parent) {
     return true;
 }
 
+void CashCutWidget::popDrawer(QWidget *parent) {
+    if (QSettings().value("ticket/drawerMovements").toBool() && !TicketPrinter::openDrawer())
+        QMessageBox::warning(parent, QObject::tr("common_cash_drawer"), QObject::tr("cut_movement_recorded_but_drawer_could"));
+}
+
 void CashCutWidget::registerMovement(const QString &kind) {
     const bool in = kind == "entrada";
     if (!in && !Authorization::request(this, Perm::Retiros, QObject::tr("cut_record_cash_withdrawal"))) return;
@@ -245,6 +251,7 @@ void CashCutWidget::registerMovement(const QString &kind) {
         return void(QMessageBox::critical(this, dlg.windowTitle(), QObject::tr("cut_could_not_record_check_connection")));
     TelegramService::notifyCashMovement(m);
     loadTotals();
+    popDrawer(this);
 }
 
 void CashCutWidget::onDoCut() {

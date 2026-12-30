@@ -496,22 +496,32 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     printerForm->addRow(QObject::tr("common_printer_label"), m_printerCombo);
     printerForm->addRow(QObject::tr("common_paper_width"), paperRow("ticket/paper"));
     printerForm->addRow(ticketHow);
+    auto *componentsCheck = new QCheckBox(QObject::tr("settings_ticket_components"));
+    componentsCheck->setChecked(QSettings().value("ticket/components").toBool());
+    connect(componentsCheck, &QCheckBox::toggled, this, [](bool on) { QSettings().setValue("ticket/components", on); });
+    printerForm->addRow(componentsCheck);
     auto *drawerCheck = new QCheckBox(QObject::tr("settings_open_cash_drawer_cash_payments"));
     drawerCheck->setChecked(QSettings().value("ticket/drawer").toBool());
+    auto *movementsCheck = new QCheckBox(QObject::tr("settings_open_cash_drawer_movements"));
+    movementsCheck->setChecked(QSettings().value("ticket/drawerMovements").toBool());
     auto *drawerBtn = new QPushButton(QObject::tr("settings_test_drawer"));
     auto *drawerHint = Theme::help(QObject::tr("settings_drawer_brief"), QObject::tr("settings_drawer_plugs_into_thermal_printer"));
     printerForm->addRow(drawerCheck);
+    printerForm->addRow(movementsCheck);
     printerForm->addRow(drawerHint);
     printerForm->addRow(drawerBtn);
     layout->addWidget(printerBox);
     // Sin impresora elegida no hay a dónde mandar la orden.
-    const auto enableDrawer = [this, drawerCheck, drawerBtn] {
+    const auto enableDrawer = [this, drawerCheck, movementsCheck, drawerBtn] {
         const bool chosen = !m_printerCombo->currentData().toString().isEmpty();
-        drawerCheck->setEnabled(chosen);
+        for (QCheckBox *c : {drawerCheck, movementsCheck}) {
+            c->setEnabled(chosen);
+            if (!chosen) c->setChecked(false);
+        }
         drawerBtn->setEnabled(chosen);
-        if (!chosen) drawerCheck->setChecked(false);
     };
     connect(drawerCheck, &QCheckBox::toggled, this, [](bool on) { QSettings().setValue("ticket/drawer", on); });
+    connect(movementsCheck, &QCheckBox::toggled, this, [](bool on) { QSettings().setValue("ticket/drawerMovements", on); });
     connect(m_printerCombo, &QComboBox::currentIndexChanged, this, enableDrawer);
     enableDrawer();
     connect(drawerBtn, &QPushButton::clicked, this, [this] {
@@ -1538,8 +1548,9 @@ void StoreConfigWidget::onPreviewTicket() {
     piece.quantity = 2;
     piece.unitPrice = 25;
     piece.discount = sale.totalDiscount = 5;
+    piece.components = "1 " + piece.title; // sale solo si está marcado en Impresora
     bulk.title = QObject::tr("settings_sample_bulk_product");
-    bulk.byWeight = true;
+    bulk.byWeight = ByWeight;
     bulk.quantity = 750; // gramos
     bulk.unitPrice = 0.04;
     sale.items = {piece, bulk};

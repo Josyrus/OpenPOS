@@ -52,7 +52,8 @@ private slots:
         p.barcode = "750111";
         p.title = "Queso";
         p.price = 0.15;
-        p.soldByWeight = true;
+        p.trackStock = true;
+        p.soldByWeight = ByWeight;
         p.category = "Lácteos";
         p.image = QByteArray("\x89PNG\x00\x01", 6);
         QVERIFY(ProductRepository::create(p));
@@ -64,7 +65,7 @@ private slots:
         s.timestamp = QDateTime::currentDateTime();
         s.userId = admin.id;
         s.sellerName = admin.fullName;
-        s.items << SaleItem{p.id, p.title, 100, 0.15, 0, true};
+        s.items << SaleItem{p.id, p.title, 100, 0.15, 0, ByWeight};
         QVERIFY(SaleRepository::create(s));
         ReturnRecord r;
         r.saleId = s.id;

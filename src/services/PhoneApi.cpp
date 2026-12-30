@@ -283,7 +283,7 @@ ScannerServer::Reply handle(const QString &method, const QString &path, const QU
             const QVector<Product> products = ProductRepository::search(term);
             for (int i = 0; i < products.size() && i < 8; ++i) {
                 const Product &p = products[i];
-                found.append(QJsonObject{{"code", p.barcode}, {"title", p.title}, {"soldByWeight", p.soldByWeight},
+                found.append(QJsonObject{{"code", p.barcode}, {"title", p.title}, {"soldByWeight", p.soldByWeight != ByPiece}, {"soldByVolume", p.soldByWeight == ByVolume},
                                          {"price", p.soldByWeight ? p.price * 1000 : p.price}, // por kg, como en pantalla
                                          {"thumb", thumbnail(p.image, 96)}});
             }
@@ -297,7 +297,8 @@ ScannerServer::Reply handle(const QString &method, const QString &path, const QU
     if (path == "/scan") return text(200, "ADDED_TO_TICKET", "Agregado al ticket: %1", {product->title}); // ScannerServer lo manda a Ventas
 
     if (path == "/product") {
-        const QJsonObject o{{"title", product->title}, {"stock", product->stock}, {"soldByWeight", product->soldByWeight},
+        const QJsonObject o{{"title", product->title}, {"stock", product->stock}, {"soldByWeight", product->soldByWeight != ByPiece},
+                            {"soldByVolume", product->soldByWeight == ByVolume}, // con soldByWeight: litros, no kg
                             {"trackStock", product->trackStock}, {"hasImage", !product->image.isEmpty()},
                             {"price", product->soldByWeight ? product->price * 1000 : product->price}, // por kg
                             {"category", product->category}, {"active", product->active},
@@ -313,8 +314,12 @@ ScannerServer::Reply handle(const QString &method, const QString &path, const QU
         if (!freely(user, Perm::Productos))
             return text(403, "NO_STOCK_PERMISSION", "%1 no puede sumar inventario: abre sesión en el POS como gerente o administrador", {user.fullName});
         if (!parseQuantity(query, &qty)) return text(400, "INVALID_QUANTITY", "Cantidad no válida");
+        if (!product->trackStock && !ProductRepository::compositeIds().contains(product->id))
+            return text(400, "STOCK_NOT_TRACKED", "%1 no lleva inventario: marca Controlar inventario en Productos", {product->title});
         if (!ProductRepository::addStock(*product, qty, user)) return text(500, "STOCK_SAVE_FAILED", "No se pudo guardar la entrada");
-        return product->soldByWeight
+        return product->soldByWeight == ByVolume
+            ? text(200, "STOCK_ADDED_ML", "+%1 ml a %2, registrado a nombre de %3", {QString::number(qty), product->title, user.fullName})
+            : product->soldByWeight
             ? text(200, "STOCK_ADDED_GRAMS", "+%1 g a %2, registrado a nombre de %3", {QString::number(qty), product->title, user.fullName})
             : text(200, "STOCK_ADDED_PIECES", "+%1 pzs a %2, registrado a nombre de %3", {QString::number(qty), product->title, user.fullName});
     }
@@ -348,7 +353,9 @@ ScannerServer::Reply handle(const QString &method, const QString &path, const QU
             return text(200, "RETURN_DONE_PROMO", "Devolución de la promoción completa: %1, a nombre de %2. Reembolsa $%3",
                         {list.join(", "), user.fullName, QString::number(refund, 'f', 2)});
         }
-        return product->soldByWeight
+        return product->soldByWeight == ByVolume
+            ? text(200, "RETURN_DONE_ML", "Devolución: %1 ml de %2, a nombre de %3. Reembolsa $%4", {QString::number(qty), product->title, user.fullName, QString::number(ret.refund, 'f', 2)})
+            : product->soldByWeight
             ? text(200, "RETURN_DONE_GRAMS", "Devolución: %1 g de %2, a nombre de %3. Reembolsa $%4", {QString::number(qty), product->title, user.fullName, QString::number(ret.refund, 'f', 2)})
             : text(200, "RETURN_DONE_PIECES", "Devolución: %1 pzs de %2, a nombre de %3. Reembolsa $%4", {QString::number(qty), product->title, user.fullName, QString::number(ret.refund, 'f', 2)});
     }

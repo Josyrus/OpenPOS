@@ -192,9 +192,14 @@ void drawItems(Roll &roll, const QVector<SaleItem> &items) {
                : it.quantity == qRound(it.quantity) ? QString::number(it.quantity, 'f', 0) : QString::number(it.quantity, 'f', 3);
     };
     const auto price = [](const SaleItem &it) {
-        return it.byWeight ? QString::number(it.unitPrice * 1000, 'f', 2) + "/kg" : QString::number(it.unitPrice, 'f', 2);
+        return it.byWeight ? QString::number(it.unitPrice * 1000, 'f', 2) + "/" + unitName(it.byWeight) : QString::number(it.unitPrice, 'f', 2);
     };
     const auto amount = [](const SaleItem &it) { return QString("$%1").arg(it.quantity * it.unitPrice, 0, 'f', 2); };
+    const bool showComponents = QSettings().value("ticket/components").toBool();
+    const auto components = [&](const SaleItem &it, int x) { // lo que lleva un compuesto, bajo su renglón
+        if (showComponents && !it.components.isEmpty())
+            roll.text(small, QObject::tr("common_each_includes").arg(it.components), Qt::AlignLeft, x);
+    };
     const QString qtyTitle = QObject::tr("returns_qty").toUpper(), itemTitle = QObject::tr("products_description").toUpper(),
                   amountTitle = QObject::tr("orders_amount").toUpper();
     int left = roll.textWidth(small, qtyTitle), right = roll.textWidth(small, amountTitle);
@@ -208,8 +213,9 @@ void drawItems(Roll &roll, const QVector<SaleItem> &items) {
     if (roll.width - left - right < qMax(roll.textWidth(small, itemTitle), roll.textWidth(normal, "00000000"))) {
         for (const SaleItem &it : items) {
             roll.text(normal, it.title, Qt::AlignLeft);
-            roll.text(normal, QObject::tr("ticket_item_line").arg(quantity(it) + (it.byWeight ? QObject::tr("common_kg") : QString()), price(it))
+            roll.text(normal, QObject::tr("ticket_item_line").arg(quantity(it) + unitSuffix(it.byWeight), price(it))
                                   .arg(it.quantity * it.unitPrice, 0, 'f', 2), Qt::AlignLeft);
+            components(it, 0);
         }
         return;
     }
@@ -227,6 +233,7 @@ void drawItems(Roll &roll, const QVector<SaleItem> &items) {
         row(normal, quantity(it), it.title, amount(it));
         if (it.byWeight || it.quantity != 1) // con una pieza, el importe ya es el precio
             roll.text(small, it.byWeight ? "$" + price(it) : QObject::tr("ticket_unit_price").arg(price(it)), Qt::AlignLeft, left);
+        components(it, left);
     }
 }
 
@@ -416,11 +423,11 @@ void drawOrder(Roll &roll, const Order &order, const StoreConfig &config) {
         discount += it.discount;
         text(normal, it.title, Qt::AlignLeft);
         if (!it.details.isEmpty()) text(small, "  " + it.details, Qt::AlignLeft);
-        const QString qty = it.byWeight ? QString::number(it.quantity / 1000, 'f', 3) + QObject::tr("common_kg")
+        const QString qty = it.byWeight ? QString::number(it.quantity / 1000, 'f', 3) + unitSuffix(it.byWeight)
                             : it.quantity == qRound(it.quantity) ? QString::number(it.quantity, 'f', 0)
                                                                  : QString::number(it.quantity, 'f', 3);
         text(normal, it.pricePending() ? QObject::tr("ticket_item_line_price_agreed").arg(qty)
-                                       : QObject::tr("ticket_item_line").arg(qty, it.byWeight ? QString::number(it.unitPrice * 1000, 'f', 2) + "/kg"
+                                       : QObject::tr("ticket_item_line").arg(qty, it.byWeight ? QString::number(it.unitPrice * 1000, 'f', 2) + "/" + unitName(it.byWeight)
                                                                                               : QString::number(it.unitPrice, 'f', 2))
                                              .arg(it.quantity * it.unitPrice, 0, 'f', 2),
              Qt::AlignLeft);

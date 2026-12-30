@@ -128,5 +128,5 @@ void TelegramService::notifyAuthorization(const QString &action, const QString &
 
 void TelegramService::notifyLowStock(const Product &product) {
     notify("inventario", QObject::tr("telegram_stock_critical_minimum_product_stock")
-               .arg(product.title).arg(product.stock, 0, 'g', 6).arg(product.minStock, 0, 'g', 6));
+               .arg(product.title, Product::quantityText(product.stock, product.soldByWeight), Product::quantityText(product.minStock, product.soldByWeight)));
 }

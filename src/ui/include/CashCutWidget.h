@@ -16,6 +16,8 @@ public:
     explicit CashCutWidget(QWidget *parent = nullptr);
     // Pide contar el dinero de la caja y registra la apertura (avisa al administrador). false si se canceló o falló.
     static bool openDrawer(QWidget *parent);
+    // Abre el cajón físico tras una entrada o salida ya registrada, si así está en Configuración → Impresora.
+    static void popDrawer(QWidget *parent);
 
 private slots:
     void onDoCut();
