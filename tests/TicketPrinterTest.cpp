@@ -297,16 +297,51 @@ private slots:
         qputenv("PATH", dir.path().toLocal8Bit() + ":" + path);
         QVERIFY(fakeLp("cd '" + dir.path().toLocal8Bit() + "'\nprintf '%s|' \"$@\" > args\ncat > bytes\n"));
         const bool sent = TicketPrinter::openDrawer();
+        const auto received = [&] {
+            QFile bytes(dir.filePath("bytes"));
+            return bytes.open(QIODevice::ReadOnly) ? bytes.readAll() : QByteArray();
+        };
+        const QByteArray pulse = received();
+        QByteArrayList pins; // el elegido en Configuración, y el que pide Detectar aunque haya otro elegido
+        for (const auto &[saved, asked] : {std::pair{2, 0}, {5, 0}, {5, 2}}) {
+            QSettings().setValue("ticket/drawerPin", saved);
+            TicketPrinter::openDrawer(asked);
+            pins << received().toHex();
+        }
+        QSettings().remove("ticket/drawerPin");
+        QSettings().setValue("ticket/paper", 80);
+        Sale sale;
+        StoreConfig config;
+        config.storeName = "Abarrotes La Esperanza";
+        const bool ticketSent = TicketPrinter::openDrawerAndPrint(sale, config);
+        const QByteArray ticket = received();
         QVERIFY(fakeLp("cat > /dev/null\nexit 1\n"));
-        const bool failed = !TicketPrinter::openDrawer();
+        const bool failed = !TicketPrinter::openDrawer() && !TicketPrinter::openDrawerAndPrint(sale, config);
         qputenv("PATH", path);
         QSettings().remove("ticket/printer");
         QVERIFY(sent);
         QVERIFY(failed);
-        QFile args(dir.filePath("args")), bytes(dir.filePath("bytes"));
-        QVERIFY(args.open(QIODevice::ReadOnly) && bytes.open(QIODevice::ReadOnly));
+        QFile args(dir.filePath("args"));
+        QVERIFY(args.open(QIODevice::ReadOnly));
         QCOMPARE(args.readAll(), QByteArray("-d|Caja 1|-o|raw|"));
-        QCOMPARE(bytes.readAll().toHex(), QByteArray("1b700019fa1b700119fa"));
+        QCOMPARE(pulse.toHex(), QByteArray("1b700019641b70011964"));
+        QCOMPARE(pins, (QByteArrayList{"1b70001964", "1b70011964", "1b70001964"}));
+        // El ticket en el mismo trabajo: cajón, todas las franjas de la imagen (72 bytes = 576 puntos) y corte.
+        QVERIFY(ticketSent);
+        QVERIFY(ticket.startsWith(QByteArray::fromHex("1b40") + pulse));
+        qsizetype at = 2 + pulse.size();
+        int rows = 0;
+        bool ink = false;
+        while (ticket.mid(at, 4) == QByteArray::fromHex("1d763000")) {
+            QCOMPARE(int(uchar(ticket[at + 4])), 72);
+            const int band = uchar(ticket[at + 6]);
+            for (const char c : ticket.mid(at + 8, band * 72)) ink = ink || c;
+            rows += band;
+            at += 8 + band * 72;
+        }
+        QVERIFY(ink);
+        QCOMPARE(rows, TicketPrinter::previewSaleTicket(sale, config).height());
+        QCOMPARE(ticket.mid(at).toHex(), QByteArray("1b64051d5601"));
     }
 #endif
 

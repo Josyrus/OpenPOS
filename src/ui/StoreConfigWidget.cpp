@@ -65,6 +65,7 @@
 #include <QImage>
 #include "include/Theme.h"
 #include "include/Motion.h"
+#include "include/SlideBox.h"
 #include "include/ToggleSwitch.h"
 #include "include/PointDialog.h"
 #include "include/CustomerDisplay.h"
@@ -374,13 +375,17 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     auto *themeRow = new QHBoxLayout();
     themeRow->addWidget(themeCombo, 1);
     themeRow->addWidget(loadTheme);
-    lookForm->addRow(QObject::tr("settings_theme_label"), themeRow);
-    lookForm->addRow("", darkCheck);
+    auto *darkBox = new SlideBox(darkCheck, lookForm->verticalSpacing());
+    auto *themeColumn = new QVBoxLayout();
+    themeColumn->setSpacing(0);
+    themeColumn->addLayout(themeRow);
+    themeColumn->addWidget(darkBox);
+    lookForm->addRow(QObject::tr("settings_theme_label"), themeColumn);
     auto *designCombo = new QComboBox();
     designCombo->setCursor(Qt::PointingHandCursor);
     for (const QString &name : Theme::designs()) designCombo->addItem(Theme::designLabel(name), name);
     designCombo->setCurrentIndex(designCombo->findData(Theme::design()));
-    // Glassmorfismo: siempre oscuro, y con la foto de fondo que se quiera.
+    // Glassmorfismo: siempre oscuro (el interruptor se esconde detrás del tema), y con la foto de fondo que se quiera.
     auto *photoBtn = new QPushButton(QObject::tr("settings_background_photo"));
     auto *photoMenu = new QMenu(photoBtn);
     connect(photoMenu->addAction(QObject::tr("settings_background_photo_choose")), &QAction::triggered, this, [this] {
@@ -391,10 +396,10 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     connect(noPhoto, &QAction::triggered, this, [] { Theme::setGlassPhoto(QString()); });
     connect(photoMenu, &QMenu::aboutToShow, this, [noPhoto] { noPhoto->setEnabled(Theme::hasGlassPhoto()); });
     photoBtn->setMenu(photoMenu);
-    const auto glassOptions = [photoBtn, darkCheck] {
+    const auto glassOptions = [photoBtn, darkBox] {
         const bool glass = Theme::design() == "cristal";
         photoBtn->setVisible(glass);
-        darkCheck->setEnabled(!glass);
+        darkBox->setOpen(!glass);
     };
     connect(designCombo, &QComboBox::currentIndexChanged, this, [this, designCombo, glassOptions] {
         Motion::fade(window());
@@ -508,22 +513,48 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     auto *drawerHint = Theme::help(QObject::tr("settings_drawer_brief"), QObject::tr("settings_drawer_plugs_into_thermal_printer"));
     printerForm->addRow(drawerCheck);
     printerForm->addRow(movementsCheck);
+    auto *pinCombo = new QComboBox();
+    pinCombo->setCursor(Qt::PointingHandCursor);
+    pinCombo->addItem(QObject::tr("settings_drawer_pin_both"), 0);
+    for (int pin : {2, 5}) pinCombo->addItem(QObject::tr("settings_drawer_pin_number").arg(pin), pin);
+    pinCombo->setCurrentIndex(qMax(0, pinCombo->findData(QSettings().value("ticket/drawerPin").toInt())));
+    auto *detectBtn = new QPushButton(QObject::tr("settings_drawer_detect"));
+    auto *pinRow = new QHBoxLayout();
+    pinRow->addWidget(pinCombo, 1);
+    pinRow->addWidget(detectBtn);
+    printerForm->addRow(QObject::tr("settings_drawer_pin"), pinRow);
     printerForm->addRow(drawerHint);
     printerForm->addRow(drawerBtn);
     layout->addWidget(printerBox);
     // Sin impresora elegida no hay a dónde mandar la orden.
-    const auto enableDrawer = [this, drawerCheck, movementsCheck, drawerBtn] {
+    const auto enableDrawer = [this, drawerCheck, movementsCheck, drawerBtn, pinCombo, detectBtn] {
         const bool chosen = !m_printerCombo->currentData().toString().isEmpty();
         for (QCheckBox *c : {drawerCheck, movementsCheck}) {
             c->setEnabled(chosen);
             if (!chosen) c->setChecked(false);
         }
-        drawerBtn->setEnabled(chosen);
+        for (QWidget *w : std::initializer_list<QWidget *>{drawerBtn, pinCombo, detectBtn}) w->setEnabled(chosen);
     };
     connect(drawerCheck, &QCheckBox::toggled, this, [](bool on) { QSettings().setValue("ticket/drawer", on); });
     connect(movementsCheck, &QCheckBox::toggled, this, [](bool on) { QSettings().setValue("ticket/drawerMovements", on); });
     connect(m_printerCombo, &QComboBox::currentIndexChanged, this, enableDrawer);
     enableDrawer();
+    connect(pinCombo, &QComboBox::currentIndexChanged, this, [pinCombo] { QSettings().setValue("ticket/drawerPin", pinCombo->currentData().toInt()); });
+    // La impresora no avisa si el cajón abrió: se prueba un pin a la vez y contesta el usuario.
+    connect(detectBtn, &QPushButton::clicked, this, [this, pinCombo] {
+        const QString title = QObject::tr("common_cash_drawer");
+        for (int pin : {2, 5}) {
+            if (!TicketPrinter::openDrawer(pin)) {
+                QMessageBox::warning(this, title, QObject::tr("settings_command_could_not_sent_printer"));
+                return;
+            }
+            const auto answer = QMessageBox::question(this, title, QObject::tr("settings_drawer_opened"),
+                                                      QMessageBox::Yes | QMessageBox::No | QMessageBox::Cancel);
+            if (answer == QMessageBox::Yes) pinCombo->setCurrentIndex(pinCombo->findData(pin));
+            if (answer != QMessageBox::No) return;
+        }
+        QMessageBox::warning(this, title, QObject::tr("settings_drawer_not_opened"));
+    });
     connect(drawerBtn, &QPushButton::clicked, this, [this] {
         if (!TicketPrinter::openDrawer())
             QMessageBox::warning(this, QObject::tr("common_cash_drawer"), QObject::tr("settings_command_could_not_sent_printer"));

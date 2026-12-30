@@ -101,9 +101,14 @@ struct Roll {
 };
 using Section = std::function<void(Roll &)>; // un papel: el ticket, el comprobante, un vale...
 
-// Dibuja [section] y devuelve el alto que ocupó, en px de 96 dpi. El cabezal imprime 72 mm en papel de 80 y 48 en el de 58.
+constexpr int Dpi = 203; // la resolución de las térmicas
+
+// Lo que alcanza el cabezal, en mm: 72 en papel de 80 y 48 en el de 58.
+int printableWidth(int paper) { return paper - (paper <= 58 ? 10 : 8); }
+
+// Dibuja [section] y devuelve el alto que ocupó, en px de 96 dpi.
 int drawSection(QPainter &painter, int resolution, const Section &section, int paper) {
-    const int printable = paper - (paper <= 58 ? 10 : 8);
+    const int printable = printableWidth(paper);
     painter.save();
     const qreal k = resolution / 96.0;
     painter.scale(k, k);
@@ -457,6 +462,77 @@ void drawStockEntries(Roll &roll, const QVector<StockEntry> &entries, const Stor
     roll.rule();
 }
 
+// ESC p: pulso de 50 ms al pin del cajón (2 o 5; 0 = a los dos). La pausa que sigue es de 200 ms (0x64): hay impresoras
+// que no imprimen hasta que termina.
+QByteArray drawerPulse(int pin) {
+    QByteArray pulse;
+    if (pin != 5) pulse += QByteArray::fromHex("1b70001964");
+    if (pin != 2) pulse += QByteArray::fromHex("1b70011964");
+    return pulse;
+}
+int drawerPin() { return QSettings().value("ticket/drawerPin").toInt(); }
+
+// Manda [bytes] a la impresora del ticket tal cual, sin controlador, en un solo trabajo.
+bool sendRaw(const QByteArray &bytes) {
+    const QString name = QSettings().value("ticket/printer").toString();
+    if (name.isEmpty()) return false;
+#ifdef Q_OS_WIN
+    HANDLE printer = nullptr;
+    std::wstring wname = name.toStdWString();
+    if (!OpenPrinterW(wname.data(), &printer, nullptr)) return false;
+    wchar_t doc[] = L"OpenPOS", raw[] = L"RAW";
+    DOC_INFO_1W info{doc, nullptr, raw};
+    bool ok = false;
+    if (StartDocPrinterW(printer, 1, reinterpret_cast<LPBYTE>(&info))) {
+        DWORD written = 0;
+        ok = WritePrinter(printer, const_cast<char *>(bytes.constData()), DWORD(bytes.size()), &written) && written == DWORD(bytes.size());
+        ok = EndDocPrinter(printer) && ok;
+    }
+    ClosePrinter(printer);
+    return ok;
+#else
+    QProcess lp;
+    lp.start("lp", {"-d", name, "-o", "raw"});
+    lp.write(bytes);
+    lp.closeWriteChannel();
+    return lp.waitForFinished(5000) && lp.exitStatus() == QProcess::NormalExit && lp.exitCode() == 0;
+#endif
+}
+
+// [section] dibujada como saldría en el rollo, a 203 ppp.
+QImage rollImage(const Section &section, int paper) {
+    QImage img(1, 1, QImage::Format_RGB32); // primero solo para medir el alto
+    {
+        QPainter painter(&img);
+        const int height = drawSection(painter, Dpi, section, paper);
+        painter.end();
+        img = QImage(qRound(paper / 25.4 * Dpi), (height + 10) * Dpi / 96, QImage::Format_RGB32);
+    }
+    img.fill(Qt::white);
+    QPainter painter(&img);
+    drawSection(painter, Dpi, section, paper);
+    return img;
+}
+
+// [img] en ESC/POS (GS v 0), sin los márgenes que el cabezal no alcanza, y al final el corte.
+QByteArray escPos(const QImage &img, int paper) {
+    const int left = qRound((paper - printableWidth(paper)) / 2.0 / 25.4 * Dpi);
+    const int bytesPerRow = (qRound(printableWidth(paper) / 25.4 * Dpi) + 7) / 8;
+    constexpr int Band = 240; // por franjas: una imagen larga no cabe en la memoria de algunas impresoras
+    QByteArray out;
+    for (int top = 0; top < img.height(); top += Band) {
+        const int rows = qMin(Band, img.height() - top);
+        out += QByteArray::fromHex("1d763000") + char(bytesPerRow & 0xff) + char(bytesPerRow >> 8) + char(rows) + char(0);
+        for (int y = top; y < top + rows; ++y) {
+            QByteArray line(bytesPerRow, 0);
+            for (int x = 0; x < bytesPerRow * 8 && left + x < img.width(); ++x)
+                if (qGray(img.pixel(left + x, y)) < 128) line[x / 8] = char(line[x / 8] | (0x80 >> (x % 8)));
+            out += line;
+        }
+    }
+    return out + QByteArray::fromHex("1b6405" "1d5601"); // avanza 5 renglones, para que el corte no toque lo impreso
+}
+
 } // namespace
 
 namespace TicketPrinter {
@@ -514,32 +590,13 @@ void printSaleTicket(const Sale &sale, const StoreConfig &config, QWidget *paren
     printRoll(saleSections(sale, config), parentWidget);
 }
 
-bool openDrawer() {
-    // ESC p: pulso a las dos salidas del conector (pines 2 y 5), porque cada cajón usa una. Va crudo, sin controlador.
-    static const QByteArray pulse = QByteArray::fromHex("1b700019fa" "1b700119fa");
-    const QString name = QSettings().value("ticket/printer").toString();
-    if (name.isEmpty()) return false;
-#ifdef Q_OS_WIN
-    HANDLE printer = nullptr;
-    std::wstring wname = name.toStdWString();
-    if (!OpenPrinterW(wname.data(), &printer, nullptr)) return false;
-    wchar_t doc[] = L"OpenPOS", raw[] = L"RAW";
-    DOC_INFO_1W info{doc, nullptr, raw};
-    bool ok = false;
-    if (StartDocPrinterW(printer, 1, reinterpret_cast<LPBYTE>(&info))) {
-        DWORD written = 0;
-        ok = WritePrinter(printer, const_cast<char *>(pulse.constData()), DWORD(pulse.size()), &written) && written == DWORD(pulse.size());
-        ok = EndDocPrinter(printer) && ok;
-    }
-    ClosePrinter(printer);
-    return ok;
-#else
-    QProcess lp;
-    lp.start("lp", {"-d", name, "-o", "raw"});
-    lp.write(pulse);
-    lp.closeWriteChannel();
-    return lp.waitForFinished(5000) && lp.exitStatus() == QProcess::NormalExit && lp.exitCode() == 0;
-#endif
+bool openDrawer(int pin) { return sendRaw(drawerPulse(pin > 0 ? pin : drawerPin())); }
+
+bool openDrawerAndPrint(const Sale &sale, const StoreConfig &config) {
+    const int paper = paperWidth();
+    QByteArray bytes = QByteArray::fromHex("1b40") + drawerPulse(drawerPin()); // ESC @: sin lo que haya dejado el trabajo anterior
+    for (const Section &section : saleSections(sale, config)) bytes += escPos(rollImage(section, paper), paper);
+    return sendRaw(bytes);
 }
 
 bool paintSaleTicket(QPrinter &printer, const Sale &sale, const StoreConfig &config) {
@@ -547,19 +604,7 @@ bool paintSaleTicket(QPrinter &printer, const Sale &sale, const StoreConfig &con
 }
 
 QImage previewSaleTicket(const Sale &sale, const StoreConfig &config) {
-    constexpr int Dpi = 203;
-    const auto section = [&](Roll &roll) { drawTicket(roll, sale, config); };
-    QImage img(1, 1, QImage::Format_RGB32); // primero solo para medir el alto
-    {
-        QPainter painter(&img);
-        const int height = drawSection(painter, Dpi, section, paperWidth());
-        painter.end();
-        img = QImage(qRound(paperWidth() / 25.4 * Dpi), (height + 10) * Dpi / 96, QImage::Format_RGB32);
-    }
-    img.fill(Qt::white);
-    QPainter painter(&img);
-    drawSection(painter, Dpi, section, paperWidth());
-    return img;
+    return rollImage([&](Roll &roll) { drawTicket(roll, sale, config); }, paperWidth());
 }
 
 QImage tableCard(const DiningTable &table, const QString &url, const StoreConfig &config) {

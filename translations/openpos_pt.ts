@@ -6744,6 +6744,36 @@ Se houver um ticket aberto em Vendas, será descartado.</translation>
         <translation>Testar gaveta</translation>
     </message>
     <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_drawer_pin</source>
+        <translation>Saída da gaveta</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_drawer_pin_both</source>
+        <translation>Ambas</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_drawer_pin_number</source>
+        <translation>Pino %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_drawer_detect</source>
+        <translation>Detectar</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_drawer_opened</source>
+        <translation>A gaveta abriu?</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_drawer_not_opened</source>
+        <translation>A gaveta não abriu. Verifique o cabo e a chave.</translation>
+    </message>
+    <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="955"/>
         <source>settings_test_message_arrived_but_notifications</source>
         <translation>A mensagem de teste chegou, mas as notificações estão desligadas: marque &quot;Ativar notificações pelo Telegram&quot; para receber os avisos.</translation>

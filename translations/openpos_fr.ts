@@ -6744,6 +6744,36 @@ S&apos;il y a un ticket ouvert dans Ventes, il est abandonné.</translation>
         <translation>Tester le tiroir</translation>
     </message>
     <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_drawer_pin</source>
+        <translation>Sortie du tiroir</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_drawer_pin_both</source>
+        <translation>Les deux</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_drawer_pin_number</source>
+        <translation>Broche %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_drawer_detect</source>
+        <translation>Détecter</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_drawer_opened</source>
+        <translation>Le tiroir s&apos;est-il ouvert ?</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_drawer_not_opened</source>
+        <translation>Le tiroir ne s&apos;est pas ouvert. Vérifiez le câble et la serrure.</translation>
+    </message>
+    <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="955"/>
         <source>settings_test_message_arrived_but_notifications</source>
         <translation>Le message de test est arrivé, mais les notifications sont désactivées : cochez « Activer les notifications Telegram » pour recevoir les alertes.</translation>

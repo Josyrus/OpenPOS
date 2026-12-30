@@ -6744,6 +6744,36 @@ If there is an open ticket in Sales, it is discarded.</translation>
         <translation>Test drawer</translation>
     </message>
     <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_drawer_pin</source>
+        <translation>Drawer output</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_drawer_pin_both</source>
+        <translation>Both</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_drawer_pin_number</source>
+        <translation>Pin %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_drawer_detect</source>
+        <translation>Detect</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_drawer_opened</source>
+        <translation>Did the drawer open?</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_drawer_not_opened</source>
+        <translation>The drawer did not open. Check the cable and the lock.</translation>
+    </message>
+    <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="955"/>
         <source>settings_test_message_arrived_but_notifications</source>
         <translation>The test message arrived, but notifications are off: check &quot;Enable Telegram notifications&quot; to receive the alerts.</translation>

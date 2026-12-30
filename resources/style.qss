@@ -242,8 +242,8 @@ QLabel#error { color: @danger@; font-weight: bold; }
 /* Vista previa de foto o logo: marco punteado */
 QLabel#imagePreview { border: 1px dashed @field-border@; border-radius: 8px; background: @alt@; }
 
-/* Avisos y preguntas: el botón que acepta va de color (WidgetPolish, en main.cpp) y los íconos son los de la app (Theme::createStyle). */
-QDialogButtonBox QPushButton { min-width: 72px; }
+/* Avisos y preguntas: el botón que acepta va de color, los cortos se ensanchan (WidgetPolish, en main.cpp) y los íconos son los de la app
+   (Theme::createStyle). Sin min-width aquí: Qt lo toma como mínimo aunque el texto pida más, y lo corta. */
 
 /* ---- Lo que se abre encima: menús, sugerencias al escribir, letreros de ayuda y calendario ---- */
 QMenu, QListView#popupList { background: @surface@; color: @text@; border: 1px solid @field-border@; padding: 4px; outline: 0; }

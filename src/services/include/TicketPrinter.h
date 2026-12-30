@@ -23,8 +23,12 @@ namespace TicketPrinter {
     // Directo a la impresora elegida en Configuración (QSettings ticket/printer); sin elegir, con la ventana de imprimir (PrintDialog).
     void printSaleTicket(const Sale &sale, const StoreConfig &config, QWidget *parentWidget = nullptr);
     // Abre el cajón de dinero conectado a la impresora del ticket (ESC/POS). false si no hay impresora elegida o no se
-    // pudo enviar; que el cajón abrió de verdad no se puede saber.
-    bool openDrawer();
+    // pudo enviar; que el cajón abrió de verdad no se puede saber. [pin] 2 o 5; 0 = el de Configuración (QSettings
+    // ticket/drawerPin; sin elegir, los dos).
+    bool openDrawer(int pin = 0);
+    // Lo mismo y el ticket, en un solo trabajo y sin el controlador: como dos trabajos, el ticket espera a que termine el del
+    // cajón. Solo ESC/POS. false si no se pudo enviar (ni cajón ni ticket).
+    bool openDrawerAndPrint(const Sale &sale, const StoreConfig &config);
     // El mismo ticket sobre [printer] ya elegida, sin diálogos. false si no se pudo.
     bool paintSaleTicket(QPrinter &printer, const Sale &sale, const StoreConfig &config);
     // El ticket dibujado como saldría en el rollo, a 203 ppp (la resolución de las térmicas), sin buscar impresoras.

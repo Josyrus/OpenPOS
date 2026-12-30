@@ -1,6 +1,7 @@
 #include "include/SetupWizard.h"
 #include "include/DatabaseDialog.h"
 #include "include/Motion.h"
+#include "include/SlideBox.h"
 #include "include/Theme.h"
 #include "include/ToggleSwitch.h"
 #include "include/WhatsNew.h"
@@ -282,17 +283,21 @@ SetupWizard::Result SetupWizard::run(QString *productsCsv) {
     auto *designCombo = new QComboBox();
     for (const QString &name : Theme::designs()) designCombo->addItem(Theme::designLabel(name), name);
     designCombo->setCurrentIndex(designCombo->findData(Theme::design()));
-    form->addRow(QObject::tr("settings_design"), designCombo);
     auto *darkCheck = new ToggleSwitch(QObject::tr("settings_dark_mode"));
     darkCheck->setChecked(Theme::dark());
-    darkCheck->setEnabled(Theme::design() != "cristal"); // ese diseño siempre es oscuro
-    form->addRow("", darkCheck);
+    auto *darkBox = new SlideBox(darkCheck, form->verticalSpacing());
+    darkBox->setOpen(Theme::design() != "cristal"); // ese diseño siempre es oscuro
+    auto *designColumn = new QVBoxLayout();
+    designColumn->setSpacing(0);
+    designColumn->addWidget(designCombo);
+    designColumn->addWidget(darkBox);
+    form->addRow(QObject::tr("settings_design"), designColumn);
     auto *sampleName = new QLabel();
     box->addWidget(salesSample(sampleName), 1);
-    QObject::connect(designCombo, &QComboBox::currentIndexChanged, &dlg, [&dlg, designCombo, darkCheck] {
+    QObject::connect(designCombo, &QComboBox::currentIndexChanged, &dlg, [&dlg, designCombo, darkBox] {
         Motion::fade(&dlg);
         Theme::setDesign(designCombo->currentData().toString());
-        darkCheck->setEnabled(Theme::design() != "cristal");
+        darkBox->setOpen(Theme::design() != "cristal");
     });
     QObject::connect(darkCheck, &QCheckBox::toggled, &dlg, [&dlg](bool on) {
         Motion::fade(&dlg);

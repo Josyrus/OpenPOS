@@ -825,7 +825,10 @@ historial no se borran: se ofrece desactivarlos.
    Se imprime con el controlador del sistema: el corte de papel se activa en las
    opciones de ese controlador. El cajón de dinero conectado a esa impresora se
    abre en cada cobro con efectivo, y en cada entrada, salida o reembolso en efectivo, si se marca
-   ahí mismo (son dos casillas; comando ESC/POS).
+   ahí mismo (son dos casillas; comando ESC/POS). En esos cobros el ticket va junto con la
+   orden del cajón, directo a la impresora y sin el controlador, para no hacer esperar: el
+   corte lo manda OpenPOS. **Detectar** encuentra el pin del cajón (2 o 5); sin elegirlo, la
+   orden va a los dos.
    La comanda de barra (tienda) y la de cocina (restaurante) pueden tener ahí su propia
    impresora y su ancho. La de etiquetas y la de tarjetas
    con QR también se eligen ahí, pero siempre abren la vista previa.

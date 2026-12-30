@@ -1560,13 +1560,15 @@ void SalesWidget::onFinishSale() {
         QMessageBox::warning(this, QObject::tr("common_order"), QObject::tr("sell_sale_recorded_but_order_could"));
     if (sale.pending && sale.tableSession >= 0)
         QMessageBox::warning(this, QObject::tr("sell_table"), QObject::tr("sell_sale_recorded_but_could_not"));
-    // Antes del ticket: el cajero necesita dar el cambio aunque la impresión falle o pregunte.
-    if (cashDue > 0 && QSettings().value("ticket/drawer").toBool() && !TicketPrinter::openDrawer())
+    if (sale.tableSession >= 0) RestaurantRepository::loadTable(sale);
+    // Antes de la comanda: el cajero necesita dar el cambio aunque la impresión falle o pregunte.
+    const bool drawer = cashDue > 0 && QSettings().value("ticket/drawer").toBool();
+    const bool printed = drawer && TicketPrinter::openDrawerAndPrint(sale, cfg);
+    if (drawer && !printed)
         QMessageBox::warning(this, QObject::tr("common_cash_drawer"), QObject::tr("sell_sale_recorded_but_drawer_could"));
     // Antes del ticket, que puede abrir su ventana: así ya se va preparando.
     if (!cfg.restaurant || counter) printBarOrder(sale, cfg); // lo de una mesa ya salió al pedirlo
-    if (sale.tableSession >= 0) RestaurantRepository::loadTable(sale);
-    TicketPrinter::printSaleTicket(sale, cfg, this);
+    if (!printed) TicketPrinter::printSaleTicket(sale, cfg, this);
     const double change = received - cashDue;
     QMessageBox::information(this, QObject::tr("sell_sale_completed"),
                              // El cambio, en grande: es lo que el cajero necesita leer.

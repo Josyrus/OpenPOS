@@ -6744,6 +6744,36 @@ Esc 清除搜索</translation>
         <translation>测试钱箱</translation>
     </message>
     <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_drawer_pin</source>
+        <translation>钱箱输出</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_drawer_pin_both</source>
+        <translation>两者</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_drawer_pin_number</source>
+        <translation>引脚 %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_drawer_detect</source>
+        <translation>检测</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_drawer_opened</source>
+        <translation>钱箱打开了吗？</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_drawer_not_opened</source>
+        <translation>钱箱未打开。请检查连接线和锁。</translation>
+    </message>
+    <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="955"/>
         <source>settings_test_message_arrived_but_notifications</source>
         <translation>测试消息已送达，但通知已关闭：请勾选“启用 Telegram 通知”以接收提醒。</translation>

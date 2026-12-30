@@ -56,6 +56,7 @@ protected:
         if (event->type() == QEvent::Show && !event->spontaneous())
             if (auto *dialog = qobject_cast<QDialog *>(obj); dialog && dialog->isWindow()) {
                 highlightAccept(dialog);
+                widenShortButtons(dialog);
                 Motion::appear(dialog);
             }
         // Menú de clic derecho de los campos: sin los íconos del escritorio, que no son los de la app.
@@ -81,6 +82,13 @@ protected:
     }
 
 private:
+    // "Sí" y "No" no quedan angostos. A los de texto largo no se les pone mínimo: con uno, Qt podría encogerlos y cortarlo.
+    static void widenShortButtons(QDialog *dialog) {
+        constexpr int Width = 100;
+        for (auto *box : dialog->findChildren<QDialogButtonBox *>())
+            for (QAbstractButton *b : box->buttons())
+                if (b->sizeHint().width() < Width) b->setMinimumWidth(Width);
+    }
     // De color, el botón que acepta de avisos y diálogos. Si la pregunta propone No, ninguno: no hay que animar a decir que sí.
     static void highlightAccept(QDialog *dialog) {
         const auto *message = qobject_cast<QMessageBox *>(dialog);

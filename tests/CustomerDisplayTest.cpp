@@ -8,8 +8,10 @@
 #include "../src/ui/include/CustomerDisplay.h"
 #include "../src/ui/include/Theme.h"
 #include "../src/ui/include/Motion.h"
+#include "../src/ui/include/SlideBox.h"
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QVBoxLayout>
 
 // Qué muestra la pantalla del cliente en cada momento del cobro. Con OPENPOS_SHOTS=carpeta guarda cada pantalla en PNG.
 class CustomerDisplayTest : public QObject {
@@ -81,6 +83,36 @@ private slots:
         jump();
         QCOMPARE(flyers(), 2);
         QTRY_COMPARE(flyers(), 0);
+    }
+
+    // El modo oscuro con Glassmorfismo: se va sin dejar hueco y vuelve completo, también si se arrepienten a medio camino.
+    void slideBoxHidesContent() {
+        QWidget window;
+        auto *column = new QVBoxLayout(&window);
+        auto *content = new QLabel("Modo oscuro");
+        auto *box = new SlideBox(content, 10);
+        column->addWidget(box);
+        column->addStretch();
+        window.resize(300, 200);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        const int full = content->sizeHint().height() + 10;
+        QTRY_COMPARE(box->height(), full);
+        for (const bool on : {true, false}) {
+            Motion::setEnabled(on);
+            box->setOpen(false);
+            QVERIFY(!content->isEnabled());
+            QTRY_COMPARE(box->height(), 0);
+            QTRY_VERIFY(content->isHidden()); // un cuadro después: la altura llega a 0 por redondeo antes de terminar
+            box->setOpen(true);
+            QTRY_COMPARE(box->height(), full);
+            QVERIFY(content->isVisible() && content->isEnabled());
+        }
+        Motion::setEnabled(true);
+        box->setOpen(false);
+        QTRY_VERIFY(box->height() < full);
+        box->setOpen(true);
+        QTRY_COMPARE(box->height(), full);
     }
 
     void onlyShowsWhereItShould() {

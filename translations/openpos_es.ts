@@ -6744,6 +6744,36 @@ Si hay un ticket abierto en Ventas, se descarta.</translation>
         <translation>Probar cajón</translation>
     </message>
     <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_drawer_pin</source>
+        <translation>Salida del cajón</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_drawer_pin_both</source>
+        <translation>Ambas</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_drawer_pin_number</source>
+        <translation>Pin %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_drawer_detect</source>
+        <translation>Detectar</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_drawer_opened</source>
+        <translation>¿Se abrió el cajón?</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_drawer_not_opened</source>
+        <translation>El cajón no abrió. Revisa el cable y la llave.</translation>
+    </message>
+    <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="955"/>
         <source>settings_test_message_arrived_but_notifications</source>
         <translation>El mensaje de prueba llegó, pero las notificaciones están apagadas: marca &quot;Habilitar notificaciones por Telegram&quot; para recibir los avisos.</translation>
