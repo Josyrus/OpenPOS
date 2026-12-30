@@ -27,6 +27,9 @@ QR Code generator library (src/third_party/qrcodegen)
 Tabler Icons (resources/icons)
   Paweł Kuna, MIT · https://tabler.io/icons
 
+Foto "supermarket-1232944" (resources/designs/cristal/fondo.jpg; fondo del diseño Glassmorfismo, desenfocada)
+  Steve Buissinne (stevepb) en Pixabay, licencia de contenido de Pixabay · https://pixabay.com/service/license-summary/
+
 <model-viewer> (resources/web/vendor; platillos en 3D en el menú web)
   Google, Apache 2.0 · https://modelviewer.dev
   (usa three.js, MIT · https://threejs.org)

@@ -79,13 +79,17 @@ SaleSearchDialog::SaleSearchDialog(QWidget *parent, bool reprint) : QDialog(pare
     m_useBtn->setCursor(Qt::PointingHandCursor);
     m_useBtn->setDefault(true);
     m_useBtn->setEnabled(false);
-    if (const StoreConfig cfg = StoreConfigRepository::load(); reprint && !cfg.restaurant) m_prepCategories = cfg.prepCategories;
+    if (reprint) {
+        const StoreConfig cfg = StoreConfigRepository::load();
+        m_restaurant = cfg.restaurant;
+        m_prepCategories = cfg.prepCategories;
+    }
     m_barBtn = new QPushButton(Theme::icon("tools-kitchen"), QObject::tr("sale_search_reprint_bar_order"));
     m_barBtn->setCursor(Qt::PointingHandCursor);
     m_barBtn->setAutoDefault(false);
     m_barBtn->setEnabled(false);
     buttons->addWidget(m_barBtn);
-    if (m_prepCategories.isEmpty()) m_barBtn->hide();
+    if (!m_restaurant && m_prepCategories.isEmpty()) m_barBtn->hide();
     buttons->addWidget(cancel);
     buttons->addWidget(m_useBtn);
     layout->addLayout(buttons);
@@ -146,7 +150,7 @@ void SaleSearchDialog::showItems() {
     const bool picked = row >= 0 && row < m_shown.size() && !m_salesTable->selectedItems().isEmpty();
     m_useBtn->setEnabled(picked);
     const QVector<SaleItem> items = picked ? m_sales[m_shown[row]].items : QVector<SaleItem>();
-    m_barBtn->setEnabled(std::any_of(items.cbegin(), items.cend(), [this](const SaleItem &it) { return m_prepCategories.contains(it.category); }));
+    m_barBtn->setEnabled(std::any_of(items.cbegin(), items.cend(), [this](const SaleItem &it) { return m_restaurant || m_prepCategories.contains(it.category); }));
     m_itemsTable->setRowCount(0);
     if (!picked) return;
     for (const SaleItem &it : items) {

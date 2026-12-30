@@ -1,4 +1,6 @@
 #include "include/Theme.h"
+#include "include/Motion.h"
+#include "include/ToggleSwitch.h"
 #include "include/Authorization.h"
 #include "../services/include/SessionManager.h"
 #include "include/ProductManagementWidget.h"
@@ -145,7 +147,9 @@ class EditableLabel : public QLabel {
 public:
     EditableLabel(const QString &name, std::function<void(const QString &)> onRename)
         : QLabel(name + ":"), m_name(name), m_onRename(std::move(onRename)) {
-        setToolTip(QObject::tr("products_double_click_rename_field"));
+        setWordWrap(true); // un nombre largo baja de renglón en vez de ensanchar el panel
+        setMaximumWidth(180);
+        setToolTip(name + "\n" + QObject::tr("products_double_click_rename_field")); // una palabra sin espacios más ancha que esto se corta
         setCursor(Qt::IBeamCursor);
     }
     void startEditing() {
@@ -366,44 +370,28 @@ public:
     }
 };
 
-// Casilla dibujada como interruptor (píldora con perilla) con los colores del tema.
-class ToggleSwitch : public QCheckBox {
-public:
-    using QCheckBox::QCheckBox;
-    QSize sizeHint() const override {
-        return {TrackW + 10 + fontMetrics().horizontalAdvance(text()), qMax(TrackH, fontMetrics().height()) + 4};
-    }
-
-protected:
-    bool hitButton(const QPoint &) const override { return true; } // clic en el texto también cambia
-    void paintEvent(QPaintEvent *) override {
-        QPainter p(this);
-        p.setRenderHint(QPainter::Antialiasing);
-        const QRectF track(0, (height() - TrackH) / 2.0, TrackW, TrackH);
-        p.setPen(Qt::NoPen);
-        p.setBrush(isChecked() ? Theme::color("accent") : Theme::color("border"));
-        p.drawRoundedRect(track, TrackH / 2.0, TrackH / 2.0);
-        const qreal knob = TrackH - 6;
-        p.setBrush(Qt::white);
-        p.drawEllipse(QRectF(isChecked() ? track.right() - knob - 3 : track.left() + 3, track.top() + 3, knob, knob));
-        p.setPen(palette().color(isEnabled() ? QPalette::WindowText : QPalette::PlaceholderText));
-        p.drawText(rect().adjusted(TrackW + 10, 0, 0, 0), Qt::AlignVCenter | Qt::AlignLeft, text());
-        if (hasFocus()) {
-            p.setPen(QPen(Theme::color("accent"), 1, Qt::DotLine));
-            p.setBrush(Qt::NoBrush);
-            p.drawRoundedRect(track.adjusted(-2, -2, 2, 2), TrackH / 2.0 + 2, TrackH / 2.0 + 2);
-        }
-    }
-
-private:
-    static constexpr int TrackW = 40, TrackH = 22;
-};
-
 // Desplazable solo a lo alto: a lo ancho pide lo que el formulario necesita, para que sus campos no se angosten.
 class VerticalScrollArea : public QScrollArea {
 public:
     QSize minimumSizeHint() const override {
         return {widget()->minimumSizeHint().width() + verticalScrollBar()->sizeHint().width(), QScrollArea::minimumSizeHint().height()};
+    }
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override {
+        if (watched == widget() && event->type() == QEvent::LayoutRequest) updateGeometry(); // QScrollArea no avisa que su contenido pide otro ancho
+        return QScrollArea::eventFilter(watched, event);
+    }
+};
+
+// Panel de ancho fijo que crece si su contenido ya no cabe (campo nuevo, otro diseño). Si no, el formulario se recorrería
+// de lado al pasar de un campo a otro, sin barra para regresarlo, y escondería los botones de la derecha.
+class FormPanel : public QWidget {
+protected:
+    bool event(QEvent *event) override {
+        const bool handled = QWidget::event(event);
+        if (event->type() == QEvent::LayoutRequest && minimumSizeHint().width() > width()) setFixedWidth(minimumSizeHint().width());
+        return handled;
     }
 };
 } // namespace
@@ -413,7 +401,7 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     auto *mainLayout = new QHBoxLayout();
 
     // --- Formulario (derecha, solo al crear o editar: así la tabla no se mueve bajo el cursor) ---
-    m_formPanel = new QWidget();
+    m_formPanel = new FormPanel();
     auto *panelLayout = new QVBoxLayout(m_formPanel);
     panelLayout->setContentsMargins(0, 0, 0, 0);
     auto *formWidget = new QWidget();
@@ -450,6 +438,8 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     // Categoría como enum: solo de la lista o creando una nueva con "+", nunca texto libre.
     m_categoryCombo = new QComboBox();
     m_categoryCombo->setCursor(Qt::PointingHandCursor);
+    m_categoryCombo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon); // una categoría de nombre largo no ensancha el panel
+    m_categoryCombo->setMinimumContentsLength(12);
     m_categoryCombo->addItem(QObject::tr("products_no_category"), QString());
     auto *newCategoryBtn = new QPushButton(Theme::icon("plus"), QString());
     newCategoryBtn->setToolTip(QObject::tr("products_new_category"));
@@ -511,6 +501,7 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     completer->setCaseSensitivity(Qt::CaseInsensitive);
     completer->setFilterMode(Qt::MatchContains); // "coca" encuentra "Refresco Coca-Cola"; también parte del código
     completer->setMaxVisibleItems(10);
+    Theme::stylePopup(completer);
     m_componentSearch->setCompleter(completer);
     m_componentTable = new QTableWidget(0, 5);
     m_componentTable->setHorizontalHeaderLabels({QObject::tr("common_product"), QObject::tr("common_price"), QObject::tr("common_quantity"),
@@ -719,7 +710,7 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
         if (!capturing) {
             if (!confirmDiscard()) return;
             onNew();
-            m_formPanel->show();
+            Motion::setOpen(m_formPanel, true, Qt::RightEdge);
             formScroll->verticalScrollBar()->setValue(0);
         }
         m_table->clearSelection();
@@ -827,8 +818,7 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     m_moreToggle->setChecked(true); // desplegado para medir el ancho con todo
     onNew();
     // Ancho fijo: así el formulario no cambia de tamaño ni se recorre de lado al mostrar u ocultar renglones.
-    // shortcut: un campo personalizado con nombre muy largo se recorta; si pasa, envolver etiquetas o subir el ancho.
-    m_formPanel->setFixedWidth(qMax(formScroll->minimumSizeHint().width(), 480));
+    m_formPanel->setFixedWidth(qMax(m_formPanel->minimumSizeHint().width(), 480));
     m_moreToggle->setChecked(QSettings().value("products/moreOptions", false).toBool());
     closeForm();
 }
@@ -853,8 +843,8 @@ void ProductManagementWidget::updateMode() {
 }
 
 void ProductManagementWidget::closeForm() {
+    Motion::setOpen(m_formPanel, false, Qt::RightEdge); // antes de vaciarlo: sale con lo que tenía
     onNew();
-    m_formPanel->hide();
 }
 
 bool ProductManagementWidget::confirmDiscard() {
@@ -1277,7 +1267,7 @@ void ProductManagementWidget::openSelected() {
     auto productOpt = ProductRepository::findById(id);
     if (!productOpt.has_value()) return;
     loadIntoForm(productOpt.value());
-    m_formPanel->show();
+    Motion::setOpen(m_formPanel, true, Qt::RightEdge);
 }
 
 void ProductManagementWidget::filterTable() {

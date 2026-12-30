@@ -1,5 +1,6 @@
 #include "include/LabelDialog.h"
 #include "../services/include/LabelPrinter.h"
+#include "../services/include/TicketPrinter.h"
 #include "include/PrintDialog.h"
 #include <QCheckBox>
 #include <QComboBox>
@@ -550,8 +551,8 @@ void showLabelDialog(const QVector<Product> &products, const QString &storeName,
         settings.setValue("sheet", sheet->currentIndex());
         settings.remove("places");
         for (auto it = o.places.cbegin(); it != o.places.cend(); ++it) settings.setValue("places/" + it.key(), it.value());
-        QPrinter printer(QPrinter::HighResolution);
-        if (showPrintDialog(printer, QObject::tr("common_print_labels"), "etiqueta", nullptr,
+        const auto printer = TicketPrinter::createPrinter("etiqueta");
+        if (showPrintDialog(*printer, QObject::tr("common_print_labels"), "etiqueta", nullptr,
                             [&](QPrinter &p) { return LabelPrinter::paint(p, jobs, o, storeName); }, &dlg, true))
             dlg.accept(); // si cancela la vista previa, vuelve aquí a corregir
     });

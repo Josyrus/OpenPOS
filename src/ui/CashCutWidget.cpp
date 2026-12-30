@@ -6,6 +6,7 @@
 #include "../database/include/StoreConfigRepository.h"
 #include "../services/include/SessionManager.h"
 #include "../services/include/TelegramService.h"
+#include "../services/include/TicketPrinter.h"
 #include <QVBoxLayout>
 #include <QFormLayout>
 #include <QGroupBox>
@@ -313,9 +314,18 @@ void CashCutWidget::onDoCut() {
         QMessageBox::warning(this, QObject::tr("cut_cash_count"), QObject::tr("cut_backup_failed").arg(backupError));
 
     // A ciegas también: el corte ya quedó guardado, así que ver lo esperado ya no cambia lo que contó.
-    QMessageBox::information(this, QObject::tr("cut_cash_count_recorded"),
+    QMessageBox done(QMessageBox::Information, QObject::tr("cut_cash_count_recorded"),
         QObject::tr("cut_cash_count_saved_sent_administrator")
-            .arg(cut.expectedCash(), 0, 'f', 2).arg(cut.countedTotal, 0, 'f', 2).arg(cut.difference, 0, 'f', 2));
+            .arg(cut.expectedCash(), 0, 'f', 2).arg(cut.countedTotal, 0, 'f', 2).arg(cut.difference, 0, 'f', 2),
+        QMessageBox::Ok, this);
+    QPushButton *print = done.addButton(QObject::tr("common_print"), QMessageBox::ActionRole);
+    done.setDefaultButton(print);
+    done.setEscapeButton(QMessageBox::Ok); // con dos botones, Qt no sabría cuál es y no dejaría cerrarla con Esc
+    done.exec();
+    if (done.clickedButton() == print) {
+        SaleRepository::loadShift(cut);
+        TicketPrinter::printCashCut(cut, StoreConfigRepository::load(), false, this);
+    }
 
     m_countedSpin->setValue(0);
     m_notesEdit->clear();
@@ -467,6 +477,11 @@ void CashCutWidget::showCut() {
     }
     add(QObject::tr("logs_notes"), c.notes);
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close);
+    connect(buttons->addButton(QObject::tr("common_print"), QDialogButtonBox::ActionRole), &QPushButton::clicked, &dlg, [&] {
+        CashCut cut = c;
+        SaleRepository::loadShift(cut);
+        TicketPrinter::printCashCut(cut, StoreConfigRepository::load(), hide, &dlg);
+    });
     connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
     form->addRow(buttons);
     dlg.exec();

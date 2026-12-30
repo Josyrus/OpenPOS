@@ -66,17 +66,20 @@ private:
         int orderId = -1;
         std::optional<Voucher> voucher;
         QString orderName;
+        bool takeaway = false;
+        bool counter = false;
     };
     Ticket currentTicket() const;
     void switchTicket(int index); // guarda el actual (si está vacío, su pestaña se quita) y muestra ese
     bool showOpenTicket(int tableSession, int orderId); // si esa mesa o pedido ya está en un ticket, lo muestra
     void refreshTabs();
-    void printBarOrder(const Sale &sale, const struct StoreConfig &config); // si falla, ofrece reintentar
+    void printBarOrder(const Sale &sale, const struct StoreConfig &config); // en restaurante, a cocina; si falla, ofrece reintentar
     void loadProducts();
     void addProductToCart(const struct Product &product, bool askQuantity = false, int pieces = 1); // a granel pide el peso
     static std::pair<int, QString> splitQuantity(const QString &text); // "3*código" -> {3, "código"}
     int takePendingPieces(); // si hay "N*" escrito en el buscador lo usa y lo borra; si no, 1
     // others: lo que ya hay del mismo producto en las demás líneas (cuenta para el mayoreo). false = canceló
+    void jumpToTicket(int productId, int row); // animación (ver Motion)
     bool askLineQuantity(SaleItem &item, double initial, double others);
     double cartQuantity(int productId) const; // piezas o gramos de ese producto en todo el ticket
     int currentLine() const; // línea elegida del ticket, o la última; -1 si está vacío
@@ -107,12 +110,15 @@ private:
     QPushButton *m_customerBtn;
     QPushButton *m_orderBtn;  // solo con un cliente elegido
     QPushButton *m_barBtn;    // solo con algo que preparar en el ticket
+    class QCheckBox *m_takeawayCheck; // para llevar: sale en la comanda de barra; se ve junto con m_barBtn
     QStringList m_prepCategories; // StoreConfig::prepCategories; vacía en restaurante
+    bool m_counter = false;       // restaurante: "Mostrador" en vez de una mesa; sigue puesto en la siguiente venta
+    bool toPrepare(const SaleItem &item) const { return m_counter || m_prepCategories.contains(item.category); } // sale en la comanda al cobrar
     QString m_orderName;      // para la comanda de barra
     QComboBox *m_sortCombo;   // catálogo: alfabético o por precio
     QPushButton *m_sortBtn;   // marcado = descendente
     QLabel *m_pendingLabel;
-    QWidget *m_tableRow;     // solo en modo restaurante: cada ticket va a una mesa
+    QWidget *m_tableRow;     // solo en modo restaurante: cada ticket va a una mesa o al mostrador
     QComboBox *m_tableCombo;
     QLabel *m_ticketTitle;   // "Ticket", o el nombre de la mesa que se cobra
     QLabel *m_subtotalLabel;

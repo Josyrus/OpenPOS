@@ -1,0 +1,29 @@
+
+/* Diseño Minimalista: barra clara, líneas finas y el acento solo en lo elegido y en Cobrar. Va después de style.qss. */
+QFrame#topBar { border-bottom: 1px solid @border@; }
+QListWidget#nav::item:selected { background: transparent; }
+QListWidget#subNav::item:selected { background: @accent-softer@; }
+
+QPushButton, QPushButton#charge, QPushButton#cancel, QPushButton#qtyField { border-radius: 4px; }
+QPushButton { border-color: @border@; }
+QPushButton#userButton { background: transparent; border-color: @border@; border-radius: 4px; }
+QPushButton#userButton:hover { background: @bar-hover@; }
+QPushButton#closeButton { border-radius: 4px; }
+QLineEdit, QSpinBox, QDoubleSpinBox, QDateEdit, QComboBox, QTextEdit, QPlainTextEdit { border-radius: 4px; }
+QSpinBox::up-button, QDoubleSpinBox::up-button { border-top-right-radius: 4px; }
+QSpinBox::down-button, QDoubleSpinBox::down-button { border-bottom-right-radius: 4px; }
+
+QTableView, QGroupBox { border-radius: 4px; }
+QFrame#card { border-radius: 6px; }
+QListWidget { border-radius: 4px; }
+QListWidget::item, QToolButton, QComboBox QAbstractItemView::item { border-radius: 3px; }
+QListWidget::item:selected, QComboBox QAbstractItemView::item:selected { background: @accent-softer@; }
+QTabBar::tab, QTabBar::tab:selected { border-bottom-width: 2px; }
+QCheckBox::indicator, QTableView::indicator, QListWidget::indicator { border-radius: 2px; }
+QHeaderView::section, QTableCornerButton::section { background: @surface@; }
+QGroupBox::title { color: @text@; }
+
+/* Menús y sugerencias */
+QMenu::item, QListView#popupList::item, QCalendarWidget QToolButton { border-radius: 3px; }
+QMenu, QListView#popupList, QToolTip { border-color: @border@; }
+QMenu::item:selected, QListView#popupList::item:selected { background: @accent-softer@; }

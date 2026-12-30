@@ -34,7 +34,7 @@
 // Versión del esquema que esta versión de OpenPOS necesita; la de cada base está en schema_version.
 // Para cambiarlo: súbela en uno y agrega al final de migrate() un bloque if (version < N). No edites los pasos anteriores: las
 // bases que ya pasaron por ellos no los repiten. Solo agregar (columnas, tablas): puede haber cajas con la versión anterior.
-constexpr int SchemaVersion = 8;
+constexpr int SchemaVersion = 10;
 
 DatabaseManager &DatabaseManager::instance() {
     static DatabaseManager mgr;
@@ -1414,6 +1414,11 @@ QString DatabaseManager::migrate(QSqlDatabase db) {
     if (version < 8) {
         column("products", "cost REAL NOT NULL DEFAULT 0"); // Product::cost
         column("sale_items", "unit_cost REAL"); // costo al venderse; NULL = no se sabía
+    }
+    if (version < 9) column("sales", "takeaway BOOLEAN NOT NULL DEFAULT FALSE"); // Sale::takeaway
+    if (version < 10) { // antes iban en contact_info, como texto libre: ahí se quedan hasta que el dueño los pase
+        column("store_config", "tax_id TEXT"); // StoreConfig::taxId
+        column("store_config", "address TEXT");
     }
 
     if (version < SchemaVersion) {

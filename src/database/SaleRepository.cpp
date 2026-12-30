@@ -36,8 +36,8 @@ static int insertSale(QSqlDatabase &db, Sale &sale, QString *error) {
     QSqlQuery q(db);
     q.prepare(R"(
         INSERT INTO sales (timestamp, user_id, seller_name, store_description, total_discount, total, uuid,
-                           customer_name, payment_method, card_amount, voucher_code, vale_amount, transfer_amount, register_id, order_name, card_reference)
-        VALUES (:ts, :uid, :sn, :sd, :td, :total, :uuid, :cn, :pm, :card, :vc, :vale, :transfer, :reg, :oname, :cref) ON CONFLICT (uuid) DO NOTHING RETURNING id
+                           customer_name, payment_method, card_amount, voucher_code, vale_amount, transfer_amount, register_id, order_name, card_reference, takeaway)
+        VALUES (:ts, :uid, :sn, :sd, :td, :total, :uuid, :cn, :pm, :card, :vc, :vale, :transfer, :reg, :oname, :cref, :takeaway) ON CONFLICT (uuid) DO NOTHING RETURNING id
     )");
     q.bindValue(":ts", sale.timestamp.toString(Qt::ISODate));
     q.bindValue(":uid", sale.userId);
@@ -53,6 +53,7 @@ static int insertSale(QSqlDatabase &db, Sale &sale, QString *error) {
     q.bindValue(":vale", sale.valeAmount);
     q.bindValue(":transfer", sale.transferAmount);
     q.bindValue(":oname", sale.orderName.isEmpty() ? QVariant() : QVariant(sale.orderName));
+    q.bindValue(":takeaway", sale.takeaway);
     q.bindValue(":cref", sale.cardReference.isEmpty() ? QVariant() : QVariant(sale.cardReference));
     q.bindValue(":reg", DatabaseManager::registerId()); // también al subir las hechas sin conexión: la copia es de esta caja
     if (!q.exec()) {
@@ -225,6 +226,7 @@ static Sale fromSaleQuery(QSqlQuery &q) {
     s.totalDiscount = q.value("total_discount").toDouble();
     s.customerName = q.value("customer_name").toString();
     s.orderName = q.value("order_name").toString();
+    s.takeaway = q.value("takeaway").toBool();
     s.cardReference = q.value("card_reference").toString();
     s.paymentMethod = q.value("payment_method").toString();
     s.cardAmount = q.value("card_amount").toDouble();
@@ -755,6 +757,28 @@ bool SaleRepository::createCashCut(CashCut &cut) {
     if (newId < 0) return false;
     cut.id = newId;
     return true;
+}
+
+void SaleRepository::loadShift(CashCut &cut) {
+    QSqlQuery q(DatabaseManager::instance().db());
+    q.prepare("SELECT MAX(c.register_id), MAX(m.timestamp), MAX(c.timestamp) FROM cash_cuts c JOIN cash_movements m ON m.register_id = c.register_id "
+              "WHERE c.id = :id AND m.kind = 'apertura' AND m.timestamp <= c.timestamp");
+    q.bindValue(":id", cut.id);
+    if (!q.exec() || !q.next() || q.value(0).isNull()) return;
+    const QString reg = q.value(0).toString(), since = q.value(1).toString(), until = q.value(2).toString();
+    q.prepare("SELECT COUNT(*), MIN(id), MAX(id), COALESCE(SUM(total_discount), 0) FROM sales "
+              "WHERE register_id = :reg AND timestamp >= :since AND timestamp <= :until");
+    q.bindValue(":reg", reg);
+    q.bindValue(":since", since);
+    q.bindValue(":until", until);
+    if (!q.exec() || !q.next()) return;
+    cut.openedAt = QDateTime::fromString(since, Qt::ISODate);
+    cut.salesCount = q.value(0).toInt();
+    if (cut.salesCount > 0) {
+        cut.firstSale = q.value(1).toInt();
+        cut.lastSale = q.value(2).toInt();
+    }
+    cut.discounts = q.value(3).toDouble();
 }
 
 int SaleRepository::cashCutCount() {

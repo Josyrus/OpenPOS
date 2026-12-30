@@ -5,6 +5,8 @@
 #include <QJsonArray>
 #include <QJsonObject>
 
+struct Sale;
+
 // Mesas del modo restaurante. Necesita la base (o la central): sin conexión no hay mesas.
 class RestaurantRepository {
 public:
@@ -26,6 +28,7 @@ public:
     static QVector<TableItem> items(int sessionId); // lo que falta cobrar
     // Pantalla del cocinero: todo lo pedido en la visita (cobrado o no), con lo ya terminado marcado.
     static QVector<TableItem> kitchenItems(int sessionId);
+    static int orderCount(int sessionId); // pedidos que lleva la visita: el recién agregado es ese número
     static bool markDone(int sessionId, int itemId); // false si no es de esa visita o ya estaba listo
     static bool requestBill(int sessionId);
     // El cliente se identificó con su número en el menú web, desde el teléfono diner (vacío = toda la mesa).
@@ -42,6 +45,7 @@ public:
     // Cuentas separadas: marca esas líneas como cobradas en saleId; si ya no queda nada por cobrar, libera las mesas.
     // extra: lo que se agregó en caja; se suma a la cuenta ya cobrado. Va en la transacción del que llama.
     static bool pay(int sessionId, const QVector<int> &itemIds, int saleId, const QVector<TableItem> &extra = {});
+    static void loadTable(Sale &sale); // para su ticket: mesa, mesero y comensales de la cuenta que pagó, si fue de una mesa
     static bool close(int sessionId, int saleId); // libera la mesa y las juntadas; saleId -1 = se fueron sin consumir
 
     // Por qué no se aceptó un pedido: clave y texto en español con %1 para el teléfono (ver ScannerServer::message).

@@ -69,6 +69,7 @@ QWidget *PromotionsWidget::buildPromotionsPage() {
     completer->setCaseSensitivity(Qt::CaseInsensitive);
     completer->setFilterMode(Qt::MatchContains); // el texto lleva el código: también encuentra por código
     completer->setMaxVisibleItems(10);
+    Theme::stylePopup(completer);
     m_productSearch->setCompleter(completer);
     m_categoryCombo = new QComboBox();
     m_categoryCombo->setCursor(Qt::PointingHandCursor);

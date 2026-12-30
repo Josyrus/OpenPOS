@@ -54,10 +54,12 @@ Las versiones listas para instalar están en
 
 ## Primer inicio
 
-Al abrir OpenPOS por primera vez aparece una pantalla de bienvenida: escribe tu usuario,
-nombre y contraseña, y ese será el administrador. No hay usuario ni contraseña de fábrica.
-Si la caja se une a una base central que ya tiene administrador, elígela en esa misma
-pantalla y entra con los usuarios de siempre.
+Al abrir OpenPOS por primera vez, la bienvenida te deja elegir cómo empezar:
+
+- **Crear una tienda:** tipo de negocio, tu usuario, ticket e impresora, y apariencia. Ese usuario
+  será el administrador; no hay usuario ni contraseña de fábrica.
+- **Abrir una tienda guardada:** un respaldo o un archivo exportado (`.db`). Entras con los usuarios de esa tienda.
+- **Unirme a otras cajas:** conecta esta caja a la base central y entra con los usuarios de siempre.
 
 Tus datos (productos, ventas, usuarios, configuración) se guardan en la
 computadora, fuera de la carpeta del programa: actualizar o reinstalar no los
@@ -126,8 +128,8 @@ y cortes, usa una base central **PostgreSQL** en una computadora de la red:
 3. (Opcional, si prefieres hacerlo a mano: certificado con `openssl` en la
    carpeta de datos, `ssl = on`, `listen_addresses = '*'` y líneas `hostssl`
    en `pg_hba.conf`.)
-4. En cada caja, en la pantalla de inicio de sesión toca **Datos en esta
-   computadora** → **Base central**, escribe IP, base, usuario y contraseña y
+4. En cada caja, en la bienvenida toca **Unirme a otras cajas** (o, si ya la usabas, **Datos en esta
+   computadora** al iniciar sesión) → **Base central**, escribe IP, base, usuario y contraseña y
    toca **Probar conexión**. OpenPOS muestra la huella del certificado del
    servidor: compárala con la que anotaste y, si coincide, confirma. Toca
    **Guardar** y vuelve a abrir OpenPOS. La primera caja crea las tablas y te pide
@@ -312,11 +314,12 @@ Pensados para vender sin soltar el teclado ni el lector. Cada atajo está escrit
 | F5 | Ventas | Dejar el ticket en espera y empezar otro; Ctrl+Tab pasa de uno a otro |
 | F6 / F7 | Ventas | Descuento de la línea / elegir cliente |
 | F8 | Ventas | Crear un pedido o cotización |
-| F9 | Ventas | Reimprimir el ticket, o la comanda de barra, de una venta ya cobrada |
-| F10 | Ventas | Nombre y notas para la comanda de barra (si el ticket lleva algo que preparar) |
+| F9 | Ventas | Reimprimir el ticket, o la comanda de barra o de mostrador, de una venta ya cobrada |
+| F10 | Ventas | Nombre y notas para la comanda de barra o de mostrador (si el ticket lleva algo que preparar) |
 | F12 | Ventas | Cobrar; luego E efectivo (o Enter), T tarjeta, Q transferencia o QR, V vales, M mixto, Esc cancela |
 | Esc | Ventas | Borra la búsqueda |
 | Enter | Devoluciones | Del código pasa a la cantidad, y de ahí al motivo |
+| Ctrl+B | Toda la app | Mostrar u ocultar la barra lateral de secciones (si se eligió en Configuración → Apariencia) |
 | Ctrl+Enter | Devoluciones | Registra la devolución |
 | Shift+clic / Ctrl+clic | Productos | Marca varios productos a la vez; un clic normal marca solo ese y la casilla suma o quita uno. Con varios marcados el formulario se bloquea |
 | Esc | Productos | Con el foco en la tabla, quita todas las marcas |
@@ -720,8 +723,11 @@ IP de esa computadora: resérvala en el módem para que no cambie, o habrá que 
 
 **Comanda de barra en una tienda**: en **Configuración → Tienda y ticket → Comanda de barra** marca las
 categorías que se preparan. Al cobrar, lo de esas categorías sale en un papel aparte con el número de venta; con
-**F10** se le pone nombre y notas ("leche de almendra"). Si la barra tiene su propia impresora, elígela en
+**F10** se le pone nombre y notas ("leche de almendra"), y con la casilla **Para llevar** lo dice en grande. Si la barra tiene su propia impresora, elígela en
 **Configuración → Impresora**, en cada caja; sin ninguna elegida, sale una vista previa. Si se pierde, **F9** la reimprime: sale marcada como reimpresión.
+
+**Mostrador en un restaurante**: para vender sin mesa, elige **Mostrador** en la lista de mesas de Ventas. Al
+cobrar, todo lo del ticket sale en una comanda en la impresora de cocina, para consumir aquí o **Para llevar**.
 
 **QR de las mesas**: el enlace sirve mientras no se renueve. En **Mesas → Renovar QR** se
 cambian todos a la vez y se imprimen los nuevos; los anteriores dejan de funcionar. El menú

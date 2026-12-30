@@ -1982,16 +1982,6 @@ Continue?</translation>
         <translation>Central database: </translation>
     </message>
     <message>
-        <location filename="../src/ui/LoginWindow.cpp" line="34"/>
-        <source>login_create_administrator_user_set_up</source>
-        <translation>Create your administrator user: with it you set up the store and add everyone else. If this register joins a central database, choose it below.</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/LoginWindow.cpp" line="60"/>
-        <source>login_create_sign</source>
-        <translation>Create and sign in</translation>
-    </message>
-    <message>
         <location filename="../src/ui/LoginWindow.cpp" line="67"/>
         <source>login_data_computer</source>
         <translation>Data on this computer</translation>
@@ -2025,16 +2015,6 @@ Continue?</translation>
         <location filename="../src/ui/LoginWindow.cpp" line="70"/>
         <source>login_switch_central_database_shared_several</source>
         <translation>Switch to the central database shared by several registers</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/LoginWindow.cpp" line="19"/>
-        <source>login_welcome</source>
-        <translation> - Welcome</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/LoginWindow.cpp" line="26"/>
-        <source>login_welcome_openpos</source>
-        <translation>Welcome to OpenPOS</translation>
     </message>
     <message>
         <location filename="../src/ui/AdminLogsWidget.cpp" line="96"/>
@@ -4921,7 +4901,7 @@ Store voucher %1 for $%2.</translation>
     <message>
         <location filename="../src/ui/SaleSearchDialog.cpp" line="83"/>
         <source>sale_search_reprint_bar_order</source>
-        <translation>Reprint bar order</translation>
+        <translation>Reprint order slip</translation>
     </message>
     <message>
         <location filename="../src/ui/SaleSearchDialog.cpp" line="36"/>
@@ -5083,7 +5063,7 @@ Store voucher %1 for $%2.</translation>
     <message>
         <location filename="../src/ui/SalesWidget.cpp" line="1518"/>
         <source>sell_bar_order_cancelled</source>
-        <translation>Receipt #%1 is canceled: its bar order is not reprinted.</translation>
+        <translation>Receipt #%1 is canceled: its order slip is not reprinted.</translation>
     </message>
     <message>
         <location filename="../src/ui/SalesWidget.cpp" line="1717"/>
@@ -5153,12 +5133,12 @@ You can find it in Orders, where it is charged when the customer pays.</translat
     <message>
         <location filename="../src/ui/SalesWidget.cpp" line="1034"/>
         <source>sell_choose_table</source>
-        <translation>Choose the table…</translation>
+        <translation>Choose a table or the counter…</translation>
     </message>
     <message>
         <location filename="../src/ui/SalesWidget.cpp" line="1211"/>
         <source>sell_choose_ticket_table_before_charging</source>
-        <translation>Choose this ticket&apos;s table before charging.</translation>
+        <translation>Choose this ticket&apos;s table, or Counter, before charging.</translation>
     </message>
     <message>
         <location filename="../src/ui/SalesWidget.cpp" line="495"/>
@@ -5358,7 +5338,7 @@ Discount: $%1</translation>
     <message>
         <location filename="../src/ui/SalesWidget.cpp" line="1507"/>
         <source>sell_bar_order_not_printed</source>
-        <translation>The bar order could not be printed. The sale is saved. Check the printer and retry, or tell whoever prepares it.</translation>
+        <translation>The order slip could not be printed. The sale is saved. Check the printer and retry, or tell whoever prepares it.</translation>
     </message>
     <message>
         <location filename="../src/ui/SalesWidget.cpp" line="1480"/>
@@ -5655,7 +5635,7 @@ Reprinted by: %3</translation>
     <message>
         <location filename="../src/ui/SalesWidget.cpp" line="1093"/>
         <source>sell_bar_order_f10</source>
-        <translation>Bar order (F10)</translation>
+        <translation>Order slip (F10)</translation>
     </message>
     <message>
         <location filename="../src/ui/SalesWidget.cpp" line="1429"/>
@@ -6170,7 +6150,7 @@ How much do the customer&apos;s vouchers add up to?</translation>
     <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
         <source>settings_kitchen_printer_use</source>
-        <translation>Table orders.</translation>
+        <translation>Table and counter orders.</translation>
     </message>
     <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
@@ -8157,7 +8137,7 @@ Password: %2</translation>
     <message>
         <location filename="../src/services/TicketPrinter.cpp" line="480"/>
         <source>ticket_waiter</source>
-        <translation>Waiter: %1   %2</translation>
+        <translation>Waiter: %1</translation>
     </message>
     <message>
         <location filename="../src/ui/TransferDialog.cpp" line="39"/>
@@ -9483,6 +9463,375 @@ Send it to support.</translation>
     <message>
         <source>labels_background</source>
         <translation>Custom background</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MainWindow.cpp"/>
+        <source>main_toggle_sidebar</source>
+        <translation>Show or hide the sidebar</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_design</source>
+        <translation>Design:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_nav</source>
+        <translation>Section menu:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_nav_top</source>
+        <translation>At the top</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_nav_side</source>
+        <translation>Sidebar</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/Theme.cpp"/>
+        <source>theme_design_classic</source>
+        <translation>Classic</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/Theme.cpp"/>
+        <source>theme_design_minimal</source>
+        <translation>Minimal</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/Theme.cpp"/>
+        <source>theme_design_soft</source>
+        <translation>Soft</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/Theme.cpp"/>
+        <source>theme_design_professional</source>
+        <translation>Professional</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/Theme.cpp"/>
+        <source>theme_design_material</source>
+        <translation>Material</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/Theme.cpp"/>
+        <source>theme_design_neumorphism</source>
+        <translation>Neumorphism</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MainWindow.cpp"/>
+        <source>main_mode_waits_tickets</source>
+        <translation>Charge or discard the open tickets and switch sections: the new business type applies then</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_type_applies_now</source>
+        <translation>Applies right away; with open tickets, once they are finished</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_open_tables_title</source>
+        <translation>Tables with an open bill</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_open_tables_question</source>
+        <translation>Tables with an open bill: %1
+
+%2
+
+In store mode they are not shown and cannot be charged. Their bills stay saved and come back when you return to restaurant mode.
+
+Switch to store anyway?</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/Theme.cpp"/>
+        <source>theme_design_glass</source>
+        <translation>Glassmorphism</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_background_photo</source>
+        <translation>Background photo</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_background_photo_choose</source>
+        <translation>Choose photo…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_background_photo_remove</source>
+        <translation>Remove photo</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_background_photo_filter</source>
+        <translation>Images (*.png *.jpg *.jpeg *.webp *.bmp)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_background_photo_error</source>
+        <translation>That photo could not be used. Try another one in JPG or PNG.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_appearance</source>
+        <translation>Appearance</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_animations</source>
+        <translation>Animations</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_animations_hint</source>
+        <translation>Transitions when changing sections, opening windows, showing panels and adding products to the ticket. Turn them off if the computer is slow.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_welcome</source>
+        <translation>Welcome to OpenPOS</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_welcome_hint</source>
+        <translation>How do you want to start?</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_new_store</source>
+        <translation>Create a store</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_new_store_hint</source>
+        <translation>Start from scratch, in 4 steps.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_open_store</source>
+        <translation>Open a saved store</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_open_store_hint</source>
+        <translation>From a backup or an exported file.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_central</source>
+        <translation>Join other registers</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_central_hint</source>
+        <translation>They share one database.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_central_on</source>
+        <translation>Connected to %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_business</source>
+        <translation>Your business</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_business_hint</source>
+        <translation>Pick the closest match.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_store_hint</source>
+        <translation>Groceries, stationery, clothes, coffee shop…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_restaurant</source>
+        <translation>Restaurant</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_restaurant_hint</source>
+        <translation>Tables, waiters and kitchen.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_account</source>
+        <translation>Your user</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_account_hint</source>
+        <translation>You use it to sign in and manage the store.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_ticket</source>
+        <translation>Ticket and printer</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_later_hint</source>
+        <translation>You can change this later in Settings.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_printer_ask</source>
+        <translation>Ask when printing</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_kitchen_printer</source>
+        <translation>Kitchen printer:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_contact</source>
+        <translation>Phone (optional):</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_contact_hint</source>
+        <translation>E.g. 55 1234 5678</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_footer</source>
+        <translation>Closing message (optional):</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_footer_hint</source>
+        <translation>E.g. Thanks for your purchase!</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_look</source>
+        <translation>Appearance</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_color</source>
+        <translation>Color:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_finish</source>
+        <translation>Start selling</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_look_title</source>
+        <translation>A new look</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_look_text</source>
+        <translation>Six new designs: Minimal, Soft, Professional, Material, Neumorphism and Glassmorphism.
+Checkboxes, lists, messages and the calendar follow the chosen design; in Glassmorphism they show what is behind them.
+The section menu can go on top or on the side; Ctrl+B hides the sidebar.
+Choose it all in Settings → Appearance, on each computer.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_motion_title</source>
+        <translation>Animations</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_motion_text</source>
+        <translation>When you add a product, its photo jumps to the ticket.
+Sections, panels and windows change with a short transition.
+If the computer is slow, turn them off in Settings → Appearance.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_setup_title</source>
+        <translation>Easier to set up</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_setup_text</source>
+        <translation>The welcome screen creates your store in four steps, or opens one you had saved.
+You can switch between store and restaurant without restarting; it warns you about tables with an open bill.
+The print window and the printer section open without making you wait.
+Fixed: the Products form no longer shifts sideways or hides buttons.</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>ticket_subtotal</source>
+        <translation>Subtotal: $%1</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>ticket_unit_price</source>
+        <translation>$%1 each</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>cut_until</source>
+        <translation>Until:</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>cut_sales_count</source>
+        <translation>Number of sales</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>cut_first_sale</source>
+        <translation>First sale</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>cut_last_sale</source>
+        <translation>Last sale</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>cut_average_sale</source>
+        <translation>Average sale</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>cut_discounts</source>
+        <translation>Discounts</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>ticket_eat_here</source>
+        <translation>Eat here</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>ticket_takeaway</source>
+        <translation>To go</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_order_slip</source>
+        <translation>Order slip</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_order_slip_table</source>
+        <translation>Receipt #%1 is from a table: its order was printed when it was placed, not when it was paid.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_counter</source>
+        <translation>Counter</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_address</source>
+        <translation>Address:</translation>
     </message>
 </context>
 </TS>

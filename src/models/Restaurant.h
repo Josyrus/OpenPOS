@@ -35,6 +35,7 @@ struct DiningTable {
     int customerId = -1;       // cliente que se identificó con su número desde el menú web; al cobrar queda en el ticket
     QString customerDiner;     // nombre del teléfono desde el que se identificó (ver TableItem::diner)
     int kitchenPending = 0;    // platillos que cocina aún no termina (la mesa parpadea en la pantalla del cocinero)
+    int orderNumber = 0;       // solo para la comanda (RestaurantRepository::orderCount): cuál es de esta visita; 0 = aviso de mesa abierta
 };
 
 // Pedido del cliente desde el menú web: preorden (el mesero la confirma), complementos o retirar platos.

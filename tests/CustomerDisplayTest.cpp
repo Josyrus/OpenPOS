@@ -1,10 +1,15 @@
 #include <QTest>
+#include <cmath>
 #include "SpanishTexts.h"
 #include <QDir>
+#include <QRegularExpression>
 #include <QSettings>
 #include <QStandardPaths>
 #include "../src/ui/include/CustomerDisplay.h"
 #include "../src/ui/include/Theme.h"
+#include "../src/ui/include/Motion.h"
+#include <QHBoxLayout>
+#include <QLabel>
 
 // Qué muestra la pantalla del cliente en cada momento del cobro. Con OPENPOS_SHOTS=carpeta guarda cada pantalla en PNG.
 class CustomerDisplayTest : public QObject {
@@ -43,6 +48,41 @@ private slots:
     }
     void cleanupTestCase() { QSettings().clear(); }
 
+    // Al terminar (o apagadas) no queda nada encima de la ventana, y el panel cambia al momento.
+    void animationsLeaveNothingBehind() {
+        QWidget window;
+        auto *row = new QHBoxLayout(&window);
+        auto *panel = new QLabel("Panel");
+        row->addWidget(new QLabel("Tabla"), 1);
+        row->addWidget(panel);
+        window.resize(400, 200);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        const auto overlays = [&window] { return window.findChildren<QWidget *>("motionOverlay").size(); };
+        for (const bool on : {true, false}) {
+            Motion::setEnabled(on);
+            for (const bool open : {false, true}) {
+                Motion::setOpen(panel, open, Qt::RightEdge);
+                QCOMPARE(panel->isVisible(), open);
+                Motion::fade(&window); // enseguida de otra: la reemplaza
+                QCOMPARE(overlays(), on ? 1 : 0);
+                QTRY_COMPARE(overlays(), 0);
+            }
+        }
+        // Lo que salta al ticket: varios a la vez (clics seguidos), y ninguno si están apagadas.
+        QPixmap photo(40, 30);
+        photo.fill(Qt::red);
+        const auto flyers = [&window] { return window.findChildren<QWidget *>("motionFlyer").size(); };
+        const auto jump = [&] { Motion::fly(photo, &window, {0, 0, 40, 30}, panel, {0, 0, 20, 15}); };
+        jump();
+        QCOMPARE(flyers(), 0);
+        Motion::setEnabled(true);
+        jump();
+        jump();
+        QCOMPARE(flyers(), 2);
+        QTRY_COMPARE(flyers(), 0);
+    }
+
     void onlyShowsWhereItShould() {
         CustomerDisplay::open(&m_cashier, "Abarrotes Lupita");
         QVERIFY(!d().isVisible()); // apagada de fábrica
@@ -77,6 +117,66 @@ private slots:
         Theme::setDark(true);
         shot("ticket_oscuro");
         Theme::setDark(false);
+    }
+
+    // Cada diseño, con cada color, en claro y en oscuro: el texto de la barra superior se lee y sus fichas existen.
+    void designsAreReadable() {
+        const auto luminance = [](const QColor &c) {
+            const auto f = [](double x) { return x <= 0.03928 ? x / 12.92 : std::pow((x + 0.055) / 1.055, 2.4); };
+            return 0.2126 * f(c.redF()) + 0.7152 * f(c.greenF()) + 0.0722 * f(c.blueF());
+        };
+        const auto contrast = [&](const char *a, const char *b) {
+            const double x = luminance(Theme::color(a)), y = luminance(Theme::color(b));
+            return (qMax(x, y) + 0.05) / (qMin(x, y) + 0.05);
+        };
+        for (const QString &design : Theme::designs()) {
+            Theme::setDesign(design);
+            QCOMPARE(Theme::design(), design);
+            if (design != Theme::designs().first()) {
+                QFile file(OPENPOS_SOURCE_DIR "/resources/designs/" + design + ".qss");
+                QVERIFY2(file.open(QFile::ReadOnly), qPrintable(file.fileName()));
+                const QString css = QString::fromUtf8(file.readAll());
+                static const QRegularExpression token("@(?!success|customer|order)([a-z-]+)@"); // esos solo los trae el tema personalizado
+                for (auto it = token.globalMatch(css); it.hasNext();) {
+                    const QString name = it.next().captured(1);
+                    QVERIFY2(Theme::color(name).isValid(), qPrintable(design + ": " + name));
+                }
+            }
+            for (const QString &theme : Theme::names())
+                for (const bool dark : {false, true}) {
+                    Theme::apply(theme);
+                    Theme::setDark(dark);
+                    QVERIFY2(contrast("bar-text", "bar") >= 4.0, qPrintable(design + " " + theme));
+                    QVERIFY2(contrast("bar-mark", "bar-selected") >= 3.0, qPrintable(design + " " + theme)); // en negritas
+                    QVERIFY2(contrast("accent-text", "accent-pressed-bg") >= 3.0, qPrintable(design + " " + theme)); // botones de Material
+                    if (design == "cristal") { // texto directo sobre la foto: lo peor es una blanca, que oscurecida queda en 97
+                        const double photo = luminance(QColor(97, 97, 97));
+                        for (const char *ink : {"text", "muted", "accent-text", "danger"})
+                            QVERIFY2((luminance(Theme::color(ink)) + 0.05) / (photo + 0.05) >= 4.5, qPrintable(theme + " " + ink));
+                    }
+                }
+        }
+        Theme::setDark(false);
+        Theme::apply(Theme::names().first());
+        Theme::setDesign(Theme::designs().first());
+    }
+
+    // Glassmorfismo: lo que se abre encima lleva de fondo lo de atrás, y aun sobre blanco se lee el texto. En los demás diseños, nada.
+    void frostShowsWhatIsBehind() {
+        QWidget back;
+        back.setStyleSheet("background: white;");
+        back.resize(400, 300);
+        back.show();
+        QWidget popup(&back, Qt::Popup);
+        popup.setGeometry(QRect(back.mapToGlobal(QPoint(50, 50)), QSize(200, 100)));
+        Theme::frost(&popup);
+        QVERIFY(popup.property("frost").value<QPixmap>().isNull());
+        Theme::setDesign("cristal");
+        Theme::frost(&popup);
+        const QImage frost = popup.property("frost").value<QPixmap>().toImage();
+        QCOMPARE(frost.size(), popup.size());
+        QVERIFY(qAbs(frost.pixelColor(100, 50).lightness() - 97) <= 2);
+        Theme::setDesign(Theme::designs().first());
     }
 
     void imageShowsOnlyTheTotal() {

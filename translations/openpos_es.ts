@@ -1982,16 +1982,6 @@ La base central debe estar vacía. El pos.db de esta computadora no se modifica.
         <translation>Base central: </translation>
     </message>
     <message>
-        <location filename="../src/ui/LoginWindow.cpp" line="34"/>
-        <source>login_create_administrator_user_set_up</source>
-        <translation>Crea tu usuario de administrador: con él configuras la tienda y das de alta a los demás. Si esta caja se une a una base central, elígela abajo.</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/LoginWindow.cpp" line="60"/>
-        <source>login_create_sign</source>
-        <translation>Crear y entrar</translation>
-    </message>
-    <message>
         <location filename="../src/ui/LoginWindow.cpp" line="67"/>
         <source>login_data_computer</source>
         <translation>Datos en esta computadora</translation>
@@ -2025,16 +2015,6 @@ La base central debe estar vacía. El pos.db de esta computadora no se modifica.
         <location filename="../src/ui/LoginWindow.cpp" line="70"/>
         <source>login_switch_central_database_shared_several</source>
         <translation>Cambiar a la base central que comparten varias cajas</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/LoginWindow.cpp" line="19"/>
-        <source>login_welcome</source>
-        <translation> - Bienvenido</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/LoginWindow.cpp" line="26"/>
-        <source>login_welcome_openpos</source>
-        <translation>Bienvenido a OpenPOS</translation>
     </message>
     <message>
         <location filename="../src/ui/AdminLogsWidget.cpp" line="96"/>
@@ -5153,12 +5133,12 @@ Lo encuentras en Pedidos, donde se cobra cuando el cliente pague.</translation>
     <message>
         <location filename="../src/ui/SalesWidget.cpp" line="1034"/>
         <source>sell_choose_table</source>
-        <translation>Elige la mesa…</translation>
+        <translation>Elige mesa o mostrador…</translation>
     </message>
     <message>
         <location filename="../src/ui/SalesWidget.cpp" line="1211"/>
         <source>sell_choose_ticket_table_before_charging</source>
-        <translation>Elige la mesa de este ticket antes de cobrar.</translation>
+        <translation>Elige la mesa de este ticket, o Mostrador, antes de cobrar.</translation>
     </message>
     <message>
         <location filename="../src/ui/SalesWidget.cpp" line="495"/>
@@ -5358,7 +5338,7 @@ Descuento: $%1</translation>
     <message>
         <location filename="../src/ui/SalesWidget.cpp" line="1507"/>
         <source>sell_bar_order_not_printed</source>
-        <translation>No se pudo imprimir la comanda de barra. La venta está guardada. Revisa la impresora y reintenta, o avisa a quien prepara.</translation>
+        <translation>No se pudo imprimir la comanda. La venta está guardada. Revisa la impresora y reintenta, o avisa a quien prepara.</translation>
     </message>
     <message>
         <location filename="../src/ui/SalesWidget.cpp" line="1480"/>
@@ -6170,7 +6150,7 @@ Esc borrar la búsqueda</translation>
     <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
         <source>settings_kitchen_printer_use</source>
-        <translation>Comandas de las mesas.</translation>
+        <translation>Comandas de las mesas y del mostrador.</translation>
     </message>
     <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
@@ -8157,7 +8137,7 @@ Contraseña: %2</translation>
     <message>
         <location filename="../src/services/TicketPrinter.cpp" line="480"/>
         <source>ticket_waiter</source>
-        <translation>Mesero: %1   %2</translation>
+        <translation>Mesero: %1</translation>
     </message>
     <message>
         <location filename="../src/ui/TransferDialog.cpp" line="39"/>
@@ -9483,6 +9463,375 @@ Mándalo a soporte.</translation>
     <message>
         <source>labels_background</source>
         <translation>Fondo personalizado</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MainWindow.cpp"/>
+        <source>main_toggle_sidebar</source>
+        <translation>Mostrar u ocultar la barra lateral</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_design</source>
+        <translation>Diseño:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_nav</source>
+        <translation>Menú de secciones:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_nav_top</source>
+        <translation>Arriba</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_nav_side</source>
+        <translation>Barra lateral</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/Theme.cpp"/>
+        <source>theme_design_classic</source>
+        <translation>Clásico</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/Theme.cpp"/>
+        <source>theme_design_minimal</source>
+        <translation>Minimalista</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/Theme.cpp"/>
+        <source>theme_design_soft</source>
+        <translation>Suave</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/Theme.cpp"/>
+        <source>theme_design_professional</source>
+        <translation>Profesional</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/Theme.cpp"/>
+        <source>theme_design_material</source>
+        <translation>Material</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/Theme.cpp"/>
+        <source>theme_design_neumorphism</source>
+        <translation>Neumorfismo</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MainWindow.cpp"/>
+        <source>main_mode_waits_tickets</source>
+        <translation>Cobra o descarta los tickets abiertos y cambia de sección: ahí se aplica el nuevo tipo de negocio</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_type_applies_now</source>
+        <translation>Se aplica al momento; con tickets abiertos, al terminarlos</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_open_tables_title</source>
+        <translation>Mesas con cuenta abierta</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_open_tables_question</source>
+        <translation>Mesas con cuenta abierta: %1
+
+%2
+
+En modo tienda no se ven ni se pueden cobrar. Sus cuentas siguen guardadas y vuelven al regresar a restaurante.
+
+¿Cambiar a tienda de todos modos?</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/Theme.cpp"/>
+        <source>theme_design_glass</source>
+        <translation>Glassmorfismo</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_background_photo</source>
+        <translation>Foto de fondo</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_background_photo_choose</source>
+        <translation>Elegir foto…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_background_photo_remove</source>
+        <translation>Quitar foto</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_background_photo_filter</source>
+        <translation>Imágenes (*.png *.jpg *.jpeg *.webp *.bmp)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_background_photo_error</source>
+        <translation>No se pudo usar esa foto. Prueba con otra en JPG o PNG.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_appearance</source>
+        <translation>Apariencia</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_animations</source>
+        <translation>Animaciones</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_animations_hint</source>
+        <translation>Transiciones al cambiar de sección, abrir ventanas, mostrar paneles y agregar productos al ticket. Apágalas si la computadora va lenta.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_welcome</source>
+        <translation>Bienvenido a OpenPOS</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_welcome_hint</source>
+        <translation>¿Cómo quieres empezar?</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_new_store</source>
+        <translation>Crear una tienda</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_new_store_hint</source>
+        <translation>Empieza de cero, en 4 pasos.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_open_store</source>
+        <translation>Abrir una tienda guardada</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_open_store_hint</source>
+        <translation>Desde un respaldo o un archivo exportado.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_central</source>
+        <translation>Unirme a otras cajas</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_central_hint</source>
+        <translation>Comparten una misma base de datos.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_central_on</source>
+        <translation>Conectada a %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_business</source>
+        <translation>Tu negocio</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_business_hint</source>
+        <translation>Elige el que más se parezca.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_store_hint</source>
+        <translation>Abarrotes, papelería, ropa, cafetería…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_restaurant</source>
+        <translation>Restaurante</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_restaurant_hint</source>
+        <translation>Mesas, meseros y cocina.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_account</source>
+        <translation>Tu usuario</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_account_hint</source>
+        <translation>Con él entras y administras la tienda.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_ticket</source>
+        <translation>Ticket e impresora</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_later_hint</source>
+        <translation>Puedes cambiarlo después en Configuración.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_printer_ask</source>
+        <translation>Preguntar al imprimir</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_kitchen_printer</source>
+        <translation>Impresora de cocina:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_contact</source>
+        <translation>Teléfono (opcional):</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_contact_hint</source>
+        <translation>Ej. 55 1234 5678</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_footer</source>
+        <translation>Mensaje final (opcional):</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_footer_hint</source>
+        <translation>Ej. ¡Gracias por tu compra!</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_look</source>
+        <translation>Apariencia</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_color</source>
+        <translation>Color:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_finish</source>
+        <translation>Empezar a vender</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_look_title</source>
+        <translation>Nueva apariencia</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_look_text</source>
+        <translation>Hay seis diseños nuevos: Minimalista, Suave, Profesional, Material, Neumorfismo y Glassmorfismo.
+Casillas, listas, avisos y calendario siguen el diseño elegido; en Glassmorfismo dejan ver lo que tienen detrás.
+El menú de secciones puede ir arriba o a un lado; Ctrl+B oculta el lateral.
+Todo se elige en Configuración → Apariencia, en cada computadora.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_motion_title</source>
+        <translation>Animaciones</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_motion_text</source>
+        <translation>Al agregar un producto, su foto salta al ticket.
+Las secciones, los paneles y las ventanas cambian con una transición corta.
+Si la computadora va lenta, apágalas en Configuración → Apariencia.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_setup_title</source>
+        <translation>Más fácil de configurar</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_setup_text</source>
+        <translation>La bienvenida crea tu tienda en cuatro pasos, o abre una que ya tenías guardada.
+Puedes cambiar entre tienda y restaurante sin reiniciar; avisa si hay mesas con cuenta abierta.
+La ventana de imprimir y la sección de impresoras abren sin hacer esperar.
+Corregido: el formulario de Productos ya no se recorre de lado ni esconde botones.</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>ticket_subtotal</source>
+        <translation>Subtotal: $%1</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>ticket_unit_price</source>
+        <translation>$%1 c/u</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>cut_until</source>
+        <translation>Hasta:</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>cut_sales_count</source>
+        <translation>Número de ventas</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>cut_first_sale</source>
+        <translation>Primera venta</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>cut_last_sale</source>
+        <translation>Última venta</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>cut_average_sale</source>
+        <translation>Venta promedio</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>cut_discounts</source>
+        <translation>Descuentos</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>ticket_eat_here</source>
+        <translation>Consumir aquí</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>ticket_takeaway</source>
+        <translation>Para llevar</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_order_slip</source>
+        <translation>Comanda</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_order_slip_table</source>
+        <translation>El ticket #%1 es de una mesa: su comanda salió al pedir, no al cobrar.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_counter</source>
+        <translation>Mostrador</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_address</source>
+        <translation>Dirección:</translation>
     </message>
 </context>
 </TS>

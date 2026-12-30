@@ -18,7 +18,7 @@ public:
     explicit SaleSearchDialog(QWidget *parent = nullptr, bool reprint = false);
     int saleId() const { return m_sale.id; }
     const Sale &sale() const { return m_sale; } // la elegida, con sus renglones
-    bool barOrder() const { return m_barOrder; } // pidió reimprimir la comanda de barra, no el ticket
+    bool barOrder() const { return m_barOrder; } // pidió reimprimir la comanda, no el ticket
     QSet<int> productIds() const { return m_productIds; } // los marcados
 
 private:
@@ -32,7 +32,8 @@ private:
     Sale m_sale;
     bool m_reprint;
     bool m_barOrder = false;
-    QStringList m_prepCategories; // StoreConfig::prepCategories; vacía si no se reimprime o en restaurante
+    QStringList m_prepCategories; // StoreConfig::prepCategories; vacía si no se reimprime
+    bool m_restaurant = false;    // la comanda lleva todo, no solo esas categorías
     QPushButton *m_barBtn;
     QSet<int> m_productIds;
     QLineEdit *m_searchEdit;

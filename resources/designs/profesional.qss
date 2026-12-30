@@ -1,0 +1,26 @@
+
+/* Diseño Profesional: barra y encabezados de tabla oscuros, esquinas casi rectas. Va después de style.qss. */
+QPushButton, QPushButton#charge, QPushButton#cancel, QPushButton#qtyField { border-radius: 2px; }
+QPushButton#chip, QPushButton#userButton, QPushButton#closeButton, QPushButton#navToggle { border-radius: 2px; }
+QToolButton#stepper, QToolButton#filterButton { border-radius: 2px; }
+QLineEdit, QSpinBox, QDoubleSpinBox, QDateEdit, QComboBox, QTextEdit, QPlainTextEdit { border-radius: 2px; }
+QSpinBox::up-button, QDoubleSpinBox::up-button { border-top-right-radius: 2px; }
+QSpinBox::down-button, QDoubleSpinBox::down-button { border-bottom-right-radius: 2px; }
+
+QTableView, QGroupBox, QFrame#card, QListWidget { border-radius: 2px; }
+QListWidget::item, QToolButton, QProgressBar, QProgressBar::chunk, QComboBox QAbstractItemView::item { border-radius: 1px; }
+QListWidget::item:selected, QComboBox QAbstractItemView::item:selected { background: @bar@; color: @bar-text@; }
+QTabBar::tab, QTabBar::tab:selected { border-bottom: none; border-top: 3px solid transparent; padding: 6px 16px 8px 16px; }
+QTabBar::tab:selected { background: @surface@; border-top-color: @accent@; }
+QCheckBox::indicator, QTableView::indicator, QListWidget::indicator { border-radius: 1px; }
+QHeaderView::section { background: @bar@; color: @bar-text@; border-bottom: none; }
+QTableCornerButton::section { background: @bar@; }
+QHeaderView::up-arrow { image: url(icons:chevron-up-w.svg); }
+QHeaderView::down-arrow { image: url(icons:chevron-down-w.svg); }
+QLabel#pendingPill, QLabel#imagePreview { border-radius: 2px; }
+
+/* Menús y sugerencias */
+QMenu::item, QListView#popupList::item, QCalendarWidget QToolButton { border-radius: 1px; }
+QMenu::item:selected, QListView#popupList::item:selected { background: @bar@; color: @bar-text@; }
+QCalendarWidget QWidget#qt_calendar_navigationbar { background: @bar@; }
+QCalendarWidget QToolButton { color: @bar-text@; }

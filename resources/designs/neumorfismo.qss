@@ -1,0 +1,118 @@
+
+/* Diseño Neumorfismo: todo del mismo tono que el fondo, con relieve. Va después de style.qss.
+   Los botones grandes salen con dos sombras, dibujadas en Theme.cpp (neumorphicImages): Qt no tiene box-shadow.
+   La versión 2.0: borde fino, tablas planas, y Cobrar y Eliminar de color, para que se lea y se note qué se puede pulsar. */
+QFrame#topBar { border-bottom: 1px solid @border@; }
+QListWidget#nav::item, QListWidget#nav::item:selected { border: 1px solid transparent; border-radius: 14px; margin: 4px 1px; padding: 3px 1px; }
+QListWidget#subNav::item, QListWidget#subNav::item:selected { border: 1px solid transparent; border-radius: 12px; margin: 2px 8px; padding: 9px 11px; }
+QListWidget#nav::item:selected, QListWidget#subNav::item:selected {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 @neu-in@, stop:0.3 @header@, stop:1 @header@); border-color: @border@; color: @accent-text@;
+}
+
+/* 12 px de borde: 4 de sombra y 8 de esquina. La imagen va al doble (24) para pantallas de alta densidad.
+   El background siempre va transparente: si no, rellenaría también el lugar de la sombra. */
+QPushButton { background: transparent; border: 12px solid transparent; border-radius: 0; padding: 0 3px; border-image: url(neu:raised.png) 24 24 24 24 stretch stretch; }
+QPushButton:hover { background: transparent; border-image: url(neu:raised-hover.png) 24 24 24 24 stretch stretch; }
+QPushButton:focus { border-image: url(neu:raised-focus.png) 24 24 24 24 stretch stretch; }
+QPushButton:pressed, QPushButton:checked { background: transparent; border-image: url(neu:pressed.png) 24 24 24 24 stretch stretch; }
+QPushButton:disabled { background: transparent; color: @disabled@; border-image: url(neu:disabled.png) 24 24 24 24 stretch stretch; }
+QPushButton#cancel, QPushButton#charge { border-radius: 0; padding: 4px 6px; }
+QPushButton#choice, QPushButton#choice:checked { background: transparent; border: 12px solid transparent; border-radius: 0; padding: 4px 8px; }
+QPushButton#choice:checked { color: @accent-text@; font-weight: bold; }
+QPushButton#primary, QPushButton#charge { background: transparent; border: 12px solid transparent; border-image: url(neu:accent.png) 24 24 24 24 stretch stretch; }
+QPushButton#primary:hover, QPushButton#charge:hover { background: transparent; border-image: url(neu:accent-hover.png) 24 24 24 24 stretch stretch; }
+QPushButton#primary:focus, QPushButton#charge:focus { border: 12px solid transparent; border-image: url(neu:accent-focus.png) 24 24 24 24 stretch stretch; }
+QPushButton#primary:pressed, QPushButton#charge:pressed { background: transparent; border-image: url(neu:accent-pressed.png) 24 24 24 24 stretch stretch; }
+QPushButton#primary, QPushButton#primary:focus { padding: 2px 6px; }
+QPushButton#charge:focus { padding: 4px 6px; }
+QPushButton[kind="danger"] { background: transparent; border: 12px solid transparent; border-image: url(neu:delete.png) 24 24 24 24 stretch stretch; }
+QPushButton[kind="danger"]:hover { background: transparent; border-image: url(neu:delete-hover.png) 24 24 24 24 stretch stretch; }
+QPushButton[kind="danger"]:focus { border: 12px solid transparent; border-image: url(neu:delete-focus.png) 24 24 24 24 stretch stretch; }
+QPushButton[kind="danger"]:pressed { background: transparent; border-image: url(neu:delete-pressed.png) 24 24 24 24 stretch stretch; }
+QPushButton[kind="success"] { background: transparent; border: 12px solid transparent; border-image: url(neu:success.png) 24 24 24 24 stretch stretch; }
+QPushButton[kind="success"]:hover { background: transparent; border-image: url(neu:success-hover.png) 24 24 24 24 stretch stretch; }
+QPushButton[kind="success"]:focus { border: 12px solid transparent; border-image: url(neu:success-focus.png) 24 24 24 24 stretch stretch; }
+QPushButton[kind="success"]:pressed { background: transparent; border-image: url(neu:success-pressed.png) 24 24 24 24 stretch stretch; }
+QPushButton[kind="warning"] { background: transparent; border: 12px solid transparent; border-image: url(neu:warning.png) 24 24 24 24 stretch stretch; }
+QPushButton[kind="warning"]:hover { background: transparent; border-image: url(neu:warning-hover.png) 24 24 24 24 stretch stretch; }
+QPushButton[kind="warning"]:focus { border: 12px solid transparent; border-image: url(neu:warning-focus.png) 24 24 24 24 stretch stretch; }
+QPushButton[kind="warning"]:pressed { background: transparent; border-image: url(neu:warning-pressed.png) 24 24 24 24 stretch stretch; }
+QPushButton[kind="customer"] { background: transparent; border: 12px solid transparent; border-image: url(neu:customer.png) 24 24 24 24 stretch stretch; }
+QPushButton[kind="customer"]:hover { background: transparent; border-image: url(neu:customer-hover.png) 24 24 24 24 stretch stretch; }
+QPushButton[kind="customer"]:focus { border: 12px solid transparent; border-image: url(neu:customer-focus.png) 24 24 24 24 stretch stretch; }
+QPushButton[kind="customer"]:pressed { background: transparent; border-image: url(neu:customer-pressed.png) 24 24 24 24 stretch stretch; }
+QPushButton[kind="order"] { background: transparent; border: 12px solid transparent; border-image: url(neu:order.png) 24 24 24 24 stretch stretch; }
+QPushButton[kind="order"]:hover { background: transparent; border-image: url(neu:order-hover.png) 24 24 24 24 stretch stretch; }
+QPushButton[kind="order"]:focus { border: 12px solid transparent; border-image: url(neu:order-focus.png) 24 24 24 24 stretch stretch; }
+QPushButton[kind="order"]:pressed { background: transparent; border-image: url(neu:order-pressed.png) 24 24 24 24 stretch stretch; }
+QPushButton[kind]:focus { padding: 0 3px; }
+QPushButton#primary:disabled, QPushButton#charge:disabled, QPushButton[kind]:disabled { background: transparent; border-image: url(neu:disabled.png) 24 24 24 24 stretch stretch; }
+
+/* Los chicos no tienen lugar para la sombra: relieve con un degradado y borde fino. */
+QPushButton#small, QPushButton#chip, QPushButton#qtyField, QPushButton#userButton, QPushButton#closeButton, QPushButton#navToggle { border-image: none; border: 1px solid @field-border@; }
+QPushButton#small { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 @neu-out@, stop:1 @surface@); border-radius: 8px; padding: 6px 8px; }
+QPushButton#small:hover, QPushButton#chip:hover { border-image: none; border-color: @accent@; }
+QPushButton#small:focus, QPushButton#chip:focus { border-image: none; border: 1px solid @accent@; }
+QPushButton#small:pressed { border-image: none; background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 @neu-in@, stop:0.3 @header@, stop:1 @header@); }
+QPushButton#small:disabled { border-image: none; background: transparent; border-color: @divider@; }
+QPushButton#small[kind="danger"] { background: @delete@; border-color: @delete@; }
+QPushButton#small[kind="danger"]:hover { background: @delete-hover@; }
+QPushButton#small[kind="danger"]:pressed { background: @delete-pressed@; }
+QPushButton#small[kind="danger"]:focus { border: 2px solid @text@; padding: 5px 7px; }
+QPushButton#small[kind="danger"]:disabled { background: transparent; border-color: @divider@; }
+QPushButton#small[kind="success"] { background: @success@; border-color: @success@; }
+QPushButton#small[kind="warning"] { background: @warning@; border-color: @warning@; }
+QPushButton#small[kind="customer"] { background: @customer@; border-color: @customer@; }
+QPushButton#small[kind="order"] { background: @order@; border-color: @order@; }
+QPushButton#chip { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 @neu-out@, stop:1 @surface@); }
+QPushButton#chip:checked { border-image: none; background: @accent@; border-color: @accent@; }
+QPushButton#qtyField { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 @neu-in@, stop:0.3 @header@, stop:1 @header@); border-radius: 8px; }
+QPushButton#navToggle { border-color: transparent; }
+QPushButton#qtyField:hover, QPushButton#qtyField:focus, QPushButton#qtyField:pressed, QPushButton#userButton:hover, QPushButton#userButton:focus, QPushButton#userButton:pressed,
+QPushButton#closeButton:hover, QPushButton#closeButton:focus, QPushButton#closeButton:pressed, QPushButton#navToggle:hover, QPushButton#navToggle:focus, QPushButton#navToggle:pressed { border-image: none; }
+QToolButton#stepper, QToolButton#filterButton { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 @neu-out@, stop:1 @surface@); }
+QToolButton#stepper:pressed { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 @neu-in@, stop:0.3 @header@, stop:1 @header@); }
+QToolButton#filterButton[active="true"] { background: @accent@; }
+
+/* Campos hundidos. */
+QLineEdit, QSpinBox, QDoubleSpinBox, QDateEdit, QComboBox, QTextEdit, QPlainTextEdit { border-radius: 9px; }
+QLineEdit, QSpinBox, QDoubleSpinBox, QDateEdit, QComboBox { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 @neu-in@, stop:0.3 @header@, stop:1 @header@); }
+QTextEdit, QPlainTextEdit { background: @header@; }
+QSpinBox::up-button, QDoubleSpinBox::up-button { background: @surface@; border-top-right-radius: 9px; }
+QSpinBox::down-button, QDoubleSpinBox::down-button { background: @surface@; border-bottom-right-radius: 9px; }
+
+/* Tablas y grupos planos; las tarjetas, con relieve. */
+QTableView, QGroupBox { border-radius: 10px; }
+QHeaderView::section, QTableCornerButton::section { background: @header@; }
+QFrame#card { background: transparent; border: 12px solid transparent; border-radius: 0; border-image: url(neu:raised.png) 24 24 24 24 stretch stretch; }
+QLabel#pendingPill, QLabel#imagePreview { border-radius: 9px; }
+
+/* Listas sueltas hundidas; la pestaña elegida, también. */
+QListWidget { border-radius: 10px; }
+QListWidget::item { border-radius: 8px; }
+QListWidget::item:selected { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 @neu-in@, stop:0.3 @header@, stop:1 @header@); }
+QTabBar::tab, QTabBar::tab:selected { border: 1px solid transparent; border-radius: 10px; padding: 7px 16px; margin: 2px; }
+QTabBar::tab:selected { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 @neu-in@, stop:0.3 @header@, stop:1 @header@); border-color: @border@; }
+QTabWidget::pane { border-top: none; }
+QCheckBox::indicator, QTableView::indicator, QListWidget::indicator { border-radius: 5px; }
+
+/* Listas desplegables */
+QComboBox QAbstractItemView {
+    background: @surface@; color: @text@; border: 1px solid @field-border@; outline: 0; padding: 4px;
+    selection-background-color: @accent-soft@; selection-color: @accent-text@;
+}
+QComboBox QAbstractItemView::item { min-height: 34px; padding: 0 10px; border: none; border-radius: 7px; }
+QComboBox QAbstractItemView::item:hover { background: @accent-softer@; color: @text@; }
+QComboBox QAbstractItemView::item:selected { background: @accent-soft@; color: @accent-text@; }
+
+/* Las mesas del restaurante (color según su estado) y los botones dentro de tablas: sin sombra, que no cabe o los taparía. */
+QPushButton#tile { border-image: none; border: 1px solid @field-border@; padding: 8px 14px; }
+QPushButton#tile:hover, QPushButton#tile:pressed { border-image: none; }
+QPushButton#tile:focus { border-image: none; border: 2px solid @text@; padding: 7px 13px; }
+QTableView QPushButton { background: @surface@; border-image: none; border: 1px solid @field-border@; border-radius: 6px; padding: 2px 6px; min-height: 0; }
+QTableView QPushButton:hover, QTableView QPushButton:focus { border-image: none; border: 1px solid @accent@; padding: 2px 6px; }
+QTableView QPushButton:pressed { border-image: none; background: @header@; }
+
+/* Menús y sugerencias */
+QMenu::item, QListView#popupList::item, QCalendarWidget QToolButton { border-radius: 8px; }
+QMenu::item:selected, QListView#popupList::item:selected { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 @neu-in@, stop:0.3 @header@, stop:1 @header@); }

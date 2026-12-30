@@ -48,11 +48,17 @@ bool showPrintDialog(QPrinter &printer, const QString &title, const QString &kin
     }
 
     auto *printers = new QComboBox();
-    for (const QString &name : QPrinterInfo::availablePrinterNames()) printers->addItem(name, name);
+    printers->setObjectName("printers");
+    // Las ya conocidas de inmediato; las que falten entran al terminar la búsqueda (abajo), sin hacer esperar.
+    QStringList names = TicketPrinter::knownPrinters();
+    if (const QString ready = printer.outputFormat() == QPrinter::NativeFormat ? printer.printerName() : QString(); !ready.isEmpty() && !names.contains(ready)) names << ready;
+    for (const QString &name : std::as_const(names)) printers->addItem(name, name);
     printers->addItem(QObject::tr("print_save_as_pdf"), QString());
+    bool chosen = false; // ya eligió o ya está imprimiendo: la búsqueda no le cambia la impresora
     // La última usada; si no, la predeterminada; si tampoco hay, la primera (vacío sería "Guardar como PDF").
     const QString last = QSettings().value(key, QPrinterInfo::defaultPrinterName()).toString();
-    printers->setCurrentIndex(last.isEmpty() && !QSettings().contains(key) ? 0 : qMax(0, printers->findData(last)));
+    const auto usual = [&] { return last.isEmpty() && !QSettings().contains(key) ? 0 : qMax(0, printers->findData(last)); };
+    printers->setCurrentIndex(usual());
     auto *copies = new QSpinBox();
     copies->setRange(1, 999);
     auto *sizes = new QComboBox();
@@ -123,25 +129,26 @@ bool showPrintDialog(QPrinter &printer, const QString &title, const QString &kin
     };
     const auto usePrinter = [&] {
         const QString name = printers->currentData().toString();
-        printer.setOutputFormat(name.isEmpty() ? QPrinter::PdfFormat : QPrinter::NativeFormat);
-        if (!name.isEmpty()) printer.setPrinterName(name);
+        if (name.isEmpty()) printer.setOutputFormat(QPrinter::PdfFormat);
+        else printer.setPrinterName(name); // también quita el PDF; con setOutputFormat, Qt buscaría en la red (~1 s)
         copies->setEnabled(!name.isEmpty());
         print->setText(name.isEmpty() ? QObject::tr("print_save_pdf") : QObject::tr("common_print"));
         if (paper) { // los tamaños que ofrece esa impresora, además del propio del documento
             const QSignalBlocker block(sizes);
             const QString other = QObject::tr("common_other_more");
-            const QString chosen = sizes->count() == 0 && !custom->text().isEmpty() ? other : sizes->currentText();
+            const QString size = sizes->count() == 0 && !custom->text().isEmpty() ? other : sizes->currentText();
             sizes->clear();
             sizes->addItem(original.name(), QVariant::fromValue(original));
             if (!name.isEmpty())
                 for (const QPageSize &s : QPrinterInfo::printerInfo(name).supportedPageSizes())
                     if (sizes->findText(s.name()) < 0) sizes->addItem(s.name(), QVariant::fromValue(s));
             sizes->addItem(other);
-            sizes->setCurrentIndex(qMax(0, sizes->findText(chosen)));
+            sizes->setCurrentIndex(qMax(0, sizes->findText(size)));
         }
         usePaper();
     };
     QObject::connect(printers, &QComboBox::currentIndexChanged, &dlg, usePrinter);
+    QObject::connect(printers, &QComboBox::activated, &dlg, [&] { chosen = true; });
     if (!fixedPaper) QObject::connect(sizes, &QComboBox::currentIndexChanged, &dlg, usePaper);
     if (roll) QObject::connect(width, &QSpinBox::valueChanged, &dlg, usePaper);
     if (paper) {
@@ -152,6 +159,7 @@ bool showPrintDialog(QPrinter &printer, const QString &title, const QString &kin
     QObject::connect(cancel, &QPushButton::clicked, &dlg, &QDialog::reject);
     QObject::connect(print, &QPushButton::clicked, &dlg, [&] {
         if (dlg.result() == QDialog::Accepted) return; // un segundo Enter en cola imprimiría dos veces
+        chosen = true;
         const QString name = printers->currentData().toString();
         if (name.isEmpty()) {
             QString file = QFileDialog::getSaveFileName(&dlg, QObject::tr("print_save_as_pdf"), title + ".pdf", "PDF (*.pdf)");
@@ -170,6 +178,17 @@ bool showPrintDialog(QPrinter &printer, const QString &title, const QString &kin
         dlg.accept();
     });
     usePrinter();
+    TicketPrinter::findPrinters(&dlg, [&](const QStringList &now) {
+        const QString current = printers->currentData().toString();
+        {
+            const QSignalBlocker block(printers);
+            for (int i = printers->count() - 2; i >= 0; --i) // la última es "Guardar como PDF"
+                if (const QString name = printers->itemData(i).toString(); name != current && !now.contains(name)) printers->removeItem(i);
+            for (const QString &name : now)
+                if (printers->findData(name) < 0) printers->insertItem(printers->count() - 1, name, name);
+        }
+        if (!chosen && current.isEmpty()) printers->setCurrentIndex(usual()); // se abrió antes de conocer ninguna
+    });
     print->setFocus(); // Enter imprime
     dlg.resize(760, 640);
     return dlg.exec() == QDialog::Accepted;

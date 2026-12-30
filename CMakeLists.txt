@@ -112,7 +112,7 @@ if(Qt6Test_FOUND)
     qt_add_executable(PointPaymentTest tests/PointPaymentTest.cpp src/services/PointPayment.cpp src/services/include/PointPayment.h)
     target_link_libraries(PointPaymentTest PRIVATE Qt6::Network Qt6::Test)
     add_test(NAME PointPaymentTest COMMAND PointPaymentTest)
-    qt_add_executable(CustomerDisplayTest tests/CustomerDisplayTest.cpp src/ui/CustomerDisplay.cpp src/ui/Theme.cpp src/services/ThemeFile.cpp
+    qt_add_executable(CustomerDisplayTest tests/CustomerDisplayTest.cpp src/ui/CustomerDisplay.cpp src/ui/Theme.cpp src/ui/Motion.cpp src/services/ThemeFile.cpp
         src/services/BarcodeGenerator.cpp src/third_party/qrcodegen/qrcodegen.cpp)
     target_link_libraries(CustomerDisplayTest PRIVATE Qt6::Widgets Qt6::Test ZXing::ZXing)
     add_test(NAME CustomerDisplayTest COMMAND CustomerDisplayTest)

@@ -1,4 +1,5 @@
 #include "include/Theme.h"
+#include "include/Motion.h"
 #include "include/MainWindow.h"
 #include "include/SalesWidget.h"
 #include "include/CustomerDisplay.h"
@@ -7,7 +8,7 @@
 #include "include/CustomerWidget.h"
 #include <QShortcut>
 #include <QCloseEvent>
-#include <QGuiApplication>
+#include <QApplication>
 #include "include/ReturnsWidget.h"
 #include "include/CashCutWidget.h"
 #include "include/ProductManagementWidget.h"
@@ -36,24 +37,15 @@
 #include <QLabel>
 #include <QVBoxLayout>
 #include <QStatusBar>
+#include <QStyle>
 #include <QFrame>
 #include <QPushButton>
 #include <QMessageBox>
-#include <QPropertyAnimation>
-#include <QPainter>
 #include "include/LoginWindow.h"
-
-// Los íconos de Tabler vienen en gris oscuro: sobre la barra de color van en blanco.
-static QIcon whiteIcon(const QString &name) {
-    QPixmap pm = Theme::icon(name).pixmap(48, 48);
-    QPainter painter(&pm);
-    painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
-    painter.fillRect(pm.rect(), Qt::white);
-    return QIcon(pm);
-}
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     StoreConfig cfg = StoreConfigRepository::load();
+    m_restaurant = cfg.restaurant;
     const User &user = SessionManager::instance().currentUser();
     setWindowTitle(QObject::tr("main_pos").arg(cfg.storeName, user.fullName));
     resize(1280, 780);
@@ -63,15 +55,29 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(0);
 
-    // Barra superior, como la de la referencia: logo y nombre, secciones (ícono sobre el nombre) y usuario.
+    // Barra superior: logo y nombre, secciones (si no van a un lado, ver arrangeNav) y usuario.
     auto *topBar = new QFrame();
     topBar->setObjectName("topBar");
-    auto *topLayout = new QHBoxLayout(topBar);
+    auto *topLayout = m_topLayout = new QHBoxLayout(topBar);
     topLayout->setContentsMargins(16, 0, 12, 0);
     topLayout->setSpacing(6);
-    auto *logo = new QLabel();
-    logo->setPixmap(whiteIcon(cfg.restaurant ? "tools-kitchen" : "building-store").pixmap(28, 28));
-    topLayout->addWidget(logo);
+    m_navToggle = new QPushButton(Theme::barIcon("menu-2-w"), QString());
+    m_navToggle->setObjectName("navToggle");
+    m_navToggle->setIconSize(QSize(24, 24));
+    m_navToggle->setCursor(Qt::PointingHandCursor);
+    m_navToggle->setShortcut(QKeySequence("Ctrl+B"));
+    m_navToggle->setToolTip(QObject::tr("main_toggle_sidebar") + " (Ctrl+B)");
+    m_navToggle->setAccessibleName(QObject::tr("main_toggle_sidebar"));
+    connect(m_navToggle, &QPushButton::clicked, this, [this] {
+        const bool open = m_nav->isHidden();
+        QSettings().setValue("ui/navOpen", open);
+        Motion::setOpen(m_nav, open, Qt::LeftEdge);
+    });
+    topLayout->addWidget(m_navToggle);
+    m_logoIcon = Theme::barIcon(cfg.restaurant ? "tools-kitchen" : "building-store");
+    m_logo = new QLabel();
+    m_logo->setPixmap(m_logoIcon.pixmap(28, 28));
+    topLayout->addWidget(m_logo);
     auto *appTitle = new QLabel();
     appTitle->setObjectName("appTitle");
     appTitle->setText(appTitle->fontMetrics().elidedText(cfg.storeName, Qt::ElideRight, 200));
@@ -80,23 +86,11 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     topLayout->addSpacing(16);
 
     m_nav = new QListWidget();
-    m_nav->setObjectName("nav");
-    m_nav->setViewMode(QListView::IconMode);
-    m_nav->setFlow(QListView::LeftToRight);
-    m_nav->setWrapping(false);
-    m_nav->setMovement(QListView::Static);
-    m_nav->setIconSize(QSize(22, 22));
-    QFont navFont = m_nav->font();
-    navFont.setPointSizeF(9.5); // caben las 10 secciones del admin en 1366 px
-    m_nav->setFont(navFont);
-    m_nav->setFixedHeight(68);
-    m_nav->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    m_nav->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded); // muchas secciones en pantallas angostas
     m_nav->setFrameShape(QFrame::NoFrame);
     m_nav->setAccessibleName(QObject::tr("settings_sections"));
-    topLayout->addWidget(m_nav, 1);
+    topLayout->addStretch(); // con las secciones a un lado, el usuario sigue a la derecha
 
-    auto *userBtn = new QPushButton(whiteIcon("switch-horizontal"), user.fullName);
+    auto *userBtn = new QPushButton(Theme::barIcon("switch-horizontal"), user.fullName);
     userBtn->setLayoutDirection(Qt::RightToLeft); // ícono a la derecha del nombre
     userBtn->setObjectName("userButton");
     userBtn->setCursor(Qt::PointingHandCursor);
@@ -113,12 +107,19 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     root->addWidget(topBar);
 
     m_stack = new QStackedWidget();
-    root->addWidget(m_stack, 1);
+    m_body = new QHBoxLayout();
+    m_body->setSpacing(0);
+    m_body->addWidget(m_stack, 1);
+    root->addLayout(m_body, 1);
     setCentralWidget(central);
 
     buildNavigationForRole();
+    arrangeNav();
 
-    connect(m_nav, &QListWidget::currentRowChanged, m_stack, &QStackedWidget::setCurrentIndex);
+    connect(m_nav, &QListWidget::currentRowChanged, this, [this](int row) {
+        Motion::fade(m_stack);
+        m_stack->setCurrentIndex(row);
+    });
     m_nav->setCurrentRow(0);
 
     QTimer::singleShot(0, this, [this, name = cfg.storeName] { CustomerDisplay::open(this, name); }); // ya en su monitor
@@ -172,7 +173,13 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     };
     updateMenu();
     // Cambiarlo en Configuración enciende o apaga el menú al momento, sin volver a iniciar sesión.
-    if (auto *config = m_stack->findChild<StoreConfigWidget *>()) connect(config, &StoreConfigWidget::saved, this, updateMenu);
+    if (auto *config = m_stack->findChild<StoreConfigWidget *>()) {
+        connect(config, &StoreConfigWidget::saved, this, updateMenu);
+        connect(config, &StoreConfigWidget::navMoved, this, &MainWindow::arrangeNav);
+        // En cola: guardar puede venir de un hideEvent, y ahí no se puede rehacer la ventana.
+        connect(config, &StoreConfigWidget::saved, this, &MainWindow::applyMode, Qt::QueuedConnection);
+        connect(m_nav, &QListWidget::currentRowChanged, this, &MainWindow::applyMode, Qt::QueuedConnection); // si esperaba a un ticket abierto
+    }
 
     connect(&TelegramService::instance(), &TelegramService::failed, this, [this](const QString &error) {
         statusBar()->showMessage(QObject::tr("main_telegram_notice_not_sent") + error, 20000);
@@ -198,11 +205,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
 }
 
 void MainWindow::addSection(const QString &icon, const QString &label, QWidget *widget) {
-    auto *item = new QListWidgetItem(whiteIcon(icon), label);
-    item->setTextAlignment(Qt::AlignHCenter | Qt::AlignBottom);
-    QFont bold = m_nav->font(); // la elegida va en negritas: se mide así para que no se recorte
-    bold.setBold(true);
-    item->setSizeHint(QSize(qMax(64, QFontMetrics(bold).horizontalAdvance(label) + 8), 64)); // cada pestaña a lo ancho de su nombre
+    auto *item = new QListWidgetItem(label);
+    item->setData(Qt::UserRole, icon); // arrangeNav lo pone del color que toca
     m_nav->addItem(item);
     if (widget->layout() && !qobject_cast<SalesWidget *>(widget))
         widget->layout()->setContentsMargins(24, 20, 24, 20);
@@ -248,7 +252,7 @@ void MainWindow::buildNavigationForRole() {
     const auto on = [&cfg](const char *section) { return !cfg.hiddenSections.contains(section); }; // el admin la apagó
     PhoneApi::setKitchenPrinter(restaurant ? &TicketPrinter::printKitchenOrder : nullptr);
     if (restaurant || !QSettings().value("ticket/printer").toString().isEmpty())
-        QTimer::singleShot(0, this, &TicketPrinter::preparePrinter); // tras mostrar la ventana
+        QTimer::singleShot(0, this, [this] { TicketPrinter::preparePrinter(this); }); // tras mostrar la ventana
 
     // Ventas va primero: Mesas cobra pasando la cuenta a la sección 0. Sin permiso de vender (mesero), no hay ventas.
     if (user.canSell()) addSection("shopping-cart", QObject::tr("returns_sales"), new SalesWidget());
@@ -282,11 +286,53 @@ void MainWindow::buildNavigationForRole() {
     addSection("settings", QObject::tr("common_settings"), new StoreConfigWidget());
     if (on("registros") && user.has(Perm::Registros)) addSection("nav-logs", QObject::tr("common_logs"),
                    Authorization::gate(Perm::Registros, QObject::tr("perm_logs"), [] { return new AdminLogsWidget(); }));
+}
 
-    // Todas las pestañas al ancho de la más larga: parejas, sin recortar ni achicar ningún nombre.
-    int widest = 0;
-    for (int i = 0; i < m_nav->count(); ++i) widest = qMax(widest, m_nav->item(i)->sizeHint().width());
-    for (int i = 0; i < m_nav->count(); ++i) m_nav->item(i)->setSizeHint(QSize(widest, m_nav->item(i)->sizeHint().height()));
+// Las secciones, en la barra superior (ícono sobre el nombre) o en una barra lateral que se oculta con ☰.
+// Es la misma lista, que cambia de lugar: se puede mover sin volver a iniciar sesión.
+void MainWindow::arrangeNav() {
+    const bool side = QSettings().value("ui/navSide", false).toBool();
+    m_nav->setObjectName(side ? "subNav" : "nav"); // a un lado se ve como la lista de secciones de Configuración
+    if (side) m_body->insertWidget(0, m_nav);
+    else m_topLayout->insertWidget(m_topLayout->indexOf(m_logo) + 3, m_nav, 1); // tras el logo, el nombre y su espacio
+    m_topLayout->setContentsMargins(16, side ? 8 : 0, 12, side ? 8 : 0); // sin las secciones, la barra quedaría al ras de los botones
+    m_nav->style()->unpolish(m_nav); // la hoja de estilo no nota sola el cambio de nombre
+    m_nav->style()->polish(m_nav);
+
+    m_nav->setViewMode(side ? QListView::ListMode : QListView::IconMode);
+    m_nav->setFlow(side ? QListView::TopToBottom : QListView::LeftToRight);
+    m_nav->setWrapping(false);
+    m_nav->setMovement(QListView::Static);
+    m_nav->setIconSize(side ? QSize(20, 20) : QSize(22, 22));
+    QFont font = qApp->font();
+    if (!side) font.setPointSizeF(9.5); // caben las 10 secciones del admin en 1366 px
+    m_nav->setFont(font);
+    m_nav->setVerticalScrollBarPolicy(side ? Qt::ScrollBarAsNeeded : Qt::ScrollBarAlwaysOff);
+    m_nav->setHorizontalScrollBarPolicy(side ? Qt::ScrollBarAlwaysOff : Qt::ScrollBarAsNeeded); // muchas secciones en pantallas angostas
+
+    // Todas al ancho de la más larga: parejas, sin recortar ningún nombre. La elegida va en negritas: se mide así.
+    font.setBold(true);
+    int widest = 56;
+    for (int i = 0; i < m_nav->count(); ++i) widest = qMax(widest, QFontMetrics(font).horizontalAdvance(m_nav->item(i)->text()));
+    for (int i = 0; i < m_nav->count(); ++i) {
+        QListWidgetItem *item = m_nav->item(i);
+        const QString icon = item->data(Qt::UserRole).toString();
+        item->setIcon(side ? Theme::icon(icon) : Theme::barIcon(icon));
+        item->setTextAlignment(side ? Qt::AlignLeft | Qt::AlignVCenter : Qt::AlignHCenter | Qt::AlignBottom);
+        item->setSizeHint(side ? QSize(0, 46) : QSize(widest + 8, 64));
+    }
+    m_nav->setMinimumSize(0, 0);
+    m_nav->setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
+    if (side) m_nav->setFixedWidth(widest + 84); // ícono, márgenes de la hoja de estilo y barra de desplazamiento
+    else m_nav->setFixedHeight(68);
+    m_navToggle->setVisible(side);
+    m_nav->setVisible(!side || QSettings().value("ui/navOpen", true).toBool());
+}
+
+void MainWindow::changeEvent(QEvent *event) {
+    QMainWindow::changeEvent(event);
+    // El logo es una imagen ya pintada: al cambiar de tema o diseño se vuelve a pintar.
+    if (event->type() == QEvent::StyleChange && m_logo) m_logo->setPixmap(m_logoIcon.pixmap(28, 28));
 }
 
 void MainWindow::switchUser() {
@@ -301,7 +347,23 @@ void MainWindow::switchUser() {
 
     LoginWindow login(this);
     if (login.exec() != QDialog::Accepted) return; // cancelado: sigue la sesión actual
+    reopen();
+}
 
+void MainWindow::applyMode() {
+    if (!isVisible() || StoreConfigRepository::load().restaurant == m_restaurant) return; // oculta: se está cerrando o ya se reemplazó
+    // Con un diálogo o una lista abierta no se puede borrar su ventana: se intenta al cerrarse.
+    if (QApplication::activeModalWidget() || QApplication::activePopupWidget()) return QTimer::singleShot(500, this, &MainWindow::applyMode);
+    if (auto *sales = m_stack->findChild<SalesWidget *>(); sales && sales->hasPendingSale())
+        return statusBar()->showMessage(QObject::tr("main_mode_waits_tickets"), 10000);
+    const QListWidgetItem *current = m_nav->currentItem();
+    const QString section = current ? current->data(Qt::UserRole).toString() : QString();
+    QListWidget *nav = reopen()->m_nav;
+    for (int i = 0; i < nav->count(); ++i) // sigue en la misma sección, si el otro modo la tiene
+        if (nav->item(i)->data(Qt::UserRole).toString() == section) nav->setCurrentRow(i);
+}
+
+MainWindow *MainWindow::reopen() {
     // Libera los puertos antes de que la nueva ventana los abra.
     if (auto *scanner = findChild<ScannerServer *>()) scanner->close();
     if (auto *menu = findChild<MenuServer *>()) menu->close();
@@ -312,6 +374,7 @@ void MainWindow::switchUser() {
     next->showFullScreen();
     hide();
     deleteLater(); // no close(): preguntaría si cerrar el programa
+    return next;
 }
 
 void MainWindow::closeEvent(QCloseEvent *event) {

@@ -7,7 +7,9 @@ struct StoreConfig {
     // Diseños del menú web de clientes (resources/web/app.css, body[data-design]). El primero es el predeterminado.
     static inline const QStringList MenuDesigns{"clasico", "elegante", "dibujado", "barra", "naranja"};
     QString storeName;
-    QString contactInfo;       // teléfono, dirección, etc.
+    QString taxId;             // RFC del negocio
+    QString address;
+    QString contactInfo;       // teléfono, correo, etc.; en las tiendas de antes también puede traer la dirección y el RFC
     QString ticketDescription; // texto que aparece en cada ticket (pie de página, leyenda legal, etc.)
     QString logoPath;          // logo en blanco y negro para ticket y POS
     bool logoCorner = false;   // en el ticket: chico junto al nombre; si no, arriba y centrado

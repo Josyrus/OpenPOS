@@ -105,6 +105,7 @@ void TablesWidget::refresh() {
         if (tables.isEmpty()) m_grid->addWidget(new QLabel(QObject::tr("tables_none")), 0, 0);
         for (int i = 0; i < tables.size(); ++i) {
             auto *btn = new QPushButton();
+            btn->setObjectName("tile"); // su color es el estado de la mesa: Neumorfismo no lo tapa
             btn->setFixedSize(CellWidth, 120); // todas iguales, con o sin mesero o cadena
             btn->setCursor(Qt::PointingHandCursor);
             connect(btn, &QPushButton::clicked, this, [this, id = tables[i].id] {

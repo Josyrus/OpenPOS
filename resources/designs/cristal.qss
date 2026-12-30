@@ -1,0 +1,88 @@
+
+/* Diseño Glassmorfismo: vidrio ahumado sobre una foto oscurecida. Va después de style.qss. Siempre oscuro.
+   El fondo y los interruptores los prepara Theme.cpp (writeGlassFiles) y se leen de "glass:". glass-* llevan transparencia.
+   Lo que se abre encima de otra cosa (diálogos, listas, menús, calendario) es transparente: detrás lleva lo que tapa, desenfocado (Theme::frost). */
+QMainWindow, QDialog { border-image: url(glass:fondo.png) 0 0 0 0 stretch stretch; }
+QScrollArea, QScrollArea > QWidget > QWidget, QTabWidget > QStackedWidget, QTabWidget > QStackedWidget > QWidget { background: transparent; }
+
+QFrame#topBar { background: transparent; padding: 8px 0; }
+QListWidget#nav { background: @glass@; border: 1px solid @glass-edge@; border-radius: 20px; }
+QListWidget#nav::item, QListWidget#nav::item:selected { border: none; border-radius: 16px; margin: 3px 1px; padding: 3px 2px; }
+QListWidget#nav::item:hover, QListWidget#nav::item:selected { background: @glass-light@; color: @text@; }
+QListWidget#subNav { background: @glass@; border: 1px solid @glass-edge@; border-radius: 20px; margin: 4px; }
+QListWidget#subNav::item, QListWidget#subNav::item:selected { border: none; border-radius: 12px; margin: 2px 8px; padding: 10px 12px; }
+QListWidget#subNav::item:hover { background: @glass-light@; }
+QListWidget#subNav::item:selected { background: @accent@; color: white; }
+
+/* Botones de vidrio claro, y los de color, de vidrio teñido (Theme::apply les pone la transparencia). El canto los separa del fondo. */
+QPushButton, QPushButton#userButton { background: @glass-button@; color: @text@; border: 1px solid @glass-edge@; border-radius: 9px; }
+QPushButton:hover, QPushButton#userButton:hover { background: @glass-button-hover@; border-color: @glass-edge@; }
+QPushButton#primary { border: 1px solid @glass-edge@; padding: 9px 17px; }
+QPushButton#charge { border: 1px solid @glass-edge@; padding: 13px; }
+QPushButton[kind="danger"], QPushButton[kind="success"], QPushButton[kind="customer"], QPushButton[kind="order"] { border: 1px solid @glass-edge@; padding: 7px 13px; }
+QPushButton:pressed { background: @glass-light@; }
+QPushButton:disabled { background: @glass-light@; color: @disabled@; }
+QPushButton#charge:disabled, QPushButton[kind="danger"]:disabled, QPushButton[kind="success"]:disabled { background: @glass-light@; }
+QPushButton:focus { border-color: @accent-text@; }
+QPushButton#closeButton { border-color: @glass-edge@; border-radius: 9px; }
+QPushButton#cancel, QPushButton#charge { border-radius: 12px; }
+QPushButton#chip { background: @glass@; border-color: @glass-edge@; border-radius: 16px; }
+QPushButton#chip:hover { background: @glass-button@; }
+QPushButton#chip:checked { background: @accent@; border-color: @accent@; }
+QPushButton#qtyField { background: @glass-light@; border-color: @glass-edge@; }
+QToolButton#stepper, QToolButton#filterButton { background: @glass-button@; color: @text@; border-color: transparent; }
+QToolButton#stepper:hover, QToolButton#filterButton:hover { background: @glass-button-hover@; }
+QToolButton#filterButton[active="true"] { background: @accent@; }
+
+QLineEdit, QSpinBox, QDoubleSpinBox, QDateEdit, QComboBox, QTextEdit, QPlainTextEdit { background: @glass-light@; border: 1px solid @glass-edge@; border-radius: 9px; }
+QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QDateEdit:focus, QComboBox:focus, QTextEdit:focus, QPlainTextEdit:focus { border-color: @accent-text@; }
+QSpinBox::up-button, QDoubleSpinBox::up-button { background: @glass-button@; border-color: transparent; border-top-right-radius: 9px; }
+QSpinBox::down-button, QDoubleSpinBox::down-button { background: @glass-button@; border-color: transparent; border-bottom-right-radius: 9px; }
+QCheckBox { spacing: 10px; }
+QCheckBox::indicator, QCheckBox::indicator:checked { width: 40px; height: 22px; background: transparent; border: none; image: url(glass:off.svg); }
+QCheckBox::indicator:checked { image: url(glass:on.svg); }
+QCheckBox::indicator:disabled, QCheckBox::indicator:checked:disabled { background: transparent; }
+
+QGroupBox, QFrame#card { background: @glass@; border: 1px solid @glass-edge@; border-radius: 20px; }
+QGroupBox::title { color: @text@; }
+QTableView { background: @glass@; alternate-background-color: transparent; gridline-color: @glass-light@; border: 1px solid @glass-edge@; border-radius: 16px; }
+QHeaderView { background: transparent; }
+QHeaderView::section { background: transparent; border-bottom: 1px solid @glass-edge@; }
+QTableCornerButton::section { background: transparent; }
+QFrame#ticketPanel { background: @glass-strong@; border: 1px solid @glass-edge@; border-radius: 20px; margin: 6px; }
+QFrame#ticketPanel QTableView { background: transparent; border: none; }
+QFrame#ticketPanel QTableView::item { border-bottom: 1px solid @glass-light@; }
+QLabel#total, QLabel#kpi { color: @text@; }
+QStatusBar { background: @glass@; border-top: none; }
+QLabel#imagePreview { background: @glass-light@; border-radius: 12px; }
+
+QListWidget { background: @glass@; border: 1px solid @glass-edge@; border-radius: 14px; }
+QListWidget::item { border-radius: 10px; }
+QListWidget::item:hover { background: @glass-light@; }
+QListWidget::item:selected { background: @accent@; color: white; }
+QListWidget#productGrid { background: transparent; border: none; }
+QProgressBar { background: @glass-light@; }
+QToolButton:hover, QToolButton:checked { background: @glass-button@; }
+QTabWidget::pane { background: @glass@; border: 1px solid @glass-edge@; border-radius: 16px; }
+QTabBar::tab { background: @glass@; color: @muted@; border: 1px solid transparent; border-radius: 10px; padding: 7px 16px; margin: 2px; }
+QTabBar::tab:hover { background: @glass-button@; }
+QTabBar::tab:selected { background: @accent@; color: white; }
+QTabBar::tab:focus { border-color: @accent-text@; }
+
+/* Listas desplegables */
+QComboBox QAbstractItemView {
+    background: transparent; color: @text@; border: none; outline: 0; padding: 4px;
+    selection-background-color: @accent@; selection-color: white;
+}
+QComboBox QAbstractItemView::item { min-height: 34px; padding: 0 10px; border: none; border-radius: 8px; }
+QComboBox QAbstractItemView::item:hover { background: @glass-button@; color: @text@; }
+QComboBox QAbstractItemView::item:selected { background: @accent@; color: white; }
+QCalendarWidget QWidget, QCalendarWidget QWidget#qt_calendar_navigationbar, QCalendarWidget QTableView { background: transparent; }
+QCalendarWidget { alternate-background-color: transparent; }
+
+/* Menús y sugerencias */
+QMenu, QListView#popupList { background: transparent; border-color: transparent; }
+QMenu::separator { background: @glass-edge@; }
+QMenu::item, QListView#popupList::item, QCalendarWidget QToolButton { border-radius: 8px; }
+QMenu::item:selected, QListView#popupList::item:selected { background: @accent@; color: white; }
+QCalendarWidget QToolButton:hover, QListView#popupList::item:hover { background: @glass-button@; color: @text@; }

@@ -1,5 +1,6 @@
 #include "../services/include/BarcodeGenerator.h"
 #include "include/Theme.h"
+#include "include/Motion.h"
 #include "include/SalesWidget.h"
 #include "include/TransferDialog.h"
 #include "include/PointDialog.h"
@@ -67,6 +68,7 @@
 #include <QPainterPath>
 
 namespace {
+constexpr int Counter = -2; // "Mostrador" en el selector de mesa (los id de las mesas son positivos)
 constexpr int CardW = 168, ImageH = 112; // tarjeta de producto: foto arriba, nombre y precio abajo
 constexpr int StockRole = Qt::UserRole + 2, SoldOutRole = Qt::UserRole + 3; // aviso de existencias de la tarjeta
 
@@ -178,11 +180,13 @@ public:
     void paint(QPainter *p, const QStyleOptionViewItem &opt, const QModelIndex &index) const override {
         p->save();
         p->setRenderHint(QPainter::Antialiasing);
-        const QRectF card = QRectF(opt.rect).adjusted(0.5, 0.5, -0.5, -0.5);
-        QPainterPath shape;
-        shape.addRoundedRect(card, 10, 10);
         const bool hot = opt.state & (QStyle::State_MouseOver | QStyle::State_Selected);
-        p->fillPath(shape, opt.palette.base());
+        const double edge = Theme::drawRelief(p, opt.rect, hot) ? 4.5 : 0.5; // deja lugar a la sombra
+        const QRectF card = QRectF(opt.rect).adjusted(edge, edge, -edge, -edge);
+        QPainterPath shape;
+        const int radius = Theme::cardRadius();
+        shape.addRoundedRect(card, radius, radius);
+        p->fillPath(shape, Theme::color("card")); // translúcida en Glassmorfismo
         p->setClipPath(shape);
         const QPixmap img = qvariant_cast<QIcon>(index.data(Qt::DecorationRole)).pixmap(CardW, ImageH);
         p->drawPixmap(QRect(opt.rect.x(), opt.rect.y(), opt.rect.width(), ImageH), img);
@@ -405,8 +409,9 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     m_tableRow->hide();
     connect(m_tableCombo, &QComboBox::activated, this, [this] {
         const int id = m_tableCombo->currentData().toInt();
+        m_counter = id == Counter;
         const auto table = id < 0 ? std::nullopt : RestaurantRepository::billTable(id);
-        if (!table || table->sessionId < 0) return setTableLines({}, {}); // "Elige mesa" o ya se cerró
+        if (!table || table->sessionId < 0) return setTableLines({}, {}); // "Elige mesa", mostrador o ya se cerró
         if (table->sessionId != m_tableSession && showOpenTicket(table->sessionId, -1)) return;
         setTableLines(*table, RestaurantRepository::items(table->sessionId));
     });
@@ -472,6 +477,9 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     m_barBtn->setObjectName("small");
     m_barBtn->setToolTip(QObject::tr("sell_bar_order_hint"));
     customerRow->addWidget(m_barBtn);
+    m_takeawayCheck = new QCheckBox(QObject::tr("ticket_takeaway"));
+    m_takeawayCheck->setCursor(Qt::PointingHandCursor);
+    customerRow->addWidget(m_takeawayCheck);
     right->addLayout(customerRow);
 
     // Subtotal, descuento (si hay) y total; abajo Cancelar y Cobrar, como en la referencia.
@@ -548,6 +556,7 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     connect(m_orderBtn, &QPushButton::clicked, this, &SalesWidget::onCreateOrder);
     connect(reprintBtn, &QPushButton::clicked, this, &SalesWidget::onReprint);
     connect(m_barBtn, &QPushButton::clicked, this, &SalesWidget::onBarOrder);
+    connect(m_takeawayCheck, &QCheckBox::clicked, this, [this] { m_barcodeEdit->setFocus(); }); // el lector sigue escribiendo ahí
     setCustomer({}); // al final: también pinta el total
     connect(m_chargeBtn, &QPushButton::clicked, this, &SalesWidget::onFinishSale);
 
@@ -567,6 +576,7 @@ void SalesWidget::showEvent(QShowEvent *event) {
     refreshTables();
     const StoreConfig cfg = StoreConfigRepository::load();
     m_prepCategories = cfg.restaurant ? QStringList() : cfg.prepCategories;
+    m_counter = m_counter && cfg.restaurant; // pudo cambiar a tienda sin reiniciar
     updateTotalLabel(); // el botón de la comanda depende de ellas
     static_cast<CartTable *>(m_cartTable)->setLogo(QSettings().value("sales/watermark").toBool() ? TicketPrinter::logo(cfg.logoPath) : QImage());
     m_barcodeEdit->setFocus();
@@ -691,9 +701,10 @@ double SalesWidget::cartQuantity(int productId) const {
 }
 
 void SalesWidget::applyDiscounts() {
-    if (m_cart.isEmpty()) { // ticket nuevo: sin vale ni nombre para la barra
+    if (m_cart.isEmpty()) { // ticket nuevo: sin vale ni datos para la barra
         m_voucher.reset();
         m_orderName.clear();
+        m_takeawayCheck->setChecked(false);
     }
     for (SaleItem &it : m_cart)
         if (!it.wholesale.isEmpty()) it.unitPrice = it.priceFor(cartQuantity(it.productId));
@@ -770,7 +781,24 @@ void SalesWidget::addProductToCart(const Product &product, bool askQuantity, int
     }
     refreshCartTable();
     m_cartTable->selectRow(row); // F4 y Supr actúan sobre lo último que entró
+    jumpToTicket(product.id, row);
     m_barcodeEdit->setFocus();
+}
+
+// La foto del producto salta de su tarjeta a su renglón. Si la tarjeta no está a la vista (se escaneó), no hay de dónde saltar.
+void SalesWidget::jumpToTicket(int productId, int row) {
+    if (!Motion::enabled()) return;
+    QWidget *grid = m_productGrid->viewport(), *cart = m_cartTable->viewport();
+    for (int i = 0; i < m_productGrid->count(); ++i) {
+        const QListWidgetItem *card = m_productGrid->item(i);
+        if (card->data(Qt::UserRole).toInt() != productId) continue;
+        const QRect from(m_productGrid->visualItemRect(card).topLeft(), QSize(CardW, ImageH));
+        if (!grid->rect().contains(from.center())) return;
+        const QRect name = m_cartTable->visualRect(m_cartTable->model()->index(row, 1));
+        QRect to(0, 0, 45, 45 * ImageH / CardW);
+        to.moveCenter({name.left() + 40, qBound(0, name.center().y(), cart->height())});
+        return Motion::fly(card->icon().pixmap(CardW, ImageH), grid, from, cart, to);
+    }
 }
 
 bool SalesWidget::askLineQuantity(SaleItem &item, double initial, double others) {
@@ -1053,10 +1081,11 @@ void SalesWidget::refreshTables() {
     if (!restaurant) return;
     m_tableCombo->clear();
     m_tableCombo->addItem(QObject::tr("sell_choose_table"), -1);
+    m_tableCombo->addItem(QObject::tr("sell_counter"), Counter);
     for (const DiningTable &t : RestaurantRepository::tables())
         if (t.sessionId >= 0 && t.joinedToId < 0) m_tableCombo->addItem(t.name + " · " + t.waiterName, t.id);
-    int index = 0;
-    for (int i = 1; i < m_tableCombo->count(); ++i)
+    int index = m_counter ? 1 : 0;
+    for (int i = 2; i < m_tableCombo->count(); ++i)
         if (const auto t = RestaurantRepository::table(m_tableCombo->itemData(i).toInt()); t && t->sessionId == m_tableSession) index = i;
     m_tableCombo->setCurrentIndex(index);
 }
@@ -1076,6 +1105,7 @@ void SalesWidget::setTableLines(const DiningTable &table, const QVector<TableIte
     }
     m_tableSession = table.sessionId;
     m_tableName = table.name;
+    if (m_tableSession >= 0) m_counter = false; // también si la manda el teléfono
     // Se identificó con su número en el menú web: queda en el ticket sin que el cajero lo elija (uno elegido aquí manda).
     // Toda la cuenta de una vez: su descuento va a todo. Cuentas separadas: solo a lo que pidió desde su teléfono,
     // y si en este cobro no hay nada suyo, no sale en el ticket.
@@ -1110,7 +1140,9 @@ void SalesWidget::updateTotalLabel() {
     m_ticketTitle->setText(m_tableSession >= 0 && !m_tableName.isEmpty() ? m_tableName
                            : m_orderId >= 0                             ? QObject::tr("sell_order").arg(m_orderId)
                                                                         : QObject::tr("common_ticket"));
-    m_barBtn->setVisible(std::any_of(m_cart.cbegin(), m_cart.cend(), [this](const SaleItem &it) { return m_prepCategories.contains(it.category); }));
+    const bool anyToPrepare = std::any_of(m_cart.cbegin(), m_cart.cend(), [this](const SaleItem &it) { return toPrepare(it); });
+    m_barBtn->setVisible(anyToPrepare);
+    m_takeawayCheck->setVisible(anyToPrepare);
     m_barBtn->setText(QObject::tr("sell_bar_order_f10") + (m_orderName.isEmpty() ? QString() : ": " + QString(m_orderName).replace('&', "&&")));
     m_orderBtn->setVisible(m_customer.id >= 0 && m_tableSession < 0 && m_orderId < 0); // un pedido se crea con un cliente
     refreshTabs();
@@ -1121,7 +1153,7 @@ bool SalesWidget::hasPendingSale() const {
 }
 
 SalesWidget::Ticket SalesWidget::currentTicket() const {
-    return {m_tickets[m_current].number, m_cart, m_customer, m_customerDiner, m_tableSession, m_tableName, m_orderId, m_voucher, m_orderName};
+    return {m_tickets[m_current].number, m_cart, m_customer, m_customerDiner, m_tableSession, m_tableName, m_orderId, m_voucher, m_orderName, m_takeawayCheck->isChecked(), m_counter};
 }
 
 void SalesWidget::newTicket() {
@@ -1151,6 +1183,8 @@ void SalesWidget::switchTicket(int index) {
     m_orderId = t.orderId;
     m_voucher = t.voucher;
     m_orderName = t.orderName;
+    m_takeawayCheck->setChecked(t.takeaway);
+    m_counter = t.counter;
     m_cartTable->setCurrentCell(-1, -1); // la línea elegida era del otro ticket
     setCustomer(t.customer, t.customerDiner); // recalcula descuentos y repinta
     refreshTables();
@@ -1228,7 +1262,7 @@ void SalesWidget::onFinishSale() {
         QMessageBox::information(this, QObject::tr("common_order"), QObject::tr("sell_no_connection_central_database_charge"));
         return;
     }
-    if (StoreConfigRepository::load().restaurant && m_tableSession < 0) {
+    if (StoreConfigRepository::load().restaurant && m_tableSession < 0 && !m_counter) {
         QMessageBox::information(this, QObject::tr("sell_table"), QObject::tr("sell_choose_ticket_table_before_charging"));
         return m_tableCombo->setFocus();
     }
@@ -1428,6 +1462,8 @@ void SalesWidget::onFinishSale() {
     }
     const QString orderName = m_orderName; // vaciar el carrito lo quita
     sale.orderName = orderName.isEmpty() ? sale.customerName : orderName;
+    sale.takeaway = m_takeawayCheck->isChecked();
+    const bool counter = m_counter; // con los diálogos abiertos el teléfono puede traer una mesa
     sale.orderId = m_orderId;
     sale.tableSession = m_tableSession;
     // Vacía el carrito antes de los diálogos: lo que llegue del teléfono mientras tanto es del siguiente cliente.
@@ -1436,6 +1472,7 @@ void SalesWidget::onFinishSale() {
     const auto restoreTicket = [&] {
         m_cart = sale.items + m_cart;
         m_orderName = orderName;
+        m_takeawayCheck->setChecked(sale.takeaway);
         const auto again = voucher ? PromotionRepository::findVoucher(voucher->code) : std::nullopt;
         if (again && !again->usedAt.isValid()) m_voucher = again; // la falla fue otra: el vale sigue puesto
         refreshCartTable();
@@ -1493,7 +1530,8 @@ void SalesWidget::onFinishSale() {
     if (cashDue > 0 && QSettings().value("ticket/drawer").toBool() && !TicketPrinter::openDrawer())
         QMessageBox::warning(this, QObject::tr("common_cash_drawer"), QObject::tr("sell_sale_recorded_but_drawer_could"));
     // Antes del ticket, que puede abrir su ventana: así ya se va preparando.
-    printBarOrder(sale, cfg);
+    if (!cfg.restaurant || counter) printBarOrder(sale, cfg); // lo de una mesa ya salió al pedirlo
+    if (sale.tableSession >= 0) RestaurantRepository::loadTable(sale);
     TicketPrinter::printSaleTicket(sale, cfg, this);
     const double change = received - cashDue;
     QMessageBox::information(this, QObject::tr("sell_sale_completed"),
@@ -1506,7 +1544,7 @@ void SalesWidget::onFinishSale() {
 void SalesWidget::onBarOrder() {
     if (m_barBtn->isHidden()) return; // F10 sin nada que preparar
     QDialog dlg(this);
-    dlg.setWindowTitle(QObject::tr("settings_bar_order"));
+    dlg.setWindowTitle(QObject::tr("sell_order_slip"));
     dlg.setMinimumWidth(420);
     auto *form = new QFormLayout(&dlg);
     auto *name = new QLineEdit(m_orderName.isEmpty() ? m_customer.name : m_orderName);
@@ -1515,7 +1553,7 @@ void SalesWidget::onBarOrder() {
     QHash<int, QLineEdit *> notes; // por posición: con la ventana abierta el teléfono solo agrega líneas al final
     for (int i = 0; i < m_cart.size(); ++i) {
         const SaleItem &it = m_cart[i];
-        if (!m_prepCategories.contains(it.category)) continue;
+        if (!toPrepare(it)) continue;
         auto *note = new QLineEdit(it.note);
         note->setMaxLength(100);
         note->setPlaceholderText(QObject::tr("sell_bar_order_note"));
@@ -1541,8 +1579,8 @@ void SalesWidget::onBarOrder() {
 }
 
 void SalesWidget::printBarOrder(const Sale &sale, const StoreConfig &config) {
-    while (!config.restaurant && !TicketPrinter::printBarOrder(sale, config.prepCategories, this))
-        if (QMessageBox::warning(this, QObject::tr("settings_bar_order"), QObject::tr("sell_bar_order_not_printed"),
+    while (!(config.restaurant ? TicketPrinter::printCounterOrder(sale) : TicketPrinter::printBarOrder(sale, config.prepCategories, this)))
+        if (QMessageBox::warning(this, QObject::tr("sell_order_slip"), QObject::tr("sell_bar_order_not_printed"),
                                  QMessageBox::Retry | QMessageBox::Ignore, QMessageBox::Retry) != QMessageBox::Retry) break;
 }
 
@@ -1553,13 +1591,16 @@ void SalesWidget::onReprint() {
         Sale sale = dlg.sale();
         sale.reprint = true;
         SaleRepository::loadCancellation(sale);
-        if (sale.cancelledAt.isValid()) QMessageBox::information(this, QObject::tr("settings_bar_order"), QObject::tr("sell_bar_order_cancelled").arg(sale.id));
+        RestaurantRepository::loadTable(sale);
+        if (sale.cancelledAt.isValid()) QMessageBox::information(this, QObject::tr("sell_order_slip"), QObject::tr("sell_bar_order_cancelled").arg(sale.id));
+        else if (!sale.tableName.isEmpty()) QMessageBox::information(this, QObject::tr("sell_order_slip"), QObject::tr("sell_order_slip_table").arg(sale.id));
         else printBarOrder(sale, StoreConfigRepository::load());
     } else if (accepted
         && Authorization::request(this, Perm::Reimprimir, QObject::tr("sell_reprint_receipt").arg(dlg.saleId()))) {
         Sale sale = dlg.sale();
         sale.reprint = true;
         SaleRepository::loadCancellation(sale); // si ya se canceló, la copia lo dice
+        RestaurantRepository::loadTable(sale);
         TicketPrinter::printSaleTicket(sale, StoreConfigRepository::load(), this);
         TelegramService::notify("reimpresiones", QObject::tr("sell_receipt_reprinted_sale_total_reprinted")
                                                      .arg(QString::number(sale.id), QString::number(sale.total(), 'f', 2),

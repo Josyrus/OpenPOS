@@ -1982,16 +1982,6 @@
         <translation>中央数据库：</translation>
     </message>
     <message>
-        <location filename="../src/ui/LoginWindow.cpp" line="34"/>
-        <source>login_create_administrator_user_set_up</source>
-        <translation>创建你的管理员用户：用它来设置店铺并添加其他人。如果这台收银机要加入中央数据库，请在下方选择。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/LoginWindow.cpp" line="60"/>
-        <source>login_create_sign</source>
-        <translation>创建并登录</translation>
-    </message>
-    <message>
         <location filename="../src/ui/LoginWindow.cpp" line="67"/>
         <source>login_data_computer</source>
         <translation>本机数据</translation>
@@ -2025,16 +2015,6 @@
         <location filename="../src/ui/LoginWindow.cpp" line="70"/>
         <source>login_switch_central_database_shared_several</source>
         <translation>切换到多台收银机共享的中央数据库</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/LoginWindow.cpp" line="19"/>
-        <source>login_welcome</source>
-        <translation> - 欢迎</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/LoginWindow.cpp" line="26"/>
-        <source>login_welcome_openpos</source>
-        <translation>欢迎使用 OpenPOS</translation>
     </message>
     <message>
         <location filename="../src/ui/AdminLogsWidget.cpp" line="96"/>
@@ -5153,12 +5133,12 @@
     <message>
         <location filename="../src/ui/SalesWidget.cpp" line="1034"/>
         <source>sell_choose_table</source>
-        <translation>选择餐桌…</translation>
+        <translation>选择餐桌或柜台…</translation>
     </message>
     <message>
         <location filename="../src/ui/SalesWidget.cpp" line="1211"/>
         <source>sell_choose_ticket_table_before_charging</source>
-        <translation>收款前请选择此小票的餐桌。</translation>
+        <translation>收款前请选择此小票的餐桌或“柜台”。</translation>
     </message>
     <message>
         <location filename="../src/ui/SalesWidget.cpp" line="495"/>
@@ -6170,7 +6150,7 @@ Esc 清除搜索</translation>
     <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
         <source>settings_kitchen_printer_use</source>
-        <translation>餐桌点单。</translation>
+        <translation>餐桌和柜台点单。</translation>
     </message>
     <message>
         <location filename="../src/ui/StoreConfigWidget.cpp" line="1"/>
@@ -8157,7 +8137,7 @@ $%2</translation>
     <message>
         <location filename="../src/services/TicketPrinter.cpp" line="480"/>
         <source>ticket_waiter</source>
-        <translation>服务员：%1   %2</translation>
+        <translation>服务员：%1</translation>
     </message>
     <message>
         <location filename="../src/ui/TransferDialog.cpp" line="39"/>
@@ -9483,6 +9463,375 @@ OpenPOS 即将重新启动。</translation>
     <message>
         <source>labels_background</source>
         <translation>自定义背景</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MainWindow.cpp"/>
+        <source>main_toggle_sidebar</source>
+        <translation>显示或隐藏侧边栏</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_design</source>
+        <translation>设计：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_nav</source>
+        <translation>栏目菜单：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_nav_top</source>
+        <translation>顶部</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_nav_side</source>
+        <translation>侧边栏</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/Theme.cpp"/>
+        <source>theme_design_classic</source>
+        <translation>经典</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/Theme.cpp"/>
+        <source>theme_design_minimal</source>
+        <translation>简约</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/Theme.cpp"/>
+        <source>theme_design_soft</source>
+        <translation>柔和</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/Theme.cpp"/>
+        <source>theme_design_professional</source>
+        <translation>专业</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/Theme.cpp"/>
+        <source>theme_design_material</source>
+        <translation>Material</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/Theme.cpp"/>
+        <source>theme_design_neumorphism</source>
+        <translation>新拟物</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MainWindow.cpp"/>
+        <source>main_mode_waits_tickets</source>
+        <translation>请先结清或丢弃未完成的小票，再切换栏目，新的营业类型即会生效</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_type_applies_now</source>
+        <translation>立即生效；若有未完成的小票，则在处理完后生效</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_open_tables_title</source>
+        <translation>有未结账的餐桌</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_open_tables_question</source>
+        <translation>未结账的餐桌：%1
+
+%2
+
+在商店模式下，这些餐桌不会显示，也无法结账。账单会保留，切换回餐厅模式后会重新出现。
+
+仍要切换到商店模式吗？</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/Theme.cpp"/>
+        <source>theme_design_glass</source>
+        <translation>玻璃拟态</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_background_photo</source>
+        <translation>背景照片</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_background_photo_choose</source>
+        <translation>选择照片…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_background_photo_remove</source>
+        <translation>移除照片</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_background_photo_filter</source>
+        <translation>图片 (*.png *.jpg *.jpeg *.webp *.bmp)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_background_photo_error</source>
+        <translation>无法使用该照片，请换一张 JPG 或 PNG 图片。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_appearance</source>
+        <translation>外观</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_animations</source>
+        <translation>动画</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_animations_hint</source>
+        <translation>切换栏目、打开窗口、显示面板和向小票添加商品时的过渡效果。如果电脑运行缓慢，请关闭。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_welcome</source>
+        <translation>欢迎使用 OpenPOS</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_welcome_hint</source>
+        <translation>您想如何开始？</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_new_store</source>
+        <translation>新建店铺</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_new_store_hint</source>
+        <translation>从零开始，只需 4 步。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_open_store</source>
+        <translation>打开已保存的店铺</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_open_store_hint</source>
+        <translation>从备份或导出的文件打开。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_central</source>
+        <translation>加入其他收银台</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_central_hint</source>
+        <translation>共用同一个数据库。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_central_on</source>
+        <translation>已连接到 %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_business</source>
+        <translation>您的店铺</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_business_hint</source>
+        <translation>选择最接近的类型。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_store_hint</source>
+        <translation>杂货、文具、服装、咖啡店……</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_restaurant</source>
+        <translation>餐厅</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_restaurant_hint</source>
+        <translation>餐桌、服务员和厨房。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_account</source>
+        <translation>您的用户</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_account_hint</source>
+        <translation>用于登录和管理店铺。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_ticket</source>
+        <translation>小票和打印机</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_later_hint</source>
+        <translation>以后可以在设置中更改。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_printer_ask</source>
+        <translation>打印时询问</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_kitchen_printer</source>
+        <translation>厨房打印机：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_contact</source>
+        <translation>电话（可选）：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_contact_hint</source>
+        <translation>例如 55 1234 5678</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_footer</source>
+        <translation>结尾留言（可选）：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_footer_hint</source>
+        <translation>例如 感谢您的惠顾！</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_look</source>
+        <translation>外观</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_color</source>
+        <translation>颜色：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_finish</source>
+        <translation>开始销售</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_look_title</source>
+        <translation>全新外观</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_look_text</source>
+        <translation>六种新设计：简约、柔和、专业、Material、新拟物和玻璃拟态。
+复选框、列表、提示和日历都采用所选设计；在玻璃拟态中可透出后面的内容。
+栏目菜单可放在顶部或侧边；按 Ctrl+B 隐藏侧边栏。
+在每台电脑的“设置 → 外观”中选择。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_motion_title</source>
+        <translation>动画</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_motion_text</source>
+        <translation>添加商品时，商品照片会跳到小票上。
+栏目、面板和窗口切换时有简短的过渡效果。
+如果电脑较慢，可在“设置 → 外观”中关闭。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_setup_title</source>
+        <translation>设置更简单</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_setup_text</source>
+        <translation>欢迎页面可四步创建店铺，或打开您已保存的店铺。
+无需重启即可在商店和餐厅之间切换；若有餐桌未结账会提醒您。
+打印窗口和打印机设置可立即打开，无需等待。
+已修复：商品表单不再横向移动，也不会遮住按钮。</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>ticket_subtotal</source>
+        <translation>小计：$%1</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>ticket_unit_price</source>
+        <translation>单价 $%1</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>cut_until</source>
+        <translation>截止：</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>cut_sales_count</source>
+        <translation>销售笔数</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>cut_first_sale</source>
+        <translation>首笔销售</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>cut_last_sale</source>
+        <translation>末笔销售</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>cut_average_sale</source>
+        <translation>平均每笔</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>cut_discounts</source>
+        <translation>折扣</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>ticket_eat_here</source>
+        <translation>堂食</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>ticket_takeaway</source>
+        <translation>外带</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_order_slip</source>
+        <translation>制作单</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_order_slip_table</source>
+        <translation>小票 #%1 属于餐桌：制作单在点单时已打印，而不是收款时。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_counter</source>
+        <translation>柜台</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_address</source>
+        <translation>地址：</translation>
     </message>
 </context>
 </TS>

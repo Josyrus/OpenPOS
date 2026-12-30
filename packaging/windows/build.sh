@@ -32,7 +32,7 @@ while :; do
     cp $missing "$B/"
 done
 
-for f in OpenPOS.exe sqldrivers/qsqlite.dll sqldrivers/qsqlpsql.dll libpq.dll imageformats/qsvg.dll; do
+for f in OpenPOS.exe sqldrivers/qsqlite.dll sqldrivers/qsqlpsql.dll libpq.dll imageformats/qsvg.dll imageformats/qjpeg.dll; do
     [[ -e "$B/$f" ]] || { echo "Falta $f en $B: no se puede empacar." >&2; exit 1; }
 done
 compgen -G "$B/libcrypto-*-x64.dll" >/dev/null || { echo "Falta libcrypto en $B." >&2; exit 1; }

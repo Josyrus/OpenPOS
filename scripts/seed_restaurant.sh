@@ -23,7 +23,7 @@ command -v sqlite3 >/dev/null || { echo "Falta sqlite3"; exit 1; }
 command -v python3 >/dev/null || { echo "Falta python3"; exit 1; }
 [ -f "$DB" ] || { echo "No existe $DB (abre la app una vez para crearla)"; exit 1; }
 sqlite3 "$DB" "SELECT 1 FROM dining_tables LIMIT 0; SELECT paid_sale_id FROM table_items LIMIT 0; SELECT 1 FROM table_requests LIMIT 0;
-               SELECT 1 FROM game_characters LIMIT 0; SELECT menu_3d FROM store_config LIMIT 0; SELECT photo FROM users LIMIT 0" 2>/dev/null \
+               SELECT 1 FROM game_characters LIMIT 0; SELECT menu_3d, address FROM store_config LIMIT 0; SELECT photo FROM users LIMIT 0" 2>/dev/null \
     || { echo "$DB es de una versión vieja: abre la app nueva una vez para actualizarla"; exit 1; }
 sqlite3 "$DB" "SELECT sql FROM sqlite_master WHERE name = 'users'" | grep -q "'cocinero'" \
     || { echo "$DB no acepta los roles de restaurante todavía: abre la app nueva una vez para actualizarla"; exit 1; }
@@ -113,7 +113,9 @@ DELETE FROM sqlite_sequence WHERE name IN ('table_requests','waiter_ratings','ta
 
 UPDATE store_config SET
     store_name = $(sqlq "$STORE"),
-    contact_info = $(sqlq "$CONTACT"),
+    tax_id = '',
+    address = $(sqlq "${CONTACT% · *}"),
+    contact_info = $(sqlq "${CONTACT##* · }"),
     ticket_description = $(sqlq "$TICKET"),
     business_type = 'restaurante',
     wifi_ssid = $(sqlq "$WIFI"),

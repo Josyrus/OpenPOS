@@ -6,6 +6,7 @@
 #include "../database/include/PromotionRepository.h"
 #include "../services/include/TicketPrinter.h"
 #include "../database/include/SaleRepository.h"
+#include "../database/include/RestaurantRepository.h"
 #include "../database/include/StoreConfigRepository.h"
 #include "../services/include/SessionManager.h"
 #include "../services/include/TelegramService.h"
@@ -505,6 +506,7 @@ void ReturnsWidget::registerReturn() {
     if (whole) { // el ticket otra vez, ya como cancelado
         Sale cancelled = *m_sale;
         SaleRepository::loadCancellation(cancelled);
+        RestaurantRepository::loadTable(cancelled);
         TicketPrinter::printSaleTicket(cancelled, StoreConfigRepository::load(), this);
     }
     QMessageBox::information(this, QObject::tr("common_done"), (whole ? QObject::tr("returns_receipt_fully_canceled_refund_customer")

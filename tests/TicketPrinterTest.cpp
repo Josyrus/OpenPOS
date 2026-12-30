@@ -4,6 +4,8 @@
 #include <QDialog>
 #include <QFile>
 #include <QGraphicsView>
+#include <QElapsedTimer>
+#include <QThread>
 #include <QTimer>
 #include <QComboBox>
 #include <QLineEdit>
@@ -50,7 +52,9 @@ class TicketPrinterTest : public QObject {
         }
         StoreConfig config;
         config.storeName = "Abarrotes La Esperanza";
-        config.contactInfo = "Av. Hidalgo 123, Centro · Tel. 55 1234 5678";
+        config.taxId = "XAXX010101000";
+        config.address = "Av. Hidalgo 123, Centro";
+        config.contactInfo = "Tel. 55 1234 5678";
         static QPrinter printer(QPrinter::HighResolution); // una sola: crearla busca impresoras y tarda ~1 s
         const QString keep = qEnvironmentVariable("OPENPOS_TEST_TICKETS"); // carpeta donde dejar los PDF para verlos
         printer.setOutputFileName(QString("%1/%2-%3%4.pdf").arg(keep.isEmpty() ? dir.path() : keep).arg(width).arg(items).arg(card > 0 ? "-tarjeta" : ""));
@@ -141,12 +145,82 @@ private slots:
         sale.id = 7;
         const QImage seven = TicketPrinter::previewSaleTicket(sale, config);
         sale.id = 8;
-        QVERIFY(seven.height() > none.height());
+        QVERIFY(seven != none);
         QVERIFY(TicketPrinter::previewSaleTicket(sale, config) != seven);
         sale.pending = true;
         const QImage pending = TicketPrinter::previewSaleTicket(sale, config);
         sale.id = 7;
         QCOMPARE(TicketPrinter::previewSaleTicket(sale, config), pending);
+    }
+
+    // RFC, dirección y contacto: cada uno en su renglón, y sin hueco si falta.
+    void storeDetailsOnTicket() {
+        QSettings().setValue("ticket/paper", 80);
+        StoreConfig config;
+        int before = TicketPrinter::previewSaleTicket({}, config).height();
+        for (QString StoreConfig::*field : {&StoreConfig::taxId, &StoreConfig::address, &StoreConfig::contactInfo}) {
+            config.*field = "ABC";
+            const int now = TicketPrinter::previewSaleTicket({}, config).height();
+            QVERIFY(now > before);
+            before = now;
+        }
+    }
+
+    // La cuenta de una mesa dice cuál fue, quién atendió y cuántos eran.
+    void tableOnTicket() {
+        QSettings().setValue("ticket/paper", 80);
+        Sale sale;
+        StoreConfig config;
+        const int plain = TicketPrinter::previewSaleTicket(sale, config).height();
+        sale.tableName = "Mesa 4";
+        sale.waiterName = "Beto";
+        sale.guests = 3;
+        QVERIFY(TicketPrinter::previewSaleTicket(sale, config).height() > plain);
+    }
+
+    void amountsInWords() {
+        const std::pair<double, const char *> cases[] = {
+            {0, "Cero pesos 00/100 M.N."}, {1, "Un peso 00/100 M.N."}, {55, "Cincuenta y cinco pesos 00/100 M.N."},
+            {21.5, "Veintiún pesos 50/100 M.N."}, {30, "Treinta pesos 00/100 M.N."}, {100, "Cien pesos 00/100 M.N."},
+            {101.05, "Ciento un pesos 05/100 M.N."}, {1000, "Mil pesos 00/100 M.N."}, {19.999, "Veinte pesos 00/100 M.N."},
+            {31516.29, "Treinta y un mil quinientos dieciséis pesos 29/100 M.N."}, {1000000, "Un millón de pesos 00/100 M.N."},
+            {2100001, "Dos millones cien mil un pesos 00/100 M.N."}};
+        for (const auto &[amount, words] : cases) QCOMPARE(TicketPrinter::amountInWords(amount), QString(words));
+    }
+
+    // El corte impreso: del ancho del rollo; a ciegas lleva menos (nada de lo esperado).
+    void cashCutPrints() {
+        CashCut cut;
+        cut.id = 12;
+        cut.sellerName = "Ana";
+        cut.registerName = "Mostrador";
+        cut.sellers = "Ana: $500.00 · Beto: $195.00";
+        cut.openedAt = QDateTime::currentDateTime().addSecs(-3600);
+        cut.timestamp = QDateTime::currentDateTime();
+        cut.openingTotal = 200;
+        cut.systemTotal = 695;
+        cut.cashOut = 220;
+        cut.countedTotal = 550;
+        cut.difference = cut.countedTotal - cut.expectedCash();
+        cut.salesCount = 9;
+        cut.firstSale = 944;
+        cut.lastSale = 952;
+        StoreConfig config;
+        config.storeName = "Abarrotes La Esperanza";
+        const QString keep = qEnvironmentVariable("OPENPOS_TEST_TICKETS");
+        QPrinter printer(QPrinter::HighResolution);
+        for (int width : {80, 58}) {
+            QSettings().setValue("ticket/paper", width);
+            double heights[2];
+            for (bool blind : {false, true}) {
+                printer.setOutputFileName(QString("%1/corte-%2-%3.pdf").arg(keep.isEmpty() ? dir.path() : keep).arg(width).arg(blind));
+                QVERIFY(TicketPrinter::paintCashCut(printer, cut, config, blind));
+                const QSizeF size = printer.pageLayout().fullRect(QPageLayout::Millimeter).size();
+                QVERIFY(qAbs(size.width() - width) < 0.5);
+                heights[blind] = size.height();
+            }
+            QVERIFY(heights[false] > heights[true]);
+        }
     }
 
     void cardSaleAddsReceipt() {
@@ -226,7 +300,8 @@ private slots:
         sale.items = {it};
         bool printed = false;
         for (int i = 0; i < 2; ++i)
-            printed = TicketPrinter::printBarOrder(sale, {"Barra"}) || TicketPrinter::printKitchenOrder({}, {}) || printed;
+            printed = TicketPrinter::printBarOrder(sale, {"Barra"}) || TicketPrinter::printKitchenOrder({}, {})
+                      || TicketPrinter::printCounterOrder(sale) || printed;
         for (const char *key : {"bar/printer", "kitchen/printer"}) QSettings().remove(key);
         QVERIFY(!printed);
     }
@@ -650,6 +725,74 @@ private slots:
         const auto result = ZXing::ReadBarcode(view, ZXing::ReaderOptions().setFormats(ZXing::BarcodeFormat::Code39));
         QVERIFY(result.isValid());
         QVERIFY(QString::fromStdString(result.text()).contains("VALE7K2M9QXR"));
+    }
+
+    // Buscar impresoras no detiene la pantalla, y si la ventana se cierra antes no se le avisa a nadie.
+    void printersAreFoundWithoutFreezing() {
+        int answers = 0, late = 0;
+        QWidget window;
+        QElapsedTimer call;
+        call.start();
+        TicketPrinter::findPrinters(&window, [&](const QStringList &) { ++answers; QCOMPARE(QThread::currentThread(), qApp->thread()); });
+        {
+            QWidget closed;
+            TicketPrinter::findPrinters(&closed, [&](const QStringList &) { ++late; });
+        }
+        QVERIFY(call.elapsed() < 200);
+        QTRY_COMPARE_WITH_TIMEOUT(answers, 1, 30000);
+        QTest::qWait(1500);
+        QCOMPARE(late, 0);
+
+        // Con una lista abierta espera a que se cierre.
+        QComboBox combo(&window);
+        combo.addItem("una");
+        window.show();
+        combo.showPopup();
+        QVERIFY(QApplication::activePopupWidget());
+        TicketPrinter::findPrinters(&window, [&](const QStringList &) { ++answers; });
+        QTest::qWait(2000);
+        QCOMPARE(answers, 1);
+        combo.hidePopup();
+        QTRY_COMPARE(answers, 2);
+    }
+
+    // La ventana de imprimir se abre sin esperar a que se busquen las impresoras, y al terminar trae las del sistema.
+    void printDialogOpensAtOnce() {
+        bool searched = false;
+        QWidget window;
+        TicketPrinter::findPrinters(&window, [&](const QStringList &) { searched = true; });
+        QTRY_VERIFY_WITH_TIMEOUT(searched, 30000);
+        const QStringList names = TicketPrinter::knownPrinters();
+        if (names.isEmpty()) QSKIP("sin impresoras instaladas");
+        QSettings().remove("print/prueba");
+        int width = 80;
+        qint64 opened = -1;
+        QStringList listed;
+        QString chosen;
+        QElapsedTimer clock;
+        clock.start();
+        QTimer::singleShot(0, qApp, [&] {
+            opened = clock.elapsed();
+            QTimer::singleShot(2000, qApp, [&] {
+                auto *dlg = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+                QVERIFY(dlg);
+                auto *printers = dlg->findChild<QComboBox *>("printers");
+                for (int i = 0; i < printers->count(); ++i) listed << printers->itemData(i).toString();
+                chosen = printers->currentData().toString();
+                printers->setCurrentIndex(printers->count() - 1); // a PDF y de vuelta, sin buscar otra vez
+                clock.restart();
+                printers->setCurrentIndex(0);
+                dlg->reject();
+            });
+        });
+        const auto printer = TicketPrinter::createPrinter("prueba");
+        showPrintDialog(*printer, "Imprimir", "prueba", &width, [](QPrinter &p) { return QPainter(&p).isActive(); }, nullptr);
+        QVERIFY2(opened < 500, qPrintable(QString::number(opened)));
+        QVERIFY2(clock.elapsed() < 500, qPrintable(QString::number(clock.elapsed())));
+        QCOMPARE(listed.takeLast(), QString()); // Guardar como PDF, al final
+        QCOMPARE(QSet<QString>(listed.cbegin(), listed.cend()), QSet<QString>(names.cbegin(), names.cend()));
+        QVERIFY(!chosen.isEmpty());
+        QCOMPARE(printer->printerName(), names.contains(printer->printerName()) ? printer->printerName() : names.first());
     }
 };
 

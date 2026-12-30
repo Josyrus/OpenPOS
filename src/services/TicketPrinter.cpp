@@ -1,5 +1,6 @@
 #include "include/TicketPrinter.h"
 #include "../models/StoredText.h"
+#include <QApplication>
 #include <QPrinter>
 #include <QPainter>
 #include <QImage>
@@ -14,6 +15,8 @@
 #include <QPdfWriter>
 #include <QPrinterInfo>
 #include <QSettings>
+#include <QThread>
+#include <QTimer>
 #include <functional>
 #include <memory>
 #include <utility>
@@ -71,13 +74,25 @@ struct Roll {
     int width;
     int y = 10;
 
-    // Ajusta en varias líneas lo que no cabe a lo ancho.
-    void text(const QFont &font, const QString &s, int flags = Qt::AlignHCenter, int x = 0) {
+    // Ajusta en varias líneas lo que no cabe a lo ancho. [x] y [right]: lo que se deja libre a cada lado.
+    void text(const QFont &font, const QString &s, int flags = Qt::AlignHCenter, int x = 0, int right = 0) {
+        const int width = this->width - right;
         flags |= Qt::TextWordWrap;
         painter.setFont(font);
         const int h = painter.boundingRect(QRect(x, y, width - x, 1000), flags, s).height();
         painter.drawText(QRect(x, y, width - x, h), flags, s);
         y += h + 2;
+    }
+    int textWidth(const QFont &font, const QString &s) {
+        painter.setFont(font);
+        return painter.fontMetrics().horizontalAdvance(s);
+    }
+    // Uno a cada orilla del mismo renglón; si no caben, uno debajo del otro.
+    void pair(const QFont &font, const QString &left, const QString &right) {
+        const int top = y;
+        text(font, left, Qt::AlignLeft);
+        if (textWidth(font, left) + textWidth(font, right) + 8 <= width) y = top;
+        text(font, right, Qt::AlignRight);
     }
     void rule() {
         painter.drawLine(0, y + 6, width, y + 6);
@@ -123,15 +138,15 @@ bool paintRoll(QPrinter &printer, const QVector<Section> &sections, int paper = 
     return painter.end();
 }
 
-// Crear un QPrinter tarda ~1 s (pregunta al sistema por la predeterminada): uno solo para todo lo que sale sin ventana.
+// Uno solo para todo lo que sale sin ventana.
 // [name] vacío = la predeterminada del sistema. nullptr si no está disponible.
 // shortcut: si cambian la predeterminada o las opciones del controlador con el POS abierto, se nota al reiniciarlo.
 QPrinter *directPrinter(QString name) {
-    static auto printer = std::make_unique<QPrinter>(QPrinter::HighResolution);
+    static auto printer = TicketPrinter::createPrinter();
     static const QString systemDefault = printer->printerName();
     if (name.isEmpty()) name = systemDefault;
     if (name.isEmpty() || QPrinterInfo::printerInfo(name).isNull()) return nullptr;
-    if (!printer->isValid()) printer = std::make_unique<QPrinter>(QPrinter::HighResolution); // al crearlo no había ninguna instalada
+    if (!printer->isValid()) printer = TicketPrinter::createPrinter(); // al crearlo no había ninguna instalada
     if (printer->printerName() != name) printer->setPrinterName(name); // si falla, Qt pone otra: se compara abajo
     return printer->isValid() && printer->printerName() == name ? printer.get() : nullptr;
 }
@@ -148,9 +163,9 @@ void printRoll(QVector<Section> sections, QWidget *parentWidget) {
         QMessageBox::warning(parentWidget, QObject::tr("common_printer"),
                              QObject::tr("ticket_could_not_print_check_connected").arg(name));
     }
-    QPrinter printer(QPrinter::HighResolution);
+    const auto printer = TicketPrinter::createPrinter("ticket");
     int width = paperWidth();
-    showPrintDialog(printer, QObject::tr("common_print"), "ticket", &width, [&](QPrinter &p) { return paintRoll(p, sections, width); }, parentWidget);
+    showPrintDialog(*printer, QObject::tr("common_print"), "ticket", &width, [&](QPrinter &p) { return paintRoll(p, sections, width); }, parentWidget);
 }
 
 // Lo pagado por medios que no son efectivo: texto con %1 para el monto, y el monto.
@@ -161,6 +176,58 @@ QVector<std::pair<QString, double>> otherPayments(const Sale &sale) {
     if (transfer >= 0.005) result.append({QObject::tr("ticket_transfer"), transfer});
     if (sale.valeAmount >= 0.005) result.append({QObject::tr("ticket_vouchers"), sale.valeAmount});
     return result;
+}
+
+// Bajo el nombre de la tienda: RFC, dirección y contacto, los que haya.
+void drawStoreDetails(Roll &roll, const StoreConfig &config) {
+    if (!config.taxId.isEmpty()) roll.text(mono(11), QObject::tr("ticket_tax_id").arg(config.taxId));
+    for (const QString &s : {config.address, config.contactInfo}) if (!s.isEmpty()) roll.text(mono(11), s);
+}
+
+// Los renglones de la venta: cantidad, descripción e importe en columnas. El importe va sin descuento: ese sale abajo.
+void drawItems(Roll &roll, const QVector<SaleItem> &items) {
+    const QFont normal = mono(12), small = mono(11);
+    const auto quantity = [](const SaleItem &it) {
+        return it.byWeight ? QString::number(it.quantity / 1000, 'f', 3)
+               : it.quantity == qRound(it.quantity) ? QString::number(it.quantity, 'f', 0) : QString::number(it.quantity, 'f', 3);
+    };
+    const auto price = [](const SaleItem &it) {
+        return it.byWeight ? QString::number(it.unitPrice * 1000, 'f', 2) + "/kg" : QString::number(it.unitPrice, 'f', 2);
+    };
+    const auto amount = [](const SaleItem &it) { return QString("$%1").arg(it.quantity * it.unitPrice, 0, 'f', 2); };
+    const QString qtyTitle = QObject::tr("returns_qty").toUpper(), itemTitle = QObject::tr("products_description").toUpper(),
+                  amountTitle = QObject::tr("orders_amount").toUpper();
+    int left = roll.textWidth(small, qtyTitle), right = roll.textWidth(small, amountTitle);
+    for (const SaleItem &it : items) {
+        left = qMax(left, roll.textWidth(normal, quantity(it)));
+        right = qMax(right, roll.textWidth(normal, amount(it)));
+    }
+    left += 6;
+    right += 6;
+    // En un rollo muy angosto no queda lugar para la descripción: el nombre arriba y la cuenta debajo.
+    if (roll.width - left - right < qMax(roll.textWidth(small, itemTitle), roll.textWidth(normal, "00000000"))) {
+        for (const SaleItem &it : items) {
+            roll.text(normal, it.title, Qt::AlignLeft);
+            roll.text(normal, QObject::tr("ticket_item_line").arg(quantity(it) + (it.byWeight ? QObject::tr("common_kg") : QString()), price(it))
+                                  .arg(it.quantity * it.unitPrice, 0, 'f', 2), Qt::AlignLeft);
+        }
+        return;
+    }
+    const auto row = [&](const QFont &font, const QString &qty, const QString &title, const QString &total) {
+        const int top = roll.y;
+        roll.text(font, qty, Qt::AlignLeft);
+        const int end = std::exchange(roll.y, top);
+        roll.text(font, total, Qt::AlignRight);
+        roll.y = top;
+        roll.text(font, title, Qt::AlignLeft, left, right);
+        roll.y = qMax(roll.y, end);
+    };
+    row(small, qtyTitle, itemTitle, amountTitle);
+    for (const SaleItem &it : items) {
+        row(normal, quantity(it), it.title, amount(it));
+        if (it.byWeight || it.quantity != 1) // con una pieza, el importe ya es el precio
+            roll.text(small, it.byWeight ? "$" + price(it) : QObject::tr("ticket_unit_price").arg(price(it)), Qt::AlignLeft, left);
+    }
 }
 
 void drawTicket(Roll &roll, const Sale &sale, const StoreConfig &config) {
@@ -183,7 +250,7 @@ void drawTicket(Roll &roll, const Sale &sale, const StoreConfig &config) {
         roll.text(title, config.storeName);
     }
 
-    if (!config.contactInfo.isEmpty()) roll.text(small, config.contactInfo);
+    drawStoreDetails(roll, config);
     if (sale.cancelledAt.isValid()) {
         roll.text(title, QObject::tr("ticket_receipt_canceled"));
         roll.text(small, QObject::tr("ticket_canceled").arg(sale.cancelledAt.toString("dd/MM/yyyy HH:mm"), sale.cancelledBy));
@@ -191,28 +258,26 @@ void drawTicket(Roll &roll, const Sale &sale, const StoreConfig &config) {
     if (sale.reprint) roll.text(normal, QObject::tr("ticket_reprint"));
     // El número de una venta sin conexión no es el definitivo: impreso, llevaría a otra venta en una devolución.
     if (sale.pending) roll.text(small, QObject::tr("ticket_offline_sale_number_pending"));
-    else if (sale.id > 0) roll.text(normal, QObject::tr("returns_notice_sale").arg(sale.id));
-    roll.text(small, sale.timestamp.toString("dd/MM/yyyy HH:mm"));
-    roll.text(small, QObject::tr("ticket_cashier_value").arg(sale.sellerName));
+    roll.rule();
+    const QString date = sale.timestamp.toString("dd/MM/yyyy HH:mm");
+    if (sale.id > 0 && !sale.pending) roll.pair(normal, date, QObject::tr("returns_notice_sale").arg(sale.id));
+    else roll.text(normal, date, Qt::AlignLeft);
+    const auto left = [&](const QString &s) { roll.text(small, s, Qt::AlignLeft); };
+    if (!sale.tableName.isEmpty()) {
+        left(QObject::tr("ticket_guests").arg(sale.tableName).arg(sale.guests));
+        left(QObject::tr("ticket_waiter").arg(sale.waiterName));
+    }
+    left(QObject::tr("ticket_cashier_value").arg(sale.sellerName));
     if (!sale.customerName.isEmpty()) {
-        roll.text(small, QObject::tr("ticket_customer_value").arg(customerLine(sale)));
-        if (!sale.customerRfc.isEmpty()) roll.text(small, QObject::tr("ticket_tax_id").arg(sale.customerRfc));
+        left(QObject::tr("ticket_customer_value").arg(customerLine(sale)));
+        if (!sale.customerRfc.isEmpty()) left(QObject::tr("ticket_tax_id").arg(sale.customerRfc));
     }
     roll.rule();
 
-    for (const auto &item : sale.items) {
-        roll.text(normal, item.title, Qt::AlignLeft);
-        const QString qtyStr = item.byWeight ? QString::number(item.quantity / 1000, 'f', 3) + QObject::tr("common_kg")
-                               : item.quantity == qRound(item.quantity) ? QString::number(item.quantity, 'f', 0)
-                                                                        : QString::number(item.quantity, 'f', 3);
-        const QString priceStr = item.byWeight ? QString::number(item.unitPrice * 1000, 'f', 2) + "/kg"
-                                               : QString::number(item.unitPrice, 'f', 2);
-        roll.text(normal, QObject::tr("ticket_item_line")
-                              .arg(qtyStr, priceStr)
-                              .arg(item.quantity * item.unitPrice, 0, 'f', 2), Qt::AlignLeft); // sin descuento: va abajo en "Descuento"
-    }
+    drawItems(roll, sale.items);
     roll.rule();
 
+    roll.text(normal, QObject::tr("ticket_subtotal").arg(sale.total() + sale.totalDiscount, 0, 'f', 2), Qt::AlignRight);
     if (sale.totalDiscount > 0) roll.text(normal, QObject::tr("ticket_discount").arg(sale.totalDiscount, 0, 'f', 2), Qt::AlignRight);
     if (sale.cancelledAt.isValid()) {
         roll.text(normal, QObject::tr("ticket_original_total").arg(sale.total(), 0, 'f', 2), Qt::AlignRight);
@@ -221,6 +286,9 @@ void drawTicket(Roll &roll, const Sale &sale, const StoreConfig &config) {
     } else {
         roll.text(title, QObject::tr("ticket_total").arg(sale.total(), 0, 'f', 2), Qt::AlignRight);
     }
+    // Solo en español: en otro idioma los números se escriben con otras reglas.
+    if (QSettings().value("ui/language", "es").toString() == "es")
+        roll.text(small, TicketPrinter::amountInWords(qMax(0.0, sale.total() - (sale.cancelledAt.isValid() ? sale.refunded : 0))));
     const auto right = [&](const QString &s) { roll.text(small, s, Qt::AlignRight); };
     if (!sale.voucherCode.isEmpty()) right(QObject::tr("ticket_voucher_applied").arg(sale.voucherCode));
     const double cashPart = sale.total() - sale.cardAmount - sale.valeAmount - sale.transferAmount;
@@ -262,12 +330,80 @@ void drawPaymentCopy(Roll &roll, const Sale &sale, const StoreConfig &config) {
     roll.text(small, QObject::tr("ticket_sale_total").arg(sale.total(), 0, 'f', 2));
 }
 
+void drawCashCut(Roll &roll, const CashCut &cut, const StoreConfig &config, bool blind) {
+    const QFont title = mono(16, true), bold = mono(12, true), normal = mono(12), small = mono(11);
+    const auto money = [&](const QString &caption, double v, bool strong = false) {
+        roll.pair(strong ? bold : normal, caption, QString("$%1").arg(v, 0, 'f', 2));
+    };
+    const auto when = [](const QDateTime &t) { return t.toString("dd/MM/yyyy HH:mm"); };
+    roll.text(title, config.storeName);
+    drawStoreDetails(roll, config);
+    roll.y += 4;
+    roll.text(title, QObject::tr("common_cash_count"));
+    roll.pair(small, QObject::tr("common_folio"), QString::number(cut.id));
+    if (cut.openedAt.isValid()) roll.pair(small, QObject::tr("cut_since"), when(cut.openedAt));
+    roll.pair(small, QObject::tr("cut_until"), when(cut.timestamp));
+    if (!cut.registerName.isEmpty()) roll.pair(small, QObject::tr("common_register"), cut.registerName);
+    roll.pair(small, QObject::tr("common_closed"), cut.sellerName);
+    roll.rule();
+
+    roll.text(bold, QObject::tr("common_cash_method"));
+    money(QObject::tr("common_float"), cut.openingTotal);
+    if (!blind) money("+ " + QObject::tr("common_cash_sales"), cut.systemTotal);
+    money("+ " + QObject::tr("cut_ins"), cut.cashIn);
+    money("- " + QObject::tr("cut_outs"), cut.cashOut);
+    if (!blind) money("= " + QObject::tr("common_expected"), cut.expectedCash(), true);
+    money(QObject::tr("common_counted"), cut.countedTotal, true);
+    if (!blind)
+        roll.pair(bold, QObject::tr("cut_difference_label"),
+                  qAbs(cut.difference) < 0.005 ? QString("$0.00")
+                                               : (cut.difference > 0 ? QObject::tr("cut_over") : QObject::tr("cut_short")).arg(qAbs(cut.difference), 0, 'f', 2));
+    roll.rule();
+
+    roll.text(bold, QObject::tr("returns_sales"));
+    if (!blind) money(QObject::tr("common_cash_method"), cut.systemTotal);
+    money(QObject::tr("common_card"), cut.cardTotal);
+    money(QObject::tr("settings_transfer"), cut.transferTotal);
+    money(QObject::tr("common_vouchers"), cut.valeTotal);
+    if (!blind) {
+        money(QObject::tr("cut_total_sold"), cut.total(), true);
+        if (cut.openedAt.isValid()) {
+            roll.y += 6;
+            roll.pair(normal, QObject::tr("cut_sales_count"), QString::number(cut.salesCount));
+            if (cut.salesCount > 0) {
+                roll.pair(normal, QObject::tr("cut_first_sale"), QString::number(cut.firstSale));
+                roll.pair(normal, QObject::tr("cut_last_sale"), QString::number(cut.lastSale));
+                money(QObject::tr("cut_average_sale"), cut.total() / cut.salesCount);
+            }
+            money(QObject::tr("cut_discounts"), cut.discounts);
+        }
+        if (!cut.sellers.isEmpty()) {
+            roll.rule();
+            roll.text(bold, QObject::tr("common_sold_user"));
+            roll.text(normal, QString(cut.sellers).replace(" · ", "\n"), Qt::AlignLeft);
+        }
+    }
+    if (!cut.notes.isEmpty()) {
+        roll.rule();
+        roll.text(small, QObject::tr("logs_notes") + ": " + cut.notes, Qt::AlignLeft);
+    }
+
+    roll.y += 50; // lugar para firmar
+    const int half = (roll.width - 16) / 2, top = roll.y + 4;
+    roll.painter.drawLine(0, roll.y, half, roll.y);
+    roll.painter.drawLine(roll.width - half, roll.y, roll.width, roll.y);
+    roll.y = top;
+    roll.text(small, QObject::tr("perm_manager"), Qt::AlignHCenter, 0, roll.width - half);
+    roll.y = top; // el de la derecha es más alto: lleva el nombre
+    roll.text(small, QObject::tr("common_cashier") + "\n" + cut.sellerName, Qt::AlignHCenter, roll.width - half);
+}
+
 // Pedido o cotización: como el ticket, pero sin pago; los requerimientos de lo personalizado van debajo de su línea.
 void drawOrder(Roll &roll, const Order &order, const StoreConfig &config) {
     const QFont title = mono(16, true), normal = mono(12), small = mono(11);
     const auto text = [&](const QFont &font, const QString &s, int flags = Qt::AlignHCenter) { roll.text(font, s, flags); };
     text(title, config.storeName);
-    if (!config.contactInfo.isEmpty()) text(small, config.contactInfo);
+    drawStoreDetails(roll, config);
     roll.y += 4;
     text(title, order.isQuote() ? QObject::tr("ticket_quote") : QObject::tr("ticket_order"));
     text(small, QObject::tr("common_no_value").arg(order.id).arg(order.createdAt.toString("dd/MM/yyyy HH:mm")));
@@ -317,6 +453,39 @@ void drawStockEntries(Roll &roll, const QVector<StockEntry> &entries, const Stor
 } // namespace
 
 namespace TicketPrinter {
+
+// Menos de un billón. "un", "veintiún": siempre va antes de "pesos", "mil" o "millones".
+static QString numberInWords(qint64 n) {
+    static const char *const Small[] = {"cero", "un", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez",
+        "once", "doce", "trece", "catorce", "quince", "dieciséis", "diecisiete", "dieciocho", "diecinueve", "veinte",
+        "veintiún", "veintidós", "veintitrés", "veinticuatro", "veinticinco", "veintiséis", "veintisiete", "veintiocho", "veintinueve"};
+    static const char *const Tens[] = {"", "", "", "treinta", "cuarenta", "cincuenta", "sesenta", "setenta", "ochenta", "noventa"};
+    static const char *const Hundreds[] = {"", "ciento", "doscientos", "trescientos", "cuatrocientos", "quinientos", "seiscientos",
+        "setecientos", "ochocientos", "novecientos"};
+    const auto rest = [](qint64 r, const char *join = " ") { return r ? join + numberInWords(r) : QString(); };
+    if (n >= 1000000) return (n < 2000000 ? QString("un millón") : numberInWords(n / 1000000) + " millones") + rest(n % 1000000);
+    if (n >= 1000) return (n < 2000 ? QString("mil") : numberInWords(n / 1000) + " mil") + rest(n % 1000);
+    if (n == 100) return "cien";
+    if (n > 100) return Hundreds[n / 100] + rest(n % 100);
+    if (n >= 30) return Tens[n / 10] + rest(n % 10, " y ");
+    return Small[n];
+}
+
+QString amountInWords(double amount) {
+    const qint64 cents = qRound64(amount * 100), pesos = cents / 100;
+    QString words = numberInWords(pesos);
+    words[0] = words[0].toUpper();
+    return words + (pesos == 1 ? " peso" : pesos >= 1000000 && pesos % 1000000 == 0 ? " de pesos" : " pesos")
+           + QString(" %1/100 M.N.").arg(cents % 100, 2, 10, QChar('0'));
+}
+
+void printCashCut(const CashCut &cut, const StoreConfig &config, bool blind, QWidget *parentWidget) {
+    printRoll({[&](Roll &roll) { drawCashCut(roll, cut, config, blind); }}, parentWidget);
+}
+
+bool paintCashCut(QPrinter &printer, const CashCut &cut, const StoreConfig &config, bool blind) {
+    return paintRoll(printer, {[&](Roll &roll) { drawCashCut(roll, cut, config, blind); }});
+}
 
 void printStockEntries(const QVector<StockEntry> &entries, const StoreConfig &config, QWidget *parentWidget) {
     printRoll({[&](Roll &roll) { drawStockEntries(roll, entries, config); }}, parentWidget);
@@ -429,10 +598,10 @@ QImage tableCard(const DiningTable &table, const QString &url, const StoreConfig
 }
 
 void printTableCards(const QVector<DiningTable> &tables, const QStringList &urls, const StoreConfig &config, QWidget *parentWidget) {
-    QPrinter printer(QPrinter::HighResolution);
-    printer.setPageSize(QPageSize(QPageSize::A6));
-    printer.setFullPage(true); // la tarjeta ya trae sus márgenes
-    showPrintDialog(printer, QObject::tr("common_print"), "tarjetas", nullptr, [&](QPrinter &p) {
+    const auto printer = createPrinter("tarjetas");
+    printer->setPageSize(QPageSize(QPageSize::A6));
+    printer->setFullPage(true); // la tarjeta ya trae sus márgenes
+    showPrintDialog(*printer, QObject::tr("common_print"), "tarjetas", nullptr, [&](QPrinter &p) {
         QPainter painter;
         if (!painter.begin(&p)) return false;
         for (int i = 0; i < tables.size(); ++i) {
@@ -472,7 +641,36 @@ void printVouchers(const QVector<Voucher> &vouchers, const StoreConfig &config, 
     printRoll(sections, parentWidget);
 }
 
-void preparePrinter() { directPrinter({}); }
+void preparePrinter(QWidget *context) {
+    findPrinters(context, [](const QStringList &names) { if (!names.isEmpty()) directPrinter({}); });
+}
+
+static QStringList &found() { static QStringList names; return names; } // las de la última búsqueda; solo en el hilo de la pantalla
+QStringList knownPrinters() { return found(); }
+
+std::unique_ptr<QPrinter> createPrinter(const QString &kind) {
+    // Sin decirle cuál, Qt busca en la red si no hay predeterminada (~1 s); por su nombre es inmediato.
+    for (const QString &name : {kind.isEmpty() ? QString() : QSettings().value("print/" + kind).toString(), QPrinterInfo::defaultPrinterName(), found().value(0)})
+        if (!name.isEmpty())
+            if (const QPrinterInfo info = QPrinterInfo::printerInfo(name); !info.isNull()) return std::make_unique<QPrinter>(info, QPrinter::HighResolution);
+    return std::make_unique<QPrinter>(QPrinter::HighResolution);
+}
+
+// Con una lista abierta se espera a que la cierren: cambiarla en ese momento la vaciaría bajo el mouse.
+static void whenNoPopup(QWidget *context, const std::function<void()> &run) {
+    if (!QApplication::activePopupWidget()) return run();
+    QTimer::singleShot(200, context, [context, run] { whenNoPopup(context, run); });
+}
+
+void findPrinters(QWidget *context, const std::function<void(const QStringList &)> &done) {
+    auto names = std::make_shared<QStringList>();
+    QThread *thread = QThread::create([names] { *names = QPrinterInfo::availablePrinterNames(); });
+    QObject::connect(thread, &QThread::finished, qApp, [names] { found() = *names; });
+    QObject::connect(thread, &QThread::finished, context, [context, names, done] { whenNoPopup(context, [names, done] { done(*names); }); });
+    QObject::connect(thread, &QThread::finished, thread, &QObject::deleteLater);
+    QObject::connect(qApp, &QCoreApplication::aboutToQuit, thread, [thread] { thread->wait(3000); }); // que no siga buscando mientras se cierra la app
+    thread->start();
+}
 
 QImage logo(const QString &path) {
     const QImage img(path);
@@ -489,7 +687,12 @@ bool printKitchenOrder(const DiningTable &table, const QVector<TableItem> &items
     return printer && paintRoll(*printer, {[&](Roll &roll) {
         const QFont big = mono(18, true), normal = mono(13);
         roll.text(big, QObject::tr("ticket_guests").arg(table.name).arg(table.guests));
-        roll.text(normal, QObject::tr("ticket_waiter").arg(table.waiterName, QDateTime::currentDateTime().toString("HH:mm")));
+        // "#12-2": la visita 12 y su segundo pedido; el aviso de mesa abierta, solo la visita.
+        roll.text(big, QObject::tr("ticket_bar_order").arg(table.orderNumber > 0 ? QString("#%1-%2").arg(table.sessionId).arg(table.orderNumber)
+                                                                                : QString("#%1").arg(table.sessionId)));
+        roll.text(normal, QDateTime::currentDateTime().toString("dd/MM/yyyy HH:mm"));
+        roll.text(normal, QObject::tr("ticket_waiter").arg(table.waiterName));
+        if (!items.isEmpty()) roll.text(big, QObject::tr("ticket_eat_here").toUpper()); // lo de una mesa siempre es para aquí
         roll.rule();
         if (items.isEmpty()) roll.text(big, QObject::tr("ticket_table_open_prepare_service"));
         for (const TableItem &it : items) {
@@ -510,9 +713,9 @@ bool printBarOrder(const Sale &sale, const QStringList &categories, QWidget *par
     QString name = QSettings().value("bar/printer").toString();
     if (name.isEmpty()) name = QSettings().value("ticket/printer").toString();
     if (name.isEmpty()) {
-        QPrinter printer(QPrinter::HighResolution);
+        const auto printer = createPrinter("bar");
         int width = paperWidth();
-        showPrintDialog(printer, QObject::tr("settings_bar_order"), "bar", &width,
+        showPrintDialog(*printer, QObject::tr("settings_bar_order"), "bar", &width,
                         [&](QPrinter &p) { return paintBarOrder(p, sale, categories, width); }, parentWidget);
         return true; // cerrarla sin imprimir es decisión del cajero, no una falla
     }
@@ -530,13 +733,21 @@ bool paintBarOrder(QPrinter &printer, const Sale &sale, const QStringList &categ
         if (sale.reprint) roll.text(big, QObject::tr("ticket_reprint")); // que no se prepare dos veces
         roll.text(big, QObject::tr("ticket_bar_order").arg(sale.pending ? time : QString("#%1").arg(sale.id)));
         if (!sale.orderName.isEmpty()) roll.text(big, sale.orderName);
-        roll.text(normal, time);
+        roll.text(big, (sale.takeaway ? QObject::tr("ticket_takeaway") : QObject::tr("ticket_eat_here")).toUpper());
+        roll.text(normal, sale.timestamp.toString("dd/MM/yyyy HH:mm"));
         roll.rule();
         for (const SaleItem &it : items) {
             roll.text(big, QString("%1  %2").arg(Product::quantityText(it.quantity, it.byWeight), it.title), Qt::AlignLeft);
             if (!it.note.isEmpty()) roll.text(normal, "   -> " + it.note, Qt::AlignLeft);
         }
     }}, paper > 0 ? paper : QSettings().value("bar/printer").toString().isEmpty() ? paperWidth() : paperWidth("bar/paper"));
+}
+
+bool printCounterOrder(const Sale &sale) {
+    QStringList all;
+    for (const SaleItem &it : sale.items) all << it.category;
+    QPrinter *printer = directPrinter(QSettings().value("kitchen/printer").toString());
+    return printer && paintBarOrder(*printer, sale, all, paperWidth("kitchen/paper"));
 }
 
 } // namespace TicketPrinter

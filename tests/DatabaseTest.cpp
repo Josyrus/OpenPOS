@@ -105,10 +105,16 @@ private slots:
         cfg.hiddenSections.clear();
         QVERIFY(StoreConfigRepository::save(cfg));
         cfg.telegramEnabled = true;
+        cfg.taxId = "XAXX010101000";
+        cfg.address = "Av. Hidalgo 123, Centro";
+        cfg.contactInfo = "Tel. 55 1234 5678";
         cfg.logoCorner = true;
         cfg.blindCut = true;
         cfg.paymentCopy = false;
         QVERIFY(StoreConfigRepository::save(cfg));
+        QCOMPARE(StoreConfigRepository::load().taxId, cfg.taxId);
+        QCOMPARE(StoreConfigRepository::load().address, cfg.address);
+        QCOMPARE(StoreConfigRepository::load().contactInfo, cfg.contactInfo);
         QVERIFY(StoreConfigRepository::load().blindCut);
         QVERIFY(!StoreConfigRepository::load().paymentCopy);
         QVERIFY(StoreConfigRepository::load().telegramEnabled);
@@ -431,6 +437,11 @@ private slots:
                 QCOMPARE(c.openingTotal, 500.0);
                 QCOMPARE(c.registerName, cut.registerName);
                 QCOMPARE(c.sellers, cut.sellers);
+                CashCut shift = c;
+                SaleRepository::loadShift(shift);
+                QCOMPARE(shift.openedAt, since);
+                QCOMPARE(shift.salesCount, 3); // sin la de la otra caja
+                QVERIFY(shift.firstSale > 0 && shift.firstSale < shift.lastSale);
             }
         QVERIFY(found);
 
@@ -1511,7 +1522,9 @@ private slots:
             if (t.name == "Mesa cobro") table = t.id;
         const int session = RestaurantRepository::open(table, admin, 1);
         QVERIFY(session >= 0);
+        QCOMPARE(RestaurantRepository::orderCount(session), 0);
         QVERIFY(RestaurantRepository::addItems(session, {{-1, -1, "Sopa", 1, 50, QString()}, {-1, -1, "Agua", 1, 20, QString()}}));
+        QCOMPARE(RestaurantRepository::orderCount(session), 1); // dos platillos, una sola comanda
         const QVector<TableItem> bill = RestaurantRepository::items(session);
         QCOMPARE(bill.size(), 2);
         const auto charge = [&](const TableItem &it) {
@@ -1533,6 +1546,13 @@ private slots:
         last.tableSession = session;
         QVERIFY(SaleRepository::create(last));
         QCOMPARE(RestaurantRepository::table(table)->status, QString("libre"));
+        for (int id : {first.id, last.id}) { // también al reimprimir, con la mesa ya libre
+            Sale ticket = *SaleRepository::findSale(id);
+            RestaurantRepository::loadTable(ticket);
+            QCOMPARE(ticket.tableName, QString("Mesa cobro"));
+            QCOMPARE(ticket.waiterName, admin.fullName);
+            QCOMPARE(ticket.guests, 1);
+        }
         before = countSales();
         Sale late = newSale({charge(bill[1])}); // ya cobrada y cerrada
         late.tableSession = session;

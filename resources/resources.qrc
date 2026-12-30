@@ -1,6 +1,15 @@
 <RCC>
     <qresource prefix="/">
         <file>style.qss</file>
+        <file>designs/minimalista.qss</file>
+        <file>designs/suave.qss</file>
+        <file>designs/profesional.qss</file>
+        <file>designs/material.qss</file>
+        <file>designs/neumorfismo.qss</file>
+        <file>designs/cristal.qss</file>
+        <file>designs/cristal/fondo.jpg</file>
+        <file>designs/cristal/on.svg</file>
+        <file>designs/cristal/off.svg</file>
         <file alias="icon.svg">../icon.svg</file>
         <!-- Instructivo (Configuración → Ayuda): sale de OpenPOS-Page/instructivo, ver "Publicar una versión" en README.md -->
         <file>instructivo/es.pdf</file>
@@ -68,6 +77,11 @@
         <file>icons/address-book.svg</file>
         <file>icons/chevron-up.svg</file>
         <file>icons/chevron-down.svg</file>
+        <file alias="icons/check-w.svg">controls/check-w.svg</file>
+        <file alias="icons/minus-w.svg">controls/minus-w.svg</file>
+        <file alias="icons/chevron-up-w.svg">controls/chevron-up-w.svg</file>
+        <file alias="icons/chevron-down-w.svg">controls/chevron-down-w.svg</file>
+        <file alias="icons/x.svg">controls/x.svg</file>
         <!-- Coloca aquí un logo por defecto en blanco y negro para el ticket/POS -->
         <!-- <file>logo_default.png</file> -->
     </qresource>

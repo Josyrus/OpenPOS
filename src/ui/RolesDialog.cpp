@@ -180,13 +180,13 @@ void RolesDialog::save() {
     if (!me.canEditRole(role.perms, role.locked, role.id)) {
         m_status->setText(me.locksCovered(role.perms, role.locked) ? QObject::tr("roles_cannot_grant_permissions_not")
                                                                    : QObject::tr("roles_cannot_unlock_what_yourself_authorization"));
-        m_status->setStyleSheet(QStringLiteral("color: #c0392b; font-weight: bold;"));
+        m_status->setStyleSheet(QString("color: %1; font-weight: bold;").arg(Theme::color("danger").name()));
         return;
     }
     // Sin ventanas emergentes: con autoguardado saldrían a medio escribir. El aviso queda en rojo y no se guarda.
     const QString error = role.perms == 0 ? QObject::tr("roles_pick_one") : RoleRepository::save(role);
     m_status->setText(error.isEmpty() ? QObject::tr("common_saved") : error);
-    m_status->setStyleSheet(error.isEmpty() ? QString() : QStringLiteral("color: #c0392b; font-weight: bold;"));
+    m_status->setStyleSheet(error.isEmpty() ? QString() : QString("color: %1; font-weight: bold;").arg(Theme::color("danger").name()));
     if (!error.isEmpty()) return;
     // Actualizar la fila en su lugar, sin recargar la lista: no mueve el cursor mientras se escribe.
     QListWidgetItem *item = nullptr;

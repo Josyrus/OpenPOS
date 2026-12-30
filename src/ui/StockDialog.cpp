@@ -90,6 +90,7 @@ bool showStockDialog(bool out, QWidget *parent) {
     completer->setCaseSensitivity(Qt::CaseInsensitive);
     completer->setFilterMode(Qt::MatchContains);
     completer->setMaxVisibleItems(10);
+    Theme::stylePopup(completer);
     search->setCompleter(completer);
     layout->addWidget(search);
     const QString note = QObject::tr("stock_composite_product_moves_products_made");

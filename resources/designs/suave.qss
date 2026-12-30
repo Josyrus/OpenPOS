@@ -1,0 +1,32 @@
+
+/* Diseño Suave: esquinas muy redondeadas y la sección elegida como píldora. Va después de style.qss. */
+/* El margen de los lados cabe en los 8 px de más que MainWindow::arrangeNav da a cada sección. */
+QListWidget#nav::item, QListWidget#nav::item:selected { border: none; border-radius: 14px; margin: 4px 1px; padding: 4px 2px 4px 2px; }
+QListWidget#subNav::item, QListWidget#subNav::item:selected { border: none; border-radius: 12px; margin: 2px 8px; padding: 10px 12px; }
+
+/* 16 px: la mitad del botón más bajo; con más, Qt deforma las esquinas. */
+QPushButton { border-radius: 16px; }
+QPushButton#charge, QPushButton#cancel { border-radius: 20px; }
+QPushButton#qtyField { border-radius: 10px; }
+QPushButton#navToggle { border-radius: 14px; }
+QToolButton#filterButton { border-radius: 14px; }
+QLineEdit, QSpinBox, QDoubleSpinBox, QDateEdit, QComboBox, QTextEdit, QPlainTextEdit { border-radius: 12px; }
+QSpinBox::up-button, QDoubleSpinBox::up-button { border-top-right-radius: 12px; }
+QSpinBox::down-button, QDoubleSpinBox::down-button { border-bottom-right-radius: 12px; }
+
+QTableView, QGroupBox { border-radius: 14px; }
+QFrame#card, QListWidget { border-radius: 18px; }
+QListWidget { padding: 6px; }
+QListWidget::item, QToolButton { border-radius: 12px; }
+QTabBar::tab, QTabBar::tab:selected { border: none; border-radius: 14px; padding: 8px 16px; margin: 3px 1px; }
+QTabBar::tab:selected { background: @accent-soft@; }
+QTabWidget::pane { border-top: none; }
+QComboBox QAbstractItemView::item { border-radius: 10px; }
+QCheckBox::indicator, QTableView::indicator, QListWidget::indicator { border-radius: 6px; }
+QHeaderView::section { background: @surface@; }
+QTableCornerButton::section { background: @surface@; }
+QLabel#pendingPill { border-radius: 12px; }
+QLabel#imagePreview { border-radius: 14px; }
+
+/* Menús y sugerencias */
+QMenu::item, QListView#popupList::item, QCalendarWidget QToolButton { border-radius: 12px; }

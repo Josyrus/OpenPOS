@@ -1,0 +1,66 @@
+
+/* Diseño Material: tonos del acento en vez de bordes, botones de píldora y campos rellenos con línea abajo. Va después de style.qss. */
+/* El margen de los lados cabe en los 8 px de más que MainWindow::arrangeNav da a cada sección. */
+QFrame#topBar { border-bottom: 1px solid @divider@; }
+QListWidget#nav::item, QListWidget#nav::item:selected { border: none; border-radius: 16px; margin: 4px 1px; padding: 4px 2px 4px 2px; }
+QListWidget#nav::item:selected { background: @accent-soft@; }
+QListWidget#subNav { border-right: none; }
+QListWidget#subNav::item, QListWidget#subNav::item:selected { border: none; border-radius: 18px; margin: 2px 8px; padding: 10px 12px; }
+
+/* Botones tonales. El borde transparente guarda el lugar del que sale con el teclado. */
+QPushButton { background: @accent-soft@; color: @accent-text@; border: 1px solid transparent; border-radius: 16px; }
+QPushButton:hover { background: @accent-pressed-bg@; border-color: transparent; }
+QPushButton:pressed { background: @selection@; color: @selection-text@; }
+QPushButton:disabled { background: @header@; color: @disabled@; }
+QPushButton:focus { border-color: @accent@; }
+QPushButton#charge, QPushButton#cancel { border-radius: 20px; }
+QPushButton#chip { color: @text@; border: 1px solid @field-border@; border-radius: 8px; }
+QPushButton#chip:checked { color: white; border-color: @accent@; }
+QPushButton#qtyField { border-radius: 8px; }
+QPushButton#navToggle { border-radius: 16px; }
+QToolButton#stepper { background: @accent-soft@; border-color: transparent; }
+QToolButton#stepper:hover { background: @accent-pressed-bg@; border-color: transparent; }
+QToolButton#filterButton { border-radius: 12px; }
+
+/* Campos rellenos: mismo alto que los de siempre (36 px), la línea crece al escribir sin mover el texto. */
+QLineEdit, QSpinBox, QDoubleSpinBox, QDateEdit, QComboBox, QTextEdit, QPlainTextEdit {
+    background: @accent-softer@; border: none; border-bottom: 1px solid @muted@; border-radius: 0;
+    border-top-left-radius: 6px; border-top-right-radius: 6px; padding: 7px 9px 6px 9px;
+}
+QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QDateEdit:focus, QComboBox:focus, QTextEdit:focus, QPlainTextEdit:focus {
+    border: none; border-bottom: 2px solid @accent@; padding: 7px 9px 5px 9px;
+}
+QSpinBox::up-button, QDoubleSpinBox::up-button { background: @accent-soft@; border: none; border-top-right-radius: 6px; }
+QSpinBox::down-button, QDoubleSpinBox::down-button { background: @accent-soft@; border: none; border-bottom: 1px solid @muted@; border-bottom-right-radius: 0; }
+QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover, QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover { background: @accent-pressed-bg@; }
+
+/* Superficies sin borde: se separan del fondo por su tono. */
+QTableView, QGroupBox { border: none; border-radius: 12px; }
+QFrame#card { border: none; border-radius: 16px; }
+QHeaderView::section, QTableCornerButton::section { background: @surface@; }
+QStatusBar { background: @window@; border-top: none; }
+QListWidget { border: none; border-radius: 12px; }
+QListWidget::item { border-radius: 16px; padding: 6px 12px; min-height: 24px; }
+QTabBar::tab { padding: 10px 20px 8px 20px; }
+QToolButton { border-radius: 14px; }
+QLabel#pendingPill { border-radius: 12px; }
+QLabel#imagePreview { border-radius: 12px; }
+
+/* Listas desplegables */
+QComboBox:hover, QDateEdit:hover { background: @accent-soft@; }
+QComboBox QAbstractItemView {
+    background: @surface@; color: @text@; border: 1px solid @border@; outline: 0; padding: 4px 0;
+    selection-background-color: @accent-soft@; selection-color: @accent-text@;
+}
+QComboBox QAbstractItemView::item { min-height: 36px; padding: 0 12px; border-radius: 0; }
+QComboBox QAbstractItemView::item:hover { background: @accent-softer@; color: @text@; }
+QComboBox QAbstractItemView::item:selected { background: @accent-soft@; color: @accent-text@; }
+
+/* Menús y sugerencias */
+QMenu, QListView#popupList { border-color: @border@; }
+QMenu { padding: 4px 0; }
+QMenu::item, QListView#popupList::item { border-radius: 0; }
+QMenu::item { padding: 10px 28px 10px 12px; }
+QListView#popupList::item { min-height: 36px; }
+QCalendarWidget QToolButton { border-radius: 14px; }
+QToolTip { background: @text@; color: @surface@; border: none; }

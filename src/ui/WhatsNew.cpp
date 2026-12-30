@@ -21,6 +21,9 @@ struct Page {
 };
 // Al publicar una versión con novedades, agrega aquí sus pantallas; si solo corrige errores, no hace falta.
 const Page News[] = {
+    {"1.2.0", "palette", QT_TRANSLATE_NOOP("QObject", "whatsnew_look_title"), QT_TRANSLATE_NOOP("QObject", "whatsnew_look_text"), false},
+    {"1.2.0", "switch-horizontal", QT_TRANSLATE_NOOP("QObject", "whatsnew_motion_title"), QT_TRANSLATE_NOOP("QObject", "whatsnew_motion_text"), false},
+    {"1.2.0", "building-store", QT_TRANSLATE_NOOP("QObject", "whatsnew_setup_title"), QT_TRANSLATE_NOOP("QObject", "whatsnew_setup_text"), false},
     {"1.2.0", "cash-register", QT_TRANSLATE_NOOP("QObject", "whatsnew_point_title"), QT_TRANSLATE_NOOP("QObject", "whatsnew_point_text"), false},
     {"1.2.0", "shopping-cart", QT_TRANSLATE_NOOP("QObject", "whatsnew_display_title"), QT_TRANSLATE_NOOP("QObject", "whatsnew_display_text"), false},
     {"1.2.0", "package", QT_TRANSLATE_NOOP("QObject", "whatsnew_labels_title"), QT_TRANSLATE_NOOP("QObject", "whatsnew_labels_text"), false},
@@ -50,11 +53,11 @@ void showSince(QWidget *parent, const QString &since) {
         auto *pageLayout = new QVBoxLayout(page);
         pageLayout->setContentsMargins(0, 0, 0, 0);
         auto *header = new QFrame();
-        header->setObjectName("topBar"); // el mismo color que la barra superior, con texto blanco
+        header->setObjectName("topBar"); // el mismo color que la barra superior, y su texto
         auto *headerLayout = new QVBoxLayout(header);
         headerLayout->setContentsMargins(28, 24, 28, 20);
         auto *icon = new QLabel();
-        icon->setPixmap(Theme::icon(QString(n.icon) + "-w").pixmap(56, 56));
+        icon->setPixmap(Theme::barIcon(n.icon).pixmap(56, 56));
         icon->setAlignment(Qt::AlignCenter);
         auto *title = new QLabel(QObject::tr(n.title));
         title->setObjectName("pageTitle");

@@ -1,7 +1,15 @@
 #include "ui/include/Theme.h"
+#include "ui/include/Motion.h"
+#include <QAbstractItemView>
 #include <QApplication>
+#include <QAction>
+#include <QCalendarWidget>
+#include <QComboBox>
+#include <QDialog>
+#include <QListWidget>
+#include <QTextCharFormat>
+#include <QStyledItemDelegate>
 #include <QFile>
-#include <QStyleFactory>
 #include <QStandardPaths>
 #include <QSettings>
 #include <QTranslator>
@@ -9,6 +17,7 @@
 #include "database/include/DatabaseManager.h"
 #include "ui/include/LoginWindow.h"
 #include "ui/include/MainWindow.h"
+#include "ui/include/SetupWizard.h"
 #include "ui/include/WhatsNew.h"
 #include "database/include/UserRepository.h"
 #include <QTimer>
@@ -22,20 +31,71 @@
 #include <QStatusBar>
 #include <QDebug>
 #include "ui/include/DatabaseDialog.h"
+#include <QDialogButtonBox>
 #include <QMessageBox>
+#include <QPushButton>
+#include <QStyle>
 #include <QDir>
 #include <QFileInfo>
 #include <cstdio>
 #include <QAbstractButton>
 
 // Manita en todos los botones, incluidos los de QMessageBox y QDialogButtonBox. Respeta un cursor puesto a mano.
-class ButtonCursor : public QObject {
+class WidgetPolish : public QObject {
 protected:
     bool eventFilter(QObject *obj, QEvent *event) override {
         if (event->type() == QEvent::Polish)
             if (auto *b = qobject_cast<QAbstractButton *>(obj); b && !b->testAttribute(Qt::WA_SetCursor))
                 b->setCursor(Qt::PointingHandCursor);
+        if (event->type() == QEvent::Paint || event->type() == QEvent::Show)
+            if (auto *w = qobject_cast<QWidget *>(obj); w && w->isWindow() && (w->windowType() == Qt::Popup || qobject_cast<QDialog *>(w))) {
+                if (event->type() == QEvent::Paint) Theme::paintFrost(w);
+                else if (!event->spontaneous()) Theme::frost(w); // antes que Motion::appear, que le toma una foto
+            }
+        // spontaneous: al restaurarla el sistema, no al abrirla.
+        if (event->type() == QEvent::Show && !event->spontaneous())
+            if (auto *dialog = qobject_cast<QDialog *>(obj); dialog && dialog->isWindow()) {
+                highlightAccept(dialog);
+                Motion::appear(dialog);
+            }
+        // Menú de clic derecho de los campos: sin los íconos del escritorio, que no son los de la app.
+        if (event->type() == QEvent::Polish && obj->objectName() == "qt_edit_menu")
+            for (QAction *action : static_cast<QWidget *>(obj)->actions()) action->setIconVisibleInMenu(false);
+        // El delegado de fábrica de las listas desplegables no hace caso a su ::item. Por view() y no por setItemDelegate(), que borra el anterior.
+        if (event->type() == QEvent::Polish)
+            if (auto *combo = qobject_cast<QComboBox *>(obj)) combo->view()->setItemDelegate(new QStyledItemDelegate(combo));
+        // Una lista llenada antes de mostrarse, o al cambiar de diseño, midió sus filas con el estilo anterior: saldrían encimadas.
+        if (event->type() == QEvent::Show || event->type() == QEvent::StyleChange)
+            if (auto *list = qobject_cast<QListWidget *>(obj)) {
+                if (event->type() == QEvent::Show) list->doItemsLayout();
+                else QTimer::singleShot(0, list, &QListWidget::doItemsLayout); // durante el evento Qt aún mide con el anterior
+            }
+        // Calendario sin el número de semana ni los fines de semana en rojo de Qt.
+        if (event->type() == QEvent::Polish)
+            if (auto *calendar = qobject_cast<QCalendarWidget *>(obj)) {
+                calendar->setVerticalHeaderFormat(QCalendarWidget::NoVerticalHeader);
+                calendar->setAutoFillBackground(false); // en Glassmorfismo taparía el vidrio; en los demás ya tiene fondo su contenido
+                for (const Qt::DayOfWeek day : {Qt::Saturday, Qt::Sunday}) calendar->setWeekdayTextFormat(day, {});
+            }
         return false;
+    }
+
+private:
+    // De color, el botón que acepta de avisos y diálogos. Si la pregunta propone No, ninguno: no hay que animar a decir que sí.
+    static void highlightAccept(QDialog *dialog) {
+        const auto *message = qobject_cast<QMessageBox *>(dialog);
+        for (auto *box : dialog->findChildren<QDialogButtonBox *>())
+            for (QAbstractButton *b : box->buttons()) {
+                const auto role = box->buttonRole(b);
+                if (role != QDialogButtonBox::AcceptRole && role != QDialogButtonBox::YesRole) continue;
+                if (message && message->defaultButton() && message->defaultButton() != b) break;
+                if (b->objectName().isEmpty() && !b->property("kind").isValid()) {
+                    b->setObjectName("primary");
+                    b->style()->unpolish(b); // la hoja de estilo no nota sola el cambio de nombre
+                    b->style()->polish(b);
+                }
+                break; // uno por diálogo
+            }
     }
 };
 
@@ -171,13 +231,13 @@ int main(int argc, char *argv[]) {
     app.setOrganizationName("OpenPOS");
     app.setDesktopFileName("OpenPOS"); // Wayland: el ícono de la ventana es el de OpenPOS.desktop
     ErrorLog::install(QFileInfo(DatabaseManager::localPath()).path() + "/errores.log", OPENPOS_VERSION);
-    static ButtonCursor buttonCursor;
-    app.installEventFilter(&buttonCursor);
+    static WidgetPolish widgetPolish;
+    app.installEventFilter(&widgetPolish);
 
     installTexts();
 
     // Fusion + paleta propia: el tema oscuro/claro del sistema no altera la UI; el tema lo elige el admin.
-    app.setStyle(QStyleFactory::create("Fusion"));
+    app.setStyle(Theme::createStyle());
     QFont font = app.font();
     font.setPointSizeF(10.5);
     app.setFont(font);
@@ -206,8 +266,11 @@ int main(int argc, char *argv[]) {
     }
 
     const bool firstRun = !UserRepository::hasAdmin(); // antes de entrar: ahí se crea
-    LoginWindow login;
-    if (login.exec() != QDialog::Accepted) {
+    if (firstRun) {
+        const SetupWizard::Result result = SetupWizard::run();
+        if (result == SetupWizard::Result::Restart) QProcess::startDetached(Launcher::program(), {});
+        if (result != SetupWizard::Result::Ready) return 0;
+    } else if (LoginWindow login; login.exec() != QDialog::Accepted) {
         return 0; // usuario canceló el inicio de sesión
     }
 

@@ -27,7 +27,7 @@ if [ -z "$GIRO" ]; then
 fi
 command -v sqlite3 >/dev/null || { echo "Falta sqlite3"; exit 1; }
 [ -f "$DB" ] || { echo "No existe $DB (abre la app una vez para crearla)"; exit 1; }
-sqlite3 "$DB" "SELECT image FROM products LIMIT 0; SELECT 1 FROM customers LIMIT 0; SELECT card_amount FROM sales LIMIT 0; SELECT card_total FROM cash_cuts LIMIT 0; SELECT register_id FROM sales LIMIT 0; SELECT 1 FROM orders LIMIT 0" 2>/dev/null || { echo "$DB es de una versión vieja: abre la app nueva una vez para actualizarla"; exit 1; }
+sqlite3 "$DB" "SELECT image FROM products LIMIT 0; SELECT 1 FROM customers LIMIT 0; SELECT card_amount FROM sales LIMIT 0; SELECT card_total FROM cash_cuts LIMIT 0; SELECT register_id FROM sales LIMIT 0; SELECT 1 FROM orders LIMIT 0; SELECT address FROM store_config LIMIT 0" 2>/dev/null || { echo "$DB es de una versión vieja: abre la app nueva una vez para actualizarla"; exit 1; }
 
 # Productos: código | nombre | descripción | categoría | precio | unidad (pz o kg) | existencias | controlar inventario | emoji | color
 # Agotados de muestra: dos con existencias 0 y uno en negativo (se vendió hoy sin existencias, como permite la app).
@@ -292,7 +292,9 @@ DELETE FROM sqlite_sequence WHERE name IN ('order_items','orders','vouchers','pr
 
 UPDATE store_config SET
     store_name = $(sqlq "$STORE"),
-    contact_info = $(sqlq "$CONTACT"),
+    tax_id = '',
+    address = $(sqlq "${CONTACT% · *}"),
+    contact_info = $(sqlq "${CONTACT##* · }"),
     ticket_description = $(sqlq "$TICKET")
 WHERE id = 1;
 

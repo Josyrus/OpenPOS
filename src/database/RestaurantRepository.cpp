@@ -1,6 +1,7 @@
 #include "include/RestaurantRepository.h"
 #include "include/DatabaseManager.h"
 #include "include/UserRepository.h"
+#include "../models/Sale.h"
 #include <QObject>
 #include <QSet>
 #include <QDate>
@@ -230,6 +231,15 @@ QVector<TableItem> RestaurantRepository::kitchenItems(int sessionId) {
     return result;
 }
 
+int RestaurantRepository::orderCount(int sessionId) {
+    QSqlQuery q(DatabaseManager::instance().db());
+    // shortcut: los renglones de un pedido comparten hora, al segundo; dos de la misma mesa en el mismo segundo llevarían el
+    // mismo número. Si llega a pasar, guardar el número en table_items.
+    q.prepare("SELECT COUNT(DISTINCT created_at) FROM table_items WHERE session_id = ?");
+    q.addBindValue(sessionId);
+    return q.exec() && q.next() ? q.value(0).toInt() : 0;
+}
+
 bool RestaurantRepository::markDone(int sessionId, int itemId) {
     QSqlQuery q(DatabaseManager::instance().db());
     q.prepare("UPDATE table_items SET done_at = ? WHERE id = ? AND session_id = ? AND done_at IS NULL");
@@ -389,6 +399,18 @@ bool RestaurantRepository::pay(int sessionId, const QVector<int> &itemIds, int s
     }
     if (!insertItems(sessionId, extra, saleId)) return false;
     return !items(sessionId).isEmpty() || close(sessionId, saleId);
+}
+
+void RestaurantRepository::loadTable(Sale &sale) {
+    if (sale.pending || sale.id < 0) return; // su número es de la copia local: en la central sería otra venta
+    QSqlQuery q(DatabaseManager::instance().db());
+    q.prepare("SELECT t.name, s.waiter_name, s.guests FROM table_items i JOIN table_sessions s ON s.id = i.session_id "
+              "JOIN dining_tables t ON t.id = s.table_id WHERE i.paid_sale_id = ? LIMIT 1");
+    q.addBindValue(sale.id);
+    if (!q.exec() || !q.next()) return;
+    sale.tableName = q.value(0).toString();
+    sale.waiterName = q.value(1).toString();
+    sale.guests = q.value(2).toInt();
 }
 
 bool RestaurantRepository::close(int sessionId, int saleId) {

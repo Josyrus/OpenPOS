@@ -200,6 +200,7 @@ static ScannerServer::Reply tables(const QString &method, const QString &path, c
         if (const auto problem = RestaurantRepository::parseOrder(QJsonDocument::fromJson(body).array(), &items))
             return text(400, problem->key, problem->spanish, problem->args);
         if (!RestaurantRepository::addItems(table->sessionId, items)) return text(500, "ORDER_SAVE_FAILED", "No se pudo guardar el pedido");
+        table->orderNumber = RestaurantRepository::orderCount(table->sessionId);
         const bool printed = kitchenPrinter && kitchenPrinter(*table, items);
         return printed ? text(200, "ORDER_SENT", "Pedido de %1 enviado a cocina", {table->name})
                        : text(200, "ORDER_NOT_PRINTED", "Pedido de %1 guardado, pero NO se imprimió: avisa a cocina", {table->name});
@@ -223,6 +224,7 @@ static ScannerServer::Reply tables(const QString &method, const QString &path, c
         }
         RestaurantRepository::resolveRequest(table->sessionId, request->id, me.id);
         if (!confirm) return text(200, "REQUEST_HANDLED", "Atendido");
+        table->orderNumber = RestaurantRepository::orderCount(table->sessionId);
         const bool printed = kitchenPrinter && kitchenPrinter(*table, request->lines);
         return printed ? text(200, "PREORDER_SENT", "Preorden de %1 enviada a cocina", {table->name})
                        : text(200, "PREORDER_NOT_PRINTED", "Preorden de %1 guardada, pero NO se imprimió: avisa a cocina", {table->name});

@@ -24,6 +24,7 @@ public:
 
 signals:
     void saved();
+    void navMoved(); // las secciones pasan arriba o a un lado
 
 protected:
     bool eventFilter(QObject *obj, QEvent *event) override; // busca impresoras al verse su sección
@@ -37,8 +38,11 @@ private slots:
     void onTestTelegram();
 
 private:
+    bool confirmLeaveTables();
     StoreConfig formConfig() const; // lo que hay escrito, guardado o no
     QLineEdit *m_nameEdit;
+    QLineEdit *m_taxIdEdit;
+    QLineEdit *m_addressEdit;
     QLineEdit *m_contactEdit;
     QTextEdit *m_ticketDescEdit;
     QLabel *m_logoPreview;

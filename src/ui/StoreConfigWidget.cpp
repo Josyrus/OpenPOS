@@ -1,6 +1,7 @@
 #include "../services/include/BarcodeGenerator.h"
 #include "../services/include/MenuServer.h"
 #include "../database/include/ProductRepository.h"
+#include "../database/include/RestaurantRepository.h"
 #include "../models/Restaurant.h"
 #include "include/Authorization.h"
 #include "include/StoreConfigWidget.h"
@@ -54,14 +55,17 @@
 #include "../third_party/qrcodegen/qrcodegen.hpp"
 #include <QFileInfo>
 #include <QDateTime>
+#include <QMenu>
+#include <QAction>
 #include <QSettings>
 #include <QUrlQuery>
 #include <QPainter>
-#include <QPrinterInfo>
 #include <QPointer>
 #include <QSignalBlocker>
 #include <QImage>
 #include "include/Theme.h"
+#include "include/Motion.h"
+#include "include/ToggleSwitch.h"
 #include "include/PointDialog.h"
 #include "include/CustomerDisplay.h"
 #include <QScreen>
@@ -130,7 +134,10 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     body->addWidget(sections);
     body->addWidget(pages, 1);
     outer->addLayout(body, 1);
-    connect(sections, &QListWidget::currentRowChanged, pages, &QStackedWidget::setCurrentIndex);
+    connect(sections, &QListWidget::currentRowChanged, pages, [pages](int row) {
+        Motion::fade(pages);
+        pages->setCurrentIndex(row);
+    });
 
     // Cada sección desplazable: si la ventana es baja, las filas conservan su alto y aparece la barra.
     // Cada sección con su permiso de ver y de editar: sin ver, no sale en la lista; sin editar, se ve sin poder cambiarla.
@@ -188,57 +195,25 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     auto *storeBox = new QGroupBox(QObject::tr("settings_store_details"));
     auto *form = m_storeForm = spaced(new QFormLayout(storeBox));
     m_nameEdit = new QLineEdit();
+    m_taxIdEdit = new QLineEdit();
+    m_addressEdit = new QLineEdit();
     m_contactEdit = new QLineEdit();
     m_ticketDescEdit = new QTextEdit();
     m_ticketDescEdit->setMaximumHeight(80);
     m_ticketDescEdit->setPlaceholderText(QObject::tr("settings_text_shown_bottom_each_ticket"));
 
     form->addRow(QObject::tr("settings_store_name"), m_nameEdit);
+    form->addRow(QObject::tr("customers_tax_id_label"), m_taxIdEdit);
+    form->addRow(QObject::tr("settings_address"), m_addressEdit);
     form->addRow(QObject::tr("settings_contact_information"), m_contactEdit);
     form->addRow(QObject::tr("settings_ticket_description"), m_ticketDescEdit);
     m_typeCombo = new QComboBox();
     m_typeCombo->setCursor(Qt::PointingHandCursor);
     m_typeCombo->addItem(Theme::icon("building-store"), QObject::tr("settings_store"), false);
     m_typeCombo->addItem(Theme::icon("tools-kitchen"), QObject::tr("settings_restaurant_tables_waiters_kitchen_orders"), true);
-    m_typeCombo->setToolTip(QObject::tr("settings_applies_next_sign"));
+    m_typeCombo->setToolTip(QObject::tr("settings_type_applies_now"));
     form->addRow(QObject::tr("settings_business_type"), m_typeCombo);
 
-    // Tema de toda la app: por computadora, se ve al momento sin guardar.
-    auto *themeCombo = new QComboBox();
-    themeCombo->setCursor(Qt::PointingHandCursor);
-    for (const QString &name : Theme::names()) {
-        QPixmap swatch(16, 16);
-        swatch.fill(Theme::color("accent", name));
-        themeCombo->addItem(QIcon(swatch), Theme::label(name), name);
-    }
-    themeCombo->setCurrentIndex(themeCombo->findData(Theme::current()));
-    connect(themeCombo, &QComboBox::currentIndexChanged, this, [themeCombo] { Theme::apply(themeCombo->currentData().toString()); });
-    auto *darkCheck = new QCheckBox(QObject::tr("settings_dark_mode"));
-    darkCheck->setCursor(Qt::PointingHandCursor);
-    darkCheck->setChecked(Theme::dark());
-    connect(darkCheck, &QCheckBox::toggled, this, &Theme::setDark);
-    // Tema personalizado: un archivo .opostema que solo cambia colores (ver ThemeFile).
-    auto *loadTheme = new QPushButton(QObject::tr("theme_load"));
-    loadTheme->setToolTip(Theme::customName().isEmpty() ? QObject::tr("settings_opostema_file_changes_app_colors")
-                                                        : QObject::tr("settings_custom_loaded").arg(Theme::customName()));
-    connect(loadTheme, &QPushButton::clicked, this, [this, themeCombo, loadTheme] {
-        const QString path = QFileDialog::getOpenFileName(this, QObject::tr("settings_load_theme"), QString(), QObject::tr("settings_openpos_theme_opostema"));
-        if (path.isEmpty()) return;
-        const QString error = Theme::loadCustom(path);
-        if (!error.isEmpty()) return void(QMessageBox::warning(this, QObject::tr("settings_theme"), error));
-        QPixmap swatch(16, 16);
-        swatch.fill(Theme::color("accent", Theme::Custom));
-        const int at = themeCombo->findData(QString(Theme::Custom));
-        if (at < 0) themeCombo->addItem(QIcon(swatch), Theme::label(Theme::Custom), QString(Theme::Custom));
-        else themeCombo->setItemIcon(at, QIcon(swatch));
-        themeCombo->setCurrentIndex(themeCombo->findData(QString(Theme::Custom)));
-        loadTheme->setToolTip(QObject::tr("settings_custom_loaded").arg(Theme::customName()));
-    });
-    auto *themeRow = new QHBoxLayout();
-    themeRow->addWidget(themeCombo, 1);
-    themeRow->addWidget(loadTheme);
-    themeRow->addWidget(darkCheck);
-    form->addRow(QObject::tr("settings_theme_label"), themeRow);
     m_wifiSsidEdit = new QLineEdit();
     m_wifiSsidEdit->setPlaceholderText(QObject::tr("settings_name_hotspot_where_customers_see"));
     m_wifiPasswordEdit = new QLineEdit();
@@ -355,7 +330,102 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     addPreviewButton();
 
     layout->addStretch();
-    // Impresora y Pagos usan los permisos de Tienda y ticket, de donde salieron: nadie gana ni pierde acceso.
+    // Apariencia, Impresora y Pagos usan los permisos de Tienda y ticket, de donde salieron: nadie gana ni pierde acceso.
+    // Apariencia: de toda la app, por computadora, se ve al momento sin guardar.
+    layout = addPage("palette", QObject::tr("settings_appearance"), Perm::CfgTiendaVer, Perm::CfgTienda);
+    auto *lookBox = new QGroupBox(QObject::tr("settings_computer"));
+    auto *lookForm = spaced(new QFormLayout(lookBox));
+    auto *themeCombo = new QComboBox();
+    themeCombo->setCursor(Qt::PointingHandCursor);
+    for (const QString &name : Theme::names()) {
+        QPixmap swatch(16, 16);
+        swatch.fill(Theme::color("accent", name));
+        themeCombo->addItem(QIcon(swatch), Theme::label(name), name);
+    }
+    themeCombo->setCurrentIndex(themeCombo->findData(Theme::current()));
+    connect(themeCombo, &QComboBox::currentIndexChanged, this, [this, themeCombo] {
+        Motion::fade(window());
+        Theme::apply(themeCombo->currentData().toString());
+    });
+    auto *darkCheck = new ToggleSwitch(QObject::tr("settings_dark_mode"));
+    darkCheck->setCursor(Qt::PointingHandCursor);
+    darkCheck->setChecked(Theme::dark());
+    connect(darkCheck, &QCheckBox::toggled, this, [this](bool on) {
+        Motion::fade(window());
+        Theme::setDark(on);
+    });
+    // Tema personalizado: un archivo .opostema que solo cambia colores (ver ThemeFile).
+    auto *loadTheme = new QPushButton(QObject::tr("theme_load"));
+    loadTheme->setToolTip(Theme::customName().isEmpty() ? QObject::tr("settings_opostema_file_changes_app_colors")
+                                                        : QObject::tr("settings_custom_loaded").arg(Theme::customName()));
+    connect(loadTheme, &QPushButton::clicked, this, [this, themeCombo, loadTheme] {
+        const QString path = QFileDialog::getOpenFileName(this, QObject::tr("settings_load_theme"), QString(), QObject::tr("settings_openpos_theme_opostema"));
+        if (path.isEmpty()) return;
+        const QString error = Theme::loadCustom(path);
+        if (!error.isEmpty()) return void(QMessageBox::warning(this, QObject::tr("settings_theme"), error));
+        QPixmap swatch(16, 16);
+        swatch.fill(Theme::color("accent", Theme::Custom));
+        const int at = themeCombo->findData(QString(Theme::Custom));
+        if (at < 0) themeCombo->addItem(QIcon(swatch), Theme::label(Theme::Custom), QString(Theme::Custom));
+        else themeCombo->setItemIcon(at, QIcon(swatch));
+        themeCombo->setCurrentIndex(themeCombo->findData(QString(Theme::Custom)));
+        loadTheme->setToolTip(QObject::tr("settings_custom_loaded").arg(Theme::customName()));
+    });
+    auto *themeRow = new QHBoxLayout();
+    themeRow->addWidget(themeCombo, 1);
+    themeRow->addWidget(loadTheme);
+    lookForm->addRow(QObject::tr("settings_theme_label"), themeRow);
+    lookForm->addRow("", darkCheck);
+    auto *designCombo = new QComboBox();
+    designCombo->setCursor(Qt::PointingHandCursor);
+    for (const QString &name : Theme::designs()) designCombo->addItem(Theme::designLabel(name), name);
+    designCombo->setCurrentIndex(designCombo->findData(Theme::design()));
+    // Glassmorfismo: siempre oscuro, y con la foto de fondo que se quiera.
+    auto *photoBtn = new QPushButton(QObject::tr("settings_background_photo"));
+    auto *photoMenu = new QMenu(photoBtn);
+    connect(photoMenu->addAction(QObject::tr("settings_background_photo_choose")), &QAction::triggered, this, [this] {
+        const QString path = QFileDialog::getOpenFileName(this, QObject::tr("settings_background_photo_choose"), QString(), QObject::tr("settings_background_photo_filter"));
+        if (!path.isEmpty() && !Theme::setGlassPhoto(path)) QMessageBox::warning(this, QObject::tr("settings_background_photo"), QObject::tr("settings_background_photo_error"));
+    });
+    QAction *noPhoto = photoMenu->addAction(QObject::tr("settings_background_photo_remove"));
+    connect(noPhoto, &QAction::triggered, this, [] { Theme::setGlassPhoto(QString()); });
+    connect(photoMenu, &QMenu::aboutToShow, this, [noPhoto] { noPhoto->setEnabled(Theme::hasGlassPhoto()); });
+    photoBtn->setMenu(photoMenu);
+    const auto glassOptions = [photoBtn, darkCheck] {
+        const bool glass = Theme::design() == "cristal";
+        photoBtn->setVisible(glass);
+        darkCheck->setEnabled(!glass);
+    };
+    connect(designCombo, &QComboBox::currentIndexChanged, this, [this, designCombo, glassOptions] {
+        Motion::fade(window());
+        Theme::setDesign(designCombo->currentData().toString());
+        glassOptions();
+    });
+    auto *designRow = new QHBoxLayout();
+    designRow->addWidget(designCombo, 1);
+    designRow->addWidget(photoBtn);
+    lookForm->addRow(QObject::tr("settings_design"), designRow);
+    glassOptions(); // ya en su lugar: sin padre se abriría como ventana suelta
+    auto *navCombo = new QComboBox();
+    navCombo->setCursor(Qt::PointingHandCursor);
+    navCombo->addItem(QObject::tr("settings_nav_top"), false);
+    navCombo->addItem(QObject::tr("settings_nav_side"), true);
+    navCombo->setCurrentIndex(QSettings().value("ui/navSide", false).toBool() ? 1 : 0);
+    connect(navCombo, &QComboBox::currentIndexChanged, this, [this, navCombo] {
+        QSettings().setValue("ui/navSide", navCombo->currentData().toBool()); // por computadora, como el tema
+        Motion::fade(window());
+        emit navMoved();
+    });
+    lookForm->addRow(QObject::tr("settings_nav"), navCombo);
+    auto *motionCheck = new ToggleSwitch(QObject::tr("settings_animations"));
+    motionCheck->setCursor(Qt::PointingHandCursor);
+    motionCheck->setToolTip(QObject::tr("settings_animations_hint"));
+    motionCheck->setChecked(Motion::enabled());
+    connect(motionCheck, &QCheckBox::toggled, this, &Motion::setEnabled);
+    lookForm->addRow("", motionCheck);
+    layout->addWidget(lookBox);
+    layout->addStretch();
+
     layout = addPage("printer", QObject::tr("common_printer"), Perm::CfgTiendaVer, Perm::CfgTienda);
     // Un cuadro por impresora: para qué es y cómo imprime. Por computadora, como el tema; se guarda al elegir.
     const auto note = [](const QString &text = QString()) {
@@ -714,7 +784,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     layout->addWidget(scannerBox);
     layout->addStretch();
 
-    if (StoreConfigRepository::load().restaurant) { // se aplica al volver a iniciar sesión, como el resto del modo
+    if (StoreConfigRepository::load().restaurant) { // al cambiar de modo la ventana se rehace (MainWindow::applyMode)
         layout = addPage("users", QObject::tr("common_game_characters"), Perm::CfgJuegosVer, Perm::CfgJuegos);
         layout->addWidget(new CharactersWidget(), 1);
         layout = addPage("file-text", QObject::tr("settings_truth_dare"), Perm::CfgJuegosVer, Perm::CfgJuegos);
@@ -918,6 +988,8 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     // Cargar valores actuales
     StoreConfig cfg = StoreConfigRepository::load();
     m_nameEdit->setText(cfg.storeName);
+    m_taxIdEdit->setText(cfg.taxId);
+    m_addressEdit->setText(cfg.address);
     m_contactEdit->setText(cfg.contactInfo);
     m_ticketDescEdit->setPlainText(cfg.ticketDescription);
     m_logoPath = cfg.logoPath;
@@ -949,7 +1021,7 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
 
     // Conectar después de cargar, para que llenar los campos no dispare un guardado.
     const auto schedule = [this] { m_autoSave->start(); };
-    for (QLineEdit *e : {m_nameEdit, m_contactEdit, m_wifiSsidEdit, m_wifiPasswordEdit, m_transferInfoEdit, m_transferHolderEdit, m_transferBankEdit, m_telegramTokenEdit, m_telegramChatIdEdit})
+    for (QLineEdit *e : {m_nameEdit, m_taxIdEdit, m_addressEdit, m_contactEdit, m_wifiSsidEdit, m_wifiPasswordEdit, m_transferInfoEdit, m_transferHolderEdit, m_transferBankEdit, m_telegramTokenEdit, m_telegramChatIdEdit})
         connect(e, &QLineEdit::textEdited, this, schedule);
     connect(m_ticketDescEdit, &QTextEdit::textChanged, this, schedule);
     for (QCheckBox *c : {m_tableMenuCheck, m_menu3dCheck, m_gameTruthCheck, m_gameGuessCheck, m_blindCutCheck, m_paymentCopyCheck, m_telegramEnabledCheck, m_notifyReturnsCheck})
@@ -957,7 +1029,15 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     for (QCheckBox *c : m_sectionChecks) connect(c, &QCheckBox::toggled, this, schedule);
     for (QCheckBox *c : m_telegramChecks) connect(c, &QCheckBox::toggled, this, schedule);
     connect(m_returnDaysSpin, &QSpinBox::valueChanged, this, schedule);
-    for (QComboBox *c : {m_typeCombo, m_menuDesignCombo, m_logoPlaceCombo})
+    connect(m_typeCombo, &QComboBox::currentIndexChanged, this, [this, schedule] {
+        m_autoSave->stop(); // que un guardado pendiente no aplique el cambio mientras se pregunta
+        if (!m_typeCombo->currentData().toBool() && !confirmLeaveTables()) {
+            const QSignalBlocker block(m_typeCombo);
+            m_typeCombo->setCurrentIndex(m_typeCombo->findData(true));
+        }
+        schedule();
+    });
+    for (QComboBox *c : {m_menuDesignCombo, m_logoPlaceCombo})
         connect(c, &QComboBox::currentIndexChanged, this, schedule);
 
     // Encendido = con alguna categoría marcada: la casilla las marca o las quita todas, y recuerda las que había.
@@ -1365,12 +1445,9 @@ void StoreConfigWidget::openPorts(const QString &password) {
 }
 
 bool StoreConfigWidget::eventFilter(QObject *obj, QEvent *event) {
-    // Al verse la sección y no al abrir Configuración: buscar impresoras tarda ~1 s. Cada vez, para que salgan las
-    // recién conectadas; con una pausa, para que la sección se dibuje antes.
+    // Cada vez que se ve la sección, para que salgan las recién conectadas.
     if (obj == m_printerCombo && event->type() == QEvent::Show && !event->spontaneous())
-        QTimer::singleShot(50, m_printerCombo, [this] {
-            if (m_printerCombo->isVisible()) fillPrinters(QPrinterInfo::availablePrinterNames());
-        });
+        TicketPrinter::findPrinters(m_printerCombo, [this](const QStringList &names) { fillPrinters(names); });
     return QWidget::eventFilter(obj, event);
 }
 
@@ -1415,6 +1492,8 @@ void StoreConfigWidget::onChooseLogo() {
 StoreConfig StoreConfigWidget::formConfig() const {
     StoreConfig cfg;
     cfg.storeName = m_nameEdit->text().trimmed().isEmpty() ? QObject::tr("settings_my_store") : m_nameEdit->text().trimmed();
+    cfg.taxId = m_taxIdEdit->text().trimmed().toUpper();
+    cfg.address = m_addressEdit->text().trimmed();
     cfg.contactInfo = m_contactEdit->text().trimmed();
     cfg.ticketDescription = m_ticketDescEdit->toPlainText().trimmed();
     cfg.logoPath = m_logoPath;
@@ -1481,11 +1560,23 @@ void StoreConfigWidget::onPreviewTicket() {
     dlg.exec();
 }
 
+// De restaurante a tienda, las mesas con cuenta abierta dejan de verse: avisa cuáles son. true = cambiar de todos modos.
+bool StoreConfigWidget::confirmLeaveTables() {
+    QStringList open;
+    for (const DiningTable &t : RestaurantRepository::tables())
+        if (t.sessionId >= 0 && t.joinedToId < 0) open << QString("%1 ($%2)").arg(t.name).arg(t.total + t.pendingTotal, 0, 'f', 2);
+    if (open.isEmpty()) return true;
+    const int count = open.size();
+    if (count > 10) open = open.mid(0, 10) << "…"; // que quepa en la pantalla
+    return QMessageBox::question(this, QObject::tr("settings_open_tables_title"), QObject::tr("settings_open_tables_question").arg(count).arg(open.join("\n")),
+                                 QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes;
+}
+
 void StoreConfigWidget::onSave() {
     // Sin ventanas emergentes: con autoguardado saldrían a cada cambio. El error queda a la vista en rojo.
     const bool ok = StoreConfigRepository::save(formConfig());
     m_saveStatus->setText(ok ? QObject::tr("common_saved") : QObject::tr("settings_could_not_save_settings"));
-    m_saveStatus->setStyleSheet(ok ? QString() : QStringLiteral("color: #c0392b; font-weight: bold;"));
+    m_saveStatus->setStyleSheet(ok ? QString() : QString("color: %1; font-weight: bold;").arg(Theme::color("danger").name()));
     if (ok) emit saved();
 }
 

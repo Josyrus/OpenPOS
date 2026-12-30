@@ -11,6 +11,8 @@ StoreConfig StoreConfigRepository::load() {
     QSqlQuery q("SELECT * FROM store_config WHERE id = 1", DatabaseManager::instance().readDb());
     if (q.next()) {
         cfg.storeName = q.value("store_name").toString();
+        cfg.taxId = q.value("tax_id").toString();
+        cfg.address = q.value("address").toString();
         cfg.contactInfo = q.value("contact_info").toString();
         cfg.ticketDescription = q.value("ticket_description").toString();
         cfg.logoPath = q.value("logo_path").toString();
@@ -68,6 +70,8 @@ bool StoreConfigRepository::save(const StoreConfig &config) {
     q.prepare(R"(
         UPDATE store_config SET
             store_name = :sn,
+            tax_id = :taxid,
+            address = :addr,
             contact_info = :ci,
             ticket_description = :td,
             logo_path = :lp,
@@ -98,6 +102,8 @@ bool StoreConfigRepository::save(const StoreConfig &config) {
         WHERE id = 1
     )");
     q.bindValue(":sn", config.storeName);
+    q.bindValue(":taxid", config.taxId);
+    q.bindValue(":addr", config.address);
     q.bindValue(":ci", config.contactInfo);
     q.bindValue(":td", config.ticketDescription);
     q.bindValue(":lp", config.logoPath);

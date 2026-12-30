@@ -44,6 +44,7 @@ public:
     // Cortes de caja
     static bool createCashCut(CashCut &cut);
     static QVector<CashCut> allCashCuts(int limit = -1, int offset = 0); // el más reciente primero; limit -1 = todos
+    static void loadShift(CashCut &cut); // para el corte impreso: cuándo se abrió la caja y sus ventas hasta el corte
     static int cashCutCount();
     static bool addCashMovement(CashMovement &m);
     static QVector<CashMovement> cashMovementsSince(const QDateTime &since); // de esta caja

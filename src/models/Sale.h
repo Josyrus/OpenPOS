@@ -54,6 +54,7 @@ struct Sale {
     QString cardReference;    // número de operación de lo cobrado en la terminal integrada; vacío = cobro manual
     double cashReceived = 0.0; // solo para el ticket: con cuánto pagó en efectivo (el cambio no se guarda)
     QString orderName;       // para la comanda de barra: a nombre de quién se entrega
+    bool takeaway = false;   // para la comanda de barra: para llevar; si no, se consume aquí
     int orderId = -1;        // solo en memoria: pedido que se completa con esta venta
     int tableSession = -1;   // solo en memoria: visita (mesa) cuya cuenta paga; las líneas sin tableItemId se suman a esa cuenta
     bool pending = false;    // solo en memoria: hecha sin conexión y sin subir; su id es de la copia local y cambia al subirla
@@ -62,6 +63,10 @@ struct Sale {
     QString cancelledBy;
     double refunded = 0.0;
     bool reprint = false;    // solo para el ticket: sale marcado como reimpresión
+    // Solo para el ticket (RestaurantRepository::loadTable): la mesa cuya cuenta pagó. Vacío = no fue de una mesa.
+    QString tableName;
+    QString waiterName;
+    int guests = 0;
     QString voucherCode;     // vale de un solo uso aplicado (ya repartido en los descuentos de las líneas); se marca usado al guardar
 
     double total() const {
@@ -137,6 +142,11 @@ struct CashCut {
     double valeTotal = 0.0;     // cobrado con vales externos: se cuentan aparte del efectivo
     double total() const { return systemTotal + cardTotal + transferTotal + valeTotal; }
     QString notes;
+    // Solo para el corte impreso (SaleRepository::loadShift). Sin openedAt no se sabe (cortes viejos, por usuario).
+    QDateTime openedAt;
+    int salesCount = 0;
+    int firstSale = -1, lastSale = -1; // números de venta de esta caja
+    double discounts = 0.0;
 };
 
 // Dinero que entra o sale de la caja sin ser venta. "apertura": el fondo que se contó al abrirla tras un corte.

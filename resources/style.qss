@@ -3,20 +3,21 @@ QMainWindow, QDialog { background: @window@; }
 QLabel { background: transparent; }
 
 /* ---- Barra superior y navegación ---- */
-QFrame#topBar { background: @accent@; }
-QFrame#topBar QLabel { color: white; }
+QFrame#topBar { background: @bar@; }
+QFrame#topBar QLabel { color: @bar-text@; }
 QLabel#appTitle { font-size: 15pt; font-weight: bold; }
 
-/* Secciones dentro de la barra superior: ícono sobre el nombre; la elegida, subrayada en blanco. */
-QListWidget#nav { background: transparent; border: none; outline: 0; }
-QListWidget#nav::item { color: rgba(255,255,255,0.82); border: none; border-bottom: 3px solid transparent; padding: 6px 2px 4px 2px; margin: 0; }
-QListWidget#nav::item:hover { background: rgba(255,255,255,0.12); color: white; }
-QListWidget#nav::item:selected { background: rgba(255,255,255,0.18); color: white; border-bottom: 3px solid white; font-weight: bold; }
+/* Secciones dentro de la barra superior: ícono sobre el nombre; la elegida, subrayada. */
+QListWidget#nav { background: transparent; border: none; border-radius: 0; padding: 0; outline: 0; }
+QListWidget#nav::item { color: @bar-muted@; border: none; border-bottom: 3px solid transparent; padding: 6px 2px 4px 2px; margin: 0; }
+QListWidget#nav::item:hover { background: @bar-hover@; color: @bar-text@; }
+QListWidget#nav::item:selected { background: @bar-selected@; color: @bar-mark@; border-bottom: 3px solid @bar-mark@; font-weight: bold; }
 
 QListWidget#subNav {
     background: @surface@; border: none; border-right: 1px solid @border@;
-    outline: 0; padding-top: 8px;
+    border-radius: 0; outline: 0; padding: 8px 0 0 0;
 }
+QListWidget#nav::item, QListWidget#subNav::item { border-radius: 0; } /* si no, toman la esquina de las listas comunes */
 QListWidget#subNav::item { padding: 12px 16px; border-left: 4px solid transparent; color: @text@; }
 QListWidget#subNav::item:hover { background: @accent-softer@; }
 QListWidget#subNav::item:selected { background: @accent-soft@; color: @accent-text@; border-left: 4px solid @accent@; font-weight: bold; }
@@ -24,7 +25,7 @@ QListWidget#subNav::item:selected { background: @accent-soft@; color: @accent-te
 /* ---- Botones ---- */
 QPushButton {
     background: @surface@; border: 1px solid @field-border@; border-radius: 6px;
-    padding: 8px 14px; min-height: 18px;
+    padding: 8px 14px; min-height: 18px; outline: none;
 }
 QPushButton:hover { background: @accent-softer@; border-color: @accent@; }
 QPushButton:pressed { background: @accent-pressed-bg@; }
@@ -56,6 +57,9 @@ QPushButton#charge:pressed { background: @accent-pressed@; }
 QPushButton#charge:disabled { background: @header@; color: @disabled@; }
 QPushButton#cancel { border-radius: 8px; padding: 14px 16px; }
 QPushButton#small { padding: 6px 8px; }
+/* Opciones grandes de la bienvenida: ícono, nombre y para qué es. */
+QPushButton#choice { text-align: left; padding: 12px 18px; min-height: 44px; border-radius: 10px; }
+QPushButton#choice:checked { background: @accent-soft@; border: 2px solid @accent@; padding: 11px 17px; }
 /* Con el teclado se ve qué botón está elegido. Los de color no tienen borde: se les pone. */
 QPushButton:focus { border-color: @accent@; }
 QPushButton#primary:focus { border: 2px solid @text@; padding: 8px 16px; }
@@ -110,12 +114,55 @@ QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover, QSpinBox::down-butto
 QSpinBox::up-button:pressed, QDoubleSpinBox::up-button:pressed, QSpinBox::down-button:pressed, QDoubleSpinBox::down-button:pressed { background: @accent-pressed-bg@; }
 QSpinBox::up-arrow, QDoubleSpinBox::up-arrow { image: url(icons:chevron-up.svg); width: 14px; height: 14px; }
 QSpinBox::down-arrow, QDoubleSpinBox::down-arrow { image: url(icons:chevron-down.svg); width: 14px; height: 14px; }
+/* Listas desplegables y fechas: solo la flecha, sin el botón con relieve de Fusion. */
+QComboBox::drop-down, QDateEdit::drop-down { subcontrol-origin: padding; subcontrol-position: center right; width: 30px; border: none; background: transparent; }
+QComboBox::down-arrow, QDateEdit::down-arrow { image: url(icons:chevron-down.svg); width: 18px; height: 18px; }
 
-QCheckBox::indicator:checked { background: @accent@; border: 1px solid @accent-hover@; border-radius: 3px; }
-/* Casillas dentro de tablas (productos a devolver): con borde, para que la vacía se vea también en oscuro. */
-QTableView#checkTable::indicator { width: 15px; height: 15px; background: @surface@; border: 1px solid @field-border@; border-radius: 3px; }
-QTableView#checkTable::indicator:checked, QTableView#checkTable::indicator:checked:disabled { background: @accent@; border-color: @accent-hover@; }
-QTableView#checkTable::indicator:disabled { background: @header@; }
+QComboBox { combobox-popup: 0; } /* una lista normal en vez del menú de Fusion; main.cpp (WidgetPolish) le pone el delegado que hace caso a ::item */
+QComboBox QAbstractItemView {
+    background: @surface@; color: @text@; border: 1px solid @field-border@; outline: 0; padding: 4px;
+    selection-background-color: @accent-soft@; selection-color: @accent-text@;
+}
+QComboBox QAbstractItemView::item { min-height: 32px; padding: 0 10px; border: none; border-radius: 5px; }
+QComboBox QAbstractItemView::item:hover { background: @accent-softer@; color: @text@; }
+QComboBox QAbstractItemView::item:selected { background: @accent-soft@; color: @accent-text@; }
+
+/* Casillas: las mismas en formularios, tablas y listas. */
+QCheckBox { spacing: 8px; }
+QCheckBox::indicator, QTableView::indicator, QListWidget::indicator, QGroupBox::indicator {
+    width: 16px; height: 16px; background: @surface@; border: 1px solid @muted@; border-radius: 4px;
+}
+QCheckBox::indicator:hover, QTableView::indicator:hover, QListWidget::indicator:hover { border-color: @accent@; }
+QCheckBox::indicator:checked, QTableView::indicator:checked, QListWidget::indicator:checked, QGroupBox::indicator:checked { background: @accent@; border-color: @accent@; image: url(icons:check-w.svg); }
+QTableView::indicator:indeterminate { background: @accent@; border-color: @accent@; image: url(icons:minus-w.svg); }
+QCheckBox::indicator:disabled, QTableView::indicator:disabled, QListWidget::indicator:disabled { background: @header@; border-color: @field-border@; }
+QCheckBox::indicator:checked:disabled, QTableView::indicator:checked:disabled, QListWidget::indicator:checked:disabled { background: @scroll@; border-color: @scroll@; }
+
+/* ---- Listas, pestañas y avance ---- */
+QListWidget { background: @surface@; border: 1px solid @border@; border-radius: 8px; padding: 4px; outline: 0; }
+QListWidget::item { min-height: 20px; padding: 6px 8px; border-radius: 6px; color: @text@; }
+QListWidget::item:hover { background: @accent-softer@; }
+QListWidget::item:selected { background: @accent-soft@; color: @accent-text@; }
+QListWidget::item:disabled { color: @disabled@; }
+QListWidget#productGrid { padding: 0; }
+
+QTabWidget::pane { border: none; border-top: 1px solid @border@; }
+QTabWidget::tab-bar { left: 0; }
+QTabBar { qproperty-drawBase: 0; }
+QTabBar::tab { background: transparent; color: @muted@; border: none; border-bottom: 3px solid transparent; padding: 8px 16px 6px 16px; }
+QTabBar::tab:hover { color: @text@; background: @accent-softer@; }
+QTabBar::tab:selected { color: @accent-text@; border-bottom-color: @accent@; font-weight: bold; }
+QTabBar::tab:focus { background: @accent-softer@; }
+QTabBar::tab:disabled { color: @disabled@; }
+
+QProgressBar { background: @divider@; color: @text@; border: none; border-radius: 5px; text-align: center; }
+QProgressBar::chunk { background: @accent@; border-radius: 5px; }
+
+/* Botones sin fondo: solo se marcan al pasar o al elegirlos. */
+QToolButton { background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 5px; }
+QToolButton:hover, QToolButton:checked { background: @accent-soft@; }
+QToolButton:focus { border-color: @accent@; }
+QTabBar QToolButton { background: @surface@; border: 1px solid @field-border@; padding: 0; }
 
 /* ---- Tablas ---- */
 QTableView {
@@ -128,6 +175,10 @@ QHeaderView::section {
     padding: 8px; font-weight: bold; color: @muted@;
 }
 QTableCornerButton::section { background: @header@; border: none; }
+QHeaderView { background: transparent; }
+QHeaderView::up-arrow { image: url(icons:chevron-up.svg); width: 14px; height: 14px; subcontrol-position: center right; right: 4px; }
+QHeaderView::down-arrow { image: url(icons:chevron-down.svg); width: 14px; height: 14px; subcontrol-position: center right; right: 4px; }
+QAbstractScrollArea::corner { background: transparent; border: none; }
 
 QGroupBox {
     background: @surface@; border: 1px solid @border@; border-radius: 8px;
@@ -155,6 +206,8 @@ QLabel#total { font-size: 20pt; font-weight: bold; color: @accent-text@; }
 QFrame#ticketPanel QTableView { selection-background-color: @accent-soft@; selection-color: @text@; }
 QFrame#ticketPanel QTableView::item { border-bottom: 1px solid @divider@; }
 
+QStatusBar::item { border: none; }
+QSizeGrip { image: none; }
 QStatusBar { background: @surface@; border-top: 1px solid @border@; color: @muted@; }
 
 QScrollBar:vertical { background: transparent; width: 10px; margin: 0; }
@@ -166,25 +219,51 @@ QScrollBar::handle:horizontal { background: @scroll@; border-radius: 5px; min-wi
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; }
 
 QPushButton#userButton {
-    background: rgba(255,255,255,0.15); color: white; border: 1px solid rgba(255,255,255,0.35);
+    background: @bar-hover@; color: @bar-text@; border: 1px solid @bar-border@;
     border-radius: 16px; padding: 6px 14px; font-weight: bold;
 }
-QPushButton#userButton:hover { background: rgba(255,255,255,0.28); }
-QPushButton#userButton:pressed { background: rgba(0,0,0,0.12); }
+QPushButton#userButton:hover { background: @bar-border@; }
+QPushButton#userButton:pressed { background: @bar-selected@; }
 /* ✕ de cerrar el programa: rojo, con la forma del botón de usuario */
 QPushButton#closeButton { background: @delete@; color: white; border: 1px solid rgba(255,255,255,0.35); border-radius: 16px; padding: 6px 14px; font-weight: bold; }
 QPushButton#closeButton:hover { background: @delete-hover@; }
 QPushButton#closeButton:pressed { background: @delete-pressed@; }
 
-QPushButton#userButton:focus, QPushButton#closeButton:focus { border-color: white; }
+QPushButton#userButton:focus, QPushButton#closeButton:focus { border-color: @bar-mark@; }
 
 /* Botón ☰ de la barra lateral (arriba a la izquierda) */
 QPushButton#navToggle { background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 4px; }
-QPushButton#navToggle:hover { background: rgba(255,255,255,0.18); }
-QPushButton#navToggle:focus { border-color: white; }
+QPushButton#navToggle:hover { background: @bar-hover@; }
+QPushButton#navToggle:focus { border-color: @bar-mark@; }
 
 /* Aviso de cantidad pendiente en Ventas (3* antes de escanear) */
 QLabel#pendingPill { background: @accent-soft@; color: @accent-text@; font-weight: bold; border-radius: 6px; padding: 6px 10px; }
 QLabel#error { color: @danger@; font-weight: bold; }
 /* Vista previa de foto o logo: marco punteado */
 QLabel#imagePreview { border: 1px dashed @field-border@; border-radius: 8px; background: @alt@; }
+
+/* Avisos y preguntas: el botón que acepta va de color (WidgetPolish, en main.cpp) y los íconos son los de la app (Theme::createStyle). */
+QDialogButtonBox QPushButton { min-width: 72px; }
+
+/* ---- Lo que se abre encima: menús, sugerencias al escribir, letreros de ayuda y calendario ---- */
+QMenu, QListView#popupList { background: @surface@; color: @text@; border: 1px solid @field-border@; padding: 4px; outline: 0; }
+QListView#popupList { padding: 0; } /* Qt calcula su alto sin contar el relleno: con él saldría una barra de desplazamiento */
+QMenu::item { padding: 8px 24px 8px 10px; border-radius: 6px; }
+QMenu::item:selected { background: @accent-soft@; color: @accent-text@; }
+QMenu::item:disabled { background: transparent; color: @disabled@; }
+QMenu::icon { padding-left: 10px; }
+QMenu::separator { height: 1px; background: @border@; margin: 4px 8px; }
+QMenu::indicator { width: 16px; height: 16px; margin-left: 8px; border: 1px solid @field-border@; border-radius: 4px; background: @surface@; }
+QMenu::indicator:checked { background: @accent@; border-color: @accent@; image: url(icons:check-w.svg); }
+QListView#popupList::item { min-height: 32px; padding: 0 10px; border-radius: 6px; }
+QListView#popupList::item:hover { background: @accent-softer@; color: @text@; }
+QListView#popupList::item:selected { background: @accent-soft@; color: @accent-text@; }
+QToolTip { background: @surface@; color: @text@; border: 1px solid @field-border@; padding: 5px 8px; }
+QCalendarWidget QWidget#qt_calendar_navigationbar { background: @surface@; }
+QCalendarWidget QToolButton { background: transparent; color: @text@; border: 1px solid transparent; border-radius: 6px; padding: 5px 8px; font-weight: bold; }
+QCalendarWidget QToolButton:hover { background: @accent-soft@; color: @accent-text@; }
+QCalendarWidget QToolButton::menu-indicator { image: none; }
+/* Las flechas de Qt son dibujos negros, que no se ven en oscuro; estas toman el color del texto. */
+QToolButton#qt_calendar_prevmonth { qproperty-arrowType: LeftArrow; }
+QToolButton#qt_calendar_nextmonth { qproperty-arrowType: RightArrow; }
+QCalendarWidget QTableView { border: none; border-radius: 0; background: @surface@; selection-background-color: @accent@; selection-color: white; }
