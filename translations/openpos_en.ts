@@ -3942,11 +3942,6 @@ Change the type anyway?</translation>
         <translation>Type of %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="840"/>
-        <source>products_several_marked</source>
-        <translation>%1 products checked. Leave only one to edit it.</translation>
-    </message>
-    <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="838"/>
         <source>products_unsaved_changes</source>
         <translation>Unsaved changes</translation>
@@ -9608,7 +9603,7 @@ Switch to store anyway?</translation>
     <message>
         <location filename="../src/ui/SetupWizard.cpp"/>
         <source>setup_new_store_hint</source>
-        <translation>Start from scratch, in 4 steps.</translation>
+        <translation>Start from scratch, in 5 steps.</translation>
     </message>
     <message>
         <location filename="../src/ui/SetupWizard.cpp"/>
@@ -9724,6 +9719,36 @@ Switch to store anyway?</translation>
         <location filename="../src/ui/SetupWizard.cpp"/>
         <source>setup_finish</source>
         <translation>Start selling</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_products</source>
+        <translation>Your products</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_products_hint</source>
+        <translation>You can also add or import them later, in Products.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_products_none</source>
+        <translation>Start without products</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_products_none_hint</source>
+        <translation>You add them one by one.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_products_csv</source>
+        <translation>Import a CSV file</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_products_csv_hint</source>
+        <translation>From Excel or another program. You check the columns at the end.</translation>
     </message>
     <message>
         <location filename="../src/ui/WhatsNew.cpp"/>

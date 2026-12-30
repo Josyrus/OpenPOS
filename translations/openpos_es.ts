@@ -3942,11 +3942,6 @@ Se omitieron %1 filas:
         <translation>Tipo de %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="840"/>
-        <source>products_several_marked</source>
-        <translation>%1 productos marcados. Deja solo uno para editarlo.</translation>
-    </message>
-    <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="838"/>
         <source>products_unsaved_changes</source>
         <translation>Cambios sin guardar</translation>
@@ -9608,7 +9603,7 @@ En modo tienda no se ven ni se pueden cobrar. Sus cuentas siguen guardadas y vue
     <message>
         <location filename="../src/ui/SetupWizard.cpp"/>
         <source>setup_new_store_hint</source>
-        <translation>Empieza de cero, en 4 pasos.</translation>
+        <translation>Empieza de cero, en 5 pasos.</translation>
     </message>
     <message>
         <location filename="../src/ui/SetupWizard.cpp"/>
@@ -9724,6 +9719,36 @@ En modo tienda no se ven ni se pueden cobrar. Sus cuentas siguen guardadas y vue
         <location filename="../src/ui/SetupWizard.cpp"/>
         <source>setup_finish</source>
         <translation>Empezar a vender</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_products</source>
+        <translation>Tus productos</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_products_hint</source>
+        <translation>También puedes agregarlos o importarlos después, en Productos.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_products_none</source>
+        <translation>Empezar sin productos</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_products_none_hint</source>
+        <translation>Los agregas uno por uno.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_products_csv</source>
+        <translation>Importar un archivo CSV</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_products_csv_hint</source>
+        <translation>De Excel o de otro programa. Al terminar revisas las columnas.</translation>
     </message>
     <message>
         <location filename="../src/ui/WhatsNew.cpp"/>

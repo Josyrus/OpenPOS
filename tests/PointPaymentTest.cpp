@@ -181,9 +181,13 @@ private slots:
 
     // Rechazada después de un intento sin respuesta: aquel pudo cobrarse, no se afirma que no.
     void rejectedAfterLostReplyIsUnknown() {
-        m_mp->dropReplies = 1;
+        m_mp->dropReplies = 1000; // hasta que se entere: Qt 6.4 reenvía solo hasta 3 veces antes de avisar
         PointPayment p("t");
-        connect(&p, &PointPayment::stateChanged, this, [this](PointPayment::State s) { if (s == PointPayment::Offline) m_mp->rejectStatus = 401; });
+        connect(&p, &PointPayment::stateChanged, this, [this](PointPayment::State s) {
+            if (s != PointPayment::Offline) return;
+            m_mp->dropReplies = 0;
+            m_mp->rejectStatus = 401;
+        });
         QCOMPARE(wait(p, [&] { p.start("v", 10, "T"); }), PointPayment::Unknown);
         QVERIFY(PointPayment::pending().has_value());
     }

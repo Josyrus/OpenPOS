@@ -12,6 +12,7 @@ class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
     explicit MainWindow(QWidget *parent = nullptr);
+    void importProducts(const QString &csv); // el archivo elegido en la bienvenida, en la sección Productos
 
 protected:
     void closeEvent(QCloseEvent *event) override; // confirma antes de cerrar (✕, Alt+F4)

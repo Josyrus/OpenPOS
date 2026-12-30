@@ -266,8 +266,9 @@ int main(int argc, char *argv[]) {
     }
 
     const bool firstRun = !UserRepository::hasAdmin(); // antes de entrar: ahí se crea
+    QString productsCsv; // elegido en la bienvenida
     if (firstRun) {
-        const SetupWizard::Result result = SetupWizard::run();
+        const SetupWizard::Result result = SetupWizard::run(&productsCsv);
         if (result == SetupWizard::Result::Restart) QProcess::startDetached(Launcher::program(), {});
         if (result != SetupWizard::Result::Ready) return 0;
     } else if (LoginWindow login; login.exec() != QDialog::Accepted) {
@@ -279,6 +280,7 @@ int main(int argc, char *argv[]) {
     mainWindow->showFullScreen(); // sin barra de título: se sale con ✕, arriba a la derecha
 
     QTimer::singleShot(0, mainWindow, [mainWindow, firstRun] { WhatsNew::showIfUpdated(mainWindow, firstRun); }); // con la ventana ya a la vista
+    if (!productsCsv.isEmpty()) QTimer::singleShot(0, mainWindow, [mainWindow, productsCsv] { mainWindow->importProducts(productsCsv); });
 
     keepUpdated();
     backUpIfMissed();

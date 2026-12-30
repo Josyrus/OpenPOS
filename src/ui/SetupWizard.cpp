@@ -14,7 +14,9 @@
 #include <QComboBox>
 #include <QDialog>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QFormLayout>
+#include <QFrame>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
@@ -24,7 +26,7 @@
 #include <QVBoxLayout>
 
 namespace {
-enum Step { Welcome, Business, Account, Ticket, Look };
+enum Step { Welcome, Business, Account, Ticket, Look, Products };
 
 // Círculo con el color de un tema; el elegido lleva un aro.
 class Swatch : public QAbstractButton {
@@ -80,14 +82,72 @@ QPixmap ticketSample(const StoreConfig &config, const QString &seller, const QSi
     shot.setDevicePixelRatio(ratio);
     return shot;
 }
+
+// Ventas en miniatura, con los mismos nombres de style.qss: toma sola el color, el diseño y el modo oscuro que se elijan.
+QWidget *salesSample(QLabel *storeName) {
+    auto *sample = new QWidget();
+    sample->setAttribute(Qt::WA_TransparentForMouseEvents); // solo se mira
+    auto *root = new QVBoxLayout(sample);
+    root->setContentsMargins(0, 0, 0, 0);
+    root->setSpacing(0);
+    auto *bar = new QFrame();
+    bar->setObjectName("topBar");
+    auto *barLayout = new QHBoxLayout(bar);
+    barLayout->setContentsMargins(12, 6, 12, 6);
+    storeName->setObjectName("appTitle");
+    auto *user = new QPushButton(Theme::barIcon("switch-horizontal"), QObject::tr("perm_administrator"));
+    user->setObjectName("userButton");
+    barLayout->addWidget(storeName, 1);
+    barLayout->addWidget(user);
+    root->addWidget(bar);
+
+    auto *body = new QHBoxLayout();
+    body->setSpacing(12);
+    root->addLayout(body, 1);
+    auto *card = new QFrame();
+    card->setObjectName("card");
+    auto *cardLayout = new QVBoxLayout(card);
+    auto *product = new QLabel(QObject::tr("settings_sample_product"));
+    product->setObjectName("cardTitle");
+    product->setWordWrap(true);
+    auto *price = new QLabel("$25.00");
+    price->setObjectName("total");
+    cardLayout->addWidget(product);
+    cardLayout->addStretch();
+    cardLayout->addWidget(price);
+    body->addWidget(card, 1);
+
+    auto *ticket = new QFrame();
+    ticket->setObjectName("ticketPanel");
+    auto *ticketLayout = new QVBoxLayout(ticket);
+    auto *totalRow = new QHBoxLayout();
+    auto *caption = new QLabel(QObject::tr("common_total"));
+    caption->setObjectName("totalCaption");
+    auto *total = new QLabel("$50.00");
+    total->setObjectName("total");
+    totalRow->addWidget(caption);
+    totalRow->addStretch();
+    totalRow->addWidget(total);
+    auto *charge = new QPushButton(QObject::tr("sell_charge_button"));
+    charge->setObjectName("charge");
+    ticketLayout->addStretch();
+    ticketLayout->addLayout(totalRow);
+    ticketLayout->addWidget(charge);
+    body->addWidget(ticket, 1);
+    for (QPushButton *b : {user, charge}) {
+        b->setFocusPolicy(Qt::NoFocus);
+        b->setAutoDefault(false);
+    }
+    return sample;
+}
 } // namespace
 
-SetupWizard::Result SetupWizard::run() {
+SetupWizard::Result SetupWizard::run(QString *productsCsv) {
     const bool central = DatabaseManager::instance().isCentral();
     Result result = Result::Cancelled;
     QDialog dlg;
     dlg.setWindowTitle("OpenPOS");
-    dlg.setFixedSize(660, 580); // cabe el paso del ticket con la impresora de cocina
+    dlg.setFixedSize(660, 640); // caben el paso del ticket con la impresora de cocina y la muestra de Ventas
     auto *layout = new QVBoxLayout(&dlg);
     layout->setContentsMargins(36, 28, 36, 24);
     layout->setSpacing(14);
@@ -227,7 +287,8 @@ SetupWizard::Result SetupWizard::run() {
     darkCheck->setChecked(Theme::dark());
     darkCheck->setEnabled(Theme::design() != "cristal"); // ese diseño siempre es oscuro
     form->addRow("", darkCheck);
-    box->addStretch();
+    auto *sampleName = new QLabel();
+    box->addWidget(salesSample(sampleName), 1);
     QObject::connect(designCombo, &QComboBox::currentIndexChanged, &dlg, [&dlg, designCombo, darkCheck] {
         Motion::fade(&dlg);
         Theme::setDesign(designCombo->currentData().toString());
@@ -236,6 +297,32 @@ SetupWizard::Result SetupWizard::run() {
     QObject::connect(darkCheck, &QCheckBox::toggled, &dlg, [&dlg](bool on) {
         Motion::fade(&dlg);
         Theme::setDark(on);
+    });
+
+    // --- Productos: aquí solo se elige el archivo; se importa al final, con el importador de Productos ---
+    box = addPage(QObject::tr("setup_products"), QObject::tr("setup_products_hint"));
+    auto *noProductsBtn = choice("package", QObject::tr("setup_products_none"), QObject::tr("setup_products_none_hint"));
+    auto *csvBtn = choice("file-text", QObject::tr("setup_products_csv"), QObject::tr("setup_products_csv_hint"));
+    auto *sources = new QButtonGroup(&dlg);
+    for (QPushButton *b : {noProductsBtn, csvBtn}) {
+        b->setCheckable(true);
+        sources->addButton(b);
+        box->addWidget(b);
+    }
+    noProductsBtn->setChecked(true);
+    auto *csvName = new QLabel();
+    csvName->setTextFormat(Qt::PlainText);
+    box->addWidget(csvName);
+    box->addStretch();
+    const auto setCsv = [=](const QString &path) {
+        *productsCsv = path;
+        (path.isEmpty() ? noProductsBtn : csvBtn)->setChecked(true);
+        csvName->setText(csvName->fontMetrics().elidedText(QFileInfo(path).fileName(), Qt::ElideMiddle, 560));
+    };
+    QObject::connect(noProductsBtn, &QPushButton::clicked, &dlg, [setCsv] { setCsv({}); });
+    QObject::connect(csvBtn, &QPushButton::clicked, &dlg, [&dlg, setCsv, productsCsv] {
+        const QString path = QFileDialog::getOpenFileName(&dlg, QObject::tr("products_import_products"), QString(), QObject::tr("products_csv_csv_txt"));
+        setCsv(path.isEmpty() ? *productsCsv : path); // canceló: se queda como estaba
     });
 
     // --- Botones ---
@@ -269,10 +356,11 @@ SetupWizard::Result SetupWizard::run() {
         Motion::fade(pages);
         pages->setCurrentIndex(step);
         for (QWidget *w : {static_cast<QWidget *>(back), static_cast<QWidget *>(next), static_cast<QWidget *>(position)}) w->setVisible(step != Welcome);
-        position->setText(QString("%1 / %2").arg(step).arg(int(Look)));
-        next->setText(step == Look ? QObject::tr("setup_finish") : QObject::tr("whatsnew_next"));
+        position->setText(QString("%1 / %2").arg(step).arg(int(Products)));
+        next->setText(step == Products ? QObject::tr("setup_finish") : QObject::tr("whatsnew_next"));
         if (step == Business) nameEdit->setFocus();
         if (step == Account) fullNameEdit->setFocus();
+        if (step == Look) sampleName->setText(sampleName->fontMetrics().elidedText(config().storeName, Qt::ElideRight, 320));
         if (step != Ticket) return;
         qobject_cast<QFormLayout *>(left->itemAt(0)->layout())->setRowVisible(kitchenCombo, restaurantBtn->isChecked());
         showSample();
@@ -318,7 +406,7 @@ SetupWizard::Result SetupWizard::run() {
     QObject::connect(back, &QPushButton::clicked, &dlg, [=] { show(pages->currentIndex() - 1); });
     QObject::connect(next, &QPushButton::clicked, &dlg, [=] {
         const int step = pages->currentIndex();
-        if (step == Look) return finish();
+        if (step == Products) return finish();
         if (step == Account) {
             const QString problem = accountProblem();
             accountError->setText(problem);

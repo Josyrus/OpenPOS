@@ -221,6 +221,12 @@ void MainWindow::addSection(const QString &icon, const QString &label, QWidget *
     m_stack->addWidget(scroll);
 }
 
+void MainWindow::importProducts(const QString &csv) {
+    for (int i = 0; i < m_nav->count(); ++i)
+        if (m_nav->item(i)->data(Qt::UserRole).toString() == "package") m_nav->setCurrentRow(i);
+    if (auto *products = m_stack->findChild<ProductManagementWidget *>()) products->importFile(csv);
+}
+
 void MainWindow::addTables() {
     auto *tables = new TablesWidget();
     connect(tables, &TablesWidget::chargeRequested, this, [this](const DiningTable &table, const QVector<TableItem> &items) {

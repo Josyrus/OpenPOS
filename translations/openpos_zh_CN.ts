@@ -3942,11 +3942,6 @@
         <translation>%1 的类型</translation>
     </message>
     <message>
-        <location filename="../src/ui/ProductManagementWidget.cpp" line="840"/>
-        <source>products_several_marked</source>
-        <translation>已勾选 %1 个商品。仅保留一个即可编辑。</translation>
-    </message>
-    <message>
         <location filename="../src/ui/ProductManagementWidget.cpp" line="838"/>
         <source>products_unsaved_changes</source>
         <translation>未保存的更改</translation>
@@ -9608,7 +9603,7 @@ OpenPOS 即将重新启动。</translation>
     <message>
         <location filename="../src/ui/SetupWizard.cpp"/>
         <source>setup_new_store_hint</source>
-        <translation>从零开始，只需 4 步。</translation>
+        <translation>从零开始，只需 5 步。</translation>
     </message>
     <message>
         <location filename="../src/ui/SetupWizard.cpp"/>
@@ -9724,6 +9719,36 @@ OpenPOS 即将重新启动。</translation>
         <location filename="../src/ui/SetupWizard.cpp"/>
         <source>setup_finish</source>
         <translation>开始销售</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_products</source>
+        <translation>您的商品</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_products_hint</source>
+        <translation>也可以稍后在“商品”中添加或导入。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_products_none</source>
+        <translation>先不添加商品</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_products_none_hint</source>
+        <translation>之后逐个添加。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_products_csv</source>
+        <translation>导入 CSV 文件</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_products_csv_hint</source>
+        <translation>来自 Excel 或其他程序。完成后核对各列。</translation>
     </message>
     <message>
         <location filename="../src/ui/WhatsNew.cpp"/>

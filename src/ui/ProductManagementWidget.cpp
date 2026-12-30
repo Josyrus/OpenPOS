@@ -706,6 +706,10 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     for (QPushButton *b : {newBtn, stockInBtn, stockOutBtn})
         if (!me.has(Perm::Productos)) b->hide();
     connect(newBtn, &QPushButton::clicked, this, [this, formScroll] {
+        if (m_formAside) { // primero vuelve el formulario: puede tener algo sin guardar
+            m_table->clearSelection();
+            markSelected();
+        }
         const bool capturing = !m_formPanel->isHidden() && m_editingId <= 0; // ya se está capturando uno: no se borra
         if (!capturing) {
             if (!confirmDiscard()) return;
@@ -714,7 +718,7 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
             formScroll->verticalScrollBar()->setValue(0);
         }
         m_table->clearSelection();
-        markSelected(); // con varias casillas marcadas el formulario estaría bloqueado
+        markSelected(); // con varias casillas marcadas el formulario se escondería
         m_barcodeEdit->setFocus();
     });
     connect(stockInBtn, &QPushButton::clicked, this, [this] { onMoveStock(false); });
@@ -788,6 +792,7 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     connect(m_table, &QTableWidget::itemPressed, this, [this] { m_boxToggled = false; }); // la casilla cambia al soltar
     connect(m_table, &QTableWidget::itemClicked, this, [this](QTableWidgetItem *item) {
         const bool box = m_boxToggled && item->column() == 0;
+        updateMode(); // si ya no quedan varios, el formulario vuelve antes de decidir qué muestra
         // De varios quedó uno: el formulario pasa a ese, salvo que tenga cambios sin guardar.
         const auto openMarked = [this] {
             if (m_formPanel->isHidden() || m_markedIds.size() != 1 || m_markedIds.contains(m_editingId) || formState() != m_loaded) return;
@@ -806,7 +811,7 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     });
     // Esc en cualquier parte de la sección: cierra el formulario, como el botón Cerrar, y quita la selección.
     connect(new QShortcut(QKeySequence(Qt::Key_Escape), this, nullptr, nullptr, Qt::WidgetWithChildrenShortcut), &QShortcut::activated, this, [this] {
-        if (!m_formPanel->isHidden()) {
+        if (!m_formPanel->isHidden() || (m_formAside && formState() == m_loaded)) { // escondido y con cambios: al quitar la selección vuelve
             if (!confirmDiscard()) return;
             closeForm();
         }
@@ -825,10 +830,20 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
 
 void ProductManagementWidget::updateMode() {
     bool editing = m_editingId > 0;
+    // Con varios marcados no se edita ninguno: el formulario se esconde con lo capturado y vuelve al quedar uno o ninguno.
     const bool several = m_markedIds.size() > 1;
-    m_formPanel->setEnabled(!several); // con varios marcados no se edita ninguno; lo capturado se conserva
-    m_modeLabel->setText(several ? QObject::tr("products_several_marked").arg(m_markedIds.size())
-                         : editing ? QObject::tr("products_editing").arg(m_titleEdit->text(), m_editingActive ? "" : QObject::tr("products_disabled"))
+    if (several && !m_formPanel->isHidden()) {
+        m_formAside = true;
+        Motion::setOpen(m_formPanel, false, Qt::RightEdge);
+    } else if (!several && m_formAside) {
+        if (QApplication::mouseButtons() != Qt::NoButton) { // al soltar: abrirse a medio clic movería la tabla bajo el cursor
+            QTimer::singleShot(50, this, &ProductManagementWidget::updateMode);
+        } else {
+            m_formAside = false;
+            Motion::setOpen(m_formPanel, true, Qt::RightEdge);
+        }
+    }
+    m_modeLabel->setText(editing ? QObject::tr("products_editing").arg(m_titleEdit->text(), m_editingActive ? "" : QObject::tr("products_disabled"))
                                  : QObject::tr("products_new_product"));
     m_newBarcodeBtn->setVisible(editing && SessionManager::instance().currentUser().has(Perm::Productos));
     for (QPushButton *b : {m_activeBtn, m_deleteBtn}) b->setVisible(editing && SessionManager::instance().currentUser().has(Perm::ProductosBaja));
@@ -843,6 +858,7 @@ void ProductManagementWidget::updateMode() {
 }
 
 void ProductManagementWidget::closeForm() {
+    m_formAside = false;
     Motion::setOpen(m_formPanel, false, Qt::RightEdge); // antes de vaciarlo: sale con lo que tenía
     onNew();
 }
@@ -1248,7 +1264,7 @@ void ProductManagementWidget::selectEditing() {
 }
 
 void ProductManagementWidget::onRowSelected() {
-    if (!markSelected()) openSelected(); // eligiendo varios, el formulario se queda como está
+    if (!markSelected()) openSelected(); // eligiendo varios, el formulario se esconde (updateMode)
 }
 
 void ProductManagementWidget::openSelected() {
@@ -1695,7 +1711,10 @@ void ProductManagementWidget::onExport() {
 void ProductManagementWidget::onImport() {
     if (!Authorization::request(this, Perm::ProductosCsv, QObject::tr("products_import_products"))) return;
     const QString path = QFileDialog::getOpenFileName(this, QObject::tr("products_import_products"), QString(), QObject::tr("products_csv_csv_txt"));
-    if (path.isEmpty()) return;
+    if (!path.isEmpty()) importFile(path);
+}
+
+void ProductManagementWidget::importFile(const QString &path) {
     QFile f(path);
     if (!f.open(QIODevice::ReadOnly)) {
         QMessageBox::warning(this, QObject::tr("common_error"), QObject::tr("common_could_not_open_file"));

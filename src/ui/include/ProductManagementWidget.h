@@ -20,6 +20,7 @@ class ProductManagementWidget : public QWidget {
     Q_OBJECT
 public:
     explicit ProductManagementWidget(QWidget *parent = nullptr);
+    void importFile(const QString &path); // columnas, resumen y guardar; el permiso lo pide quien llama
 
 private slots:
     void onSave();
@@ -54,7 +55,7 @@ private:
     void filterTable();  // deja a la vista lo que coincide con m_search
     void closeForm();    // vacío y escondido: la tabla usa toda la ventana
     bool confirmDiscard(); // false = hay cambios sin guardar y se queda con ellos
-    void updateMode(); // ajusta textos según se cree o edite
+    void updateMode(); // ajusta textos según se cree o edite; con varios marcados esconde el formulario
     void showImage();  // vista previa de m_image
     void setCategory(const QString &name); // la agrega a la lista si es nueva
     void ensureCustomField(const QString &name, int at = -1); // at: renglón del formulario; -1 = al final
@@ -104,6 +105,7 @@ private:
     double m_loadedStock = 0; // existencias que mostró el formulario al cargar: si no se tocan, guardar no las pisa
     QLabel *m_modeLabel;
     QWidget *m_formPanel;      // el mismo para crear y editar; escondido mientras no se usa
+    bool m_formAside = false;  // escondido solo porque hay varios marcados: vuelve con lo que tenía
     QToolButton *m_moreToggle; // pliega lo que pocos productos usan
     QPushButton *m_printLabelBtn;
     QPushButton *m_saveBtn;
