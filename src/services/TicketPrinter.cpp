@@ -518,7 +518,9 @@ QImage rollImage(const Section &section, int paper) {
 QByteArray escPos(const QImage &img, int paper) {
     const int left = qRound((paper - printableWidth(paper)) / 2.0 / 25.4 * Dpi);
     const int bytesPerRow = (qRound(printableWidth(paper) / 25.4 * Dpi) + 7) / 8;
-    constexpr int Band = 240; // por franjas: una imagen larga no cabe en la memoria de algunas impresoras
+    // Por franjas: una imagen larga no cabe en la memoria de algunas impresoras. De 3 mm: si se pierde el encabezado de una, sus
+    // datos salen como texto hasta la siguiente.
+    constexpr int Band = 24;
     QByteArray out;
     for (int top = 0; top < img.height(); top += Band) {
         const int rows = qMin(Band, img.height() - top);
@@ -594,7 +596,9 @@ bool openDrawer(int pin) { return sendRaw(drawerPulse(pin > 0 ? pin : drawerPin(
 
 bool openDrawerAndPrint(const Sale &sale, const StoreConfig &config) {
     const int paper = paperWidth();
-    QByteArray bytes = QByteArray::fromHex("1b40") + drawerPulse(drawerPin()); // ESC @: sin lo que haya dejado el trabajo anterior
+    // Ceros, que no imprimen nada: si la impresora pierde el principio o aún espera datos de una franja anterior (hasta 1728 bytes),
+    // se gastan ellos y no los comandos. ESC @: sin lo que haya dejado el trabajo anterior.
+    QByteArray bytes = QByteArray(2048, '\0') + QByteArray::fromHex("1b40") + drawerPulse(drawerPin());
     for (const Section &section : saleSections(sale, config)) bytes += escPos(rollImage(section, paper), paper);
     return sendRaw(bytes);
 }

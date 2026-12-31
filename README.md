@@ -86,19 +86,19 @@ español.
 
 ## Usar el teléfono
 
-La app de Android **OpenPOS-App** (repo `OpenPOS-App`) se usa de dos maneras. La
-primera vez pregunta cuál, y se puede cambiar después sin perder datos:
+La app de Android **OpenPOS-App** (repo `OpenPOS-App`) es una tienda completa,
+y con un código QR también trabaja con la de tu computadora:
 
-- **Solo en este teléfono:** una tienda completa sin computadora, con ventas,
+- **Su propia tienda:** una tienda completa sin computadora, con ventas,
   corte de caja, productos, usuarios e impresión en impresoras Bluetooth. Los
   datos se quedan solo en ese teléfono.
-- **Con la computadora:** el teléfono escanea para la caja, suma inventario,
+- **Conectada con el QR:** el teléfono escanea para la caja, suma inventario,
   registra devoluciones, toma fotos de productos y, en restaurantes, toma
   pedidos de las mesas.
 
 Para conectarlo a la computadora: en OpenPOS abre **Configuración →
 Escáner de teléfono → Mostrar código QR** (solo el administrador lo ve). En la
-app toca **Configuración → Escanear código QR del POS** e inicia sesión con tu
+app toca **Conectar con QR → Escanear código QR del POS** e inicia sesión con tu
 usuario y contraseña de OpenPOS. Teléfono y computadora deben estar en el mismo
 wifi. La conexión va cifrada, y el teléfono solo funciona si esa persona tiene
 la sesión abierta en la computadora.
@@ -654,10 +654,10 @@ el puerto. El código se genera la primera vez y se guarda en
 `~/.config/OpenPOS/OpenPOS.conf` (para cambiarlo, borra la línea `key=` de la
 sección `[scanner]` y reabre la app).
 
-La app de Android **OpenPOS-App** (repo `OpenPOS-App`) se usa de dos maneras; la
-primera vez pregunta cuál, y se puede cambiar después sin perder datos:
+La app de Android **OpenPOS-App** (repo `OpenPOS-App`) es una tienda completa sin
+PC, y con **Conectar con QR** también trabaja con la de esta computadora:
 
-- **Solo en este teléfono**: una tienda completa sin PC. Al abrirla por primera
+- **Su propia tienda**: al abrirla por primera
   vez se crea la cuenta del administrador (no hay contraseña de fábrica).
   Incluye vender y cobrar (escaneando con la cámara o buscando por nombre,
   productos por pieza o por kilo, cambio), corte de caja (contra lo vendido
@@ -667,10 +667,10 @@ primera vez pregunta cuál, y se puede cambiar después sin perder datos:
   emparejan en Ajustes del teléfono y se eligen en **Tienda**). Los datos se
   guardan solo en el teléfono (`tienda.db`): **no** se comparten con la PC ni
   con otros teléfonos, y desinstalar la app puede borrarlos (no hay respaldo propio todavía).
-- **Como extensión de una PC**, lo que sigue.
+- **Conectada con el QR**, lo que sigue.
 
 Para configurarla, en el POS abre **Configuración → Escáner de teléfono → Mostrar
-código QR** (solo el administrador lo ve) y en la app toca **Configuración →
+código QR** (solo el administrador lo ve) y en la app toca **Conectar con QR →
 Escanear código QR del POS**: toma la IP, el puerto, el código de conexión y
 la **huella** del certificado. También se pueden escribir a mano. Luego
 **inicia sesión con tu usuario y contraseña del POS**.
@@ -691,8 +691,8 @@ sesión. Ya no se aceptan apps de escáner genéricas ni el modo TCP, porque no
 pueden iniciar sesión.
 
 Cada código recibido en modo **Vender** se agrega al ticket abierto en Ventas;
-si no existe, se avisa en la barra de estado. La app también es una extensión
-del POS (modos arriba de ESCANEAR): **Inventario** (sumar existencias a un
+si no existe, se avisa en la barra de estado. Conectada, la app también tiene
+(modos arriba de ESCANEAR): **Inventario** (sumar existencias a un
 producto que ya existe), **Devolución** (igual que la pantalla Devoluciones,
 con aviso por Telegram) y **Foto** (foto del producto, reducida a 400 px).
 Todo queda a nombre de la persona con sesión: las devoluciones en su log, y

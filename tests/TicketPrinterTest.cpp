@@ -328,8 +328,9 @@ private slots:
         QCOMPARE(pins, (QByteArrayList{"1b70001964", "1b70011964", "1b70001964"}));
         // El ticket en el mismo trabajo: cajón, todas las franjas de la imagen (72 bytes = 576 puntos) y corte.
         QVERIFY(ticketSent);
-        QVERIFY(ticket.startsWith(QByteArray::fromHex("1b40") + pulse));
-        qsizetype at = 2 + pulse.size();
+        const QByteArray start = QByteArray(2048, '\0') + QByteArray::fromHex("1b40") + pulse;
+        QVERIFY(ticket.startsWith(start));
+        qsizetype at = start.size();
         int rows = 0;
         bool ink = false;
         while (ticket.mid(at, 4) == QByteArray::fromHex("1d763000")) {
