@@ -8,6 +8,7 @@
 #include "include/SaleTicketDialog.h"
 #include "../services/include/SessionManager.h"
 #include "../services/include/TicketPrinter.h"
+#include "../services/include/Scale.h"
 #include "../services/include/Updater.h"
 #include "../services/include/ErrorLog.h"
 #include "include/AboutWidget.h"
@@ -57,6 +58,7 @@
 #include <QDateTime>
 #include <QMenu>
 #include <QAction>
+#include <QSerialPortInfo>
 #include <QSettings>
 #include <QUrlQuery>
 #include <QPainter>
@@ -291,7 +293,8 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     auto *sectionsLayout = new QVBoxLayout(sectionsBox);
     sectionsLayout->addWidget(new QLabel(QObject::tr("settings_uncheck_ones_business_not_use")));
     const QStringList sectionNames{QObject::tr("common_returns"), QObject::tr("common_cash_count"), QObject::tr("settings_statistics_restaurant"),
-                                   QObject::tr("common_customers"), QObject::tr("common_promotions"), QObject::tr("common_logs"), QObject::tr("common_orders")};
+                                   QObject::tr("common_customers"), QObject::tr("common_promotions"), QObject::tr("common_logs"), QObject::tr("common_orders"),
+                                   QObject::tr("suppliers_title")};
     for (int i = 0; i < StoreConfig::Sections.size(); ++i) {
         auto *check = new QCheckBox(sectionNames[i]);
         check->setCursor(Qt::PointingHandCursor);
@@ -505,6 +508,10 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     componentsCheck->setChecked(QSettings().value("ticket/components").toBool());
     connect(componentsCheck, &QCheckBox::toggled, this, [](bool on) { QSettings().setValue("ticket/components", on); });
     printerForm->addRow(componentsCheck);
+    auto *thanksCheck = new QCheckBox(QObject::tr("settings_ticket_openpos"));
+    thanksCheck->setChecked(QSettings().value("ticket/openpos").toBool());
+    connect(thanksCheck, &QCheckBox::toggled, this, [](bool on) { QSettings().setValue("ticket/openpos", on); });
+    printerForm->addRow(thanksCheck);
     auto *drawerCheck = new QCheckBox(QObject::tr("settings_open_cash_drawer_cash_payments"));
     drawerCheck->setChecked(QSettings().value("ticket/drawer").toBool());
     auto *movementsCheck = new QCheckBox(QObject::tr("settings_open_cash_drawer_movements"));
@@ -592,6 +599,63 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     otherForm->addRow(QObject::tr("settings_card_printer"), m_cardPrinterCombo);
     otherForm->addRow(note(QObject::tr("settings_other_printing_use")));
     layout->addWidget(otherBox);
+
+    layout->addStretch();
+    layout = addPage("scale", QObject::tr("settings_scale_page"), Perm::CfgTiendaVer, Perm::CfgTienda);
+    auto *scaleBox = new QGroupBox(QObject::tr("settings_scale"));
+    auto *scaleForm = spaced(new QFormLayout(scaleBox));
+    auto *scaleModelCombo = new QComboBox(), *scaleBaudCombo = new QComboBox();
+    m_scalePortCombo = new QComboBox();
+    scaleModelCombo->addItem(QObject::tr("settings_scale_none"), QString());
+    for (const Scale::Model &m : Scale::models()) scaleModelCombo->addItem(m.name, m.key);
+    scaleModelCombo->setCurrentIndex(qMax(0, scaleModelCombo->findData(QSettings().value("scale/model").toString())));
+    for (int baud : {1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200}) scaleBaudCombo->addItem(QString::number(baud), baud);
+    scaleBaudCombo->setCurrentIndex(scaleBaudCombo->findData(QSettings().value("scale/baud", 9600).toInt()));
+    m_scalePermission = note();
+    m_scaleGrantBtn = new QPushButton(QObject::tr("settings_scale_grant"));
+    connect(m_scaleGrantBtn, &QPushButton::clicked, this, &StoreConfigWidget::grantScalePermission);
+    auto *scaleTest = new QPushButton(QObject::tr("settings_scale_test"));
+    scaleForm->addRow(note(QObject::tr("settings_scale_use")));
+    scaleForm->addRow(QObject::tr("settings_scale_model"), scaleModelCombo);
+    scaleForm->addRow(QObject::tr("settings_scale_port"), m_scalePortCombo);
+    scaleForm->addRow(QObject::tr("settings_scale_speed"), scaleBaudCombo);
+    scaleForm->addRow(Theme::help(QObject::tr("settings_scale_brief"), QObject::tr("settings_scale_help")));
+    scaleForm->addRow(m_scalePermission);
+    scaleForm->addRow(m_scaleGrantBtn);
+    scaleForm->addRow(scaleTest);
+    layout->addWidget(scaleBox);
+    fillScalePorts(); // ya en su cuadro: sin padre, mostrar el aviso lo abriría como ventana
+    m_scalePortCombo->installEventFilter(this);
+    const auto enableScale = [this, scaleModelCombo, scaleBaudCombo, scaleTest] {
+        const bool chosen = !scaleModelCombo->currentData().toString().isEmpty();
+        m_scalePortCombo->setEnabled(chosen);
+        scaleBaudCombo->setEnabled(chosen);
+        scaleTest->setEnabled(Scale::configured());
+    };
+    for (const auto &[combo, key] : {std::pair{scaleModelCombo, "scale/model"}, {m_scalePortCombo, "scale/port"}, {scaleBaudCombo, "scale/baud"}}) {
+        combo->setCursor(Qt::PointingHandCursor);
+        connect(combo, &QComboBox::currentIndexChanged, this, [combo = combo, key = key, enableScale] {
+            QSettings().setValue(key, combo->currentData());
+            enableScale();
+        });
+    }
+    enableScale();
+    connect(scaleTest, &QPushButton::clicked, this, [this] {
+        QDialog dlg(this);
+        dlg.setWindowTitle(QObject::tr("settings_scale_test"));
+        dlg.setMinimumWidth(420);
+        auto *box = new QVBoxLayout(&dlg);
+        auto *weight = new QLabel("…");
+        weight->setObjectName("pageTitle");
+        weight->setAlignment(Qt::AlignCenter);
+        weight->setWordWrap(true);
+        auto *close = new QPushButton(QObject::tr("sell_close"));
+        connect(close, &QPushButton::clicked, &dlg, &QDialog::accept);
+        box->addWidget(weight);
+        box->addWidget(close, 0, Qt::AlignRight);
+        connect(new Scale(&dlg), &Scale::reading, weight, [weight](double, const QString &status) { weight->setText(status); });
+        dlg.exec();
+    });
 
     layout->addStretch();
     layout = addPage("cash-register", QObject::tr("settings_payments_page"), Perm::CfgTiendaVer, Perm::CfgTienda);
@@ -1451,34 +1515,50 @@ void StoreConfigWidget::printMenuQr() {
     TicketPrinter::printTableCards({card}, {MenuServer::counterUrl()}, cfg, this);
 }
 
-void StoreConfigWidget::openPorts(const QString &password) {
-    m_firewallBtn->setEnabled(false); // hasta que se conteste la contraseña
+void StoreConfigWidget::openPorts() {
+    const QString title = QObject::tr("settings_open_ports");
+    runAsAdmin(m_firewallBtn, title, MenuServer::firewallCommand(), [this, title](int code, const QString &output) {
+        if (code == 0) QMessageBox::information(this, title, QObject::tr("settings_ports_opened").arg(MenuServer::DefaultPort).arg(ScannerServer::DefaultPort));
+        else if (code == MenuServer::NoFirewall) QMessageBox::information(this, title, QObject::tr("settings_ports_no_firewall").arg(MenuServer::DefaultPort).arg(ScannerServer::DefaultPort));
+        else QMessageBox::warning(this, title, QObject::tr("settings_ports_not_opened").arg(MenuServer::DefaultPort).arg(ScannerServer::DefaultPort) + "\n\n" + output);
+    });
+}
+
+void StoreConfigWidget::grantScalePermission() {
+    const QString title = QObject::tr("settings_scale_grant");
+    runAsAdmin(m_scaleGrantBtn, title, Scale::permissionCommand(Scale::missingPermission().group), [this, title](int code, const QString &output) {
+        fillScalePorts();
+        if (code == 0) QMessageBox::information(this, title, QObject::tr("settings_scale_relogin"));
+        else QMessageBox::warning(this, title, QObject::tr("settings_scale_not_granted") + "\n\n" + output);
+    });
+}
+
+void StoreConfigWidget::runAsAdmin(QPushButton *button, const QString &title, const std::pair<QString, QStringList> &command,
+                                   const std::function<void(int, const QString &)> &done, const QString &password) {
+    button->setEnabled(false); // hasta que se conteste la contraseña
     auto *proc = new QProcess(this);
     proc->setProcessChannelMode(QProcess::MergedChannels);
-    const auto finish = [this, proc, asked = !password.isEmpty()](bool ok, int code) {
+    const auto finish = [this, proc, button, title, command, done, password](int code) {
         const QString output = QString::fromLocal8Bit(proc->readAll()).trimmed();
         proc->deleteLater();
-        m_firewallBtn->setEnabled(true);
-        const QString title = QObject::tr("settings_open_ports");
+        button->setEnabled(true);
 #ifndef Q_OS_WIN
         // Escritorios como Hyprland o Sway pueden no tener ventana de contraseña: se pide aquí y va a sudo. No se guarda.
-        if (!asked && (code == -1 || output.contains("No authentication agent"))) {
+        if (password.isEmpty() && (code == -1 || output.contains("No authentication agent"))) {
             const QString typed = QInputDialog::getText(this, title, QObject::tr("settings_ports_password"), QLineEdit::Password);
-            if (!typed.isEmpty()) openPorts(typed);
+            if (!typed.isEmpty()) runAsAdmin(button, title, command, done, typed);
             return;
         }
 #endif
-        if (ok) QMessageBox::information(this, title, QObject::tr("settings_ports_opened").arg(MenuServer::DefaultPort).arg(ScannerServer::DefaultPort));
-        else if (code == MenuServer::NoFirewall) QMessageBox::information(this, title, QObject::tr("settings_ports_no_firewall").arg(MenuServer::DefaultPort).arg(ScannerServer::DefaultPort));
-        else QMessageBox::warning(this, title, QObject::tr("settings_ports_not_opened").arg(MenuServer::DefaultPort).arg(ScannerServer::DefaultPort) + "\n\n" + output);
+        done(code, output);
     };
     connect(proc, &QProcess::errorOccurred, this, [finish](QProcess::ProcessError e) {
-        if (e == QProcess::FailedToStart) finish(false, -1);
+        if (e == QProcess::FailedToStart) finish(-1);
     });
     connect(proc, &QProcess::finished, this, [finish](int code, QProcess::ExitStatus status) {
-        finish(status == QProcess::NormalExit && code == 0, status == QProcess::NormalExit ? code : -1);
+        finish(status == QProcess::NormalExit ? code : -1);
     });
-    auto [program, args] = MenuServer::firewallCommand();
+    const auto &[program, args] = command;
     if (password.isEmpty()) return proc->start(program, args);
     proc->start("sudo", QStringList{"-S", "-k", "-p", "", "--"} + args.mid(1)); // lo mismo, sin la opción de pkexec
     proc->write(password.toUtf8() + '\n'); // por la entrada: en los argumentos la vería cualquier programa
@@ -1487,9 +1567,26 @@ void StoreConfigWidget::openPorts(const QString &password) {
 
 bool StoreConfigWidget::eventFilter(QObject *obj, QEvent *event) {
     // Cada vez que se ve la sección, para que salgan las recién conectadas.
-    if (obj == m_printerCombo && event->type() == QEvent::Show && !event->spontaneous())
-        TicketPrinter::findPrinters(m_printerCombo, [this](const QStringList &names) { fillPrinters(names); });
+    if (event->type() == QEvent::Show && !event->spontaneous()) {
+        if (obj == m_printerCombo) TicketPrinter::findPrinters(m_printerCombo, [this](const QStringList &names) { fillPrinters(names); });
+        if (obj == m_scalePortCombo) fillScalePorts();
+    }
     return QWidget::eventFilter(obj, event);
+}
+
+void StoreConfigWidget::fillScalePorts() {
+    const QSignalBlocker block(m_scalePortCombo);
+    const QString saved = QSettings().value("scale/port").toString();
+    m_scalePortCombo->clear();
+    m_scalePortCombo->addItem(QObject::tr("settings_scale_choose_port"), QString());
+    for (const QSerialPortInfo &p : QSerialPortInfo::availablePorts())
+        m_scalePortCombo->addItem(p.description().isEmpty() ? p.portName() : p.portName() + " · " + p.description(), p.portName());
+    if (m_scalePortCombo->findData(saved) < 0) m_scalePortCombo->addItem(QObject::tr("settings_not_available").arg(saved), saved);
+    m_scalePortCombo->setCurrentIndex(m_scalePortCombo->findData(saved));
+    const Scale::Permission missing = Scale::missingPermission();
+    m_scalePermission->setText(missing.granted ? QObject::tr("settings_scale_relogin") : QObject::tr("settings_scale_permission").arg(missing.group));
+    m_scalePermission->setVisible(!missing.group.isEmpty());
+    m_scaleGrantBtn->setVisible(!missing.group.isEmpty() && !missing.granted);
 }
 
 void StoreConfigWidget::fillPrinters(const QStringList &names) {

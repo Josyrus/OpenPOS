@@ -28,6 +28,7 @@ private:
     QGridLayout *m_money;   // ganancias: resumen
     QGridLayout *m_profits; // los productos que más dejan
     QGridLayout *m_losses;  // y los que dejan pérdida
+    std::function<void()> m_restock; // vuelve a calcular qué resurtir
     QGridLayout *m_summary;
     QGridLayout *m_heat;
     QGridLayout *m_dishes;
@@ -52,6 +53,7 @@ private:
     QGridLayout *m_money;   // ganancias: resumen
     QGridLayout *m_profits; // los productos que más dejan
     QGridLayout *m_losses;  // y los que dejan pérdida
+    std::function<void()> m_restock; // vuelve a calcular qué resurtir
     QGridLayout *m_summary;
     QGridLayout *m_products;
     QGridLayout *m_reasons;

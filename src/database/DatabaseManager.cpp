@@ -34,7 +34,7 @@
 // Versión del esquema que esta versión de OpenPOS necesita; la de cada base está en schema_version.
 // Para cambiarlo: súbela en uno y agrega al final de migrate() un bloque if (version < N). No edites los pasos anteriores: las
 // bases que ya pasaron por ellos no los repiten. Solo agregar (columnas, tablas): puede haber cajas con la versión anterior.
-constexpr int SchemaVersion = 12;
+constexpr int SchemaVersion = 16;
 
 DatabaseManager &DatabaseManager::instance() {
     static DatabaseManager mgr;
@@ -244,8 +244,8 @@ QString DatabaseManager::registerId() {
 QString DatabaseManager::registerName() { return QSysInfo::machineHostName(); }
 
 // Padres antes que hijos, por las llaves foráneas.
-static const QStringList tables = {"roles", "users", "products", "custom_fields", "product_components", "product_models", "store_config", "sales", "sale_items",
-                                   "returns", "cash_cuts", "cash_movements", "stock_entries", "customers",
+static const QStringList tables = {"roles", "users", "products", "custom_fields", "product_components", "product_models", "suppliers", "store_config", "sales", "sale_items",
+                                   "returns", "cash_cuts", "cash_movements", "stock_entries", "product_lots", "customers", "customer_payments",
                                    "dining_tables", "table_sessions", "table_items", "table_requests", "waiter_ratings", "game_characters", "game_prompts", "promotions", "vouchers", "orders", "order_items", "deletion_log", "authorization_log"};
 
 QString DatabaseManager::migrateToCentral(const QString &sqlitePath, const DbConnection &c, int *rows) {
@@ -427,7 +427,7 @@ QString DatabaseManager::backupTo(const QString &sqlitePath, const QString &dir,
     return {};
 }
 
-static const QStringList productTables = {"products", "custom_fields", "product_components", "product_models"};
+static const QStringList productTables = {"products", "custom_fields", "product_components", "product_models", "suppliers"};
 
 // Las mismas filas en las dos bases. Ante la duda dice que no: solo cuesta un respaldo de más.
 static bool sameRows(const QSqlDatabase &a, const QSqlDatabase &b, const QStringList &names) {
@@ -914,7 +914,7 @@ void DatabaseManager::refreshCache() {
     if (!m_central || m_offline || !m_cache.isOpen() || pendingSales() > 0) return; // no pisar ventas sin subir
     if (!m_cache.transaction()) return;
     int rows = 0;
-    for (const QString &t : {QString("roles"), QString("users"), QString("products"), QString("custom_fields"), QString("product_components"), QString("store_config"), QString("customers"), QString("promotions")}) {
+    for (const QString &t : {QString("roles"), QString("users"), QString("products"), QString("custom_fields"), QString("product_components"), QString("store_config"), QString("customers"), QString("promotions"), QString("product_lots")}) {
         QSqlQuery del(m_cache);
         const QString error = del.exec("DELETE FROM " + t) ? copyTable(m_db, m_cache, t, &rows) : del.lastError().text();
         if (!error.isEmpty()) {
@@ -923,7 +923,7 @@ void DatabaseManager::refreshCache() {
             return;
         }
     }
-    m_cache.commit();
+    if (!m_cache.commit()) m_cache.rollback();
 }
 
 bool DatabaseManager::begin() {
@@ -934,7 +934,10 @@ bool DatabaseManager::begin() {
 
 bool DatabaseManager::commit() {
     m_inTransaction = false;
-    return m_db.commit();
+    if (m_db.commit()) return true;
+    m_db.rollback(); // SQLite ocupado (un respaldo leyendo) la deja abierta: ya no se podría vender hasta reiniciar
+    m_lastCheck.invalidate(); // si fue la red, que el siguiente db() lo note
+    return false;
 }
 
 void DatabaseManager::rollback() {
@@ -1428,6 +1431,64 @@ QString DatabaseManager::migrate(QSqlDatabase db) {
     // para que no dejen de contarse. De un compuesto cuentan las de sus componentes.
     if (version < 12)
         run("UPDATE products SET track_stock = TRUE WHERE stock > 0 AND track_stock = FALSE AND id NOT IN (SELECT product_id FROM product_components)");
+
+    if (version < 13) { // fiado
+        column("customers", "balance REAL NOT NULL DEFAULT 0"); // Customer::balance
+        column("sales", "customer_id INTEGER"); // sin llave foránea: borrar al cliente no toca sus ventas
+        column("sales", "credit_amount REAL NOT NULL DEFAULT 0"); // Sale::creditAmount
+        column("cash_cuts", "credit_total REAL NOT NULL DEFAULT 0");
+        // Lo que baja el saldo de un cliente (los cargos son las ventas con credit_amount). Un ajuste puede ser negativo: lo sube.
+        run(R"(
+            CREATE TABLE IF NOT EXISTS customer_payments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                customer_id INTEGER NOT NULL,
+                timestamp TEXT NOT NULL,
+                method TEXT NOT NULL,
+                amount REAL NOT NULL,
+                sale_id INTEGER,
+                note TEXT NOT NULL DEFAULT '',
+                user_id INTEGER NOT NULL,
+                user_name TEXT NOT NULL,
+                register_id TEXT
+            );
+        )");
+        run("CREATE INDEX IF NOT EXISTS customer_payments_customer ON customer_payments (customer_id);");
+        run("CREATE INDEX IF NOT EXISTS sales_customer ON sales (customer_id);");
+    }
+
+    if (version < 14) { // caducidades
+        column("products", "expiry_days INTEGER NOT NULL DEFAULT 0"); // Product::expiryDays
+        column("store_config", "expiry_notified TEXT NOT NULL DEFAULT ''"); // último día en que se avisó por Telegram
+        // quantity: lo que llegó, o lo que quedaba la última vez que subieron las existencias (LotRepository::settle).
+        run(R"(
+            CREATE TABLE IF NOT EXISTS product_lots (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                product_id INTEGER NOT NULL,
+                code TEXT NOT NULL DEFAULT '',
+                expires TEXT NOT NULL,
+                quantity REAL NOT NULL
+            );
+        )");
+        run("CREATE INDEX IF NOT EXISTS product_lots_product ON product_lots (product_id);");
+    }
+
+    if (version < 15) { // etiquetas de lote
+        column("sale_items", "lot_id INTEGER"); // SaleItem::lotId; NULL = no se sabe
+        column("sale_items", "lot_returned REAL NOT NULL DEFAULT 0"); // de esta línea, lo que ya se devolvió
+        column("order_items", "lot_id INTEGER");
+    }
+
+    if (version < 16) { // proveedores
+        run(R"(
+            CREATE TABLE IF NOT EXISTS suppliers (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                phone TEXT NOT NULL DEFAULT '',
+                notes TEXT NOT NULL DEFAULT ''
+            );
+        )");
+        column("products", "supplier_id INTEGER"); // Product::supplierId; NULL = sin proveedor
+    }
 
     if (version < SchemaVersion) {
         run("DELETE FROM schema_version");

@@ -6,8 +6,12 @@
 #include <QImage>
 #include <QSettings>
 #include <QTimer>
+#include <QSemaphore>
+#include <QThread>
 #include "../src/database/include/DatabaseManager.h"
 #include "../src/database/include/ProductRepository.h"
+#include "../src/database/include/LotRepository.h"
+#include "../src/database/include/SupplierRepository.h"
 #include "../src/database/include/SaleRepository.h"
 #include "../src/database/include/ReportRepository.h"
 #include "../src/database/include/UserRepository.h"
@@ -611,7 +615,7 @@ private slots:
         const auto daily = report(ReportRepository::Daily, day, day.addDays(2));
         QCOMPARE(daily.size(), 4); // títulos y tres días: el último solo tuvo devoluciones
         QCOMPARE(daily[1].mid(0, 4), QStringList({"2020-05-10", "1", "101.00", "101.00"})); // 38 + 50 + 10 + 3
-        QCOMPARE(daily[3].mid(7), QStringList({"19.00", "-19.00"}));
+        QCOMPARE(daily[3].mid(8), QStringList({"19.00", "-19.00"}));
         const auto products = report(ReportRepository::Products, day, day.addDays(2));
         QCOMPARE(products.size(), 5);
         const auto row = std::find_if(products.cbegin(), products.cend(), [](const QStringList &r) { return r[0] == "costo-pan"; });
@@ -989,6 +993,343 @@ private slots:
         QCOMPARE(DatabaseManager::deletions().first().table, QString("customers"));
         QVERIFY(DatabaseManager::deletions().first().label.isEmpty()); // sin datos personales del cliente
         QVERIFY(CustomerRepository::all().isEmpty());
+    }
+
+    // Fiado: no es efectivo del corte, sube el saldo; abonos y devoluciones lo bajan.
+    void customerCredit() {
+        const User admin = *UserRepository::findByUsername("admin");
+        Product item = product("fiado", "Fiado");
+        QVERIFY(ProductRepository::create(item));
+        QVERIFY(ProductRepository::adjustStock(item.id, 100));
+        Customer c;
+        c.name = "Fía Do";
+        c.phone = "5550001111";
+        QVERIFY(CustomerRepository::save(c));
+        const auto balance = [&] { return CustomerRepository::find(c.id)->balance; };
+        const auto credit = [] {
+            double sum = 0;
+            for (const SellerTotals &t : SaleRepository::salesBySeller(QDateTime(QDate::currentDate(), QTime(0, 0)))) sum += t.credit;
+            return sum;
+        };
+        const double cashBefore = sold(), creditBefore = credit();
+        const QDateTime start = QDateTime::currentDateTime().addSecs(-1);
+
+        Sale s;
+        s.timestamp = QDateTime::currentDateTime();
+        s.userId = admin.id;
+        s.sellerName = admin.fullName;
+        s.paymentMethod = "fiado";
+        s.items << SaleItem{item.id, item.title, 10, 10};
+        s.creditAmount = 70;
+        QVERIFY(!SaleRepository::create(s)); // sin cliente no hay a quién cobrarle
+        s.customerId = c.id;
+        s.creditAmount = 101;
+        QVERIFY(!SaleRepository::create(s)); // más que el total
+        QCOMPARE(balance(), 0.0);
+        s.creditAmount = 70; // $30 de anticipo en efectivo
+        QVERIFY(SaleRepository::create(s));
+        QVERIFY(SaleRepository::create(s)); // la misma otra vez: no se carga doble
+        QCOMPARE(balance(), 70.0);
+        QCOMPARE(sold() - cashBefore, 30.0);
+        QCOMPARE(credit() - creditBefore, 70.0);
+        QCOMPARE(SaleRepository::findSale(s.id)->creditAmount, 70.0);
+        c.discount = 5;
+        QVERIFY(CustomerRepository::save(c)); // editar sus datos no toca el saldo
+        QCOMPARE(balance(), 70.0);
+        QVERIFY(!CustomerRepository::remove(c.id, admin)); // debe
+
+        CashMovement cash;
+        QVERIFY(!CustomerRepository::pay(c.id, 70.01, "efectivo", admin, &cash)); // más de lo que debe
+        QVERIFY(CustomerRepository::pay(c.id, 20, "efectivo", admin, &cash));
+        QCOMPARE(cash.kind, QString("entrada"));
+        QVERIFY(cash.id > 0);
+        const int movements = SaleRepository::cashMovementsSince(start).size();
+        QVERIFY(CustomerRepository::pay(c.id, 15, "tarjeta", admin, &cash));
+        QVERIFY(CustomerRepository::pay(c.id, 5, "transferencia", admin, &cash));
+        QCOMPARE(SaleRepository::cashMovementsSince(start).size(), movements); // solo el efectivo entra a la caja
+        QCOMPARE(balance(), 30.0);
+        const auto [card, transfer] = CustomerRepository::nonCashPayments(DatabaseManager::registerId(), start.toString(Qt::ISODate),
+                                                                          QDateTime::currentDateTime().addSecs(1).toString(Qt::ISODate));
+        QCOMPARE(card, 15.0);
+        QCOMPARE(transfer, 5.0);
+
+        // Devuelve 8 de 10: $80; $70 eran fiados y bajan de su saldo, y solo $10 salen de la caja.
+        const auto cashOut = [&] {
+            double sum = 0;
+            for (const CashMovement &m : SaleRepository::cashMovementsSince(start)) if (m.kind == "salida") sum += m.amount;
+            return sum;
+        };
+        const double outBefore = cashOut();
+        ReturnRecord r;
+        r.saleId = s.id;
+        r.productId = item.id;
+        r.productTitle = item.title;
+        r.quantity = 5;
+        r.reason = "prueba";
+        r.refundMethod = "efectivo";
+        r.userId = admin.id;
+        r.sellerName = admin.fullName;
+        r.timestamp = QDateTime::currentDateTime();
+        QString error;
+        QVERIFY2(SaleRepository::createReturn(r, &error), qPrintable(error));
+        QCOMPARE(r.credited, 50.0);
+        QCOMPARE(balance(), -20.0); // ya había abonado: le queda a favor
+        QCOMPARE(cashOut(), outBefore);
+        r.quantity = 3;
+        QVERIFY2(SaleRepository::createReturn(r, &error), qPrintable(error));
+        QCOMPARE(r.credited, 20.0);
+        QCOMPARE(balance(), -40.0);
+        QCOMPARE(cashOut() - outBefore, 10.0);
+        r.quantity = 2;
+        r.refundMethod.clear(); // el teléfono: la proporción pagada en efectivo de lo que no fue fiado, que es todo
+        QVERIFY2(SaleRepository::createReturn(r, &error), qPrintable(error));
+        QCOMPARE(r.credited, 0.0);
+        QCOMPARE(cashOut() - outBefore, 30.0);
+
+        QVERIFY(!CustomerRepository::adjust(c.id, 0, 25, "libreta", admin)); // el saldo que vio ya no es ese
+        QVERIFY(CustomerRepository::adjust(c.id, -40, 0, "libreta", admin));
+        double sum = 0;
+        const auto account = CustomerRepository::account(c.id);
+        for (const AccountEntry &e : account) sum += e.amount;
+        QCOMPARE(account.size(), 7); // venta, tres abonos, dos devoluciones y el ajuste
+        QVERIFY(qAbs(sum - balance()) < 0.005); // el estado de cuenta suma el saldo
+        QVERIFY(CustomerRepository::remove(c.id, admin));
+        QVERIFY(ProductRepository::setActive(item.id, false));
+    }
+
+    // Lotes: lo que queda de cada uno sale de las existencias, primero lo que vence antes.
+    void expiringLots() {
+        const User admin = *UserRepository::findByUsername("admin");
+        const QDate today = QDate::currentDate();
+        Product p = product("lotes", "Leche");
+        p.expiryDays = 7;
+        QVERIFY(ProductRepository::create(p));
+        QCOMPARE(ProductRepository::findById(p.id)->expiryDays, 7);
+        const auto receive = [&](double quantity, const QDate &expires, const QString &code) {
+            StockEntry e;
+            e.productId = p.id;
+            e.productTitle = p.title;
+            e.quantity = quantity;
+            e.expires = expires;
+            e.lot = code;
+            return ProductRepository::moveStock({e}, "", admin) > 0;
+        };
+        // "A:3 B:10 -:2": lo que queda de cada lote; "-" es lo que no tiene fecha.
+        const auto left = [&](const QVector<ProductLot> &lots) {
+            QStringList out;
+            for (const ProductLot &l : lots) if (l.productId == p.id) out << QString("%1:%2").arg(l.id < 0 ? "-" : l.code).arg(l.quantity);
+            return out.join(' ');
+        };
+        const auto lotId = [&](const QString &code) {
+            for (const ProductLot &l : LotRepository::all()) if (l.productId == p.id && l.code == code) return l.id;
+            return -1;
+        };
+        QVERIFY(receive(10, today.addDays(30), "B")); // el que llega primero vence después
+        QVERIFY(receive(5, today.addDays(3), "A"));
+        QCOMPARE(left(LotRepository::all()), QString("A:5 B:10"));
+        QCOMPARE(left(LotRepository::expiring(today)), QString("A:5"));
+        QVERIFY(LotRepository::expiring(today.addDays(-10)).isEmpty() && left(LotRepository::expiring(today.addDays(40))) == "A:5 B:10");
+
+        Sale s;
+        s.timestamp = QDateTime::currentDateTime();
+        s.userId = admin.id;
+        s.sellerName = admin.fullName;
+        s.items << SaleItem{p.id, p.title, 3, 10};
+        QVERIFY(SaleRepository::create(s));
+        QCOMPARE(left(LotRepository::all()), QString("A:2 B:10"));
+        QVERIFY(ProductRepository::adjustStock(p.id, -4));
+        QCOMPARE(left(LotRepository::all()), QString("B:8"));
+        QVERIFY(ProductRepository::addStock(p, 6, admin)); // sin fecha (el teléfono): no revive al lote A, ya vendido
+        QCOMPARE(left(LotRepository::all()), QString("B:8 -:6"));
+        QVERIFY(LotRepository::expiring(today).isEmpty());
+
+        Product edited = *ProductRepository::findById(p.id); // editar las existencias, igual
+        edited.stock = 7; // se vendió lo que no tenía fecha y uno de B
+        QVERIFY(ProductRepository::update(edited) && ProductRepository::logStockEdit(edited, 14, "Ajuste", admin));
+        edited.stock = 9;
+        QVERIFY(ProductRepository::update(edited) && ProductRepository::logStockEdit(edited, 7, "Ajuste", admin));
+        QCOMPARE(left(LotRepository::all()), QString("B:7 -:2"));
+
+        ProductLot c;
+        c.productId = p.id;
+        c.code = "C";
+        c.quantity = 2;
+        QVERIFY(!LotRepository::save(c)); // sin fecha
+        c.expires = today.addDays(-1);
+        QVERIFY(LotRepository::save(c));
+        QCOMPARE(left(LotRepository::expiring(today)), QString("C:2")); // ya venció
+        StockEntry waste; // sale de B aunque C venza antes
+        waste.productId = p.id;
+        waste.productTitle = p.title;
+        waste.quantity = -4;
+        waste.lotId = lotId("B");
+        QVERIFY(ProductRepository::moveStock({waste}, "Producto caducado", admin) > 0);
+        QCOMPARE(left(LotRepository::all()), QString("C:2 B:3"));
+        c.id = lotId("C");
+        c.quantity = 0; // ya no queda: pasa a no tener fecha
+        QVERIFY(LotRepository::save(c));
+        QCOMPARE(left(LotRepository::all()), QString("B:3 -:2"));
+
+        // Con la etiqueta de un lote se mueve ese, aunque otro venza antes.
+        QVERIFY(receive(4, today.addDays(1), "D"));
+        const int b = lotId("B"), d = lotId("D");
+        QCOMPARE(left(LotRepository::all()), QString("D:4 B:3 -:2"));
+        const auto scanned = ProductRepository::findByBarcode(LotRepository::labelCode(b).toLower());
+        QVERIFY(scanned && scanned->id == p.id && scanned->scannedLot == b);
+        QCOMPARE(ProductRepository::findByBarcode("lotes")->scannedLot, -1);
+        QVERIFY(!ProductRepository::findByBarcode("LOTE999999") && !ProductRepository::findByBarcode("LOTE"));
+        const auto sell = [&](std::initializer_list<std::pair<int, double>> lines) {
+            Sale sale;
+            sale.timestamp = QDateTime::currentDateTime();
+            sale.userId = admin.id;
+            sale.sellerName = admin.fullName;
+            for (const auto &[lot, quantity] : lines) {
+                sale.items << SaleItem{p.id, p.title, quantity, 10};
+                sale.items.last().lotId = lot;
+            }
+            return SaleRepository::create(sale) ? sale.id : -1;
+        };
+        const auto giveBack = [&](int saleId, double quantity, int lot, bool restock = true) {
+            ReturnRecord r;
+            r.saleId = saleId;
+            r.productId = p.id;
+            r.productTitle = p.title;
+            r.quantity = quantity;
+            r.lotId = lot;
+            r.restock = restock;
+            r.userId = admin.id;
+            r.sellerName = admin.fullName;
+            r.timestamp = QDateTime::currentDateTime();
+            return SaleRepository::createReturn(r);
+        };
+        const int both = sell({{b, 3}, {d, 2}, {-1, 1}}); // la que no se escaneó sale de lo que no tiene fecha
+        QVERIFY(both > 0);
+        QCOMPARE(left(LotRepository::all()), QString("D:2 -:1"));
+        QVERIFY(ProductRepository::findByBarcode(LotRepository::labelCode(b))); // agotado, pero su etiqueta aún dice cuándo vence
+        QVERIFY(giveBack(both, 1, d));
+        QCOMPARE(left(LotRepository::all()), QString("D:3 -:1"));
+        QVERIFY(giveBack(both, 1, b, false)); // merma: no regresa
+        QCOMPARE(left(LotRepository::all()), QString("D:3 -:1"));
+        QVERIFY(giveBack(both, 3, -1)); // sin escanear: lo que falta de sus líneas, 2 de B y 1 de D
+        QCOMPARE(left(LotRepository::all()), QString("D:4 B:2 -:1"));
+        const int plain = sell({{-1, 1}}); // vendida sin etiqueta y devuelta con ella
+        QVERIFY(giveBack(plain, 1, b));
+        QCOMPARE(left(LotRepository::all()), QString("D:4 B:3"));
+        QVERIFY(sell({{d, 5}}) > 0); // más de las que quedaban del lote: el resto sale de los demás
+        QCOMPARE(left(LotRepository::all()), QString("B:2"));
+        QCOMPARE(ProductRepository::findById(p.id)->stock, 2.0);
+        StockEntry one, two; // una entrada con dos fechas
+        one.productId = two.productId = p.id;
+        one.productTitle = two.productTitle = p.title;
+        one.quantity = two.quantity = 6;
+        one.expires = today.addDays(5);
+        one.lot = "E";
+        two.expires = today.addDays(35);
+        two.lot = "F";
+        QVERIFY(ProductRepository::moveStock({one, two}, "", admin) > 0);
+        QCOMPARE(left(LotRepository::all()), QString("E:6 B:2 F:6"));
+        Order order; // el pedido recuerda de qué lote se apartó
+        order.createdAt = QDateTime::currentDateTime();
+        order.userId = admin.id;
+        order.sellerName = admin.fullName;
+        order.customerName = "Ana";
+        order.items.append({-1, p.id, p.title, QString(), 1, 10, 0, ByPiece, lotId("F")});
+        QVERIFY(OrderRepository::create(order));
+        QCOMPARE(OrderRepository::find(order.id)->items.first().lotId, lotId("F"));
+
+        QVERIFY(LotRepository::claimNotice(today) && !LotRepository::claimNotice(today) && LotRepository::claimNotice(today.addDays(1)));
+        edited = *ProductRepository::findById(p.id);
+        edited.expiryDays = 0; // se apaga: deja de salir
+        QVERIFY(ProductRepository::update(edited));
+        QCOMPARE(left(LotRepository::all()), QString());
+        QVERIFY(ProductRepository::setActive(p.id, false));
+    }
+
+    void restock() {
+        const User admin = *UserRepository::findByUsername("admin");
+        const QDate today = QDate::currentDate(), from = today.addDays(-9); // diez días contando hoy
+        const auto make = [](const QString &code, const QString &title, double stock, double minStock, SaleUnit unit = ByPiece) {
+            Product p = product(code, title);
+            p.stock = stock;
+            p.minStock = minStock;
+            p.soldByWeight = unit;
+            p.cost = 2;
+            return ProductRepository::create(p) ? p : Product();
+        };
+        const Product bread = make("res-pan", "Pan res", 8, 3), ham = make("res-jamon", "Jamon res", 100, 0, ByWeight), kit = make("res-torta", "Torta res", 0, 0),
+                      idle = make("res-quieto", "Quieto res", 1, 4), plenty = make("res-sobra", "Sobra res", 500, 0), owed = make("res-debe", "Debe res", 0, 0);
+        QString error;
+        QVERIFY2(ProductRepository::setComposite(kit.id, {{bread.id, 1}, {ham.id, 50}}, 0, &error), qPrintable(error));
+        Sale s;
+        s.timestamp = QDateTime(from, QTime(12, 0));
+        s.userId = admin.id;
+        s.sellerName = admin.fullName;
+        s.items << SaleItem{bread.id, bread.title, 6, 1} << SaleItem{kit.id, kit.title, 5, 1} << SaleItem{plenty.id, plenty.title, 10, 1}
+                << SaleItem{owed.id, owed.title, 10, 1};
+        QVERIFY(SaleRepository::create(s));
+        ReturnRecord r;
+        r.saleId = s.id;
+        r.productId = bread.id;
+        r.productTitle = bread.title;
+        r.quantity = 1;
+        r.userId = admin.id;
+        r.sellerName = admin.fullName;
+        r.timestamp = QDateTime::currentDateTime();
+        QVERIFY(SaleRepository::createReturn(r));
+
+        QHash<QString, RestockItem> found;
+        QStringList order;
+        for (const RestockItem &item : ReportRepository::restock(from, today, 7))
+            if (item.barcode.startsWith("res-")) found.insert(item.barcode, item), order << item.barcode;
+        QCOMPARE(order, QStringList({"res-debe", "res-jamon", "res-pan", "res-quieto"})); // lo que se acaba antes; sin el compuesto ni lo que sobra
+        QCOMPARE(found["res-pan"].perDay, 1.0);       // 6 - 1 devuelto + 5 dentro de la torta, en 10 días
+        QCOMPARE(found["res-pan"].stock, -2.0);
+        QCOMPARE(found["res-pan"].suggested, 10.0);   // 7 días + 3 de mínimo; lo negativo cuenta como 0
+        QCOMPARE(found["res-jamon"].suggested, 200.0); // 25 g al día: 175, de 100 en 100
+        QCOMPARE(found["res-debe"].suggested, 7.0);
+        QCOMPARE(found["res-quieto"].suggested, 3.0); // sin ventas, hasta su mínimo
+        QCOMPARE(found["res-quieto"].daysLeft(), -1.0);
+        const auto rows = ReportRepository::restockRows({found["res-jamon"]});
+        QCOMPARE(rows.size(), 2);
+        QCOMPARE(rows[0].size(), rows[1].size());
+        QCOMPARE(rows[1][5], QString("0.2")); // en kg
+
+        // Proveedores: agrupa, primero el del producto que se acaba antes; sin proveedor, al final.
+        Supplier bakery, dairy;
+        bakery.name = "  Panadería   Ana ";
+        bakery.phone = "555";
+        dairy.name = "Lácteos";
+        QVERIFY(SupplierRepository::save(bakery, &error) && SupplierRepository::save(dairy, &error));
+        QCOMPARE(bakery.name, QString("Panadería Ana"));
+        Supplier again;
+        again.name = "panadería ana";
+        QVERIFY(!SupplierRepository::save(again, &error) && !error.isEmpty());
+        again.name = " ";
+        QVERIFY(!SupplierRepository::save(again, &error));
+        QVERIFY(SupplierRepository::assign({bread.id, idle.id}, bakery.id));
+        Product edited = *ProductRepository::findById(ham.id); // también desde el formulario
+        edited.supplierId = dairy.id;
+        QVERIFY(ProductRepository::update(edited));
+        const auto grouped = [&] {
+            QStringList out;
+            for (const RestockItem &item : ReportRepository::restock(from, today, 7))
+                if (item.barcode.startsWith("res-")) out << item.supplier + ":" + item.barcode;
+            return out;
+        };
+        QCOMPARE(grouped(), QStringList({"Lácteos:res-jamon", "Panadería Ana:res-pan", "Panadería Ana:res-quieto", ":res-debe"}));
+        for (const Supplier &saved : SupplierRepository::all()) QCOMPARE(saved.products, saved.id == bakery.id ? 2 : 1);
+        const auto items = ReportRepository::restock(from, today, 7);
+        QCOMPARE(ReportRepository::orderText(items, bakery.id, "Mi tienda").split('\n').size(), 3); // título y dos productos
+        QVERIFY(ReportRepository::orderText(items, bakery.id, "Mi tienda").contains("• Pan res: 10"));
+        QVERIFY(ReportRepository::orderText(items, dairy.id, "").contains("• Jamon res: 0.200 "));
+        QVERIFY(ReportRepository::orderText(items, 999999, "Mi tienda").isEmpty());
+        QVERIFY(SupplierRepository::remove(bakery.id, admin));
+        QCOMPARE(ProductRepository::findById(bread.id)->supplierId, -1);
+        QCOMPARE(grouped(), QStringList({"Lácteos:res-jamon", ":res-debe", ":res-pan", ":res-quieto"}));
+        QVERIFY(SupplierRepository::assign({ham.id}, -1));
+        QCOMPARE(ProductRepository::findById(ham.id)->supplierId, -1);
+        QVERIFY(ProductRepository::setComposite(kit.id, {}, 0, &error));
+        for (const Product &p : {bread, ham, kit, idle, plenty, owed}) QVERIFY(ProductRepository::setActive(p.id, false));
     }
 
     void removeProduct() {
@@ -1526,6 +1867,128 @@ private slots:
         QVERIFY(ProductRepository::create(p)); // ya fuera de la transacción, vuelve sola
     }
 
+    // Un COMMIT que falla no deja la transacción abierta: lo que sigue se guarda de verdad.
+    void failedCommitDoesNotBlockTheRegister() {
+        auto &mgr = DatabaseManager::instance();
+        if (mgr.isCentral()) QSKIP("Solo con SQLite");
+        QVERIFY(QSqlQuery(mgr.db()).exec("PRAGMA busy_timeout = 100"));
+        Product p = product("busy-1", "Con respaldo");
+        const auto count = [](QSqlDatabase db) {
+            QSqlQuery q("SELECT COUNT(*) FROM products WHERE barcode = 'busy-1'", db);
+            return q.next() ? q.value(0).toInt() : -1;
+        };
+        {
+            QSqlDatabase reader = QSqlDatabase::addDatabase("QSQLITE", "lector"); // como un respaldo a medias
+            reader.setDatabaseName(mgr.db().databaseName());
+            QVERIFY(reader.open());
+            {
+                QSqlQuery q(reader);
+                QVERIFY(q.exec("BEGIN") && q.exec("SELECT id FROM users") && q.next());
+                QVERIFY(mgr.begin());
+                QVERIFY(ProductRepository::create(p));
+                QVERIFY(!mgr.commit());
+                q.finish();
+                QVERIFY(q.exec("ROLLBACK"));
+            }
+            QCOMPARE(count(mgr.db()), 0);
+            QVERIFY(mgr.begin());
+            QVERIFY(ProductRepository::create(p));
+            QVERIFY(mgr.commit());
+            QCOMPARE(count(reader), 1); // en disco, no solo en esta conexión
+        }
+        QSqlDatabase::removeDatabase("lector");
+        QVERIFY(QSqlQuery(mgr.db()).exec("PRAGMA busy_timeout = 5000"));
+    }
+
+    // Dos cajas devuelven la misma pieza a la vez: la segunda espera a la primera y ya no la encuentra.
+    void twoRegistersCannotReturnTheSamePiece() {
+        if (!DatabaseManager::instance().isCentral()) QSKIP("Solo con base central");
+        const User admin = *UserRepository::findByUsername("admin");
+        Product p = product("ret-2", "Una sola");
+        QVERIFY(ProductRepository::create(p));
+        Sale s;
+        s.timestamp = QDateTime::currentDateTime();
+        s.userId = admin.id;
+        s.sellerName = admin.fullName;
+        SaleItem it;
+        it.productId = p.id;
+        it.title = p.title;
+        it.quantity = 1;
+        it.unitPrice = 10;
+        s.items = {it};
+        QVERIFY(SaleRepository::create(s));
+
+        const DbConnection c = DatabaseManager::central();
+        QSemaphore returned;
+        bool other = false;
+        QThread *t = QThread::create([&] {
+            {
+                QSqlDatabase db = QSqlDatabase::addDatabase("QPSQL", "otra-caja");
+                db.setHostName(c.host);
+                db.setPort(c.port);
+                db.setDatabaseName(c.name);
+                db.setUserName(c.user);
+                other = db.open() && db.transaction();
+                QSqlQuery q(db);
+                other = other && q.exec(QString("UPDATE sales SET total = total WHERE id = %1").arg(s.id))
+                        && q.exec(QString("INSERT INTO returns (sale_id, product_id, product_title, quantity, reason, user_id, seller_name, timestamp, refund) "
+                                          "VALUES (%1, %2, 'Una sola', 1, 'x', %3, 'Otra', '2026-01-01T10:00:00', 10)").arg(s.id).arg(p.id).arg(admin.id));
+                returned.release();
+                QThread::msleep(500); // esta caja llega antes de que la otra confirme
+                other = other && db.commit();
+            }
+            QSqlDatabase::removeDatabase("otra-caja");
+        });
+        t->start();
+        returned.acquire();
+        ReturnRecord r;
+        r.saleId = s.id;
+        r.productId = p.id;
+        r.productTitle = p.title;
+        r.quantity = 1;
+        r.userId = admin.id;
+        r.sellerName = admin.fullName;
+        r.timestamp = QDateTime::currentDateTime();
+        const bool twice = SaleRepository::createReturn(r);
+        t->wait();
+        delete t;
+        QVERIFY(other);
+        QVERIFY(!twice);
+    }
+
+    // La conexión se corta justo al confirmar: la venta se repite sola con su mismo uuid y queda una.
+    void saleSurvivesADropAtCommit() {
+        auto &mgr = DatabaseManager::instance();
+        if (!mgr.isCentral()) QSKIP("Solo con base central");
+        const auto run = [&](const char *sql) { return QSqlQuery(mgr.db()).exec(sql); };
+        QVERIFY(run("CREATE SEQUENCE corte_seq")); // no se deshace con la transacción: corta solo la primera vez
+        QVERIFY(run("CREATE FUNCTION corta() RETURNS trigger AS $$ BEGIN IF nextval('corte_seq') = 1 THEN "
+                    "PERFORM pg_terminate_backend(pg_backend_pid()); END IF; RETURN NULL; END $$ LANGUAGE plpgsql"));
+        QVERIFY(run("CREATE CONSTRAINT TRIGGER corta AFTER INSERT ON sales DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION corta()"));
+        const User admin = *UserRepository::findByUsername("admin");
+        Sale s;
+        s.timestamp = QDateTime::currentDateTime();
+        s.userId = admin.id;
+        s.sellerName = admin.fullName;
+        SaleItem it;
+        it.title = "Varios";
+        it.quantity = 1;
+        it.unitPrice = 10;
+        s.items = {it};
+        const bool saved = SaleRepository::create(s);
+        QVERIFY(run("DROP TRIGGER corta ON sales") && run("DROP FUNCTION corta()"));
+        QSqlQuery cuts("SELECT last_value FROM corte_seq", mgr.db());
+        QVERIFY(cuts.next());
+        QCOMPARE(cuts.value(0).toInt(), 2); // sí se cortó una vez
+        cuts.finish();
+        QVERIFY(run("DROP SEQUENCE corte_seq"));
+        QVERIFY(saved && !s.pending);
+        QSqlQuery q(QString("SELECT COUNT(*), MAX(id) FROM sales WHERE uuid = '%1'").arg(s.uuid), mgr.db());
+        QVERIFY(q.next());
+        QCOMPARE(q.value(0).toInt(), 1);
+        QCOMPARE(q.value(1).toInt(), s.id);
+    }
+
     // La venta, el pedido y la cuenta de la mesa se guardan juntos: si uno no se puede cerrar, no queda nada a medias.
     void saleClosesWhatItCharges() {
         const User admin = *UserRepository::findByUsername("admin");
@@ -1667,6 +2130,24 @@ private slots:
     void sellsOfflineAndUploadsOnReconnect() {
         auto &mgr = DatabaseManager::instance();
         if (!mgr.isCentral()) QSKIP("Solo con base central");
+        Customer debtor;
+        debtor.name = "Debe Sin Red";
+        debtor.phone = "5550002222";
+        QVERIFY(CustomerRepository::save(debtor));
+        const User seller = *UserRepository::findByUsername("admin");
+        Product labeled = product("lotered", "Yogur");
+        labeled.expiryDays = 7;
+        QVERIFY(ProductRepository::create(labeled));
+        StockEntry sooner, later;
+        sooner.productId = later.productId = labeled.id;
+        sooner.productTitle = later.productTitle = labeled.title;
+        sooner.quantity = later.quantity = 5;
+        sooner.expires = QDate::currentDate().addDays(2);
+        later.expires = QDate::currentDate().addDays(60);
+        QVERIFY(ProductRepository::moveStock({sooner, later}, "", seller) > 0);
+        int laterLot = -1;
+        for (const ProductLot &l : LotRepository::all()) if (l.productId == labeled.id && l.expires == later.expires) laterLot = l.id;
+        QVERIFY(laterLot > 0);
         mgr.sync(); // copia local al día (productos creados en esta prueba)
         const User admin = *UserRepository::findByUsername("admin");
         const Product before = *ProductRepository::findByBarcode("750111");
@@ -1721,7 +2202,15 @@ private slots:
         s.sellerName = admin.fullName;
         s.items << SaleItem{before.id, before.title, 10, 0.02, 0, ByWeight};
         s.items.last().unitCost = 0.015;
+        const auto byLabel = ProductRepository::findByBarcode(LotRepository::labelCode(laterLot)); // la etiqueta también sirve sin conexión
+        QVERIFY(byLabel && byLabel->scannedLot == laterLot);
+        s.items.prepend(SaleItem{labeled.id, labeled.title, 2, 0, 0, ByPiece});
+        s.items.first().lotId = laterLot;
+        s.paymentMethod = "fiado";
+        s.customerId = debtor.id;
+        s.creditAmount = 0.2;
         QVERIFY(SaleRepository::create(s));
+        QCOMPARE(CustomerRepository::find(debtor.id)->balance, 0.2); // en la copia local
         QVERIFY(s.pending && SaleRepository::findSale(s.id)->pending); // su número aún no es el definitivo
         QCOMPARE(SaleRepository::salesSince(QDate::currentDate().startOfDay()).size(), 3); // la lista para reimprimir
         QCOMPARE(mgr.pendingSales(), 3);
@@ -1745,10 +2234,13 @@ private slots:
         QVERIFY(QSqlQuery(mgr.cache()).exec("DELETE FROM sale_items") && QSqlQuery(mgr.cache()).exec("DELETE FROM sales"));
         QCOMPARE(central(QString("SELECT stock FROM products WHERE id = %1").arg(before.id)).toDouble(), before.stock - 10);
 
+        QCOMPARE(central(QString("SELECT quantity FROM product_lots WHERE id = %1").arg(laterLot)).toDouble(), 3.0); // de ese lote, no del que vence antes
+
         // Subirla de nuevo (la app se cerró antes de borrarla de la copia) no la duplica ni descuenta dos veces.
         QVERIFY(SaleRepository::create(s));
         QCOMPARE(central("SELECT COUNT(*) FROM sales").toInt(), salesBefore + 2);
         QCOMPARE(central(QString("SELECT stock FROM products WHERE id = %1").arg(before.id)).toDouble(), before.stock - 10);
+        QCOMPARE(central(QString("SELECT balance FROM customers WHERE id = %1").arg(debtor.id)).toDouble(), 0.2);
         control.close();
     }
 

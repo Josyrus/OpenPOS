@@ -201,7 +201,7 @@ void AdminLogsWidget::refresh() {
         setRow(m_stockTable, i, cells);
     }
 
-    static const QHash<QString, QString> kinds = {{"products", QObject::tr("common_product")}, {"users", QObject::tr("common_username")}, {"customers", QObject::tr("common_customer")}, {"roles", QObject::tr("users_role")},
+    static const QHash<QString, QString> kinds = {{"products", QObject::tr("common_product")}, {"users", QObject::tr("common_username")}, {"customers", QObject::tr("common_customer")}, {"roles", QObject::tr("users_role")}, {"suppliers", QObject::tr("suppliers_supplier")},
                                                   {"game_prompts", QObject::tr("logs_game_phrase")}, {"game_characters", QObject::tr("logs_game_character")}};
     const auto deletions = inPeriod(DatabaseManager::deletions());
     m_deletionsTable->setRowCount(deletions.size());

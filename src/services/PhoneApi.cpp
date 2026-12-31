@@ -333,6 +333,7 @@ ScannerServer::Reply handle(const QString &method, const QString &path, const QU
         ret.saleId = query.queryItemValue("sale").toInt();
         ret.productId = product->id;
         ret.productTitle = product->title;
+        ret.lotId = product->scannedLot;
         ret.quantity = qty;
         ret.reason = query.queryItemValue("reason", QUrl::FullyDecoded).trimmed().left(500);
         ret.defect = query.queryItemValue("type") != "politica";
@@ -345,7 +346,7 @@ ScannerServer::Reply handle(const QString &method, const QString &path, const QU
         double refund = 0;
         for (const ReturnRecord &r : rows) {
             TelegramService::notifyReturn(r);
-            refund += r.refund;
+            refund += r.refund - r.credited; // lo fiado se descontó de su saldo: no se le entrega
         }
         if (rows.size() > 1) { // NxM de categoría: se registró con los otros productos de la promoción
             QStringList list;
@@ -354,10 +355,10 @@ ScannerServer::Reply handle(const QString &method, const QString &path, const QU
                         {list.join(", "), user.fullName, QString::number(refund, 'f', 2)});
         }
         return product->soldByWeight == ByVolume
-            ? text(200, "RETURN_DONE_ML", "Devolución: %1 ml de %2, a nombre de %3. Reembolsa $%4", {QString::number(qty), product->title, user.fullName, QString::number(ret.refund, 'f', 2)})
+            ? text(200, "RETURN_DONE_ML", "Devolución: %1 ml de %2, a nombre de %3. Reembolsa $%4", {QString::number(qty), product->title, user.fullName, QString::number(refund, 'f', 2)})
             : product->soldByWeight
-            ? text(200, "RETURN_DONE_GRAMS", "Devolución: %1 g de %2, a nombre de %3. Reembolsa $%4", {QString::number(qty), product->title, user.fullName, QString::number(ret.refund, 'f', 2)})
-            : text(200, "RETURN_DONE_PIECES", "Devolución: %1 pzs de %2, a nombre de %3. Reembolsa $%4", {QString::number(qty), product->title, user.fullName, QString::number(ret.refund, 'f', 2)});
+            ? text(200, "RETURN_DONE_GRAMS", "Devolución: %1 g de %2, a nombre de %3. Reembolsa $%4", {QString::number(qty), product->title, user.fullName, QString::number(refund, 'f', 2)})
+            : text(200, "RETURN_DONE_PIECES", "Devolución: %1 pzs de %2, a nombre de %3. Reembolsa $%4", {QString::number(qty), product->title, user.fullName, QString::number(refund, 'f', 2)});
     }
     if (path == "/edit") { // datos básicos desde el teléfono; los campos personalizados se quedan como están
         if (!freely(user, Perm::Productos))

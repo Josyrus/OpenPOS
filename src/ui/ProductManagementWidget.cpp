@@ -6,6 +6,8 @@
 #include "include/ProductManagementWidget.h"
 #include "include/LabelDialog.h"
 #include "include/StockDialog.h"
+#include "include/ExpiryDialog.h"
+#include "../database/include/SupplierRepository.h"
 #include "../models/StoredText.h"
 #include <QFile>
 #include "../database/include/StoreConfigRepository.h"
@@ -63,6 +65,7 @@
 #include <qnamespace.h>
 
 namespace {
+constexpr int DefaultExpiryDays = 7; // con cuánta anticipación avisar que caduca, mientras no se cambie
 // Los nombres que puede llevar la columna de un campo fijo en un CSV: en español y como los exporta cada idioma.
 const QStringList &columnNames(int field) {
     static const QVector<QStringList> names = [] {
@@ -457,6 +460,19 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     manageCategoriesBtn->setCursor(Qt::PointingHandCursor);
     manageCategoriesBtn->setAccessibleName(QObject::tr("products_manage_categories"));
     categoryRow->addWidget(manageCategoriesBtn);
+    m_supplierCombo = new QComboBox();
+    m_supplierCombo->setCursor(Qt::PointingHandCursor);
+    m_supplierCombo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    m_supplierCombo->setMinimumContentsLength(12);
+    m_supplierCombo->addItem(QObject::tr("suppliers_none"), -1);
+    auto *suppliersBtn = new QPushButton(Theme::icon("plus"), QString());
+    suppliersBtn->setToolTip(QObject::tr("suppliers_new"));
+    suppliersBtn->setCursor(Qt::PointingHandCursor);
+    suppliersBtn->setAccessibleName(QObject::tr("suppliers_new"));
+    connect(suppliersBtn, &QPushButton::clicked, this, &ProductManagementWidget::onNewSupplier);
+    auto *supplierRow = new QHBoxLayout();
+    supplierRow->addWidget(m_supplierCombo, 1);
+    supplierRow->addWidget(suppliersBtn);
     m_priceSpin = new QDoubleSpinBox();
     m_priceSpin->setCursor(Qt::PointingHandCursor);
     m_priceSpin->setRange(0, 999999);
@@ -489,6 +505,7 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     form->addRow(QObject::tr("products_barcode"), barcodeRow);
     form->addRow(QObject::tr("products_title_label"), m_titleEdit);
     form->addRow(QObject::tr("common_category_label"), categoryRow);
+    form->addRow(QObject::tr("suppliers_label"), supplierRow);
     more->addRow(QObject::tr("products_description_optional"), m_descriptionEdit);
 
     // Compuesto: primero se buscan los productos que lo forman; el precio es su suma más un extra opcional.
@@ -589,12 +606,27 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     form->addRow(m_trackStockCheck);
     form->addRow(QObject::tr("products_stock"), m_stockSpin);
     form->addRow(QObject::tr("products_minimum_stock_label"), m_minStockSpin);
+    m_expiresCheck = new QCheckBox(QObject::tr("expiry_product_expires"));
+    m_expiresCheck->setCursor(Qt::PointingHandCursor);
+    m_expiresCheck->setToolTip(QObject::tr("expiry_product_expires_hint"));
+    m_expiryDaysSpin = new QSpinBox();
+    m_expiryDaysSpin->setCursor(Qt::PointingHandCursor);
+    m_expiryDaysSpin->setRange(1, 365);
+    m_expiryDaysSpin->setValue(DefaultExpiryDays);
+    m_expiryDaysSpin->setAccessibleName(QObject::tr("expiry_warn_days_label"));
+    form->addRow(m_expiresCheck);
+    form->addRow(QObject::tr("expiry_warn_days_label"), m_expiryDaysSpin);
+    form->setRowVisible(m_expiresCheck, false);
+    form->setRowVisible(m_expiryDaysSpin, false);
+    connect(m_expiresCheck, &QCheckBox::toggled, this, [form, this](bool on) { form->setRowVisible(m_expiryDaysSpin, on && m_trackStockCheck->isChecked()); });
     // Sin la casilla no se cuentan existencias: ni se ven.
     form->setRowVisible(m_stockSpin, false);
     form->setRowVisible(m_minStockSpin, false);
     connect(m_trackStockCheck, &QCheckBox::toggled, this, [form, this](bool on) {
         form->setRowVisible(m_stockSpin, on);
         form->setRowVisible(m_minStockSpin, on);
+        form->setRowVisible(m_expiresCheck, on);
+        form->setRowVisible(m_expiryDaysSpin, on && m_expiresCheck->isChecked());
     });
     // Garantía: la casilla activa los días; por ley no menos de Product::MinWarrantyDays.
     m_warrantyCheck = new QCheckBox(QObject::tr("products_warranty"));
@@ -703,6 +735,9 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     auto *moreBtn = new QPushButton(QObject::tr("products_more"));
     auto *moreMenu = new QMenu(moreBtn);
     if (me.has(Perm::Productos))
+        moreMenu->addAction(Theme::icon("package"), QObject::tr("expiry_title"), this, [this] { showExpirations(this); reload(); });
+    if (me.has(Perm::Productos)) moreMenu->addAction(Theme::icon("truck"), QObject::tr("suppliers_assign"), this, &ProductManagementWidget::onAssignSupplier);
+    if (me.has(Perm::Productos))
         moreMenu->addAction(Theme::icon("file-text"), QObject::tr("common_stock_history"), this, [this] {
             if (Authorization::request(this, Perm::Productos, QObject::tr("products_view_stock_history"))) showStockHistory(this);
         });
@@ -771,7 +806,7 @@ ProductManagementWidget::ProductManagementWidget(QWidget *parent) : QWidget(pare
     mainLayout->addWidget(m_formPanel);
 
     // Sin editar productos, el formulario solo consulta: no hay con qué guardar ni tocar categorías.
-    for (QWidget *w : {static_cast<QWidget *>(m_saveBtn), static_cast<QWidget *>(newCategoryBtn), static_cast<QWidget *>(manageCategoriesBtn),
+    for (QWidget *w : {static_cast<QWidget *>(m_saveBtn), static_cast<QWidget *>(newCategoryBtn), static_cast<QWidget *>(manageCategoriesBtn), static_cast<QWidget *>(suppliersBtn),
                        static_cast<QWidget *>(addFieldBtn), static_cast<QWidget *>(addWholesaleBtn)})
         w->setVisible(me.has(Perm::Productos));
     connect(closeBtn, &QPushButton::clicked, this, [this] {
@@ -897,6 +932,7 @@ void ProductManagementWidget::onNew() {
     m_titleEdit->clear();
     m_descriptionEdit->clear();
     m_categoryCombo->setCurrentIndex(0);
+    m_supplierCombo->setCurrentIndex(0);
     for (QWidget *w : std::as_const(m_customEdits)) setCustomValue(w, QString());
     m_priceSpin->setValue(0);
     m_costSpin->setValue(0);
@@ -905,6 +941,8 @@ void ProductManagementWidget::onNew() {
     m_trackStockCheck->setChecked(false);
     m_stockSpin->setValue(0);
     m_minStockSpin->setValue(0);
+    m_expiresCheck->setChecked(false);
+    m_expiryDaysSpin->setValue(DefaultExpiryDays);
     m_warrantyCheck->setChecked(false);
     m_warrantyDaysSpin->setValue(Product::MinWarrantyDays);
     m_componentTable->setRowCount(0);
@@ -924,6 +962,8 @@ void ProductManagementWidget::loadIntoForm(const Product &p) {
     m_titleEdit->setText(p.title);
     m_descriptionEdit->setPlainText(p.description);
     setCategory(p.category);
+    if (p.supplierId > 0 && m_supplierCombo->findData(p.supplierId) < 0) fillSuppliers(); // dado de alta en otra caja
+    m_supplierCombo->setCurrentIndex(qMax(0, m_supplierCombo->findData(p.supplierId)));
     for (auto it = m_customEdits.cbegin(); it != m_customEdits.cend(); ++it)
         setCustomValue(it.value(), p.custom.value(it.key()).toString());
     m_unitCombo->setCurrentIndex(m_unitCombo->findData(int(p.soldByWeight)));
@@ -936,6 +976,8 @@ void ProductManagementWidget::loadIntoForm(const Product &p) {
     m_stockSpin->setValue(p.stock);
     m_loadedStock = m_stockSpin->value();
     m_minStockSpin->setValue(p.minStock);
+    m_expiresCheck->setChecked(p.expiryDays > 0);
+    m_expiryDaysSpin->setValue(p.expiryDays > 0 ? p.expiryDays : DefaultExpiryDays);
     m_warrantyCheck->setChecked(p.warrantyDays > 0);
     m_warrantyDaysSpin->setValue(p.warrantyDays > 0 ? p.warrantyDays : Product::MinWarrantyDays);
     m_componentTable->setRowCount(0);
@@ -956,6 +998,7 @@ Product ProductManagementWidget::formToProduct() const {
     p.title = m_titleEdit->text().trimmed();
     p.description = m_descriptionEdit->toPlainText().trimmed();
     p.category = m_categoryCombo->currentData().toString();
+    p.supplierId = m_supplierCombo->currentData().toInt();
     for (auto it = m_customEdits.cbegin(); it != m_customEdits.cend(); ++it)
         p.custom[it.key()] = customValue(it.value());
     p.soldByWeight = formUnit(); // antes del precio: a granel se guarda por gramo o mililitro
@@ -967,6 +1010,7 @@ Product ProductManagementWidget::formToProduct() const {
     p.trackStock = m_trackStockCheck->isChecked();
     p.stock = m_stockSpin->value();
     p.minStock = m_minStockSpin->value();
+    p.expiryDays = p.trackStock && m_expiresCheck->isChecked() ? m_expiryDaysSpin->value() : 0;
     p.warrantyDays = m_warrantyCheck->isChecked() ? m_warrantyDaysSpin->value() : 0;
     p.image = m_image;
     p.active = m_editingActive;
@@ -1271,8 +1315,9 @@ QVariantList ProductManagementWidget::formState() const {
         if (!it.value().toString().isEmpty()) custom[it.key()] = it.value(); // un campo recién creado y vacío no es un cambio
     QVariantList wholesale;
     for (auto it = p.wholesale.cbegin(); it != p.wholesale.cend(); ++it) wholesale << it.key() << it.value();
-    return {p.barcode, p.title, p.description, p.category, p.image, p.price, p.cost, int(p.soldByWeight), p.stock, p.trackStock, p.minStock,
-            p.warrantyDays, custom, QVariant(wholesale), m_compositeSwitch->isChecked(), components, m_extraSpin->value()};
+    return {p.barcode, p.title, p.description, p.category, p.image, p.price, p.cost, int(p.soldByWeight), p.stock, p.trackStock, p.minStock, p.expiryDays,
+            p.warrantyDays, custom, QVariant(wholesale), m_compositeSwitch->isChecked(), components, m_extraSpin->value(),
+            p.supplierId}; // al final: ver onAssignSupplier
 }
 
 void ProductManagementWidget::selectEditing() {
@@ -1380,6 +1425,7 @@ void ProductManagementWidget::refreshTable() {
     m_table->resizeColumnsToContents();
     for (int c = 0; c < m_table->columnCount(); ++c) // como Excel: anchos al contenido, sin columnas kilométricas
         m_table->setColumnWidth(c, qMin(m_table->columnWidth(c), 260));
+    fillSuppliers();
     setCategory(selected); // conserva también una recién creada con "+" que aún no se guarda
     const QSet<int> composites = ProductRepository::compositeIds();
     m_componentChoices.clear();
@@ -1980,7 +2026,8 @@ void ProductManagementWidget::importFile(const QString &path) {
             && ProductRepository::setCustomFieldType(t.toString(), newTypes[t.toString()]))
             m_customTypes[t.toString()] = newTypes[t.toString()];
 
-    DatabaseManager::instance().begin(); // miles de filas sin transacción tardan minutos en SQLite
+    if (!DatabaseManager::instance().begin()) // miles de filas sin transacción tardan minutos en SQLite
+        return void(QMessageBox::critical(this, QObject::tr("common_error"), QObject::tr("common_could_not_save")));
     QSqlDatabase &db = DatabaseManager::instance().db();
     int created = 0, updated = 0;
     QStringList errors, emptied; // emptied: valores que no eran del tipo de su campo y se dejaron vacíos
@@ -2007,7 +2054,8 @@ void ProductManagementWidget::importFile(const QString &path) {
             for (const QString &w : std::as_const(warnings)) emptied << QObject::tr("products_row").arg(r + firstRow).arg(w);
         }
     }
-    DatabaseManager::instance().commit();
+    if (!DatabaseManager::instance().commit())
+        return void(QMessageBox::critical(this, QObject::tr("common_error"), QObject::tr("common_could_not_save")));
     refreshTable();
     closeForm();
 
@@ -2019,6 +2067,45 @@ void ProductManagementWidget::importFile(const QString &path) {
         msg += QObject::tr("products_imported_but_values_not_field").arg(emptied.size())
                    .arg(emptied.mid(0, 15).join('\n'), emptied.size() > 15 ? "\n…" : "");
     QMessageBox::information(this, QObject::tr("products_import_finished"), msg);
+}
+
+void ProductManagementWidget::fillSuppliers() {
+    const int selected = m_supplierCombo->currentData().toInt();
+    while (m_supplierCombo->count() > 1) m_supplierCombo->removeItem(1);
+    for (const Supplier &s : SupplierRepository::all()) m_supplierCombo->addItem(s.name, s.id);
+    m_supplierCombo->setCurrentIndex(qMax(0, m_supplierCombo->findData(selected)));
+}
+
+// Solo el nombre, sin salir del producto; el teléfono y las notas se ponen en Proveedores.
+void ProductManagementWidget::onNewSupplier() {
+    if (!Authorization::request(this, Perm::Productos, QObject::tr("suppliers_save"))) return;
+    Supplier s;
+    bool ok = false;
+    s.name = QInputDialog::getText(this, QObject::tr("suppliers_new"), QObject::tr("common_name_label"), QLineEdit::Normal, QString(), &ok);
+    if (!ok) return;
+    QString error;
+    if (!SupplierRepository::save(s, &error)) return void(QMessageBox::warning(this, QObject::tr("suppliers_new"), error));
+    fillSuppliers();
+    m_supplierCombo->setCurrentIndex(m_supplierCombo->findData(s.id));
+}
+
+void ProductManagementWidget::onAssignSupplier() {
+    const QString title = QObject::tr("suppliers_assign");
+    if (m_markedIds.isEmpty()) return void(QMessageBox::information(this, title, QObject::tr("suppliers_tick_products")));
+    if (!Authorization::request(this, Perm::Productos, title)) return;
+    fillSuppliers(); // también los dados de alta en otra caja
+    QStringList names;
+    for (int i = 0; i < m_supplierCombo->count(); ++i) names << m_supplierCombo->itemText(i);
+    bool ok = false;
+    const QString name = QInputDialog::getItem(this, title, QObject::tr("suppliers_assign_which").arg(m_markedIds.size()), names, 0, false, &ok);
+    if (!ok) return;
+    const int index = names.indexOf(name), supplier = m_supplierCombo->itemData(index).toInt();
+    if (!SupplierRepository::assign(m_markedIds, supplier)) return void(QMessageBox::critical(this, title, QObject::tr("suppliers_could_not_save")));
+    if (m_markedIds.contains(m_editingId)) { // el formulario, aunque esté escondido: si no, al guardar regresaría el de antes
+        m_supplierCombo->setCurrentIndex(index);
+        m_loaded.last() = supplier;
+    }
+    QMessageBox::information(this, title, QObject::tr("suppliers_assigned").arg(m_markedIds.size()).arg(name));
 }
 
 void ProductManagementWidget::onManageCategories() {

@@ -38,7 +38,7 @@ struct StoreConfig {
     bool notifyReturns = true; // avisar al administrador (Telegram) de cada devolución; lo decide él, no el cajero    // corte a ciegas: el vendedor cuenta sin ver el efectivo esperado ni la diferencia
     // Secciones que el admin apagó porque la tienda no las usa (no salen para nadie, ni para él). Ventas, Mesas,
     // Productos, Usuarios y Configuración no se apagan: sin ellas no se vende o no se puede volver a encender nada.
-    static inline const QStringList Sections{"devoluciones", "corte", "estadisticas", "clientes", "promociones", "registros", "pedidos"};
+    static inline const QStringList Sections{"devoluciones", "corte", "estadisticas", "clientes", "promociones", "registros", "pedidos", "proveedores"};
     QStringList hiddenSections;
 
     // Telegram (solo configurable por administrador)

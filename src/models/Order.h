@@ -14,6 +14,7 @@ struct OrderItem {
     double unitPrice = 0.0; // 0 = precio por acordar
     double discount = 0.0;  // el del ticket al crear el pedido
     SaleUnit byWeight = ByPiece;
+    int lotId = -1;         // SaleItem::lotId
     double subtotal() const { return quantity * unitPrice - discount; }
     bool pricePending() const { return unitPrice < 0.005; }
 };

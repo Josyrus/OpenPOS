@@ -199,6 +199,17 @@ private slots:
         QSettings().remove("ticket/components");
     }
 
+    // El agradecimiento a OpenPOS sale solo si está marcado en Configuración.
+    void openposThanksOnTicket() {
+        QSettings().setValue("ticket/paper", 58);
+        QSettings().remove("ticket/openpos");
+        const int plain = TicketPrinter::previewSaleTicket({}, {}).height();
+        QSettings().setValue("ticket/openpos", true);
+        const int thanks = TicketPrinter::previewSaleTicket({}, {}).height();
+        QSettings().remove("ticket/openpos");
+        QVERIFY(thanks > plain);
+    }
+
     void amountsInWords() {
         const std::pair<double, const char *> cases[] = {
             {0, "Cero pesos 00/100 M.N."}, {1, "Un peso 00/100 M.N."}, {55, "Cincuenta y cinco pesos 00/100 M.N."},

@@ -22,7 +22,7 @@
 
 namespace {
 enum Filter { Pending, Completed, Cancelled, All };
-enum Col { Folio, Date, Customer, Phone, Kind, Status, Total, Seller, SaleCol };
+enum Col { Folio, Date, CustomerCol, Phone, Kind, Status, Total, Seller, SaleCol };
 enum ItemCol { Product, Details, Quantity, Price, Amount };
 
 // Montos guardados como número (para ordenar bien la columna) y mostrados como $0.00. Con zeroPending,
@@ -100,7 +100,7 @@ OrdersWidget::OrdersWidget(QWidget *parent) : QWidget(parent) {
                                         QObject::tr("printers_type"), QObject::tr("common_status"), QObject::tr("common_total"), QObject::tr("orders_served"),
                                         QObject::tr("common_sale")});
     m_table->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
-    m_table->horizontalHeader()->setSectionResizeMode(Customer, QHeaderView::Stretch);
+    m_table->horizontalHeader()->setSectionResizeMode(CustomerCol, QHeaderView::Stretch);
     m_table->verticalHeader()->hide();
     m_table->setAlternatingRowColors(true);
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -203,7 +203,7 @@ void OrdersWidget::reload() {
             const Order &o = m_orders[r];
             m_table->setItem(r, Folio, cell(o.id));
             m_table->setItem(r, Date, cell(o.createdAt.toString("yyyy-MM-dd HH:mm")));
-            m_table->setItem(r, Customer, cell(o.customerName));
+            m_table->setItem(r, CustomerCol, cell(o.customerName));
             m_table->setItem(r, Phone, cell(o.customerPhone));
             m_table->setItem(r, Kind, cell(o.isQuote() ? QObject::tr("common_quote") : QObject::tr("common_order")));
             m_table->setItem(r, Status, cell(statusLabel(o.status)));

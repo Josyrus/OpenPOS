@@ -27,6 +27,7 @@ private slots:
 private:
     void loadTotals(); // ventas y movimientos de esta caja desde que se abrió; estado de la caja
     void registerMovement(const QString &kind); // "entrada" o "salida": monto y motivo obligatorios
+    void payAccount(); // abono de un cliente que debe: aquí llega también quien no tiene la sección Clientes
     void fitHistoryColumns();
     bool blind() const; // corte a ciegas y no es el administrador: no ve lo esperado ni la diferencia
     void showEvent(QShowEvent *event) override; // el admin pudo cambiar el corte a ciegas
@@ -45,6 +46,9 @@ private:
     QLabel *m_cardTotalLabel;
     QLabel *m_transferTotalLabel;
     QLabel *m_valeTotalLabel;
+    QLabel *m_creditTotalLabel;
+    QLabel *m_paymentsLabel;    // abonos con tarjeta y por transferencia
+    QPushButton *m_payBtn;
     QLabel *m_grandTotalLabel;
     QDoubleSpinBox *m_countedSpin;
     QLabel *m_differenceLabel;
@@ -69,4 +73,5 @@ private:
     double m_cardTotal = 0.0;
     double m_transferTotal = 0.0;
     double m_valeTotal = 0.0;
+    double m_creditTotal = 0.0;
 };

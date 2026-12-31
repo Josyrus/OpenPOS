@@ -5,8 +5,8 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 B=build-win/OpenPOS
 
-# qt6-svg: los íconos son SVG. qt6-tools: traducciones (Idioma). postgresql: trae libpq.dll para el driver QPSQL (base central).
-pacman -S --needed --noconfirm mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,qt6-base,qt6-svg,qt6-tools,openssl,postgresql,qtkeychain,zxing-cpp}
+# qt6-svg: los íconos son SVG. qt6-serialport: báscula. qt6-tools: traducciones (Idioma). postgresql: trae libpq.dll para el driver QPSQL (base central).
+pacman -S --needed --noconfirm mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,qt6-base,qt6-svg,qt6-serialport,qt6-tools,openssl,postgresql,qtkeychain,zxing-cpp}
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target OpenPOS --parallel
 rm -rf "$B" && mkdir -p "$B"

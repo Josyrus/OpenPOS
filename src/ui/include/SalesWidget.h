@@ -80,7 +80,7 @@ private:
     int takePendingPieces(); // si hay "N*" escrito en el buscador lo usa y lo borra; si no, 1
     // others: lo que ya hay del mismo producto en las demás líneas (cuenta para el mayoreo). false = canceló
     void jumpToTicket(int productId, int row); // animación (ver Motion)
-    bool askLineQuantity(SaleItem &item, double initial, double others);
+    bool askLineQuantity(SaleItem &item, double initial, double others, bool weigh = false); // weigh: toma el peso de la báscula, si hay
     double cartQuantity(int productId) const; // piezas o gramos de ese producto en todo el ticket
     int currentLine() const; // línea elegida del ticket, o la última; -1 si está vacío
     void refreshCartTable();

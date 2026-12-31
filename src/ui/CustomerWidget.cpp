@@ -1,6 +1,7 @@
 #include "include/Theme.h"
 #include "include/Authorization.h"
 #include "include/CustomerWidget.h"
+#include "include/CustomerAccountDialog.h"
 #include "../services/include/SessionManager.h"
 #include "../database/include/CustomerRepository.h"
 #include <QDoubleSpinBox>
@@ -67,10 +68,15 @@ CustomerWidget::CustomerWidget(QWidget *parent) : QWidget(parent) {
     if (!me.has(Perm::Clientes)) saveBtn->hide();
     if (!me.has(Perm::ClientesBorrar)) deleteBtn->hide();
     layout->addLayout(btnRow);
+    auto *accountBtn = new QPushButton(Theme::icon("cash-register"), QObject::tr("credit_account"));
+    accountBtn->setToolTip(QObject::tr("credit_account_hint"));
+    layout->addWidget(accountBtn);
+    m_owedLabel = new QLabel();
+    layout->addWidget(m_owedLabel);
     layout->addStretch();
 
-    m_table = new QTableWidget(0, 6);
-    m_table->setHorizontalHeaderLabels({"No.", QObject::tr("common_name"), QObject::tr("common_phone"), QObject::tr("customers_email"), QObject::tr("customers_tax_id"), QObject::tr("sell_discount")});
+    m_table = new QTableWidget(0, 7);
+    m_table->setHorizontalHeaderLabels({"No.", QObject::tr("common_name"), QObject::tr("common_phone"), QObject::tr("customers_email"), QObject::tr("customers_tax_id"), QObject::tr("sell_discount"), QObject::tr("credit_balance")});
     m_table->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
     m_table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
     m_table->verticalHeader()->hide();
@@ -82,6 +88,7 @@ CustomerWidget::CustomerWidget(QWidget *parent) : QWidget(parent) {
     connect(newBtn, &QPushButton::clicked, this, &CustomerWidget::clearForm);
     connect(saveBtn, &QPushButton::clicked, this, &CustomerWidget::onSave);
     connect(deleteBtn, &QPushButton::clicked, this, &CustomerWidget::onDelete);
+    connect(accountBtn, &QPushButton::clicked, this, &CustomerWidget::onAccount);
     connect(m_table, &QTableWidget::itemSelectionChanged, this, [this] {
         const int row = m_table->currentRow();
         if (row < 0 || row >= m_customers.size() || m_table->selectedItems().isEmpty()) return;
@@ -134,9 +141,12 @@ void CustomerWidget::onSave() {
 
 void CustomerWidget::onDelete() {
     if (!Authorization::request(this, Perm::ClientesBorrar, QObject::tr("customers_auth_delete"))) return;
-    const int row = m_table->currentRow();
-    if (row < 0 || row >= m_customers.size() || m_table->selectedItems().isEmpty()) return;
-    const Customer c = m_customers[row];
+    // El que está en el formulario, leído de nuevo: otra caja pudo fiarle o cobrarle.
+    const auto found = m_editingId < 0 ? std::nullopt : CustomerRepository::find(m_editingId);
+    if (!found) return;
+    const Customer c = *found;
+    if (c.balance != 0)
+        return void(QMessageBox::warning(this, QObject::tr("customers_delete_customer"), QObject::tr("credit_delete_with_balance").arg(c.name, balanceText(c.balance))));
     if (!Theme::confirmDelete(this, QObject::tr("customers_delete_customer"), QObject::tr("customers_delete_cannot_undone").arg(c.name)))
         return;
     if (!CustomerRepository::remove(c.id, SessionManager::instance().currentUser())) QMessageBox::critical(this, QObject::tr("common_error"), QObject::tr("customers_could_not_delete_customer"));
@@ -144,8 +154,22 @@ void CustomerWidget::onDelete() {
     clearForm();
 }
 
+void CustomerWidget::onAccount() {
+    if (m_editingId < 0) return void(QMessageBox::information(this, QObject::tr("credit_account"), QObject::tr("credit_choose_customer_table")));
+    showCustomerAccount(m_editingId, this);
+    refreshTable();
+}
+
+void CustomerWidget::showEvent(QShowEvent *event) {
+    QWidget::showEvent(event);
+    refreshTable(); // en Ventas o en el corte pudo cambiar un saldo
+}
+
 void CustomerWidget::refreshTable() {
     m_customers = CustomerRepository::all();
+    double owed = 0;
+    for (const Customer &c : std::as_const(m_customers)) owed += qMax(0.0, c.balance);
+    m_owedLabel->setText(QObject::tr("credit_total_owed").arg(owed, 0, 'f', 2));
     m_table->setRowCount(m_customers.size());
     for (int i = 0; i < m_customers.size(); ++i) {
         const Customer &c = m_customers[i];
@@ -155,5 +179,8 @@ void CustomerWidget::refreshTable() {
         m_table->setItem(i, 3, new QTableWidgetItem(c.email));
         m_table->setItem(i, 4, new QTableWidgetItem(c.rfc));
         m_table->setItem(i, 5, new QTableWidgetItem(QString::number(c.discount, 'g', 4) + " %"));
+        auto *balance = new QTableWidgetItem(balanceText(c.balance));
+        if (c.balance > 0) balance->setForeground(Theme::color("danger"));
+        m_table->setItem(i, 6, balance);
     }
 }

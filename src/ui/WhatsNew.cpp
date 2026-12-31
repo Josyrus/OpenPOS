@@ -14,13 +14,18 @@
 namespace {
 struct Page {
     const char *version; // en la que salió
-    const char *icon;    // de resources/icons
+    const char *icon;    // de resources/icons, o una imagen (":/...") que va arriba del título
     const char *title;
     const char *text;    // una novedad por renglón
     bool storeOnly;      // no sale en modo restaurante
 };
 // Al publicar una versión con novedades, agrega aquí sus pantallas; si solo corrige errores, no hace falta.
 const Page News[] = {
+    {"1.2.4", ":/67.jpg", QT_TRANSLATE_NOOP("QObject", "whatsnew_2027_title"), QT_TRANSLATE_NOOP("QObject", "whatsnew_2027_text"), false},
+    {"1.2.4", "address-book", QT_TRANSLATE_NOOP("QObject", "whatsnew_credit_title"), QT_TRANSLATE_NOOP("QObject", "whatsnew_credit_text"), false},
+    {"1.2.4", "package", QT_TRANSLATE_NOOP("QObject", "whatsnew_expiry_title"), QT_TRANSLATE_NOOP("QObject", "whatsnew_expiry_text"), false},
+    {"1.2.4", "shopping-cart", QT_TRANSLATE_NOOP("QObject", "whatsnew_restock_title"), QT_TRANSLATE_NOOP("QObject", "whatsnew_restock_text"), false},
+    {"1.2.4", "scale", QT_TRANSLATE_NOOP("QObject", "whatsnew_scale_title"), QT_TRANSLATE_NOOP("QObject", "whatsnew_scale_text"), false},
     {"1.2.1", "shopping-cart", QT_TRANSLATE_NOOP("QObject", "whatsnew_bulk_title"), QT_TRANSLATE_NOOP("QObject", "whatsnew_bulk_text"), false},
     {"1.2.1", "package", QT_TRANSLATE_NOOP("QObject", "whatsnew_services_title"), QT_TRANSLATE_NOOP("QObject", "whatsnew_services_text"), false},
     {"1.2.1", "cash-register", QT_TRANSLATE_NOOP("QObject", "whatsnew_drawer_title"), QT_TRANSLATE_NOOP("QObject", "whatsnew_drawer_text"), false},
@@ -60,12 +65,22 @@ void showSince(QWidget *parent, const QString &since) {
         auto *headerLayout = new QVBoxLayout(header);
         headerLayout->setContentsMargins(28, 24, 28, 20);
         auto *icon = new QLabel();
-        icon->setPixmap(Theme::barIcon(n.icon).pixmap(56, 56));
         icon->setAlignment(Qt::AlignCenter);
+        const bool image = n.icon[0] == ':';
+        if (image) {
+            pageLayout->setSpacing(0); // pegada a la barra del título
+            const qreal ratio = dlg.devicePixelRatioF();
+            QPixmap picture = QPixmap(n.icon).scaledToHeight(qRound(260 * ratio), Qt::SmoothTransformation);
+            picture.setDevicePixelRatio(ratio);
+            icon->setPixmap(picture);
+            icon->setStyleSheet("background: white"); // el fondo de la imagen, también en modo oscuro
+        } else {
+            icon->setPixmap(Theme::barIcon(n.icon).pixmap(56, 56));
+        }
         auto *title = new QLabel(QObject::tr(n.title));
         title->setObjectName("pageTitle");
         title->setAlignment(Qt::AlignCenter);
-        headerLayout->addWidget(icon);
+        (image ? pageLayout : headerLayout)->addWidget(icon);
         headerLayout->addWidget(title);
         pageLayout->addWidget(header);
         auto *lines = new QVBoxLayout();

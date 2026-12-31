@@ -19,6 +19,8 @@ struct SaleItem {
     double manualDiscount = -1; // solo en memoria: descuento puesto a mano (F6); -1 = no hay, se calcula solo
     QString note;           // para quien lo prepara, sale en la comanda de barra ("leche de almendra")
     QString components;     // no se guarda: "2 Pan, 0.050 kg Jamón", lo que lleva cada pieza de un compuesto (SaleRepository::loadComponents)
+    int lotId = -1;         // de qué lote es, si se escaneó su etiqueta (se guarda); -1 = no se sabe, se descuenta del que vence antes
+    QDate lotExpires;       // solo en memoria: para mostrarlo en el ticket en pantalla
     int promotionId = -1;   // promoción NxM en la que entró (se guarda): en una devolución se regresa completa
     // Solo en memoria. Vacío = unitPrice fijo (sin mayoreo, cuenta de una mesa o pedido ya acordado).
     QMap<double, double> wholesale; // Product::wholesale
@@ -45,14 +47,17 @@ struct Sale {
     QVector<SaleItem> items;
     double totalDiscount = 0.0;
     QString uuid;            // identifica la venta: subir dos veces una hecha sin conexión no la duplica
+    int customerId = -1;     // a quién se le cobra lo fiado; -1 = público en general
     QString customerName;    // snapshot; vacío = público en general
     QString customerRfc;     // solo para el ticket impreso: no se guarda
     QString customerNumber;  // solo para el ticket impreso: no se guarda
-    QString paymentMethod = "efectivo"; // "efectivo", "tarjeta", "mixto" (varios medios), "transferencia" (QR o SPEI) o "vales"
+    QString paymentMethod = "efectivo"; // "efectivo", "tarjeta", "mixto" (varios medios), "transferencia" (QR o SPEI), "vales" o "fiado"
     double cardAmount = 0.0;  // lo pagado con tarjeta
     double valeAmount = 0.0;  // lo pagado con vales externos (despensa, gobierno, otras tiendas); no dan cambio
     double transferAmount = 0.0; // lo pagado por transferencia
-                              // el resto (total - tarjeta - vales - transferencia) fue en efectivo y va a la caja
+    double creditAmount = 0.0; // lo fiado: se suma al saldo del cliente (Customer::balance)
+                              // el resto (total - tarjeta - vales - transferencia - fiado) fue en efectivo y va a la caja
+    double customerBalance = 0.0; // solo para el ticket recién cobrado: lo que el cliente queda debiendo
     QString cardReference;    // número de operación de lo cobrado en la terminal integrada; vacío = cobro manual
     double cashReceived = 0.0; // solo para el ticket: con cuánto pagó en efectivo (el cambio no se guarda)
     QString orderName;       // para la comanda de barra: a nombre de quién se entrega
@@ -89,8 +94,10 @@ struct ReturnRecord {
     QString sellerName;
     QDateTime timestamp;
     bool adminNotified = false;
+    int lotId = -1;      // solo en memoria: el lote de la etiqueta que se escaneó; -1 = el que diga la venta
     bool defect = true;  // solo en memoria: por falla (plazo de ley) o por la política de la tienda; va al inicio del motivo
     bool restock = true; // vuelve al inventario; false = merma (dañado, caducado)
+    double credited = 0.0; // solo en memoria: de refund, lo que se le descontó de su saldo por ser una venta fiada; no se le entrega
     double refund = 0.0; // lo que se pagó por esas piezas en la venta (con descuentos, 2x1 y vale)
     // Solo en memoria: cómo se reembolsa. "efectivo" sale todo de la caja; "tarjeta", "transferencia" o "vales", nada.
     // Vacío: en efectivo la parte que se pagó en efectivo (el teléfono, que no pregunta).
@@ -120,8 +127,8 @@ struct ProductProfit {
 // Lo que cobró un usuario en el turno de una caja, por medio de pago.
 struct SellerTotals {
     QString sellerName;
-    double cash = 0.0, card = 0.0, transfer = 0.0, vale = 0.0;
-    double total() const { return cash + card + transfer + vale; }
+    double cash = 0.0, card = 0.0, transfer = 0.0, vale = 0.0, credit = 0.0;
+    double total() const { return cash + card + transfer + vale + credit; }
 };
 
 // Corte de una caja (computadora): junta lo de todos los que cobraron en ella desde que se abrió.
@@ -142,13 +149,15 @@ struct CashCut {
     double cardTotal = 0.0;     // cobrado con tarjeta: no está en la caja
     double transferTotal = 0.0; // cobrado por transferencia: tampoco
     double valeTotal = 0.0;     // cobrado con vales externos: se cuentan aparte del efectivo
-    double total() const { return systemTotal + cardTotal + transferTotal + valeTotal; }
+    double creditTotal = 0.0;   // vendido fiado: no se ha cobrado
+    double total() const { return systemTotal + cardTotal + transferTotal + valeTotal + creditTotal; }
     QString notes;
     // Solo para el corte impreso (SaleRepository::loadShift). Sin openedAt no se sabe (cortes viejos, por usuario).
     QDateTime openedAt;
     int salesCount = 0;
     int firstSale = -1, lastSale = -1; // números de venta de esta caja
     double discounts = 0.0;
+    double paidCard = 0.0, paidTransfer = 0.0; // abonos de clientes: no son ventas, pero están en la terminal y en el banco (los de efectivo son entradas)
 };
 
 // Dinero que entra o sale de la caja sin ser venta. "apertura": el fondo que se contó al abrirla tras un corte.

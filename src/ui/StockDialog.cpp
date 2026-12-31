@@ -2,6 +2,7 @@
 #include "include/StatsWidget.h"
 #include "include/Theme.h"
 #include "../database/include/ProductRepository.h"
+#include "../database/include/LotRepository.h"
 #include "../database/include/StoreConfigRepository.h"
 #include "../services/include/SessionManager.h"
 #include "../services/include/TelegramService.h"
@@ -24,6 +25,7 @@
 #include <QTableWidget>
 #include <QTimer>
 #include <QVBoxLayout>
+#include <functional>
 
 namespace {
 // Cerrar con productos en la lista pregunta antes: Esc por descuido no la pierde.
@@ -100,7 +102,9 @@ bool showStockDialog(bool out, QWidget *parent) {
     hint->setWordWrap(true);
     layout->addWidget(hint);
 
-    auto *table = makeTable({QObject::tr("common_product"), QObject::tr("common_stock"), QObject::tr("common_quantity"), QString()}, dlg.windowTitle());
+    auto *table = makeTable({QObject::tr("common_product"), QObject::tr("common_stock"), QObject::tr("common_quantity"), QObject::tr("expiry_date"), QObject::tr("expiry_lot"), QString(), QString()},
+                            dlg.windowTitle());
+    for (int c : {3, 4, 5}) table->setColumnHidden(c, true); // hasta que entre uno que caduca
     table->setSelectionMode(QAbstractItemView::NoSelection);
     table->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
     table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
@@ -136,20 +140,26 @@ bool showStockDialog(bool out, QWidget *parent) {
     layout->addLayout(buttons);
 
     const auto quantityAt = [table](int row) { return static_cast<QDoubleSpinBox *>(table->cellWidget(row, 2)); };
-    const auto add = [&](int id) {
+    const QDate noDate = QDate::currentDate().addDays(-1); // se ve como "sin fecha": lo ya vencido no se recibe
+    const auto dateAt = [table](int row) { return qobject_cast<QDateEdit *>(table->cellWidget(row, 3)); }; // nulo si no caduca
+    // lot: el de la etiqueta escaneada (salidas). after: otro renglón del mismo producto, debajo de ese, para otra fecha.
+    std::function<void(int, int, int)> add = [&](int id, int lot, int after) {
         const auto p = ProductRepository::findById(id); // existencias de este momento
         if (!p) return;
         hint->setText(note); // quita el "no se encontró" anterior
-        for (int row = 0; row < table->rowCount(); ++row)
-            if (table->item(row, 0)->data(Qt::UserRole).toInt() == id) { // ya está: uno más
+        for (int row = table->rowCount() - 1; after < 0 && row >= 0; --row) // con varias fechas, a la última
+            if (const auto *it = table->item(row, 0); it->data(Qt::UserRole).toInt() == id && it->data(Qt::UserRole + 2).toInt() == lot) { // ya está: uno más
                 quantityAt(row)->stepUp();
                 return;
             }
-        const int row = table->rowCount();
+        const int row = after < 0 ? table->rowCount() : after + 1;
         table->insertRow(row);
-        auto *name = new QTableWidgetItem(p->title);
+        const auto labeled = lot > 0 ? LotRepository::find(lot) : std::nullopt;
+        auto *name = new QTableWidgetItem(labeled ? QObject::tr("expiry_label_title").arg(labeled->expires.toString("dd/MM/yyyy"), p->title) : p->title);
         name->setData(Qt::UserRole, id);
         name->setData(Qt::UserRole + 1, int(p->soldByWeight));
+        name->setData(Qt::UserRole + 2, lot);
+        name->setData(Qt::UserRole + 3, p->title);
         name->setToolTip(p->barcode);
         table->setItem(row, 0, name);
         auto *stock = new QTableWidgetItem(composites.contains(id) ? QObject::tr("common_composite") : Product::quantityText(p->stock, p->soldByWeight));
@@ -162,26 +172,63 @@ bool showStockDialog(bool out, QWidget *parent) {
         qty->setSuffix(p->soldByWeight ? unitSuffix(p->soldByWeight) : QObject::tr("common_pcs"));
         qty->setValue(1);
         table->setCellWidget(row, 2, qty);
+        if (!out && p->expiryDays > 0) {
+            auto *date = new QDateEdit(noDate);
+            date->setMinimumDate(noDate);
+            date->setSpecialValueText(QObject::tr("expiry_no_date"));
+            date->setCalendarPopup(true);
+            date->setDisplayFormat("dd/MM/yyyy");
+            date->setAccessibleName(QObject::tr("expiry_date_label") + " " + p->title);
+            table->setCellWidget(row, 3, date);
+            auto *lot = new QLineEdit();
+            lot->setMaxLength(60);
+            lot->setPlaceholderText(QObject::tr("customers_optional"));
+            lot->setAccessibleName(QObject::tr("expiry_lot_label") + " " + p->title);
+            table->setCellWidget(row, 4, lot);
+            auto *another = new QPushButton(QObject::tr("expiry_another_date"));
+            another->setObjectName("small");
+            another->setAutoDefault(false);
+            another->setCursor(Qt::PointingHandCursor);
+            another->setToolTip(QObject::tr("expiry_another_date_hint"));
+            another->setAccessibleName(another->text() + ": " + p->title);
+            table->setCellWidget(row, 5, another);
+            QObject::connect(another, &QPushButton::clicked, table, [&add, table, another, id] {
+                for (int r = 0; r < table->rowCount(); ++r)
+                    if (table->cellWidget(r, 5) == another) return add(id, -1, r);
+            });
+            table->setColumnHidden(5, false);
+            for (int c : {3, 4}) {
+                table->setColumnHidden(c, false);
+                table->horizontalHeader()->setSectionResizeMode(c, QHeaderView::Interactive);
+                table->setColumnWidth(c, 130);
+            }
+        }
         auto *remove = new QPushButton(QStringLiteral("×"));
         remove->setAutoDefault(false);
         remove->setToolTip(QObject::tr("common_remove_value").arg(p->title));
         remove->setAccessibleName(remove->toolTip());
-        table->setCellWidget(row, 3, remove);
+        table->setCellWidget(row, 6, remove);
         QObject::connect(remove, &QPushButton::clicked, table, [table, remove] {
             for (int r = 0; r < table->rowCount(); ++r)
-                if (table->cellWidget(r, 3) == remove) return table->removeRow(r);
+                if (table->cellWidget(r, 6) == remove) return table->removeRow(r);
         });
-        table->scrollToBottom();
+        if (after < 0) return table->scrollToBottom();
+        table->scrollTo(table->model()->index(row, 0));
+        if (QWidget *date = table->cellWidget(row, 3)) date->setFocus(); // lo que falta poner
     };
     QObject::connect(completer, qOverload<const QModelIndex &>(&QCompleter::activated), &dlg, [&](const QModelIndex &index) {
-        add(index.data(Qt::UserRole).toInt());
+        add(index.data(Qt::UserRole).toInt(), -1, -1);
         QTimer::singleShot(0, search, &QLineEdit::clear); // después de que el completer escriba su texto
     });
     QObject::connect(search, &QLineEdit::returnPressed, &dlg, [&] {
         const QString term = search->text().trimmed();
         if (term.isEmpty()) return;
-        int found = -1, matches = 0;
-        for (const Product &p : std::as_const(choices)) {
+        int found = -1, matches = 0, lot = -1;
+        if (const auto l = LotRepository::find(LotRepository::fromLabel(term)); l && std::any_of(choices.cbegin(), choices.cend(), [&](const Product &p) { return p.id == l->productId; })) {
+            found = l->productId;
+            matches = 1;
+            if (out) lot = l->id; // lo que entra lleva su propia fecha
+        } else for (const Product &p : std::as_const(choices)) {
             if (p.barcode == term) { found = p.id; matches = 1; break; } // escáner: código exacto
             if (p.title.contains(term, Qt::CaseInsensitive) || (term.size() >= 3 && p.barcode.contains(term))) { found = p.id; ++matches; }
         }
@@ -190,7 +237,7 @@ bool showStockDialog(bool out, QWidget *parent) {
             search->selectAll();
         }
         if (matches != 1) return; // varios: la lista de sugerencias sigue abierta para elegir
-        add(found);
+        add(found, lot, -1);
         search->clear();
     });
     QObject::connect(cancel, &QPushButton::clicked, &dlg, &QDialog::reject);
@@ -204,14 +251,26 @@ bool showStockDialog(bool out, QWidget *parent) {
             QMessageBox::information(&dlg, dlg.windowTitle(), QObject::tr("stock_enter_reason_stock_out"));
             return reason->setFocus();
         }
+        QStringList undated;
+        for (int row = 0; row < table->rowCount(); ++row)
+            if (const auto *date = dateAt(row); date && date->date() == noDate) undated << "• " + table->item(row, 0)->text();
+        if (!undated.isEmpty()
+            && QMessageBox::question(&dlg, dlg.windowTitle(), QObject::tr("expiry_record_without_date").arg(undated.mid(0, 10).join('\n')),
+                                     QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+            return;
         QVector<StockEntry> items;
         for (int row = 0; row < table->rowCount(); ++row) {
             const QTableWidgetItem *name = table->item(row, 0);
             StockEntry e;
             e.productId = name->data(Qt::UserRole).toInt();
-            e.productTitle = name->text();
+            e.productTitle = name->data(Qt::UserRole + 3).toString();
+            e.lotId = name->data(Qt::UserRole + 2).toInt();
             e.byWeight = SaleUnit(name->data(Qt::UserRole + 1).toInt());
             e.quantity = quantityAt(row)->value() * (e.byWeight ? 1000 : 1) * (out ? -1 : 1); // la BD guarda gramos
+            if (const auto *date = dateAt(row); date && date->date() != noDate) {
+                e.expires = date->date();
+                e.lot = static_cast<QLineEdit *>(table->cellWidget(row, 4))->text().trimmed();
+            }
             items << e;
         }
         QHash<int, double> moved; // por producto: uno puede salir solo y también dentro de un compuesto
@@ -233,7 +292,7 @@ bool showStockDialog(bool out, QWidget *parent) {
         if (print->isChecked()) printFolio(folio, &dlg);
         dlg.accept();
     });
-    dlg.resize(qMin(720, parent->window()->width() - 40), qMin(560, parent->window()->height() - 40));
+    dlg.resize(qMin(out ? 720 : 960, parent->window()->width() - 40), qMin(560, parent->window()->height() - 40));
     search->setFocus();
     return dlg.exec() == QDialog::Accepted;
 }

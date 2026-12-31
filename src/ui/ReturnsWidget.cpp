@@ -299,7 +299,8 @@ void ReturnsWidget::searchSale(const QSet<int> &checked) {
     m_saleInfo->setText(QObject::tr("returns_sale_days_ago")
                             .arg(m_sale->id).arg(m_sale->timestamp.toString("dd/MM/yyyy HH:mm"))
                             .arg(m_sale->timestamp.date().daysTo(QDate::currentDate())).arg(m_sale->sellerName)
-                        + (m_sale->cardReference.isEmpty() ? QString() : "\n" + QObject::tr("returns_refund_in_mercado_pago").arg(m_sale->cardReference)));
+                        + (m_sale->cardReference.isEmpty() ? QString() : "\n" + QObject::tr("returns_refund_in_mercado_pago").arg(m_sale->cardReference))
+                        + (m_sale->creditAmount < 0.005 ? QString() : "\n" + QObject::tr("returns_credit_sale").arg(m_sale->creditAmount, 0, 'f', 2).arg(m_sale->customerName)));
     // Se propone reembolsar como pagó; lo mixto, en efectivo.
     m_methodCombo->setCurrentIndex(qMax(0, m_methodCombo->findData(m_sale->paymentMethod)));
 
@@ -373,6 +374,7 @@ void ReturnsWidget::scanProduct() {
             m_amountError->setText(QObject::tr("returns_all_already_returned").arg(l.title));
             return m_amountError->show();
         }
+        if (product->scannedLot > 0) l.lotId = product->scannedLot;
         QTableWidgetItem *item = m_itemsTable->item(r, 0);
         if (item->checkState() == Qt::Checked && !l.byWeight) l.spin->stepUp(); // otra pieza del mismo
         else item->setCheckState(Qt::Checked);
@@ -413,6 +415,7 @@ bool ReturnsWidget::plan(QVector<ReturnRecord> *returns, QVector<QVector<ReturnR
         ReturnRecord ret = base;
         ret.productId = l.productId;
         ret.productTitle = l.title;
+        ret.lotId = l.lotId;
         ret.quantity = l.byWeight ? l.spin->value() * 1000 : l.spin->value();
         QVector<ReturnRecord> planned;
         if (!SaleRepository::previewReturn(ret, &planned, error)) return false;
@@ -491,7 +494,7 @@ void ReturnsWidget::registerReturn() {
     };
 
     // Cada producto en su transacción: si uno falla, los anteriores ya quedaron y se dice cuáles.
-    double refund = 0;
+    double refund = 0, credited = 0; // lo que se entrega, y lo que baja de lo que debe por ser una venta fiada
     QStringList done;
     for (ReturnRecord &ret : returns) {
         QVector<ReturnRecord> saved;
@@ -506,7 +509,8 @@ void ReturnsWidget::registerReturn() {
         if (whole) TelegramService::notifySaleCancelled(saved);
         for (const ReturnRecord &r : saved) {
             if (!whole) TelegramService::notifyReturn(r); // si el admin lo pidió, por Telegram; siempre queda en su log
-            refund += r.refund;
+            refund += r.refund - r.credited;
+            credited += r.credited;
             done << r.productTitle;
         }
     }
@@ -519,7 +523,8 @@ void ReturnsWidget::registerReturn() {
     }
     QMessageBox::information(this, QObject::tr("common_done"), (whole ? QObject::tr("returns_receipt_fully_canceled_refund_customer")
                                                                     : QObject::tr("returns_return_registered_refund_customer"))
-                                                             .arg(refund, 0, 'f', 2).arg(m_methodCombo->currentText()) + issueVoucher(refund));
+                                                             .arg(refund, 0, 'f', 2).arg(m_methodCombo->currentText())
+                                 + (credited < 0.005 ? QString() : "\n" + QObject::tr("returns_credited").arg(credited, 0, 'f', 2)) + issueVoucher(refund));
     clearForm();
     refreshHistory();
 }

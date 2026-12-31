@@ -26,6 +26,9 @@ struct Product {
     // Con garantía, la devolución por falla se acepta hasta esos días (si son más que el plazo general).
     static constexpr int MinWarrantyDays = 90;
     int warrantyDays = 0;
+    int supplierId = -1; // Supplier; -1 = sin proveedor
+    int scannedLot = -1; // solo en memoria: se encontró por la etiqueta de este lote (LotRepository::labelCode)
+    int expiryDays = 0; // caduca: con cuántos días de anticipación se avisa; 0 = no caduca. Solo con trackStock
     // Cantidad para mostrar: "3", "2.5" o, a granel, en kg o litros: "1.250 kg".
     static QString quantityText(double quantity, SaleUnit unit) {
         return unit ? QString::number(quantity / 1000, 'f', 3) + " " + unitName(unit) : QString::number(quantity, 'g', 10);
@@ -49,4 +52,20 @@ struct StockEntry {
     SaleUnit byWeight = ByPiece;
     QString reason;
     QString userName;
+    // Solo al registrarlo (moveStock), no se guarda aquí sino en product_lots.
+    QDate expires;          // entrada: caducidad de lo que llega; sin fecha = no se sabe
+    QString lot;            // y su número de lote, opcional
+    int lotId = -1;         // salida: de este lote y no del que vence antes
+};
+
+// Lo que llegó de un producto con una misma fecha de caducidad.
+struct ProductLot {
+    int id = -1;            // -1 = existencias sin fecha
+    int productId = -1;
+    QString productTitle;
+    SaleUnit byWeight = ByPiece;
+    QString code;
+    QDate expires;
+    double quantity = 0.0;  // lo que queda, en piezas o gramos
+    int warnDays = 0;       // Product::expiryDays
 };

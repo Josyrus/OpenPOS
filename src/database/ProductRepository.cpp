@@ -1,5 +1,6 @@
 #include "include/ProductRepository.h"
 #include "include/DatabaseManager.h"
+#include "include/LotRepository.h"
 #include "../models/StoredText.h"
 #include <QSqlQuery>
 #include <QSqlError>
@@ -36,6 +37,8 @@ static Product fromQuery(QSqlQuery &q) {
     for (const QJsonValue &t : tiers) p.wholesale.insert(t[0].toDouble(), t[1].toDouble());
     p.compositeExtra = q.value("composite_extra").toDouble();
     p.warrantyDays = qMax(0, q.value("warranty_days").toInt());
+    p.expiryDays = q.value("expiry_days").toInt();
+    p.supplierId = q.value("supplier_id").isNull() ? -1 : q.value("supplier_id").toInt();
     return p;
 }
 
@@ -62,6 +65,11 @@ std::optional<Product> ProductRepository::findByBarcode(const QString &barcode) 
     q.prepare("SELECT * FROM products WHERE barcode = :b");
     q.bindValue(":b", barcode);
     if (q.exec() && q.next()) return fromQuery(q);
+    if (const auto lot = LotRepository::find(LotRepository::fromLabel(barcode))) {
+        auto p = findById(lot->productId);
+        if (p) p->scannedLot = lot->id;
+        return p;
+    }
     return std::nullopt;
 }
 
@@ -95,8 +103,8 @@ bool ProductRepository::create(Product &product) {
 
     QSqlQuery q(DatabaseManager::instance().db());
     q.prepare(R"(
-        INSERT INTO products (barcode, title, description, image, price, sold_by_weight, sold_by_volume, stock, track_stock, min_stock, active, custom_fields, category, warranty_days, wholesale_prices, cost)
-        VALUES (:bc, :t, :d, :img, :p, :w, :v, :s, :ts, :ms, :a, :cf, :cat, :wd, :wp, :co) RETURNING id
+        INSERT INTO products (barcode, title, description, image, price, sold_by_weight, sold_by_volume, stock, track_stock, min_stock, active, custom_fields, category, warranty_days, wholesale_prices, cost, expiry_days, supplier_id)
+        VALUES (:bc, :t, :d, :img, :p, :w, :v, :s, :ts, :ms, :a, :cf, :cat, :wd, :wp, :co, :ed, :su) RETURNING id
     )");
     q.bindValue(":bc", product.barcode);
     q.bindValue(":t", product.title);
@@ -114,6 +122,8 @@ bool ProductRepository::create(Product &product) {
     q.bindValue(":cf", QString(QJsonDocument(QJsonObject::fromVariantMap(product.custom)).toJson(QJsonDocument::Compact)));
     q.bindValue(":wp", wholesaleJson(product));
     q.bindValue(":co", product.cost);
+    q.bindValue(":ed", product.expiryDays);
+    q.bindValue(":su", product.supplierId > 0 ? QVariant(product.supplierId) : QVariant(QMetaType::fromType<int>()));
 
     const int newId = DatabaseManager::insertReturningId(q);
     if (newId < 0) return false;
@@ -125,7 +135,7 @@ bool ProductRepository::update(const Product &product) {
     QSqlQuery q(DatabaseManager::instance().db());
     q.prepare(R"(
         UPDATE products SET barcode=:bc, title=:t, description=:d, image=:img,
-            price=:p, sold_by_weight=:w, sold_by_volume=:v, stock=:s, track_stock=:ts, min_stock=:ms, active=:a, custom_fields=:cf, category=:cat, warranty_days=:wd, wholesale_prices=:wp, cost=:co
+            price=:p, sold_by_weight=:w, sold_by_volume=:v, stock=:s, track_stock=:ts, min_stock=:ms, active=:a, custom_fields=:cf, category=:cat, warranty_days=:wd, wholesale_prices=:wp, cost=:co, expiry_days=:ed, supplier_id=:su
         WHERE id=:id
     )");
     q.bindValue(":bc", product.barcode);
@@ -144,6 +154,8 @@ bool ProductRepository::update(const Product &product) {
     q.bindValue(":cf", QString(QJsonDocument(QJsonObject::fromVariantMap(product.custom)).toJson(QJsonDocument::Compact)));
     q.bindValue(":wp", wholesaleJson(product));
     q.bindValue(":co", product.cost);
+    q.bindValue(":ed", product.expiryDays);
+    q.bindValue(":su", product.supplierId > 0 ? QVariant(product.supplierId) : QVariant(QMetaType::fromType<int>()));
     q.bindValue(":id", product.id);
     return q.exec() && recalcCompositePrices(DatabaseManager::instance().db()); // si es componente, cambia su compuesto
 }
@@ -173,7 +185,7 @@ bool ProductRepository::remove(int id, const User &by, QString *error) {
         }
     }
     return DatabaseManager::instance().removeLogged("products", "title", id, by,
-        {"DELETE FROM product_components WHERE product_id = ?", "DELETE FROM promotions WHERE product_id = ?"});
+        {"DELETE FROM product_components WHERE product_id = ?", "DELETE FROM promotions WHERE product_id = ?", "DELETE FROM product_lots WHERE product_id = ?"});
 }
 
 bool ProductRepository::adjustStock(int id, double deltaQuantity) {
@@ -353,7 +365,9 @@ int ProductRepository::moveStock(const QVector<StockEntry> &items, const QString
     for (const StockEntry &e : all) {
         const QString why = e.reason.isEmpty() ? reason : reason.isEmpty() ? e.reason : reason + " · " + e.reason;
         const int id = insertStockEntry(folio, e, why, user);
-        if (id < 0 || !adjustStock(e.productId, e.quantity)) {
+        if (id < 0 || ((e.quantity > 0 || e.lotId > 0) && !LotRepository::settle(mgr.db(), e.productId)) || !adjustStock(e.productId, e.quantity)
+            || (e.quantity > 0 && e.expires.isValid() && !LotRepository::add(e.productId, e.lot, e.expires, e.quantity))
+            || (e.lotId > 0 && !LotRepository::take(mgr.db(), e.lotId, -e.quantity))) {
             mgr.rollback();
             return -1;
         }
@@ -372,6 +386,7 @@ bool ProductRepository::addStock(const Product &product, double quantity, const 
 
 bool ProductRepository::logStockEdit(const Product &product, double before, const QString &reason, const User &user) {
     if (product.stock == before) return true;
+    if (product.stock > before && !LotRepository::settle(DatabaseManager::instance().db(), product.id, before)) return false;
     StockEntry e;
     e.productId = product.id;
     e.productTitle = product.title;

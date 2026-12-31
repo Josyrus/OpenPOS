@@ -1,5 +1,7 @@
 #include "include/CustomerRepository.h"
 #include "include/DatabaseManager.h"
+#include "include/SaleRepository.h"
+#include "../models/StoredText.h"
 #include <QObject>
 #include <QDateTime>
 #include <QRegularExpression>
@@ -14,6 +16,8 @@ static Customer fromRow(const QSqlQuery &q) {
     c.email = q.value("email").toString();
     c.rfc = q.value("rfc").toString();
     c.discount = q.value("discount").toDouble();
+    c.balance = q.value("balance").toDouble();
+    if (qAbs(c.balance) < 0.005) c.balance = 0; // residuo de sumar y restar centavos
     return c;
 }
 
@@ -96,6 +100,102 @@ bool CustomerRepository::save(Customer &c) {
 }
 
 bool CustomerRepository::remove(int id, const User &by) {
+    const auto c = find(id);
+    if (!c || c->balance != 0) return false; // se perdería la cuenta
     // Sin nombre en la bitácora: si el cliente pidió que se borraran sus datos, no deben quedarse ahí.
     return DatabaseManager::instance().removeLogged("customers", "NULL", id, by);
+}
+
+QVector<AccountEntry> CustomerRepository::account(int customerId) {
+    QVector<AccountEntry> result;
+    QSqlQuery q(DatabaseManager::instance().db());
+    q.prepare("SELECT timestamp, 'fiado' AS kind, credit_amount AS amount, id AS sale_id, seller_name AS user_name, '' AS note "
+              "FROM sales WHERE customer_id = ? AND credit_amount > 0 "
+              "UNION ALL SELECT timestamp, method, -amount, sale_id, user_name, note FROM customer_payments WHERE customer_id = ? "
+              "ORDER BY timestamp DESC");
+    q.addBindValue(customerId);
+    q.addBindValue(customerId);
+    if (!q.exec()) return result;
+    while (q.next())
+        result.append({QDateTime::fromString(q.value(0).toString(), Qt::ISODate), q.value(1).toString(), q.value(2).toDouble(),
+                       q.value(3).isNull() ? -1 : q.value(3).toInt(), q.value(4).toString(), q.value(5).toString()});
+    return result;
+}
+
+static bool addPayment(int customerId, const QDateTime &when, const QString &method, double amount, int saleId, const QString &note,
+                       int userId, const QString &userName) {
+    QSqlQuery q(DatabaseManager::instance().db());
+    q.prepare("INSERT INTO customer_payments (customer_id, timestamp, method, amount, sale_id, note, user_id, user_name, register_id) "
+              "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    for (const QVariant &v : {QVariant(customerId), QVariant(when.toString(Qt::ISODate)), QVariant(method), QVariant(amount),
+                              saleId > 0 ? QVariant(saleId) : QVariant(QMetaType::fromType<int>()), QVariant(note.isNull() ? QString("") : note),
+                              QVariant(userId), QVariant(userName), QVariant(DatabaseManager::registerId())})
+        q.addBindValue(v);
+    return q.exec();
+}
+
+bool CustomerRepository::pay(int customerId, double amount, const QString &method, const User &by, CashMovement *cash) {
+    auto &mgr = DatabaseManager::instance();
+    const auto c = find(customerId);
+    if (!c || amount < 0.005 || !mgr.begin()) return false;
+    const QDateTime now = QDateTime::currentDateTime();
+    QSqlQuery q(mgr.db());
+    q.prepare("UPDATE customers SET balance = balance - ? WHERE id = ? AND balance >= ?"); // otra caja pudo cobrarle a la vez
+    q.addBindValue(amount);
+    q.addBindValue(customerId);
+    q.addBindValue(amount - 0.005);
+    bool ok = q.exec() && q.numRowsAffected() == 1 && addPayment(customerId, now, method, amount, -1, QString(), by.id, by.fullName);
+    if (ok && method == "efectivo") {
+        *cash = {-1, by.id, by.fullName, now, "entrada", amount, StoredText::PaymentOf + c->name};
+        ok = SaleRepository::addCashMovement(*cash);
+    }
+    if (ok) return mgr.commit();
+    mgr.rollback();
+    return false;
+}
+
+bool CustomerRepository::adjust(int customerId, double was, double balance, const QString &note, const User &by) {
+    auto &mgr = DatabaseManager::instance();
+    if (!mgr.begin()) return false;
+    QSqlQuery q(mgr.db());
+    q.prepare("UPDATE customers SET balance = ? WHERE id = ? AND ABS(balance - ?) < 0.005");
+    q.addBindValue(balance);
+    q.addBindValue(customerId);
+    q.addBindValue(was);
+    if (q.exec() && q.numRowsAffected() == 1
+        && addPayment(customerId, QDateTime::currentDateTime(), "ajuste", was - balance, -1, note, by.id, by.fullName))
+        return mgr.commit();
+    mgr.rollback();
+    return false;
+}
+
+bool CustomerRepository::creditReturn(const ReturnRecord &ret, double refund, double *credited) {
+    *credited = 0;
+    QSqlQuery q(DatabaseManager::instance().db());
+    q.prepare("SELECT customer_id, credit_amount, (SELECT COALESCE(SUM(p.amount), 0) FROM customer_payments p WHERE p.sale_id = s.id) "
+              "FROM sales s WHERE s.id = ? AND credit_amount > 0");
+    q.addBindValue(ret.saleId);
+    if (!q.exec()) return false;
+    if (!q.next()) return true;
+    const int customerId = q.value(0).toInt();
+    const double amount = qRound(qMin(refund, q.value(1).toDouble() - q.value(2).toDouble()) * 100) / 100.0;
+    q.finish();
+    if (amount < 0.005) return true;
+    q.prepare("UPDATE customers SET balance = balance - ? WHERE id = ?");
+    q.addBindValue(amount);
+    q.addBindValue(customerId);
+    if (!q.exec()) return false;
+    if (q.numRowsAffected() == 0) return true; // cliente borrado: solo se puede sin deuda, así que ya la había pagado
+    *credited = amount;
+    return addPayment(customerId, ret.timestamp, "devolucion", amount, ret.saleId, QString(), ret.userId, ret.sellerName);
+}
+
+std::pair<double, double> CustomerRepository::nonCashPayments(const QString &registerId, const QString &since, const QString &until) {
+    QSqlQuery q(DatabaseManager::instance().db());
+    q.prepare("SELECT COALESCE(SUM(CASE WHEN method = 'tarjeta' THEN amount ELSE 0 END), 0), "
+              "COALESCE(SUM(CASE WHEN method = 'transferencia' THEN amount ELSE 0 END), 0) "
+              "FROM customer_payments WHERE register_id = ? AND timestamp >= ? AND timestamp <= ?");
+    for (const QString &v : {registerId, since, until}) q.addBindValue(v);
+    if (!q.exec() || !q.next()) return {0, 0};
+    return {q.value(0).toDouble(), q.value(1).toDouble()};
 }

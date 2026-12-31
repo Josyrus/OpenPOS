@@ -192,7 +192,7 @@ QImage readPicture(const QString &path) {
 bool insideLabel(const QRectF &place) { return place.isValid() && QRectF(-0.001, -0.001, 1.002, 1.002).contains(place); }
 } // namespace
 
-void showLabelDialog(const QVector<Product> &products, const QString &storeName, QWidget *parent) {
+void showLabelDialog(const QVector<Product> &products, const QString &storeName, QWidget *parent, const QVector<int> &initial) {
     QDialog dlg(parent);
     dlg.setWindowTitle(QObject::tr("common_print_labels"));
     QSettings settings;
@@ -217,7 +217,7 @@ void showLabelDialog(const QVector<Product> &products, const QString &storeName,
         table->setItem(row, 0, item);
         auto *count = new QSpinBox();
         count->setRange(0, 999);
-        count->setValue(1);
+        count->setValue(initial.value(row, 1));
         count->setButtonSymbols(QAbstractSpinBox::NoButtons);
         count->setAlignment(Qt::AlignCenter);
         count->setMinimumWidth(56);

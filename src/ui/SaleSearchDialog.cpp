@@ -16,6 +16,7 @@ QString SaleSearchDialog::paymentLabel(const QString &method) {
     if (method == "tarjeta") return QObject::tr("common_card");
     if (method == "transferencia") return QObject::tr("settings_transfer");
     if (method == "vales") return QObject::tr("common_vouchers");
+    if (method == "fiado") return QObject::tr("common_credit");
     if (method == "mixto") return QObject::tr("common_mixed");
     return QObject::tr("common_cash_method");
 }

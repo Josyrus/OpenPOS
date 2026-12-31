@@ -6,6 +6,7 @@
 #include "include/PointDialog.h"
 #include "include/CustomerDisplay.h"
 #include "../services/include/PointPayment.h"
+#include "../services/include/Scale.h"
 #include "include/SaleSearchDialog.h"
 #include "include/CashCutWidget.h"
 #include "../database/include/RestaurantRepository.h"
@@ -15,6 +16,7 @@
 #include <QHash>
 #include "../database/include/SaleRepository.h"
 #include "../database/include/CustomerRepository.h"
+#include "../database/include/LotRepository.h"
 #include "include/Authorization.h"
 #include "../database/include/StoreConfigRepository.h"
 #include "../database/include/PromotionRepository.h"
@@ -749,8 +751,32 @@ void SalesWidget::addProductToCart(const Product &product, bool askQuantity, int
     item.unitPrice = item.listPrice = product.price;
     item.wholesale = product.wholesale;
     item.quantity = pieces; // escanear = 1 pieza, o las del prefijo "3*"
+    // Con la etiqueta del lote se sabe si esta pieza está vencida. Con el código de siempre no: se avisa si queda alguna, una vez por
+    // ticket, y decide quien la tiene en la mano.
+    const QDate today = QDate::currentDate();
+    const auto lot = product.scannedLot > 0 ? LotRepository::find(product.scannedLot) : std::nullopt;
+    QString expired;
+    if (lot) {
+        item.lotId = lot->id;
+        item.lotExpires = lot->expires;
+        const bool inTicket = std::any_of(m_cart.cbegin(), m_cart.cend(), [&](const SaleItem &line) { return line.lotId == lot->id; });
+        if (lot->expires < today && !inTicket) expired = QObject::tr("sell_expired_lot").arg(product.title, lot->expires.toString("dd/MM/yyyy"));
+    } else if (product.expiryDays > 0 && cartQuantity(product.id) == 0) {
+        QStringList left;
+        for (const ProductLot &l : LotRepository::expiring(today))
+            if (l.productId == product.id && l.expires < today)
+                left << QString("• %1%2: %3").arg(l.expires.toString("dd/MM/yyyy"), l.code.isEmpty() ? QString() : " [" + l.code + "]",
+                                                  Product::quantityText(l.quantity, l.byWeight));
+        if (!left.isEmpty()) expired = QObject::tr("sell_expired_check").arg(product.title, left.join('\n'));
+    }
+    if (!expired.isEmpty()
+        && QMessageBox::warning(this, lot ? QObject::tr("sell_expired_product") : QObject::tr("sell_expired"), expired, QMessageBox::Yes | QMessageBox::No,
+                                QMessageBox::No) != QMessageBox::Yes) {
+        m_barcodeEdit->setFocus();
+        return;
+    }
     // A granel siempre se pide el peso; por pieza solo con Shift+clic.
-    if ((item.byWeight || askQuantity) && !askLineQuantity(item, item.byWeight ? 100 : 1, cartQuantity(product.id))) {
+    if ((item.byWeight || askQuantity) && !askLineQuantity(item, item.byWeight ? 100 : 1, cartQuantity(product.id), true)) {
         m_barcodeEdit->setFocus();
         return; // cancelar = no agregar
     }
@@ -768,7 +794,7 @@ void SalesWidget::addProductToCart(const Product &product, bool askQuantity, int
     int row = -1;
     for (int i = 0; i < m_cart.size() && !item.byWeight; ++i) {
         const SaleItem &line = m_cart[i];
-        if (line.productId == item.productId && line.tableItemId < 0 && line.wholesale == item.wholesale
+        if (line.productId == item.productId && line.lotId == item.lotId && line.tableItemId < 0 && line.wholesale == item.wholesale
             && line.priceFor(0) == item.priceFor(0)
             && line.manualDiscount < 0 && line.note.isEmpty()) // con nota: el siguiente puede ir sin ella
             row = i;
@@ -801,7 +827,7 @@ void SalesWidget::jumpToTicket(int productId, int row) {
     }
 }
 
-bool SalesWidget::askLineQuantity(SaleItem &item, double initial, double others) {
+bool SalesWidget::askLineQuantity(SaleItem &item, double initial, double others, bool weigh) {
     // En pantalla todo es kg o litros; por dentro la cantidad y el precio siguen en gramos o mililitros.
     // QDialog armado aquí (no QInputDialog): así la fila del importe no depende de cómo arma Qt su ventana.
     const bool volume = item.byWeight == ByVolume;
@@ -900,6 +926,47 @@ bool SalesWidget::askLineQuantity(SaleItem &item, double initial, double others)
     if (money) {
         const QSignalBlocker block(money);
         money->setValue(initial * priceAt(initial));
+    }
+    // Con báscula, el campo sigue al peso hasta que se escribe algo; el botón vuelve a seguirlo. Mientras lo sigue, solo se
+    // acepta un peso estable: Enter antes de tiempo cobraría otra cosa. Al corregir una línea hay que pedirlo con el botón.
+    bool following = false;
+    if (item.byWeight == ByWeight && Scale::configured()) {
+        auto *live = new QPushButton(QObject::tr("sell_scale_reading").arg("…"), &dlg);
+        live->setAutoDefault(false);
+        live->setToolTip(QObject::tr("sell_scale_use"));
+        grid->addWidget(live, 2, 0, 1, 3);
+        QPushButton *ok = buttons->button(QDialogButtonBox::Ok);
+        const auto follow = [&following, ok](bool on) {
+            following = on;
+            ok->setEnabled(!on); // hasta la siguiente lectura
+        };
+        const auto typed = [&following, follow] { if (following) follow(false); };
+        for (QDoubleSpinBox *field : {qty, money}) {
+            if (!field) continue;
+            connect(field, &QDoubleSpinBox::valueChanged, &dlg, [&syncing, typed] { if (!syncing) typed(); }); // flechas y rueda
+            connect(field->findChild<QLineEdit *>(), &QLineEdit::textEdited, &dlg, typed);
+        }
+        connect(live, &QPushButton::clicked, &dlg, [follow, qty] {
+            follow(true);
+            qty->setFocus();
+        });
+        connect(new Scale(&dlg), &Scale::reading, &dlg, [&, live, ok](double grams, const QString &status) {
+            live->setText(QObject::tr("sell_scale_reading").arg(status));
+            if (!following) return;
+            const bool usable = grams > 0 && grams <= 100000; // el límite del campo
+            ok->setEnabled(usable);
+            if (!usable) return;
+            syncing = true;
+            qty->setValue(grams / scale);
+            syncing = false;
+            fromMoney = false;
+            if (money) {
+                const QSignalBlocker block(money);
+                money->setValue(grams * priceAt(grams));
+            }
+            if (qty->hasFocus()) qty->selectAll(); // lo que se escriba va en lugar del peso, no pegado
+        });
+        if (weigh) follow(true);
     }
     qty->selectAll(); // como antes: se escribe encima del valor
     qty->setFocus();
@@ -1033,6 +1100,7 @@ void SalesWidget::refreshCartTable() {
         m_cartTable->setCellWidget(i, 0, stepper);
         auto *name = new QTableWidgetItem(item.title + (item.discount > 0 ? QString("   (−$%1)").arg(item.discount, 0, 'f', 2) : QString())
                                           + (item.note.isEmpty() ? QString() : "   → " + item.note)
+                                          + (item.lotExpires.isValid() ? "   " + QObject::tr("sell_lot_expires").arg(item.lotExpires.toString("dd/MM/yyyy")) : QString())
                                           + (item.components.isEmpty() ? QString() : "\n" + QObject::tr("common_each_includes").arg(item.components)));
         m_cartTable->setRowHeight(i, item.components.isEmpty() ? 48 : 68); // lo que incluye va en otro renglón
         name->setToolTip(QObject::tr("sell_each_value").arg(item.title,
@@ -1337,7 +1405,14 @@ void SalesWidget::onFinishSale() {
     mixedBtn->setShortcut(Qt::Key_M);
     mixedBtn->setAutoDefault(false);
     mixedBtn->setCheckable(true);
-    grid->addWidget(mixedBtn, 2, 0, 1, 2);
+    if (SessionManager::instance().currentUser().has(Perm::Fiado)) {
+        auto *creditBtn = methodButton("fiado", QObject::tr("sell_credit_f"), Qt::Key_F, 2, 1);
+        creditBtn->setEnabled(m_customer.id >= 0 && due >= 0.005);
+        if (m_customer.id < 0) creditBtn->setToolTip(QObject::tr("sell_credit_choose_customer"));
+        grid->addWidget(mixedBtn, 2, 0);
+    } else {
+        grid->addWidget(mixedBtn, 2, 0, 1, 2);
+    }
     askLayout->addLayout(grid);
 
     // Pago mixto: se marca cada medio que usa el cliente y cuánto; lo que falte es efectivo.
@@ -1412,7 +1487,7 @@ void SalesWidget::onFinishSale() {
     askLayout->setSizeConstraint(QLayout::SetFixedSize); // se encoge al cerrar el mixto
     if (ask.exec() != QDialog::Accepted || method.isEmpty()) return;
 
-    double cardPart = 0, valePart = 0, transferPart = 0;
+    double cardPart = 0, valePart = 0, transferPart = 0, creditPart = 0;
     if (method == "mixto") {
         cardPart = parts[0].spin->value();
         transferPart = parts[1].spin->value();
@@ -1450,8 +1525,29 @@ void SalesWidget::onFinishSale() {
         valePart = qMin(given, due);
     }
 
-    // Efectivo (o su parte en un mixto): con cuánto paga el cliente y cuánto cambio se le da.
-    const double cashDue = method == "tarjeta" || method == "transferencia" ? 0 : qRound((due - cardPart - valePart - transferPart) * 100) / 100.0;
+    if (method == "fiado") {
+        const auto customer = CustomerRepository::find(m_customer.id); // su saldo de ahora: otra caja pudo fiarle o cobrarle
+        if (!customer) return void(QMessageBox::warning(this, QObject::tr("common_credit"), QObject::tr("sell_credit_customer_gone")));
+        QInputDialog dlg(this);
+        dlg.setWindowTitle(QObject::tr("common_credit"));
+        dlg.setInputMode(QInputDialog::DoubleInput);
+        dlg.setDoubleRange(0, due - 0.01); // con todo pagado no hay nada que fiar
+        dlg.setDoubleDecimals(2);
+        dlg.setOkButtonText(QObject::tr("sell_ok_enter"));
+        dlg.setCancelButtonText(QObject::tr("common_cancel_esc"));
+        const auto text = [&](double paid) {
+            return QObject::tr("sell_credit_down_payment").arg(customer->name).arg(due, 0, 'f', 2).arg(customer->balance, 0, 'f', 2)
+                .arg(customer->balance + due - paid, 0, 'f', 2);
+        };
+        dlg.setLabelText(text(0));
+        connect(&dlg, &QInputDialog::doubleValueChanged, &dlg, [&](double v) { dlg.setLabelText(text(v)); });
+        if (dlg.exec() != QDialog::Accepted) return;
+        if (!Authorization::request(this, Perm::Fiado, QObject::tr("sell_credit_auth").arg(due - dlg.doubleValue(), 0, 'f', 2).arg(customer->name))) return;
+        creditPart = due - dlg.doubleValue();
+    }
+
+    // Efectivo (o su parte en un mixto, o el anticipo de lo fiado): con cuánto paga el cliente y cuánto cambio se le da.
+    const double cashDue = method == "tarjeta" || method == "transferencia" ? 0 : qRound((due - cardPart - valePart - transferPart - creditPart) * 100) / 100.0;
     double received = cashDue;
     if (cashDue > 0) {
         QInputDialog dlg(this);
@@ -1485,11 +1581,13 @@ void SalesWidget::onFinishSale() {
     sale.cardAmount = cardPart; // tarjeta o transferencia completas: el repositorio pone el total
     sale.valeAmount = valePart;
     sale.transferAmount = transferPart;
+    sale.creditAmount = qRound64(creditPart * 100) / 100.0;
     sale.cashReceived = received;
     if (m_voucher) sale.voucherCode = m_voucher->code;
     const auto voucher = m_voucher; // vaciar el carrito lo quita
 
     if (m_customer.id >= 0) {
+        sale.customerId = m_customer.id;
         sale.customerName = m_customer.name;
         sale.customerRfc = m_customer.rfc;
         sale.customerNumber = m_customer.number;
@@ -1534,6 +1632,8 @@ void SalesWidget::onFinishSale() {
         return; // si se pagó en la terminal, ese cobro sigue guardado y se ofrece al volver a cobrar
     }
     if (!sale.cardReference.isEmpty()) PointPayment::clear();
+    if (sale.creditAmount > 0)
+        if (const auto c = CustomerRepository::find(sale.customerId)) sale.customerBalance = c->balance;
     CustomerDisplay::showThanks(received - cashDue);
 
     TelegramService::notify("ventas", QObject::tr("sell_sale_number_seller_total_payment")
@@ -1815,7 +1915,7 @@ void SalesWidget::onCreateOrder() {
     order.customerName = m_customer.name;
     order.customerPhone = m_customer.phone;
     for (const SaleItem &it : m_cart)
-        order.items.append({-1, it.productId, it.title, QString(), it.quantity, it.unitPrice, it.discount, it.byWeight});
+        order.items.append({-1, it.productId, it.title, QString(), it.quantity, it.unitPrice, it.discount, it.byWeight, it.lotId});
     for (const Row &r : custom)
         order.items.append({-1, -1, r.name->text().trimmed(), r.details->toPlainText().simplified(), double(r.qty->value()), r.price->value(), 0, ByPiece});
     if (!OrderRepository::create(order)) {
@@ -1844,6 +1944,8 @@ bool SalesWidget::loadOrder(const Order &order) {
         s.quantity = it.quantity;
         s.unitPrice = it.unitPrice;
         s.byWeight = it.byWeight;
+        s.lotId = it.lotId;
+        if (const auto lot = it.lotId > 0 ? LotRepository::find(it.lotId) : std::nullopt) s.lotExpires = lot->expires;
         if (const auto p = it.productId > 0 ? ProductRepository::findById(it.productId) : std::nullopt) s.category = p->category;
         m_cart.append(s);
     }

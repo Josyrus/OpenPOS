@@ -1,7 +1,9 @@
 #include "include/SaleRepository.h"
 #include "include/DatabaseManager.h"
+#include "include/CustomerRepository.h"
 #include "include/OrderRepository.h"
 #include "include/ProductRepository.h"
+#include "include/LotRepository.h"
 #include "include/RestaurantRepository.h"
 #include "include/StoreConfigRepository.h"
 #include "../models/StoredText.h"
@@ -12,6 +14,7 @@
 #include <QSet>
 #include <QDebug>
 #include <algorithm>
+#include <tuple>
 
 static Sale fromSaleQuery(QSqlQuery &q);
 
@@ -28,6 +31,11 @@ static int insertSale(QSqlDatabase &db, Sale &sale, QString *error) {
         *error = QObject::tr("sell_vouchers_amount_range");
         return -1;
     }
+    if (pm != "fiado") sale.creditAmount = 0;
+    else if (sale.customerId < 0 || sale.creditAmount <= 0 || sale.creditAmount > total + 0.005) {
+        *error = QObject::tr("sell_credit_amount_range");
+        return -1;
+    }
     const double parts = sale.cardAmount + sale.valeAmount + sale.transferAmount;
     if (pm == "mixto" && (sale.cardAmount < 0 || sale.valeAmount < 0 || sale.transferAmount < 0 || parts <= 0 || parts > total + 0.005)) {
         *error = QObject::tr("sell_mixed_amount_range");
@@ -36,8 +44,9 @@ static int insertSale(QSqlDatabase &db, Sale &sale, QString *error) {
     QSqlQuery q(db);
     q.prepare(R"(
         INSERT INTO sales (timestamp, user_id, seller_name, store_description, total_discount, total, uuid,
-                           customer_name, payment_method, card_amount, voucher_code, vale_amount, transfer_amount, register_id, order_name, card_reference, takeaway)
-        VALUES (:ts, :uid, :sn, :sd, :td, :total, :uuid, :cn, :pm, :card, :vc, :vale, :transfer, :reg, :oname, :cref, :takeaway) ON CONFLICT (uuid) DO NOTHING RETURNING id
+                           customer_name, payment_method, card_amount, voucher_code, vale_amount, transfer_amount, register_id, order_name, card_reference, takeaway,
+                           customer_id, credit_amount)
+        VALUES (:ts, :uid, :sn, :sd, :td, :total, :uuid, :cn, :pm, :card, :vc, :vale, :transfer, :reg, :oname, :cref, :takeaway, :cid, :credit) ON CONFLICT (uuid) DO NOTHING RETURNING id
     )");
     q.bindValue(":ts", sale.timestamp.toString(Qt::ISODate));
     q.bindValue(":uid", sale.userId);
@@ -47,6 +56,8 @@ static int insertSale(QSqlDatabase &db, Sale &sale, QString *error) {
     q.bindValue(":total", sale.total());
     q.bindValue(":uuid", sale.uuid);
     q.bindValue(":cn", sale.customerName.isEmpty() ? QVariant() : QVariant(sale.customerName));
+    q.bindValue(":cid", sale.customerId >= 0 ? QVariant(sale.customerId) : QVariant(QMetaType::fromType<int>()));
+    q.bindValue(":credit", sale.creditAmount);
     q.bindValue(":pm", sale.paymentMethod);
     q.bindValue(":card", sale.cardAmount);
     q.bindValue(":vc", sale.voucherCode.isEmpty() ? QVariant() : QVariant(sale.voucherCode));
@@ -63,6 +74,19 @@ static int insertSale(QSqlDatabase &db, Sale &sale, QString *error) {
     if (!q.next()) return 0;
     const int saleId = q.value(0).toInt();
     q.finish(); // SQLite no deja cerrar la transacción con la sentencia abierta
+
+    if (sale.creditAmount > 0) {
+        // Sin exigir que el cliente exista: lo pudieron borrar en otra caja antes de subir esta, y la venta no debe quedarse atorada.
+        QSqlQuery debt(db);
+        debt.prepare("UPDATE customers SET balance = balance + :a WHERE id = :id");
+        debt.bindValue(":a", sale.creditAmount);
+        debt.bindValue(":id", sale.customerId);
+        if (!debt.exec()) {
+            *error = debt.lastError().text();
+            return -1;
+        }
+        if (debt.numRowsAffected() == 0) qWarning() << "Venta fiada a un cliente que ya no existe:" << sale.uuid;
+    }
 
     if (!sale.voucherCode.isEmpty()) {
         // Solo si nadie lo ha usado: con dos cajas a la vez, la segunda ya no encuentra la fila libre.
@@ -81,8 +105,8 @@ static int insertSale(QSqlDatabase &db, Sale &sale, QString *error) {
         QSqlQuery iq(db);
         // Producto ya eliminado (p. ej. en otra caja, con esta venta hecha sin conexión): queda sin producto, con su título.
         iq.prepare(R"(
-            INSERT INTO sale_items (sale_id, product_id, title, quantity, unit_price, discount, promotion_id, note, unit_cost)
-            VALUES (:sid, (SELECT id FROM products WHERE id = :pid), :t, :q, :up, :d, :promo, :note,
+            INSERT INTO sale_items (sale_id, product_id, title, quantity, unit_price, discount, promotion_id, note, lot_id, unit_cost)
+            VALUES (:sid, (SELECT id FROM products WHERE id = :pid), :t, :q, :up, :d, :promo, :note, :lot,
                     COALESCE(:cost, (SELECT NULLIF(cost, 0) FROM products WHERE id = :pid2)))
         )");
         iq.bindValue(":sid", saleId);
@@ -94,12 +118,17 @@ static int insertSale(QSqlDatabase &db, Sale &sale, QString *error) {
         iq.bindValue(":up", item.unitPrice);
         iq.bindValue(":d", item.discount);
         iq.bindValue(":note", item.note.isEmpty() ? QVariant() : QVariant(item.note));
+        iq.bindValue(":lot", item.lotId > 0 ? QVariant(item.lotId) : QVariant());
         iq.bindValue(":promo", item.promotionId > 0 ? QVariant(item.promotionId) : QVariant());
         if (!iq.exec()) {
             *error = iq.lastError().text();
             return -1;
         }
         if (item.productId > 0) {
+            if (item.lotId > 0 && (!LotRepository::settle(db, item.productId) || !LotRepository::take(db, item.lotId, item.quantity))) {
+                *error = db.lastError().text();
+                return -1;
+            }
             QSqlQuery stock(db);
             stock.prepare("UPDATE products SET stock = stock - :q WHERE id = :id AND track_stock = TRUE");
             stock.bindValue(":q", item.quantity);
@@ -126,8 +155,8 @@ static bool closeCharged(const Sale &sale) {
     return RestaurantRepository::pay(sale.tableSession, paid, sale.id, extra);
 }
 
-bool SaleRepository::create(Sale &sale, bool *closeFailed) {
-    if (sale.uuid.isEmpty()) sale.uuid = QUuid::createUuid().toString(QUuid::WithoutBraces);
+// unconfirmed: falló el COMMIT, así que la central pudo haberla guardado.
+static bool createOnce(Sale &sale, bool *closeFailed, bool *unconfirmed) {
     auto &mgr = DatabaseManager::instance();
     QString error;
     mgr.db(); // detecta si se cayó la central
@@ -141,7 +170,9 @@ bool SaleRepository::create(Sale &sale, bool *closeFailed) {
             return false;
         }
         sale.pending = true;
-        return cache.commit();
+        if (cache.commit()) return true;
+        cache.rollback();
+        return false;
     }
     if (!mgr.begin()) return false;
     const int inserted = insertSale(mgr.db(), sale, &error);
@@ -151,7 +182,21 @@ bool SaleRepository::create(Sale &sale, bool *closeFailed) {
         mgr.rollback();
         return false;
     }
-    return mgr.commit();
+    *unconfirmed = !mgr.commit();
+    return !*unconfirmed;
+}
+
+bool SaleRepository::create(Sale &sale, bool *closeFailed) {
+    if (sale.uuid.isEmpty()) sale.uuid = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    bool unconfirmed = false;
+    if (createOnce(sale, closeFailed, &unconfirmed)) return true;
+    auto &mgr = DatabaseManager::instance();
+    if (!unconfirmed || !mgr.isCentral()) return false;
+    // Se repite con el mismo uuid, en la central o en la copia: si sí se había guardado, no se duplica.
+    // Un pedido o una mesa solo se cierran en la central: sin ella no se repite, y al volver ya no se pueden cobrar dos veces.
+    mgr.db();
+    if (mgr.isOffline() && (sale.orderId >= 0 || sale.tableSession >= 0)) return false;
+    return createOnce(sale, closeFailed, &unconfirmed);
 }
 
 int SaleRepository::uploadPending(QString *error) {
@@ -178,6 +223,7 @@ int SaleRepository::uploadPending(QString *error) {
             it.discount = items.value("discount").toDouble();
             it.unitCost = items.value("unit_cost").toDouble();
             it.note = items.value("note").toString();
+            it.lotId = items.value("lot_id").isNull() ? -1 : items.value("lot_id").toInt();
             it.promotionId = items.value("promotion_id").isNull() ? -1 : items.value("promotion_id").toInt();
             s.items << it;
         }
@@ -224,7 +270,9 @@ static Sale fromSaleQuery(QSqlQuery &q) {
     s.sellerName = q.value("seller_name").toString();
     s.storeDescription = q.value("store_description").toString();
     s.totalDiscount = q.value("total_discount").toDouble();
+    s.customerId = q.value("customer_id").isNull() ? -1 : q.value("customer_id").toInt();
     s.customerName = q.value("customer_name").toString();
+    s.creditAmount = q.value("credit_amount").toDouble();
     s.orderName = q.value("order_name").toString();
     s.takeaway = q.value("takeaway").toBool();
     s.cardReference = q.value("card_reference").toString();
@@ -254,19 +302,20 @@ QVector<Sale> SaleRepository::salesForDay(const QDate &day, int userId) {
 QVector<SellerTotals> SaleRepository::salesBySeller(const QDateTime &since) {
     QVector<SellerTotals> result;
     QSqlQuery q(DatabaseManager::instance().db());
-    // Un pago mixto suma cada parte a su medio; lo que no es tarjeta, vales ni transferencia es efectivo.
+    // Un pago mixto suma cada parte a su medio; lo que no es tarjeta, vales, transferencia ni fiado es efectivo.
     // Las transferencias completas se cuentan por payment_method: las de versiones viejas tienen transfer_amount en 0.
     q.prepare(R"(
         SELECT MAX(seller_name),
-               SUM(CASE WHEN payment_method = 'transferencia' THEN 0 ELSE total - card_amount - vale_amount - transfer_amount END),
-               SUM(card_amount), SUM(CASE WHEN payment_method = 'transferencia' THEN total ELSE transfer_amount END), SUM(vale_amount)
+               SUM(CASE WHEN payment_method = 'transferencia' THEN 0 ELSE total - card_amount - vale_amount - transfer_amount - credit_amount END),
+               SUM(card_amount), SUM(CASE WHEN payment_method = 'transferencia' THEN total ELSE transfer_amount END), SUM(vale_amount), SUM(credit_amount)
         FROM sales WHERE register_id = :reg AND timestamp >= :since GROUP BY user_id ORDER BY 1
     )");
     q.bindValue(":reg", DatabaseManager::registerId());
     q.bindValue(":since", since.toString(Qt::ISODate));
     if (!q.exec()) return result;
     while (q.next())
-        result.append({q.value(0).toString(), q.value(1).toDouble(), q.value(2).toDouble(), q.value(3).toDouble(), q.value(4).toDouble()});
+        result.append({q.value(0).toString(), q.value(1).toDouble(), q.value(2).toDouble(), q.value(3).toDouble(), q.value(4).toDouble(),
+                       q.value(5).toDouble()});
     return result;
 }
 
@@ -604,6 +653,41 @@ bool SaleRepository::previewCancel(const ReturnRecord &ret, QVector<ReturnRecord
     return planCancel(DatabaseManager::instance().db(), ret, *rows, error);
 }
 
+// Lo devuelto con etiqueta de lote: regresa al suyo (salvo la merma) y queda anotado en su línea. Primero el lote escaneado, y si
+// no se escaneó, los de la venta. Antes de que suban las existencias.
+static bool returnToLots(QSqlDatabase &db, const ReturnRecord &r, int scannedLot) {
+    QSqlQuery q(db);
+    q.prepare("SELECT id, lot_id, quantity - lot_returned FROM sale_items WHERE sale_id = ? AND product_id = ? AND lot_id IS NOT NULL "
+              "ORDER BY CASE WHEN lot_id = ? THEN 0 ELSE 1 END, id");
+    q.addBindValue(r.saleId);
+    q.addBindValue(r.productId);
+    q.addBindValue(scannedLot);
+    if (!q.exec()) return false;
+    double left = r.quantity;
+    QVector<std::pair<int, double>> lines; // línea de la venta y cuánto regresa de ella
+    QMap<int, double> lots;
+    while (q.next() && left > 1e-6) {
+        const double back = qMin(left, q.value(2).toDouble());
+        if (back <= 1e-6) continue;
+        lines << std::pair(q.value(0).toInt(), back);
+        lots[q.value(1).toInt()] += back;
+        left -= back;
+    }
+    q.finish();
+    if (scannedLot > 0 && left > 1e-6) lots[scannedLot] += left; // se vendió sin escanear su etiqueta
+    for (const auto &[line, back] : std::as_const(lines)) {
+        q.prepare("UPDATE sale_items SET lot_returned = lot_returned + ? WHERE id = ?");
+        q.addBindValue(back);
+        q.addBindValue(line);
+        if (!q.exec()) return false;
+    }
+    if (!r.restock || lots.isEmpty()) return true;
+    if (!LotRepository::settle(db, r.productId)) return false;
+    for (auto it = lots.cbegin(); it != lots.cend(); ++it)
+        if (!LotRepository::take(db, it.key(), -it.value())) return false;
+    return true;
+}
+
 // Registra en una transacción lo que diga plan (planReturn o planCancel) para ret.
 static bool saveReturns(const ReturnRecord &ret, QVector<ReturnRecord> &rows, QString *error, decltype(planReturn) *plan) {
     auto &mgr = DatabaseManager::instance();
@@ -611,7 +695,15 @@ static bool saveReturns(const ReturnRecord &ret, QVector<ReturnRecord> &rows, QS
         *error = QObject::tr("returns_could_not_save");
         return false;
     }
-    // Dentro de la transacción: otra caja que devuelva lo mismo a la vez ya ve esta devolución.
+    // Aparta la venta: otra caja que devuelva lo mismo a la vez espera aquí y ya ve esta devolución.
+    QSqlQuery lock(mgr.db());
+    lock.prepare("UPDATE sales SET total = total WHERE id = ?");
+    lock.addBindValue(ret.saleId);
+    if (!lock.exec()) {
+        mgr.rollback();
+        *error = QObject::tr("returns_could_not_save");
+        return false;
+    }
     if (!plan(mgr.db(), ret, rows, error)) {
         mgr.rollback();
         return false;
@@ -634,7 +726,8 @@ static bool saveReturns(const ReturnRecord &ret, QVector<ReturnRecord> &rows, QS
         q.bindValue(":rf", r.refund);
         q.bindValue(":rs", r.restock);
         r.id = DatabaseManager::insertReturningId(q);
-        if (r.id < 0 || (r.restock && r.productId > 0 && (!ProductRepository::adjustStock(r.productId, r.quantity) // vuelve al inventario; la merma no
+        const bool lotsOk = r.productId <= 0 || returnToLots(mgr.db(), r, r.productId == ret.productId ? ret.lotId : -1);
+        if (r.id < 0 || !lotsOk || (r.restock && r.productId > 0 && (!ProductRepository::adjustStock(r.productId, r.quantity) // vuelve al inventario; la merma no
                                        || !ProductRepository::adjustComponentStock(mgr.db(), r.productId, r.quantity)))) {
             mgr.rollback();
             *error = QObject::tr("returns_could_not_save");
@@ -642,9 +735,18 @@ static bool saveReturns(const ReturnRecord &ret, QVector<ReturnRecord> &rows, QS
         }
         refund += r.refund;
     }
+    // Lo fiado se descuenta primero de lo que debe: si no, se le entregaría dinero que nunca pagó.
+    double credited = 0;
+    if (!CustomerRepository::creditReturn(ret, refund, &credited)) {
+        mgr.rollback();
+        *error = QObject::tr("returns_could_not_save");
+        return false;
+    }
+    if (!rows.isEmpty()) rows.first().credited = credited;
+    refund = qMax(0.0, refund - credited);
     // Lo que se pagó en efectivo sale de la caja: el corte lo resta como salida. Lo de tarjeta, vales o transferencia, no.
     QSqlQuery paid(mgr.db());
-    paid.prepare("SELECT total, CASE WHEN payment_method = 'transferencia' THEN total ELSE card_amount + vale_amount + transfer_amount END "
+    paid.prepare("SELECT total - credit_amount, CASE WHEN payment_method = 'transferencia' THEN total ELSE card_amount + vale_amount + transfer_amount END "
                  "FROM sales WHERE id = :id");
     paid.bindValue(":id", ret.saleId);
     const double total = paid.exec() && paid.next() ? paid.value(0).toDouble() : 0;
@@ -749,9 +851,9 @@ bool SaleRepository::markReturnNotified(int returnId) {
 bool SaleRepository::createCashCut(CashCut &cut) {
     QSqlQuery q(DatabaseManager::instance().db());
     q.prepare(R"(
-        INSERT INTO cash_cuts (user_id, seller_name, timestamp, system_total, counted_total, difference, notes, card_total, transfer_total, vale_total,
+        INSERT INTO cash_cuts (user_id, seller_name, timestamp, system_total, counted_total, difference, notes, card_total, transfer_total, vale_total, credit_total,
                                opening_total, cash_in, cash_out, register_id, register_name, sellers)
-        VALUES (:uid, :sn, :ts, :st, :ct, :diff, :notes, :card, :transfer, :vale, :opening, :cin, :cout, :reg, :regname, :sellers) RETURNING id
+        VALUES (:uid, :sn, :ts, :st, :ct, :diff, :notes, :card, :transfer, :vale, :credit, :opening, :cin, :cout, :reg, :regname, :sellers) RETURNING id
     )");
     q.bindValue(":uid", cut.userId);
     q.bindValue(":sn", cut.sellerName);
@@ -763,6 +865,7 @@ bool SaleRepository::createCashCut(CashCut &cut) {
     q.bindValue(":card", cut.cardTotal);
     q.bindValue(":transfer", cut.transferTotal);
     q.bindValue(":vale", cut.valeTotal);
+    q.bindValue(":credit", cut.creditTotal);
     q.bindValue(":opening", cut.openingTotal);
     q.bindValue(":cin", cut.cashIn);
     q.bindValue(":cout", cut.cashOut);
@@ -796,6 +899,7 @@ void SaleRepository::loadShift(CashCut &cut) {
         cut.lastSale = q.value(2).toInt();
     }
     cut.discounts = q.value(3).toDouble();
+    std::tie(cut.paidCard, cut.paidTransfer) = CustomerRepository::nonCashPayments(reg, since, until);
 }
 
 int SaleRepository::cashCutCount() {
@@ -822,6 +926,7 @@ QVector<CashCut> SaleRepository::allCashCuts(int limit, int offset) {
         c.cardTotal = q.value("card_total").toDouble();
         c.transferTotal = q.value("transfer_total").toDouble();
         c.valeTotal = q.value("vale_total").toDouble();
+        c.creditTotal = q.value("credit_total").toDouble();
         c.openingTotal = q.value("opening_total").toDouble();
         c.cashIn = q.value("cash_in").toDouble();
         c.cashOut = q.value("cash_out").toDouble();

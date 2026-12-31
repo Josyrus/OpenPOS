@@ -1228,7 +1228,7 @@ Check the connection?</translation>
     <message>
         <location filename="../src/ui/CashCutWidget.cpp" line="107"/>
         <source>cut_card_transfer_vouchers</source>
-        <translation>Card, transfer and vouchers</translation>
+        <translation>Card, transfer, vouchers and store credit</translation>
     </message>
     <message>
         <location filename="../src/ui/CashCutWidget.cpp" line="98"/>
@@ -1545,7 +1545,7 @@ Count the money in the register (the float for giving change):</translation>
     <message>
         <location filename="../src/ui/CashCutWidget.cpp" line="120"/>
         <source>cut_total_sold_cash_card_transfer</source>
-        <translation>Total sold (cash + card + transfer + vouchers)</translation>
+        <translation>Total sold (cash + card + transfer + vouchers + store credit)</translation>
     </message>
     <message>
         <location filename="../src/ui/CashCutWidget.cpp" line="117"/>
@@ -9877,6 +9877,151 @@ Fixed: the Products form no longer shifts sideways or hides buttons.</translatio
         <translation>Show on the ticket what each bundle includes</translation>
     </message>
     <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_ticket_openpos</source>
+        <translation>Thank OpenPOS at the end of the ticket</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>ticket_powered_by</source>
+        <translation>Powered by OpenPOS
+Free and open source software
+Download it for free:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_2027_title</source>
+        <translation>Happy 2027!</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_2027_text</source>
+        <translation>Thank you for using OpenPOS.
+If you would like to recommend it, the receipt can end with a thank-you and the download link. Turn it on in Settings → Printer.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_scale</source>
+        <translation>Scale (this computer)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_scale_use</source>
+        <translation>When you sell a product by kg, the weight is filled in for you.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_scale_none</source>
+        <translation>No scale</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_scale_model</source>
+        <translation>Model:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_scale_port</source>
+        <translation>Port:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_scale_choose_port</source>
+        <translation>Choose the port</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_scale_speed</source>
+        <translation>Speed:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_scale_test</source>
+        <translation>Test scale</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_scale_brief</source>
+        <translation>Leave the speed at 9600 if you are not sure.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_scale_help</source>
+        <translation>The scale must weigh in kg. CAS scales must be set to the ECR type shown in the list. If it does not answer, try another speed (some Torrey USB scales use 115200) and check that the cable is the right one for your scale.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_scale_page</source>
+        <translation>Scale</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_scale_grant</source>
+        <translation>Grant permission</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_scale_permission</source>
+        <translation>Your user is not allowed to use serial ports. It will be added to the %1 group using the administrator password.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_scale_relogin</source>
+        <translation>Permission granted. Save your work, then log out of the computer and back in for it to take effect.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_scale_not_granted</source>
+        <translation>The permission could not be granted.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_scale_reading</source>
+        <translation>Scale: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_scale_use</source>
+        <translation>Use the weight from the scale</translation>
+    </message>
+    <message>
+        <location filename="../src/services/Scale.cpp"/>
+        <source>scale_cannot_open</source>
+        <translation>Could not open port %1</translation>
+    </message>
+    <message>
+        <location filename="../src/services/Scale.cpp"/>
+        <source>scale_no_answer</source>
+        <translation>No answer</translation>
+    </message>
+    <message>
+        <location filename="../src/services/Scale.cpp"/>
+        <source>scale_unstable</source>
+        <translation>Waiting for it to settle…</translation>
+    </message>
+    <message>
+        <location filename="../src/services/Scale.cpp"/>
+        <source>scale_empty</source>
+        <translation>Place the product</translation>
+    </message>
+    <message>
+        <location filename="../src/services/Scale.cpp"/>
+        <source>scale_use_kg</source>
+        <translation>Switch the scale to kg</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_scale_title</source>
+        <translation>Connect your scale</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_scale_text</source>
+        <translation>When you sell by kg, the weight comes straight from the scale.
+For Torrey and CAS models with a serial port.
+Turn it on in Settings → Scale.</translation>
+    </message>
+    <message>
         <location filename="../src/models/SaleUnit.h"/>
         <source>common_l</source>
         <translation> L</translation>
@@ -9983,6 +10128,703 @@ Fixed: a very long name no longer breaks the form layout.</translation>
 The drawer can open on every cash in, cash out or cash refund.
 Both options are turned on in Settings → Printer.
 The Telegram low-stock alert now says whether it is kg or L.</translation>
+    </message>
+    <message>
+        <location filename="../src/models/User.h"/>
+        <source>perm_sell_on_credit</source>
+        <translation>Sell on store credit</translation>
+    </message>
+    <message>
+        <location filename="../src/models/StoredText.h"/>
+        <source>credit_cash_in_reason</source>
+        <translation>Payment from %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SaleSearchDialog.cpp"/>
+        <source>common_credit</source>
+        <translation>Store credit</translation>
+    </message>
+    <message>
+        <location filename="../src/database/SaleRepository.cpp"/>
+        <source>sell_credit_amount_range</source>
+        <translation>Store credit needs a customer and an amount between $0 and the total.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_credit_f</source>
+        <translation>Store credit (F)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_credit_choose_customer</source>
+        <translation>First choose the customer on the ticket (F7).</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_credit_customer_gone</source>
+        <translation>That customer no longer exists. Choose another one with F7.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_credit_down_payment</source>
+        <translation>Store credit for %1
+Total: $%2
+Owes now: $%3
+Will owe: $%4
+
+How much is paid in cash now?</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_credit_auth</source>
+        <translation>Give $%1 of store credit to %2</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>ticket_credit</source>
+        <translation>Store credit: $%1</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>ticket_balance_due</source>
+        <translation>Balance due: $%1</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>ticket_payment_receipt</source>
+        <translation>Payment receipt</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>credit_previous_balance</source>
+        <translation>Owed before</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>credit_new_balance</source>
+        <translation>Still owes</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_paid_card</source>
+        <translation>Payment by card</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_paid_transfer</source>
+        <translation>Payment by transfer</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_kind_sale</source>
+        <translation>Purchase on credit</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_kind_cash</source>
+        <translation>Payment in cash</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_kind_return</source>
+        <translation>Return</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_kind_adjustment</source>
+        <translation>Adjustment</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_owes</source>
+        <translation>Owes $%1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_in_favor</source>
+        <translation>$%1 in favor</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_owes_nothing</source>
+        <translation>Owes nothing</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_payment</source>
+        <translation>Customer payment</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CashCutWidget.cpp"/>
+        <source>credit_payment_hint</source>
+        <translation>Take money from a customer who owes.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_method</source>
+        <translation>Payment method:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_record_payment</source>
+        <translation>Record payment</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_payment_recorded</source>
+        <translation>Payment recorded: $%1
+Still owes: $%2</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_could_not_record</source>
+        <translation>Could not be recorded. The balance may have changed at another register, or there is no connection. Check it and try again.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_adjust</source>
+        <translation>Correct balance</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_adjust_of</source>
+        <translation>Correct the balance of %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_adjust_hint</source>
+        <translation>Use it to enter what was already owed on paper or to fix a mistake. It does not move money in the register. A negative number is a balance in the customer&apos;s favor.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_should_owe</source>
+        <translation>Actually owes:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_movement</source>
+        <translation>Movement</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_recorded_by</source>
+        <translation>Recorded by</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerWidget.cpp"/>
+        <source>credit_account</source>
+        <translation>Account statement</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerWidget.cpp"/>
+        <source>credit_account_hint</source>
+        <translation>Credit purchases and payments of the chosen customer.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerWidget.cpp"/>
+        <source>credit_balance</source>
+        <translation>Balance</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerWidget.cpp"/>
+        <source>credit_total_owed</source>
+        <translation>Owed by everyone: $%1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerWidget.cpp"/>
+        <source>credit_choose_customer_table</source>
+        <translation>Choose a customer in the table.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerWidget.cpp"/>
+        <source>credit_delete_with_balance</source>
+        <translation>%1 has an open balance (%2). Before deleting, bring it to zero from the account statement.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CashCutWidget.cpp"/>
+        <source>credit_nobody_owes</source>
+        <translation>No customer owes anything.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CashCutWidget.cpp"/>
+        <source>credit_who_pays</source>
+        <translation>Who is paying?</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CashCutWidget.cpp"/>
+        <source>credit_cut_hint</source>
+        <translation>Sold but not collected yet: it is not in the register.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CashCutWidget.cpp"/>
+        <source>credit_cut_payments</source>
+        <translation>Payments:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CashCutWidget.cpp"/>
+        <source>credit_cut_payments_hint</source>
+        <translation>Customer payments that are in the card terminal or the bank. They are not sales. Cash ones are already in cash in.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CashCutWidget.cpp"/>
+        <source>credit_cut_payments_split</source>
+        <translation>Card $%1 · Transfer $%2</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CashCutWidget.cpp"/>
+        <source>credit_cut_message</source>
+        <translation>Store credit: $%1
+Payments by card: $%2
+Payments by transfer: $%3</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ReturnsWidget.cpp"/>
+        <source>returns_credit_sale</source>
+        <translation>$%1 was sold on credit to %2: returns first come off that balance.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ReturnsWidget.cpp"/>
+        <source>returns_credited</source>
+        <translation>$%1 came off the customer&apos;s balance, because it was a credit sale.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_credit_title</source>
+        <translation>Store credit and customer balances</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_credit_text</source>
+        <translation>When charging, choose the customer (F7) and then Store credit (F). Part of it can be paid in cash.
+Payments are recorded in Cash count, and the account statement is in Customers.
+The administrator decides who can sell on credit in Users → Roles.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_title</source>
+        <translation>Expiration dates</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_no_date</source>
+        <translation>No date</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_expired_ago</source>
+        <translation>Expired %1 days ago</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_today</source>
+        <translation>Expires today</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_in_days</source>
+        <translation>Expires in %1 days</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_date</source>
+        <translation>Expires</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_date_label</source>
+        <translation>Expires:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_lot</source>
+        <translation>Lot</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_lot_label</source>
+        <translation>Lot:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_left</source>
+        <translation>Left</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_left_label</source>
+        <translation>Left:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_set_date_hint</source>
+        <translation>This stock has no date. If it does not all expire on the same day, enter only what has this date and repeat for the rest.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_edit_hint</source>
+        <translation>Enter what is really left of this lot; 0 if it is gone. What you remove stays without a date: the product stock does not change.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_could_not_save</source>
+        <translation>Could not be saved. The lot may have run out, or there is no connection.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_discard</source>
+        <translation>Write off</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_discard_how_much</source>
+        <translation>%1
+Left: %2
+
+How much leaves stock because it expired?</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_edit</source>
+        <translation>Set date or correct</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_show_all</source>
+        <translation>Show every lot, not only what expires soon</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_nothing</source>
+        <translation>Nothing expires soon. For a product to show up here, tick “Expires” in its form.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_brief</source>
+        <translation>It is assumed that what expires first is sold first.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_help</source>
+        <translation>Selling does not ask which lot each piece is from: it comes off the one that expires first. Arrange the shelf that way. If another lot was sold, correct here how much is left of each.
+
+For an exact count, print the lot labels and stick them on each piece: they have their own code, and scanning them takes the piece from that lot.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_telegram</source>
+        <translation>*Products about to expire*
+%1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_notice</source>
+        <translation>These products have expired or expire soon:
+
+%1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_view</source>
+        <translation>View expiration dates</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp"/>
+        <source>expiry_product_expires</source>
+        <translation>Expires</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp"/>
+        <source>expiry_product_expires_hint</source>
+        <translation>Stock entry asks for its expiration date, and you are warned before it expires.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp"/>
+        <source>expiry_warn_days_label</source>
+        <translation>Warn days ahead:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StockDialog.cpp"/>
+        <source>expiry_record_without_date</source>
+        <translation>The expiration date is missing for:
+%1
+
+Record without a date? There will be no warning when they expire; you can set it later in More → Expiration dates.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_expiry_title</source>
+        <translation>Expiration dates and lots</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_expiry_text</source>
+        <translation>Tick “Expires” on products that expire. It is next to their stock.
+Stock entry asks for the date and, if you want, the lot. If several dates arrive, + date adds another line.
+For an exact count, print lot labels: the register knows when each piece expires.
+OpenPOS tells you every day what expires soon, also on Telegram. It is all in Products → More → Expiration dates.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_expired</source>
+        <translation>It may be expired</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_expired_check</source>
+        <translation>There is expired stock left of %1:
+%2
+
+Check the date on the package. Is it still good, and do you want to add it?</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StockDialog.cpp"/>
+        <source>expiry_another_date</source>
+        <translation>+ date</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StockDialog.cpp"/>
+        <source>expiry_another_date_hint</source>
+        <translation>Another line of the same product, for the pieces that expire on another date</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_label_title</source>
+        <translation>Exp. %1 · %2</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_labels</source>
+        <translation>Lot labels</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_labels_hint</source>
+        <translation>Prints labels with a code of this lot only. When scanned, the register knows when that piece expires and takes it from this lot.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_expired_lot</source>
+        <translation>This piece of %1 expired on %2.
+
+Add it anyway?</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_expired_product</source>
+        <translation>Expired product</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_lot_expires</source>
+        <translation>(expires %1)</translation>
+    </message>
+    <message>
+        <location filename="../src/database/ReportRepository.cpp"/>
+        <source>restock_order</source>
+        <translation>Order</translation>
+    </message>
+    <message>
+        <location filename="../src/database/ReportRepository.cpp"/>
+        <source>restock_per_day</source>
+        <translation>Sold per day</translation>
+    </message>
+    <message>
+        <location filename="../src/database/ReportRepository.cpp"/>
+        <source>restock_days_left</source>
+        <translation>Lasts (days)</translation>
+    </message>
+    <message>
+        <location filename="../src/database/ReportRepository.cpp"/>
+        <source>restock_cost</source>
+        <translation>Approximate cost</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StatsWidget.cpp"/>
+        <source>restock_title</source>
+        <translation>What to restock</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StatsWidget.cpp"/>
+        <source>restock_hint</source>
+        <translation>From what you sold per day in the dates above and today&apos;s stock: how much to order to cover those days without going below the minimum. It does not know what you already ordered from the supplier.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StatsWidget.cpp"/>
+        <source>restock_cover_days</source>
+        <translation>Days to cover:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StatsWidget.cpp"/>
+        <source>restock_not_sold</source>
+        <translation>No sales</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StatsWidget.cpp"/>
+        <source>restock_days</source>
+        <translation>%1 days</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StatsWidget.cpp"/>
+        <source>restock_nothing</source>
+        <translation>Nothing to order: current stock is enough.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StatsWidget.cpp"/>
+        <source>restock_total</source>
+        <translation>%1 products · about $%2</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StatsWidget.cpp"/>
+        <source>restock_total_partial</source>
+        <translation>%1 products · $%2, not counting those without a cost</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_restock_title</source>
+        <translation>What to restock</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_restock_text</source>
+        <translation>Statistics tells you what to order and how much, from what you sell per day and what is left.
+Choose how many days you want to cover.
+The list can be saved for Excel, with its approximate cost.
+New Suppliers section: the list is grouped by who supplies you, and you can copy each order to send it by WhatsApp.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>suppliers_title</source>
+        <translation>Suppliers</translation>
+    </message>
+    <message>
+        <location filename="../src/database/ReportRepository.cpp"/>
+        <source>suppliers_supplier</source>
+        <translation>Supplier</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp"/>
+        <source>suppliers_label</source>
+        <translation>Supplier:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp"/>
+        <source>suppliers_none</source>
+        <translation>No supplier</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>suppliers_new</source>
+        <translation>New supplier</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>suppliers_notes</source>
+        <translation>Notes</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>suppliers_notes_label</source>
+        <translation>Notes:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>suppliers_notes_hint</source>
+        <translation>E.g. comes on Tuesdays, minimum order $500</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>suppliers_products</source>
+        <translation>Products</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>suppliers_hint</source>
+        <translation>Choose the supplier in each product form, or tick several in the table and use More → Assign supplier to ticked. In Statistics, What to restock is grouped by supplier.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>suppliers_delete</source>
+        <translation>Delete supplier</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>suppliers_delete_question</source>
+        <translation>Delete %1? Its %2 products will have no supplier.</translation>
+    </message>
+    <message>
+        <location filename="../src/database/SupplierRepository.cpp"/>
+        <source>suppliers_could_not_save</source>
+        <translation>The change could not be saved.</translation>
+    </message>
+    <message>
+        <location filename="../src/database/SupplierRepository.cpp"/>
+        <source>suppliers_name_required</source>
+        <translation>Enter the supplier name.</translation>
+    </message>
+    <message>
+        <location filename="../src/database/SupplierRepository.cpp"/>
+        <source>suppliers_name_taken</source>
+        <translation>There is already a supplier named %1.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp"/>
+        <source>suppliers_assign</source>
+        <translation>Assign supplier to ticked</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp"/>
+        <source>suppliers_tick_products</source>
+        <translation>Tick in the table the products that come from the same supplier.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp"/>
+        <source>suppliers_assign_which</source>
+        <translation>Supplier of the %1 ticked products:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp"/>
+        <source>suppliers_assigned</source>
+        <translation>%1 products: %2.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StatsWidget.cpp"/>
+        <source>restock_group</source>
+        <translation>Products: %1 · $%2</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>suppliers_save</source>
+        <translation>Save supplier</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>suppliers_choose</source>
+        <translation>Choose a supplier in the table.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>restock_copy_order</source>
+        <translation>Copy order</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>restock_copied</source>
+        <translation>Copied</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>restock_copy_hint</source>
+        <translation>Copies what to order from the chosen supplier, based on sales in the last %1 days and to cover %2 days. Paste it into WhatsApp or an email.</translation>
+    </message>
+    <message>
+        <location filename="../src/database/ReportRepository.cpp"/>
+        <source>restock_order_from</source>
+        <translation>Order from %1:</translation>
     </message>
 </context>
 </TS>

@@ -38,11 +38,13 @@ inline constexpr Phrase Reasons[] = {
 // Con esto empieza un motivo que lleva algo más detrás; la clave tiene %1.
 inline constexpr const char *Defect = "Falla: ", *Policy = "Política de la tienda: ";
 inline constexpr const char *ComponentOf = "Componente de ", *ReturnOfSale = "Devolución de la venta #";
+inline constexpr const char *PaymentOf = "Abono de ";
 inline constexpr Phrase Prefixes[] = {
     {Defect, QT_TRANSLATE_NOOP("QObject", "returns_reason_defect")},
     {Policy, QT_TRANSLATE_NOOP("QObject", "returns_reason_policy")},
     {ComponentOf, QT_TRANSLATE_NOOP("QObject", "products_component")},
     {ReturnOfSale, QT_TRANSLATE_NOOP("QObject", "returns_cash_out_reason")},
+    {PaymentOf, QT_TRANSLATE_NOOP("QObject", "credit_cash_in_reason")},
 };
 
 template <size_t N> QString show(const Phrase (&list)[N], const QString &saved) {

@@ -1,6 +1,8 @@
 #include "include/Theme.h"
 #include "include/StatsWidget.h"
 #include "include/TablesWidget.h"
+#include "include/SupplierWidget.h"
+#include "../database/include/StoreConfigRepository.h"
 #include "include/Authorization.h"
 #include "../database/include/ReportRepository.h"
 #include "../services/include/ProductCsv.h"
@@ -19,6 +21,10 @@
 #include <QDateTime>
 #include <QFrame>
 #include <QGridLayout>
+#include <QHeaderView>
+#include <QSettings>
+#include <QSpinBox>
+#include <QTableWidget>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QProgressBar>
@@ -96,6 +102,16 @@ QHBoxLayout *periodRow(QWidget *owner, QDateEdit *from, QDateEdit *to, const std
     return top;
 }
 
+static void saveCsv(QWidget *owner, const QString &title, const QString &name, const QVector<QStringList> &rows) {
+    const QString path = QFileDialog::getSaveFileName(owner, title, name + ".csv", QObject::tr("products_csv_csv"));
+    if (path.isEmpty()) return;
+    QSaveFile f(path);
+    // El BOM hace que Excel lea los acentos como UTF-8.
+    if (!f.open(QIODevice::WriteOnly) || f.write("\xEF\xBB\xBF" + ProductCsv::toCsv(rows).toUtf8()) < 0 || !f.commit())
+        return void(QMessageBox::critical(owner, title, QObject::tr("products_could_not_save_file")));
+    QMessageBox::information(owner, title, QObject::tr("report_saved").arg(rows.size() - 1));
+}
+
 static void exportReport(QWidget *owner, ReportRepository::Report report, const QDate &from, const QDate &to) {
     const QString title = ReportRepository::title(report);
     if (!Authorization::request(owner, ReportRepository::permission(report), title)) return;
@@ -106,13 +122,7 @@ static void exportReport(QWidget *owner, ReportRepository::Report report, const 
     QString name = title.toLower().replace(' ', '-');
     name += report == ReportRepository::Inventory ? "_" + QDate::currentDate().toString(Qt::ISODate)
                                                   : "_" + from.toString(Qt::ISODate) + "_" + to.toString(Qt::ISODate);
-    const QString path = QFileDialog::getSaveFileName(owner, title, name + ".csv", QObject::tr("products_csv_csv"));
-    if (path.isEmpty()) return;
-    QSaveFile f(path);
-    // El BOM hace que Excel lea los acentos como UTF-8.
-    if (!f.open(QIODevice::WriteOnly) || f.write("\xEF\xBB\xBF" + ProductCsv::toCsv(rows).toUtf8()) < 0 || !f.commit())
-        return void(QMessageBox::critical(owner, title, QObject::tr("products_could_not_save_file")));
-    QMessageBox::information(owner, title, QObject::tr("report_saved").arg(rows.size() - 1));
+    saveCsv(owner, title, name, rows);
 }
 
 // Botón para llevarse a Excel lo de esas fechas.
@@ -197,6 +207,109 @@ static void fillProfits(QGridLayout *money, QGridLayout *products, QGridLayout *
     for (const auto &[label, value, note] : kpis) money->addWidget(kpiCard(label, value, note), 0, col++);
 }
 
+// Qué resurtir, igual en tienda y restaurante. refresh: vuelve a calcularlo con las fechas de ese momento.
+static QFrame *restockCard(QWidget *owner, QDateEdit *from, QDateEdit *to, std::function<void()> *refresh) {
+    auto *days = new QSpinBox();
+    days->setRange(1, 90);
+    days->setValue(restockDays());
+    days->setCursor(Qt::PointingHandCursor);
+    days->setAccessibleName(QObject::tr("restock_cover_days"));
+    auto *total = new QLabel();
+    auto *save = new QPushButton(QObject::tr("report_export"));
+    save->setCursor(Qt::PointingHandCursor);
+    auto *top = new QHBoxLayout();
+    top->addWidget(new QLabel(QObject::tr("restock_cover_days")));
+    top->addWidget(days);
+    top->addSpacing(12);
+    top->addWidget(total, 1);
+    top->addWidget(save);
+    auto *table = new QTableWidget(0, 6);
+    table->setHorizontalHeaderLabels({QObject::tr("common_product"), QObject::tr("restock_order"), QObject::tr("common_stock"), QObject::tr("restock_per_day"),
+                                      QObject::tr("restock_days_left"), QObject::tr("restock_cost")});
+    table->setAccessibleName(QObject::tr("restock_title"));
+    table->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+    table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
+    table->verticalHeader()->hide();
+    table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    table->setSelectionBehavior(QAbstractItemView::SelectRows);
+    auto *body = new QVBoxLayout();
+    body->addLayout(top);
+    body->addWidget(table);
+
+    *refresh = [=] {
+        const QVector<RestockItem> items = ReportRepository::restock(from->date(), to->date(), days->value());
+        double cost = 0;
+        bool unknown = false;
+        QHash<int, std::pair<int, double>> groups; // proveedor -> cuántos productos y cuánto cuestan
+        for (const RestockItem &r : items) {
+            auto &[count, sum] = groups[r.supplierId];
+            ++count;
+            sum += r.cost * r.suggested;
+        }
+        table->clearSpans();
+        table->setRowCount(0); // con los botones de antes
+        table->setRowCount(items.size() + groups.size());
+        const QString store = StoreConfigRepository::load().storeName;
+        int i = -1, last = -2; // renglón, y proveedor del anterior
+        for (const RestockItem &r : items) {
+            if (r.supplierId != last) {
+                last = r.supplierId;
+                const auto [count, sum] = groups[last];
+                QStringList title{r.supplierId < 0 ? QObject::tr("suppliers_none") : r.supplier};
+                if (!r.supplierPhone.isEmpty()) title << r.supplierPhone;
+                title << QObject::tr("restock_group").arg(count).arg(sum, 0, 'f', 2);
+                auto *head = new QTableWidgetItem(title.join(" · "));
+                head->setFlags(Qt::ItemIsEnabled);
+                head->setToolTip(r.supplierNotes);
+                head->setBackground(Theme::color("selection"));
+                QFont bold = table->font();
+                bold.setBold(true);
+                head->setFont(bold);
+                table->setItem(++i, 0, head);
+                const int button = table->columnCount() - 1;
+                table->setSpan(i, 0, 1, button);
+                auto *copy = new QPushButton(QObject::tr("restock_copy_order"));
+                copy->setObjectName("small");
+                copy->setCursor(Qt::PointingHandCursor);
+                copy->setAccessibleName(copy->text() + ": " + title.first());
+                QObject::connect(copy, &QPushButton::clicked, copy, [copy, text = ReportRepository::orderText(items, last, store)] { copyOrder(copy, text); });
+                table->setCellWidget(i, button, copy);
+            }
+            ++i;
+            const double scale = r.byWeight ? 1000 : 1;
+            cost += r.cost * r.suggested;
+            unknown = unknown || r.cost <= 0;
+            const QStringList cells{r.title, Product::quantityText(r.suggested, r.byWeight), Product::quantityText(r.stock, r.byWeight),
+                                    QString::number(r.perDay / scale, 'f', 2) + unitSuffix(r.byWeight),
+                                    r.daysLeft() < 0 ? QObject::tr("restock_not_sold") : QObject::tr("restock_days").arg(int(r.daysLeft())),
+                                    r.cost > 0 ? "$" + QString::number(r.cost * r.suggested, 'f', 2) : "—"};
+            for (int c = 0; c < cells.size(); ++c) {
+                auto *item = new QTableWidgetItem(cells[c]);
+                if (c > 0) item->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+                if (c == 2 && r.stock <= 0) item->setForeground(Theme::color("danger"));
+                table->setItem(i, c, item);
+            }
+        }
+        total->setText(items.isEmpty() ? QObject::tr("restock_nothing")
+                                       : (unknown ? QObject::tr("restock_total_partial") : QObject::tr("restock_total")).arg(items.size()).arg(cost, 0, 'f', 2));
+        table->setVisible(!items.isEmpty());
+        save->setEnabled(!items.isEmpty());
+        // Hasta doce renglones a la vista; con más, la tabla se desplaza.
+        table->setFixedHeight(table->horizontalHeader()->sizeHint().height() + qMin(12, table->rowCount()) * table->verticalHeader()->defaultSectionSize() + 4);
+    };
+    QObject::connect(days, &QSpinBox::valueChanged, owner, [again = *refresh](int value) {
+        QSettings().setValue("stats/restockDays", value);
+        again();
+    });
+    QObject::connect(save, &QPushButton::clicked, owner, [=] {
+        const QString title = QObject::tr("restock_title");
+        if (!Authorization::request(owner, Perm::Estadisticas, title)) return;
+        saveCsv(owner, title, title.toLower().replace(' ', '-') + "_" + QDate::currentDate().toString(Qt::ISODate),
+                ReportRepository::restockRows(ReportRepository::restock(from->date(), to->date(), days->value())));
+    });
+    return card(QObject::tr("restock_title"), body, QObject::tr("restock_hint"));
+}
+
 static QString stars(int n) { return QString(n, QChar(0x2605)) + QString(5 - n, QChar(0x2606)); } // ★★★★☆
 
 StatsWidget::StatsWidget(QWidget *parent) : QWidget(parent) {
@@ -224,6 +337,7 @@ StatsWidget::StatsWidget(QWidget *parent) : QWidget(parent) {
     outer->addWidget(scroll, 1);
 
     addProfits(layout, m_money, m_profits, m_losses);
+    layout->addWidget(restockCard(this, m_from, m_to, &m_restock));
     m_summary = new QGridLayout();
     m_summary->setSpacing(16);
     layout->addLayout(m_summary);
@@ -262,6 +376,7 @@ void StatsWidget::refresh() {
     for (QLayout *l : std::initializer_list<QLayout *>{m_money, m_profits, m_losses, m_summary, m_heat, m_dishes, m_waiters, m_comments}) clear(l);
 
     fillProfits(m_money, m_profits, m_losses, from, to);
+    m_restock();
     const QVector<TableUsage> usage = RestaurantRepository::tableUsage(from, to);
     const QVector<DishStat> dishes = RestaurantRepository::topDishes(from, to, TopDishes);
     const QVector<WaiterStat> waiters = RestaurantRepository::waiterStats(from, to);
@@ -377,6 +492,7 @@ ReturnStatsWidget::ReturnStatsWidget(QWidget *parent) : QWidget(parent) {
     outer->addWidget(scroll, 1);
 
     addProfits(layout, m_money, m_profits, m_losses);
+    layout->addWidget(restockCard(this, m_from, m_to, &m_restock));
     m_summary = new QGridLayout();
     m_summary->setSpacing(16);
     layout->addLayout(m_summary);
@@ -438,6 +554,7 @@ void ReturnStatsWidget::refresh() {
     for (QLayout *l : std::initializer_list<QLayout *>{m_money, m_profits, m_losses, m_summary, m_products, m_reasons, m_sellers}) clear(l);
     const QDate from = m_from->date(), to = m_to->date();
     fillProfits(m_money, m_profits, m_losses, from, to);
+    m_restock();
     QMap<QString, Tally> products, reasons, sellers;
     QSet<int> tickets;
     int count = 0, defects = 0;

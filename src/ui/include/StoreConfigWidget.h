@@ -1,4 +1,5 @@
 #pragma once
+#include <functional>
 #include <QHash>
 #include <QWidget>
 
@@ -77,7 +78,11 @@ private:
     void updateMenuRows(); // qué campos del menú se ven según el tipo de negocio
     void printMenuQr();
     QPushButton *m_firewallBtn;
-    void openPorts(const QString &password = {}); // en el firewall; con contraseña si el escritorio no tiene con qué pedirla
+    void openPorts(); // en el firewall
+    // Corre command como administrador y al terminar llama a done con su código de salida (0 = bien, -1 = no arrancó) y lo que
+    // escribió. Con contraseña si el escritorio no tiene con qué pedirla.
+    void runAsAdmin(QPushButton *button, const QString &title, const std::pair<QString, QStringList> &command,
+                    const std::function<void(int code, const QString &output)> &done, const QString &password = {});
     QCheckBox *m_tableMenuCheck;
     QCheckBox *m_menu3dCheck;
     QComboBox *m_menuDesignCombo;
@@ -100,6 +105,11 @@ private:
     QComboBox *m_logoPlaceCombo;
     void fillPrinters(const QStringList &names);
     QComboBox *m_printerCombo;
+    void fillScalePorts();
+    QComboBox *m_scalePortCombo;
+    QLabel *m_scalePermission; // Linux: falta permiso para los puertos serie
+    QPushButton *m_scaleGrantBtn;
+    void grantScalePermission();
 
     QCheckBox *m_telegramEnabledCheck;
     QLineEdit *m_telegramTokenEdit;

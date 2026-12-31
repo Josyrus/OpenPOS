@@ -1228,7 +1228,7 @@
     <message>
         <location filename="../src/ui/CashCutWidget.cpp" line="107"/>
         <source>cut_card_transfer_vouchers</source>
-        <translation>银行卡、转账和代金券</translation>
+        <translation>银行卡、转账、代金券和赊账</translation>
     </message>
     <message>
         <location filename="../src/ui/CashCutWidget.cpp" line="98"/>
@@ -1545,7 +1545,7 @@
     <message>
         <location filename="../src/ui/CashCutWidget.cpp" line="120"/>
         <source>cut_total_sold_cash_card_transfer</source>
-        <translation>销售总额（现金 + 银行卡 + 转账 + 代金券）</translation>
+        <translation>销售总额（现金 + 银行卡 + 转账 + 代金券 + 赊账）</translation>
     </message>
     <message>
         <location filename="../src/ui/CashCutWidget.cpp" line="117"/>
@@ -9877,6 +9877,151 @@ OpenPOS 即将重新启动。</translation>
         <translation>在小票上显示组合商品的内容</translation>
     </message>
     <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_ticket_openpos</source>
+        <translation>在小票末尾感谢 OpenPOS</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>ticket_powered_by</source>
+        <translation>由 OpenPOS 提供技术支持
+自由开源软件
+免费下载：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_2027_title</source>
+        <translation>2027 新年快乐！</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_2027_text</source>
+        <translation>感谢您使用 OpenPOS。
+如果您愿意推荐它，小票末尾可以印上感谢语和下载链接。请在“设置 → 打印机”中启用。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_scale</source>
+        <translation>电子秤（本机）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_scale_use</source>
+        <translation>按公斤销售商品时，重量会自动填入。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_scale_none</source>
+        <translation>无电子秤</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_scale_model</source>
+        <translation>型号：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_scale_port</source>
+        <translation>端口：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_scale_choose_port</source>
+        <translation>选择端口</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_scale_speed</source>
+        <translation>波特率：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_scale_test</source>
+        <translation>测试电子秤</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_scale_brief</source>
+        <translation>不确定时请保持 9600。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_scale_help</source>
+        <translation>电子秤必须以公斤称重。CAS 电子秤须设为列表中所示的 ECR 类型。如无响应，请尝试其他波特率（部分 Torrey USB 电子秤使用 115200），并确认线缆与电子秤匹配。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_scale_page</source>
+        <translation>电子秤</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_scale_grant</source>
+        <translation>授予权限</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_scale_permission</source>
+        <translation>您的用户无权使用串口。将使用管理员密码将其加入 %1 组。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_scale_relogin</source>
+        <translation>权限已授予。请保存当前工作，注销计算机后重新登录即可生效。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_scale_not_granted</source>
+        <translation>无法授予权限。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_scale_reading</source>
+        <translation>电子秤：%1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_scale_use</source>
+        <translation>使用电子秤的重量</translation>
+    </message>
+    <message>
+        <location filename="../src/services/Scale.cpp"/>
+        <source>scale_cannot_open</source>
+        <translation>无法打开端口 %1</translation>
+    </message>
+    <message>
+        <location filename="../src/services/Scale.cpp"/>
+        <source>scale_no_answer</source>
+        <translation>无响应</translation>
+    </message>
+    <message>
+        <location filename="../src/services/Scale.cpp"/>
+        <source>scale_unstable</source>
+        <translation>等待稳定…</translation>
+    </message>
+    <message>
+        <location filename="../src/services/Scale.cpp"/>
+        <source>scale_empty</source>
+        <translation>请放上商品</translation>
+    </message>
+    <message>
+        <location filename="../src/services/Scale.cpp"/>
+        <source>scale_use_kg</source>
+        <translation>请将电子秤切换为公斤</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_scale_title</source>
+        <translation>连接电子秤</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_scale_text</source>
+        <translation>按公斤销售时，重量直接来自电子秤。
+适用于带串口的 Torrey 和 CAS 型号。
+在“设置 → 电子秤”中启用。</translation>
+    </message>
+    <message>
         <location filename="../src/models/SaleUnit.h"/>
         <source>common_l</source>
         <translation> 升</translation>
@@ -9983,6 +10128,703 @@ CSV 也可导入和导出按升销售的商品。</translation>
 每次现金存入、取出或现金退款时可自动打开钱箱。
 两个选项均在“设置 → 打印机”中启用。
 Telegram 低库存提醒现在会注明千克或升。</translation>
+    </message>
+    <message>
+        <location filename="../src/models/User.h"/>
+        <source>perm_sell_on_credit</source>
+        <translation>向顾客赊账</translation>
+    </message>
+    <message>
+        <location filename="../src/models/StoredText.h"/>
+        <source>credit_cash_in_reason</source>
+        <translation>%1 的还款</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SaleSearchDialog.cpp"/>
+        <source>common_credit</source>
+        <translation>赊账</translation>
+    </message>
+    <message>
+        <location filename="../src/database/SaleRepository.cpp"/>
+        <source>sell_credit_amount_range</source>
+        <translation>赊账需要选择顾客，且金额在 $0 与总额之间。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_credit_f</source>
+        <translation>赊账 (F)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_credit_choose_customer</source>
+        <translation>请先在小票上选择顾客 (F7)。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_credit_customer_gone</source>
+        <translation>该顾客已不存在。请按 F7 选择其他顾客。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_credit_down_payment</source>
+        <translation>赊账给 %1
+总额：$%2
+目前欠款：$%3
+之后欠款：$%4
+
+现在付多少现金？</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_credit_auth</source>
+        <translation>赊账 $%1 给 %2</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>ticket_credit</source>
+        <translation>赊账：$%1</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>ticket_balance_due</source>
+        <translation>未结余额：$%1</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>ticket_payment_receipt</source>
+        <translation>还款凭证</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>credit_previous_balance</source>
+        <translation>原欠款</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>credit_new_balance</source>
+        <translation>剩余欠款</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_paid_card</source>
+        <translation>银行卡还款</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_paid_transfer</source>
+        <translation>转账还款</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_kind_sale</source>
+        <translation>赊账购买</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_kind_cash</source>
+        <translation>现金还款</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_kind_return</source>
+        <translation>退货</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_kind_adjustment</source>
+        <translation>调整</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_owes</source>
+        <translation>欠款 $%1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_in_favor</source>
+        <translation>余额 $%1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_owes_nothing</source>
+        <translation>没有欠款</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_payment</source>
+        <translation>顾客还款</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CashCutWidget.cpp"/>
+        <source>credit_payment_hint</source>
+        <translation>收取欠款顾客的还款。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_method</source>
+        <translation>付款方式：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_record_payment</source>
+        <translation>登记还款</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_payment_recorded</source>
+        <translation>已登记还款：$%1
+剩余欠款：$%2</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_could_not_record</source>
+        <translation>无法登记。余额可能已在其他收银台更改，或没有连接。请检查后重试。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_adjust</source>
+        <translation>更正余额</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_adjust_of</source>
+        <translation>更正 %1 的余额</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_adjust_hint</source>
+        <translation>用于录入账本上原有的欠款或更正错误。不会变动收银台现金。负数表示顾客有余额。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_should_owe</source>
+        <translation>实际欠款：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_movement</source>
+        <translation>变动</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerAccountDialog.cpp"/>
+        <source>credit_recorded_by</source>
+        <translation>登记人</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerWidget.cpp"/>
+        <source>credit_account</source>
+        <translation>账户明细</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerWidget.cpp"/>
+        <source>credit_account_hint</source>
+        <translation>所选顾客的赊账与还款。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerWidget.cpp"/>
+        <source>credit_balance</source>
+        <translation>余额</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerWidget.cpp"/>
+        <source>credit_total_owed</source>
+        <translation>所有顾客欠款：$%1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerWidget.cpp"/>
+        <source>credit_choose_customer_table</source>
+        <translation>请在表格中选择顾客。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CustomerWidget.cpp"/>
+        <source>credit_delete_with_balance</source>
+        <translation>%1 有未结余额（%2）。删除前请在账户明细中清零。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CashCutWidget.cpp"/>
+        <source>credit_nobody_owes</source>
+        <translation>没有顾客欠款。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CashCutWidget.cpp"/>
+        <source>credit_who_pays</source>
+        <translation>谁来还款？</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CashCutWidget.cpp"/>
+        <source>credit_cut_hint</source>
+        <translation>已售出但尚未收款：不在收银台中。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CashCutWidget.cpp"/>
+        <source>credit_cut_payments</source>
+        <translation>还款：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CashCutWidget.cpp"/>
+        <source>credit_cut_payments_hint</source>
+        <translation>在刷卡机或银行中的顾客还款，不属于销售。现金还款已计入存入。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CashCutWidget.cpp"/>
+        <source>credit_cut_payments_split</source>
+        <translation>银行卡 $%1 · 转账 $%2</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/CashCutWidget.cpp"/>
+        <source>credit_cut_message</source>
+        <translation>赊账：$%1
+银行卡还款：$%2
+转账还款：$%3</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ReturnsWidget.cpp"/>
+        <source>returns_credit_sale</source>
+        <translation>赊账 $%1 给 %2：退货先从其欠款中扣除。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ReturnsWidget.cpp"/>
+        <source>returns_credited</source>
+        <translation>因为是赊账销售，已从其欠款中扣除 $%1。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_credit_title</source>
+        <translation>赊账与顾客余额</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_credit_text</source>
+        <translation>收款时先选择顾客 (F7)，再选赊账 (F)。可以先付一部分现金。
+还款在交班结算中登记，账户明细在顾客页面。
+管理员在 用户 → 角色 中决定谁可以赊账。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_title</source>
+        <translation>保质期</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_no_date</source>
+        <translation>无日期</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_expired_ago</source>
+        <translation>已过期 %1 天</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_today</source>
+        <translation>今天到期</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_in_days</source>
+        <translation>%1 天后到期</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_date</source>
+        <translation>到期日</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_date_label</source>
+        <translation>到期日：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_lot</source>
+        <translation>批次</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_lot_label</source>
+        <translation>批次：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_status</source>
+        <translation>状态</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_left</source>
+        <translation>剩余</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_left_label</source>
+        <translation>剩余：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_set_date_hint</source>
+        <translation>这些库存没有日期。如果不是同一天到期，只填写该日期的数量，其余的再重复操作。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_edit_hint</source>
+        <translation>填写该批次实际剩余数量；已用完填 0。减去的部分变为无日期，产品库存不变。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_could_not_save</source>
+        <translation>无法保存。该批次可能已用完，或没有连接。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_discard</source>
+        <translation>报废</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_discard_how_much</source>
+        <translation>%1
+剩余：%2
+
+因过期需出库多少？</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_edit</source>
+        <translation>设置日期或更正</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_show_all</source>
+        <translation>显示所有批次，而不只是即将到期的</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_nothing</source>
+        <translation>近期没有到期的产品。要让产品显示在此处，请在其表单中勾选“有保质期”。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_brief</source>
+        <translation>假定先到期的先售出。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_help</source>
+        <translation>销售时不会询问批次，而是从最先到期的批次扣除。请按此顺序摆放货架。如果售出的是其他批次，请在此更正各批次的剩余数量。
+
+如需精确计数，请打印批次标签并贴在每件产品上：标签有专用条码，扫描后即从该批次扣除。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_telegram</source>
+        <translation>*即将到期的产品*
+%1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_notice</source>
+        <translation>以下产品已过期或即将到期：
+
+%1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_view</source>
+        <translation>查看保质期</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp"/>
+        <source>expiry_product_expires</source>
+        <translation>有保质期</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp"/>
+        <source>expiry_product_expires_hint</source>
+        <translation>入库时会要求填写到期日，并在到期前提醒。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp"/>
+        <source>expiry_warn_days_label</source>
+        <translation>提前几天提醒：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StockDialog.cpp"/>
+        <source>expiry_record_without_date</source>
+        <translation>缺少以下产品的到期日：
+%1
+
+要不填日期直接登记吗？到期时将无法提醒；之后可在 更多 → 保质期 中设置。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_expiry_title</source>
+        <translation>保质期与批次</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_expiry_text</source>
+        <translation>在会过期的产品上勾选“有保质期”，位于库存旁边。
+入库时会要求填写日期，也可填写批次。如有多个到期日，点击“+ 日期”添加一行。
+如需精确计数，可打印批次标签：收银台会知道每件何时到期。
+OpenPOS 每天提醒即将到期的产品，也可通过 Telegram。全部位于 产品 → 更多 → 保质期。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_expired</source>
+        <translation>可能已过期</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_expired_check</source>
+        <translation>%1 仍有过期库存：
+%2
+
+请检查包装上的日期。是否仍在保质期内并添加？</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StockDialog.cpp"/>
+        <source>expiry_another_date</source>
+        <translation>+ 日期</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StockDialog.cpp"/>
+        <source>expiry_another_date_hint</source>
+        <translation>为同一产品再添加一行，用于到期日不同的部分</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_label_title</source>
+        <translation>到期 %1 · %2</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_labels</source>
+        <translation>批次标签</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ExpiryDialog.cpp"/>
+        <source>expiry_labels_hint</source>
+        <translation>打印带有该批次专用条码的标签。扫描后，收银台即可知道该件何时到期，并从该批次扣除。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_expired_lot</source>
+        <translation>这件 %1 已于 %2 到期。
+
+仍要添加吗？</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_expired_product</source>
+        <translation>产品已过期</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_lot_expires</source>
+        <translation>（%1 到期）</translation>
+    </message>
+    <message>
+        <location filename="../src/database/ReportRepository.cpp"/>
+        <source>restock_order</source>
+        <translation>建议订购</translation>
+    </message>
+    <message>
+        <location filename="../src/database/ReportRepository.cpp"/>
+        <source>restock_per_day</source>
+        <translation>日均销量</translation>
+    </message>
+    <message>
+        <location filename="../src/database/ReportRepository.cpp"/>
+        <source>restock_days_left</source>
+        <translation>可售天数</translation>
+    </message>
+    <message>
+        <location filename="../src/database/ReportRepository.cpp"/>
+        <source>restock_cost</source>
+        <translation>预计成本</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StatsWidget.cpp"/>
+        <source>restock_title</source>
+        <translation>补货建议</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StatsWidget.cpp"/>
+        <source>restock_hint</source>
+        <translation>根据上方日期的日均销量和当前库存，计算在不低于最低库存的情况下满足所选天数需订购的数量。不包括已向供应商下单的部分。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StatsWidget.cpp"/>
+        <source>restock_cover_days</source>
+        <translation>需满足天数：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StatsWidget.cpp"/>
+        <source>restock_not_sold</source>
+        <translation>无销售</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StatsWidget.cpp"/>
+        <source>restock_days</source>
+        <translation>%1 天</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StatsWidget.cpp"/>
+        <source>restock_nothing</source>
+        <translation>无需订购：现有库存充足。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StatsWidget.cpp"/>
+        <source>restock_total</source>
+        <translation>%1 种产品 · 约 $%2</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StatsWidget.cpp"/>
+        <source>restock_total_partial</source>
+        <translation>%1 种产品 · $%2（不含未填写成本的产品）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_restock_title</source>
+        <translation>补货建议</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/WhatsNew.cpp"/>
+        <source>whatsnew_restock_text</source>
+        <translation>统计会根据日均销量和剩余库存，告诉您订购什么以及订购多少。
+可选择要满足的天数。
+列表可保存到 Excel，并附预计成本。
+新增“供应商”栏目：列表按供应商分组，可复制每份订单并通过 WhatsApp 发送。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>suppliers_title</source>
+        <translation>供应商</translation>
+    </message>
+    <message>
+        <location filename="../src/database/ReportRepository.cpp"/>
+        <source>suppliers_supplier</source>
+        <translation>供应商</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp"/>
+        <source>suppliers_label</source>
+        <translation>供应商：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp"/>
+        <source>suppliers_none</source>
+        <translation>无供应商</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>suppliers_new</source>
+        <translation>新建供应商</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>suppliers_notes</source>
+        <translation>备注</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>suppliers_notes_label</source>
+        <translation>备注：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>suppliers_notes_hint</source>
+        <translation>例如：每周二来，最低订购 $500</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>suppliers_products</source>
+        <translation>产品数</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>suppliers_hint</source>
+        <translation>可在每个产品的表单中选择供应商，也可在表格中勾选多个产品后使用 更多 → 为勾选项指定供应商。统计中的补货建议按供应商分组。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>suppliers_delete</source>
+        <translation>删除供应商</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>suppliers_delete_question</source>
+        <translation>删除 %1？其 %2 种产品将没有供应商。</translation>
+    </message>
+    <message>
+        <location filename="../src/database/SupplierRepository.cpp"/>
+        <source>suppliers_could_not_save</source>
+        <translation>无法保存更改。</translation>
+    </message>
+    <message>
+        <location filename="../src/database/SupplierRepository.cpp"/>
+        <source>suppliers_name_required</source>
+        <translation>请输入供应商名称。</translation>
+    </message>
+    <message>
+        <location filename="../src/database/SupplierRepository.cpp"/>
+        <source>suppliers_name_taken</source>
+        <translation>已有名为 %1 的供应商。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp"/>
+        <source>suppliers_assign</source>
+        <translation>为勾选项指定供应商</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp"/>
+        <source>suppliers_tick_products</source>
+        <translation>请在表格中勾选来自同一供应商的产品。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp"/>
+        <source>suppliers_assign_which</source>
+        <translation>%1 种勾选产品的供应商：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ProductManagementWidget.cpp"/>
+        <source>suppliers_assigned</source>
+        <translation>%1 种产品：%2。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StatsWidget.cpp"/>
+        <source>restock_group</source>
+        <translation>产品：%1 · $%2</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>suppliers_save</source>
+        <translation>保存供应商</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>suppliers_choose</source>
+        <translation>请在表格中选择供应商。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>restock_copy_order</source>
+        <translation>复制订单</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>restock_copied</source>
+        <translation>已复制</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>restock_copy_hint</source>
+        <translation>根据最近 %1 天的销量，复制向所选供应商订购 %2 天用量的清单。可粘贴到 WhatsApp 或电子邮件中。</translation>
+    </message>
+    <message>
+        <location filename="../src/database/ReportRepository.cpp"/>
+        <source>restock_order_from</source>
+        <translation>%1 的订单：</translation>
     </message>
 </context>
 </TS>

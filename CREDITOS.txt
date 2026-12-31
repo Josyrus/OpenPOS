@@ -7,7 +7,7 @@ OrillaDPizza · https://github.com/OrillaDPizza
 
 == OpenPOS (escritorio) ==
 
-Qt 6 (Widgets, Sql, Network, PrintSupport, Svg; Test en las pruebas; Linguist para las traducciones)
+Qt 6 (Widgets, Sql, Network, PrintSupport, SerialPort, Svg; Test en las pruebas; Linguist para las traducciones)
   The Qt Company y colaboradores, LGPL v3 · https://www.qt.io
 
 OpenSSL (certificado propio y cifrado del servidor del escáner)
@@ -30,6 +30,9 @@ QR Code generator library (src/third_party/qrcodegen)
 
 Tabler Icons (resources/icons)
   Paweł Kuna, MIT · https://tabler.io/icons
+
+Tux, la mascota de Linux (resources/67.jpg es un dibujo basado en él; novedades de la 1.2.4)
+  Larry Ewing (lewing@isc.tamu.edu) y The GIMP · https://isc.tamu.edu/~lewing/linux/
 
 Foto "supermarket-1232944" (resources/designs/cristal/fondo.jpg; fondo del diseño Glassmorfismo, desenfocada)
   Steve Buissinne (stevepb) en Pixabay, licencia de contenido de Pixabay · https://pixabay.com/service/license-summary/

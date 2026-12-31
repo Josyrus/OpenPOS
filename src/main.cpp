@@ -19,6 +19,7 @@
 #include "ui/include/MainWindow.h"
 #include "ui/include/SetupWizard.h"
 #include "ui/include/WhatsNew.h"
+#include "ui/include/ExpiryDialog.h"
 #include "database/include/UserRepository.h"
 #include <QTimer>
 #include "services/include/SessionManager.h"
@@ -292,6 +293,10 @@ int main(int argc, char *argv[]) {
 
     keepUpdated();
     backUpIfMissed();
+    QTimer expiry; // seguido: si había una ventana abierta se reintenta, y si no se apaga nunca, ve que empezó otro día
+    QObject::connect(&expiry, &QTimer::timeout, qApp, checkExpirations);
+    expiry.start(5 * 60 * 1000);
+    QTimer::singleShot(20 * 1000, qApp, checkExpirations);
     const int code = app.exec();
     if (code == Launcher::Restarting) return 0;
     backUpOnClose();

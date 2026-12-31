@@ -180,6 +180,7 @@ QVector<std::pair<QString, double>> otherPayments(const Sale &sale) {
     const double transfer = sale.paymentMethod == "transferencia" ? sale.total() : sale.transferAmount; // las ventas viejas no lo guardaban
     if (transfer >= 0.005) result.append({QObject::tr("ticket_transfer"), transfer});
     if (sale.valeAmount >= 0.005) result.append({QObject::tr("ticket_vouchers"), sale.valeAmount});
+    if (sale.creditAmount >= 0.005) result.append({QObject::tr("ticket_credit"), sale.creditAmount});
     return result;
 }
 
@@ -303,13 +304,14 @@ void drawTicket(Roll &roll, const Sale &sale, const StoreConfig &config) {
         roll.text(small, TicketPrinter::amountInWords(qMax(0.0, sale.total() - (sale.cancelledAt.isValid() ? sale.refunded : 0))));
     const auto right = [&](const QString &s) { roll.text(small, s, Qt::AlignRight); };
     if (!sale.voucherCode.isEmpty()) right(QObject::tr("ticket_voucher_applied").arg(sale.voucherCode));
-    const double cashPart = sale.total() - sale.cardAmount - sale.valeAmount - sale.transferAmount;
+    const double cashPart = sale.total() - sale.cardAmount - sale.valeAmount - sale.transferAmount - sale.creditAmount;
     roll.text(mono(12, true), QObject::tr("ticket_payment_method").arg(sale.paymentMethod == "mixto"           ? QObject::tr("common_mixed")
                                                                     : sale.paymentMethod == "tarjeta"       ? QObject::tr("common_card")
                                                                     : sale.paymentMethod == "transferencia" ? QObject::tr("settings_transfer")
                                                                     : sale.paymentMethod == "vales"         ? QObject::tr("common_vouchers")
+                                                                    : sale.paymentMethod == "fiado"         ? QObject::tr("common_credit")
                                                                                                             : QObject::tr("common_cash_method")), Qt::AlignRight);
-    if (sale.paymentMethod == "mixto" || sale.paymentMethod == "vales") { // cuánto con cada medio
+    if (sale.paymentMethod == "mixto" || sale.paymentMethod == "vales" || sale.paymentMethod == "fiado") { // cuánto con cada medio
         for (const auto &[text, amount] : otherPayments(sale)) right(text.arg(amount, 0, 'f', 2));
         if (cashPart >= 0.005) right(QObject::tr("ticket_cash").arg(cashPart, 0, 'f', 2));
     }
@@ -317,8 +319,13 @@ void drawTicket(Roll &roll, const Sale &sale, const StoreConfig &config) {
         right(QObject::tr("ticket_received").arg(sale.cashReceived, 0, 'f', 2));
         right(QObject::tr("ticket_change").arg(sale.cashReceived - cashPart, 0, 'f', 2));
     }
+    if (sale.customerBalance >= 0.005) right(QObject::tr("ticket_balance_due").arg(sale.customerBalance, 0, 'f', 2));
     roll.y += 6;
     if (!sale.storeDescription.isEmpty()) roll.text(small, sale.storeDescription);
+    if (QSettings().value("ticket/openpos").toBool()) {
+        roll.y += 6;
+        roll.text(small, QObject::tr("ticket_powered_by") + "\ngithub.com/Josyrus/OpenPOS\nhttps://josyrus.github.io/OpenPOS-Page/");
+    }
 }
 
 // Comprobante para el negocio: solo lo necesario para cuadrar con la terminal, el banco o los vales; sin productos.
@@ -340,6 +347,27 @@ void drawPaymentCopy(Roll &roll, const Sale &sale, const StoreConfig &config) {
     if (!sale.cardReference.isEmpty()) roll.text(small, QObject::tr("ticket_card_reference").arg(sale.cardReference));
     if (sale.total() - other >= 0.005) roll.text(small, QObject::tr("ticket_cash").arg(sale.total() - other, 0, 'f', 2));
     roll.text(small, QObject::tr("ticket_sale_total").arg(sale.total(), 0, 'f', 2));
+    if (sale.creditAmount < 0.005) return;
+    roll.y += 50; // lugar para que firme quien debe
+    roll.rule();
+    roll.text(small, sale.customerName);
+}
+
+// Comprobante de un abono, para el cliente.
+void drawCustomerPayment(Roll &roll, const Customer &customer, double amount, const QString &method, const QString &userName, const StoreConfig &config) {
+    const QFont title = mono(16, true), normal = mono(12), small = mono(11);
+    const auto money = [](double v) { return QString("$%1").arg(v, 0, 'f', 2); };
+    roll.text(title, config.storeName);
+    drawStoreDetails(roll, config);
+    roll.y += 4;
+    roll.text(title, QObject::tr("ticket_payment_receipt"));
+    roll.text(small, QDateTime::currentDateTime().toString("dd/MM/yyyy HH:mm"));
+    roll.text(small, QObject::tr("ticket_cashier_value").arg(userName));
+    roll.text(small, QObject::tr("ticket_customer_value").arg(customer.name));
+    roll.rule();
+    roll.pair(normal, QObject::tr("credit_previous_balance"), money(customer.balance + amount));
+    roll.pair(normal, method, "-" + money(amount));
+    roll.pair(mono(12, true), QObject::tr("credit_new_balance"), money(customer.balance));
 }
 
 void drawCashCut(Roll &roll, const CashCut &cut, const StoreConfig &config, bool blind) {
@@ -377,6 +405,7 @@ void drawCashCut(Roll &roll, const CashCut &cut, const StoreConfig &config, bool
     money(QObject::tr("common_card"), cut.cardTotal);
     money(QObject::tr("settings_transfer"), cut.transferTotal);
     money(QObject::tr("common_vouchers"), cut.valeTotal);
+    money(QObject::tr("common_credit"), cut.creditTotal);
     if (!blind) {
         money(QObject::tr("cut_total_sold"), cut.total(), true);
         if (cut.openedAt.isValid()) {
@@ -388,6 +417,11 @@ void drawCashCut(Roll &roll, const CashCut &cut, const StoreConfig &config, bool
                 money(QObject::tr("cut_average_sale"), cut.total() / cut.salesCount);
             }
             money(QObject::tr("cut_discounts"), cut.discounts);
+        }
+        if (cut.paidCard + cut.paidTransfer >= 0.005) { // no son ventas, pero están en la terminal y en el banco
+            roll.rule();
+            money(QObject::tr("credit_paid_card"), cut.paidCard);
+            money(QObject::tr("credit_paid_transfer"), cut.paidTransfer);
         }
         if (!cut.sellers.isEmpty()) {
             roll.rule();
@@ -590,6 +624,11 @@ static QVector<Section> saleSections(const Sale &sale, const StoreConfig &config
 
 void printSaleTicket(const Sale &sale, const StoreConfig &config, QWidget *parentWidget) {
     printRoll(saleSections(sale, config), parentWidget);
+}
+
+void printCustomerPayment(const Customer &customer, double amount, const QString &method, const QString &userName, const StoreConfig &config,
+                          QWidget *parentWidget) {
+    printRoll({[&](Roll &roll) { drawCustomerPayment(roll, customer, amount, method, userName, config); }}, parentWidget);
 }
 
 bool openDrawer(int pin) { return sendRaw(drawerPulse(pin > 0 ? pin : drawerPin())); }

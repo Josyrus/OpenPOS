@@ -10,7 +10,7 @@ set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON) # build/compile_commands.json para clangd (ver .clangd)
 
-find_package(Qt6 REQUIRED COMPONENTS Widgets Sql Network PrintSupport)
+find_package(Qt6 REQUIRED COMPONENTS Widgets Sql Network PrintSupport SerialPort) # SerialPort: báscula
 find_package(OpenSSL REQUIRED COMPONENTS Crypto) # crea el certificado propio del escáner (HTTPS)
 find_package(Qt6Keychain REQUIRED) # contraseña de la base central en el llavero del sistema
 find_package(ZXing REQUIRED) # lee el QR de CoDi de la captura del banco para dibujarlo limpio
@@ -40,6 +40,7 @@ target_link_libraries(OpenPOS PRIVATE
     Qt6::Sql
     Qt6::Network
     Qt6::PrintSupport
+    Qt6::SerialPort
     OpenSSL::Crypto
     Qt6Keychain::Qt6Keychain
     ZXing::ZXing
@@ -112,6 +113,9 @@ if(Qt6Test_FOUND)
     qt_add_executable(PointPaymentTest tests/PointPaymentTest.cpp src/services/PointPayment.cpp src/services/include/PointPayment.h)
     target_link_libraries(PointPaymentTest PRIVATE Qt6::Network Qt6::Test)
     add_test(NAME PointPaymentTest COMMAND PointPaymentTest)
+    qt_add_executable(ScaleTest tests/ScaleTest.cpp src/services/Scale.cpp src/services/include/Scale.h)
+    target_link_libraries(ScaleTest PRIVATE Qt6::SerialPort Qt6::Test)
+    add_test(NAME ScaleTest COMMAND ScaleTest)
     qt_add_executable(CustomerDisplayTest tests/CustomerDisplayTest.cpp src/ui/CustomerDisplay.cpp src/ui/Theme.cpp src/ui/Motion.cpp src/services/ThemeFile.cpp
         src/services/BarcodeGenerator.cpp src/third_party/qrcodegen/qrcodegen.cpp)
     target_link_libraries(CustomerDisplayTest PRIVATE Qt6::Widgets Qt6::Test ZXing::ZXing)

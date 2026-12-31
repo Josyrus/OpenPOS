@@ -4,6 +4,7 @@
 #include "../models/Restaurant.h"
 #include "../models/Promotion.h"
 #include "../models/Order.h"
+#include "../models/Customer.h"
 #include <QWidget>
 #include <functional>
 #include <memory>
@@ -22,6 +23,9 @@ namespace TicketPrinter {
     inline constexpr int MinPaper = 40, MaxPaper = 210;
     // Directo a la impresora elegida en Configuración (QSettings ticket/printer); sin elegir, con la ventana de imprimir (PrintDialog).
     void printSaleTicket(const Sale &sale, const StoreConfig &config, QWidget *parentWidget = nullptr);
+    // Comprobante de un abono: customer ya trae el saldo que quedó; method es el texto que se muestra.
+    void printCustomerPayment(const Customer &customer, double amount, const QString &method, const QString &userName, const StoreConfig &config,
+                              QWidget *parentWidget = nullptr);
     // Abre el cajón de dinero conectado a la impresora del ticket (ESC/POS). false si no hay impresora elegida o no se
     // pudo enviar; que el cajón abrió de verdad no se puede saber. [pin] 2 o 5; 0 = el de Configuración (QSettings
     // ticket/drawerPin; sin elegir, los dos).

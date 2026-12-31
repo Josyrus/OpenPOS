@@ -6,6 +6,7 @@
 #include "include/Authorization.h"
 #include "include/PromotionsWidget.h"
 #include "include/CustomerWidget.h"
+#include "include/SupplierWidget.h"
 #include <QShortcut>
 #include <QCloseEvent>
 #include <QApplication>
@@ -285,6 +286,7 @@ void MainWindow::buildNavigationForRole() {
     const auto any = [&user](qint64 perms) { return user.isAdmin() || (user.perms & perms); };
     if (any(Perm::Productos | Perm::ProductosBaja | Perm::ProductosCsv))
         addSection("package", QObject::tr("common_products"), new ProductManagementWidget());
+    if (on("proveedores") && user.has(Perm::Productos)) addSection("truck", QObject::tr("suppliers_title"), new SupplierWidget());
     if (on("clientes") && any(Perm::Clientes | Perm::ClientesBorrar)) addSection("address-book", QObject::tr("common_customers"), new CustomerWidget());
     if (on("promociones") && user.has(Perm::Promociones)) addSection("discount", QObject::tr("common_promotions"), new PromotionsWidget());
     if (any(Perm::Usuarios | Perm::UsuariosBorrar | Perm::Roles)) addSection("users", QObject::tr("main_users"), new UserManagementWidget());
@@ -311,7 +313,7 @@ void MainWindow::arrangeNav() {
     m_nav->setMovement(QListView::Static);
     m_nav->setIconSize(side ? QSize(20, 20) : QSize(22, 22));
     QFont font = qApp->font();
-    if (!side) font.setPointSizeF(9.5); // caben las 10 secciones del admin en 1366 px
+    if (!side) font.setPointSizeF(9.5); // caben 10 secciones del admin en 1366 px
     m_nav->setFont(font);
     m_nav->setVerticalScrollBarPolicy(side ? Qt::ScrollBarAsNeeded : Qt::ScrollBarAlwaysOff);
     m_nav->setHorizontalScrollBarPolicy(side ? Qt::ScrollBarAlwaysOff : Qt::ScrollBarAsNeeded); // muchas secciones en pantallas angostas

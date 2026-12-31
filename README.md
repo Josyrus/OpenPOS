@@ -13,6 +13,8 @@ con una app de Android y un menú con código QR para los clientes.
   con vales, o combinando varios. El ticket dice el método de pago. Si no es
   solo efectivo, sale además un comprobante corto para el negocio (se apaga en
   Configuración → Pagos).
+- **Fiar** a tus clientes: la venta queda a su cuenta, con anticipo o sin él, y
+  cada abono baja lo que deben. Lo fiado no cuenta como dinero en el corte.
 - **Pantalla del cliente** en un segundo monitor: sus productos y el total, o una
   imagen y el total. Sin productos en el ticket pasa tus imágenes en carrusel (las que
   quieras, con los segundos que elijas), y cada compra termina con una de ellas. Al pagar
@@ -26,6 +28,7 @@ con una app de Android y un menú con código QR para los clientes.
 - **Costos y ganancias:** captura lo que te cuesta cada producto y Estadísticas calcula la
   ganancia, el margen y los productos que más dejan.
 - **Imprimir** tickets y etiquetas con código de barras.
+- **Báscula** conectada a la caja (Torrey y CAS): el peso entra solo al vender por kg.
 - **Usuarios con roles:** administrador, gerente y vendedor (y mesero, recepcionista y
   cocinero en restaurantes), con permisos que puedes cambiar (ver "Quién puede hacer qué").
 - **Restaurante:** mesas, pedidos desde el teléfono del mesero y un menú con
@@ -271,6 +274,8 @@ Estos son los permisos iniciales de una tienda. 🔑 = pide que alguien con perm
 | Vender, abrir caja y registrar entradas de dinero | ✅ | ✅ | ✅ |
 | Ver la Ayuda (instructivo) y Acerca de, en Configuración | ✅ | ✅ | ✅ |
 | Elegir cliente al cobrar (aplica su descuento) | ✅ | ✅ | ✅ |
+| Recibir abonos de clientes | ✅ | ✅ | ✅ |
+| Fiar a un cliente | 🔑 | ✅ | ✅ |
 | Dar descuentos manuales | 🔑 | ✅ | ✅ |
 | Cancelar el ticket o quitar productos | 🔑 | ✅ | ✅ |
 | Reimprimir el ticket de una venta | 🔑 | ✅ | ✅ |
@@ -317,7 +322,7 @@ Pensados para vender sin soltar el teclado ni el lector. Cada atajo está escrit
 | F8 | Ventas | Crear un pedido o cotización |
 | F9 | Ventas | Reimprimir el ticket, o la comanda de barra o de mostrador, de una venta ya cobrada |
 | F10 | Ventas | Nombre y notas para la comanda de barra o de mostrador (si el ticket lleva algo que preparar) |
-| F12 | Ventas | Cobrar; luego E efectivo (o Enter), T tarjeta, Q transferencia o QR, V vales, M mixto, Esc cancela |
+| F12 | Ventas | Cobrar; luego E efectivo (o Enter), T tarjeta, Q transferencia o QR, V vales, F fiado, M mixto, Esc cancela |
 | Esc | Ventas | Borra la búsqueda |
 | Enter | Devoluciones | Del código pasa a la cantidad, y de ahí al motivo |
 | Ctrl+B | Toda la app | Mostrar u ocultar la barra lateral de secciones (si se eligió en Configuración → Apariencia) |
@@ -354,7 +359,7 @@ quedarse ahí.
 
 ## Compilar
 
-Requisitos: Qt6 >= 6.4 (Widgets, Sql, Network, PrintSupport), CMake >= 3.16, un
+Requisitos: Qt6 >= 6.4 (Widgets, Sql, Network, PrintSupport, SerialPort), CMake >= 3.16, un
 compilador C++17, el driver de SQLite de Qt (`libqt6sql6-sqlite` en Debian/Ubuntu)
 y OpenSSL >= 3 con sus encabezados (`libssl-dev` en Debian/Ubuntu; en Arch viene
 con `openssl`; en Windows, el instalador de OpenSSL para desarrolladores), que se
@@ -363,13 +368,13 @@ usa para el HTTPS del escáner de teléfono.
 En Arch:
 
 ```bash
-sudo pacman -S qt6-base qt6-svg qt6-tools cmake gcc
+sudo pacman -S qt6-base qt6-svg qt6-serialport qt6-tools cmake gcc
 ```
 
 En Debian/Ubuntu:
 
 ```bash
-sudo apt install cmake qt6-base-dev libqt6sql6-sqlite qt6-base-dev-tools qt6-svg-dev libssl-dev qt6-tools-dev qt6-l10n-tools
+sudo apt install cmake qt6-base-dev libqt6sql6-sqlite qt6-base-dev-tools qt6-svg-dev qt6-serialport-dev libssl-dev qt6-tools-dev qt6-l10n-tools
 ```
 
 Compilar:
@@ -754,7 +759,7 @@ si después se reimprime, también sale cancelado.
 **Telegram** avisa de lo que se marque en Configuración → Telegram → **Qué
 avisar**. Al inicio: devoluciones, corte de caja, apertura, entradas y salidas de
 efectivo, acciones autorizadas por otro usuario y productos que llegan a su
-mínimo. Apagados: cada venta, pedidos nuevos, tickets cancelados y reimpresos.
+mínimo o están por caducar. Apagados: cada venta, pedidos nuevos, tickets cancelados y reimpresos.
 Un ticket descartado al cerrar o cambiar de usuario no cuenta como cancelado. El chat puede ser una persona o un grupo: agrega
 el bot al grupo y usa su Chat ID, que empieza con `-`. El token se pone en cada
 computadora; sin él, esa caja no avisa. Si un aviso falla, el motivo sale en la
@@ -770,6 +775,14 @@ de `OpenPOS.conf`; los cortes de versiones anteriores (por usuario) se
 conservan. En multi-caja, actualiza todas: lo que cobre una con la versión
 anterior no entra en ningún corte nuevo.
 
+**Fiado**: `customers.balance` es lo que debe cada cliente (negativo = a su favor). Lo suben las
+ventas con `sales.credit_amount`; lo bajan los renglones de `customer_payments` (abonos,
+devoluciones y ajustes), así que el estado de cuenta suma siempre el saldo. Un abono en efectivo
+es además una entrada de caja; los de tarjeta y transferencia salen aparte en el corte. Al
+devolver una venta fiada, primero baja lo que debe y solo el resto se reembolsa. En las tiendas que
+ya existían, el administrador da el permiso **Fiar a clientes** en Usuarios → Roles. En multi-caja,
+actualiza todas: una con la versión anterior cuenta lo fiado como efectivo en sus reportes.
+
 **Código de barras / etiquetas**: `BarcodeGenerator::generateCode39()` dibuja
 el patrón de barras con `QPainter` sin ninguna librería externa (tabla Code39
 completa), así que puedes imprimir etiquetas para productos que no traen
@@ -784,12 +797,44 @@ por nombre o código; Enter, o el lector, abre el producto.
 Por volumen, el precio, el costo y las existencias se capturan por litro, y al vender se pide la cantidad (en kg o g, en L o ml) o el importe.
 En el CSV, la columna **Por peso** dice `Sí`, `No` o `Litros`.
 
+**Báscula:** en **Configuración → Báscula** elige el modelo y el puerto (por computadora) y usa **Probar báscula**. Al vender
+por kg, el peso entra solo y se acepta cuando se detiene, con el producto todavía encima; si escribes el peso o el importe, manda lo escrito.
+La báscula debe estar en kg. Las CAS llevan el tipo ECR que dice su nombre en la lista (en la PD-II: enciéndela con TARE apretado,
+cámbialo con TARE y guárdalo con ZERO). La velocidad normal es 9600; algunas Torrey por USB usan 115200. En Linux, si tu usuario no tiene permiso
+para el puerto, ahí mismo sale **Dar permiso**: pide la contraseña de administrador, lo agrega al grupo `uucp` (Arch) o `dialout` (Debian y Ubuntu),
+y cuenta al cerrar sesión y volver a entrar.
+
 **Servicios y otros productos sin inventario:** deja sin marcar **Controlar inventario**. Se venden siempre, y ni las ventas
 ni las devoluciones mueven sus existencias; no salen en Entrada/Salida de inventario ni en el reporte de inventario. Al
 actualizar, la casilla se marca sola en los productos que ya tenían existencias, para que se sigan contando.
 
+**Caducidades y lotes:** marca **Caduca** en el producto (necesita **Controlar inventario**) y con cuántos días de anticipación
+avisar. Desde entonces la Entrada de inventario pide su fecha y, si quieres, el número de lote. En **Productos → Más →
+Caducidades** está lo vencido, lo que vence pronto y las existencias sin fecha; ahí se corrige un lote o se da de baja. El
+aviso sale una vez al día en cada caja, a quien puede editar productos, y por Telegram con la opción de inventario. Al vender no se pregunta el
+lote: `LotRepository` calcula lo que queda de cada uno suponiendo que primero sale lo que vence antes. Lo que entra desde el
+teléfono, al editar el producto o al importar queda sin fecha hasta que se le ponga. Al agregar al ticket un producto con
+piezas vencidas, la caja pide revisar la fecha del empaque: el código de barras es el mismo en todos los lotes.
+Si llegan piezas con distintas fechas, **+ fecha** agrega otro renglón del mismo producto en la misma entrada.
+
+**Etiquetas de lote** (opcional, para llevar la cuenta exacta): en Caducidades, elige el lote y **Etiquetas del lote**. Llevan la
+fecha y un código propio (`LOTE` y su número) que sirve en Ventas, Devoluciones, Salida de inventario y el teléfono: la caja
+descuenta de ese lote y avisa solo si esa pieza ya venció. Lo devuelto regresa a su lote. También funcionan sin conexión.
+
+**Qué resurtir** (en Estadísticas): cuánto pedir de cada producto para cubrir los días que elijas. Es lo vendido por día en las
+fechas de arriba × esos días + el mínimo − lo que hay, y se guarda en CSV. Cuenta lo que salió dentro de un compuesto; solo
+incluye productos con **Controlar inventario**. Lo ya encargado al proveedor no lo sabe.
+Sale agrupado por proveedor, con su teléfono y lo que cuesta surtirse con cada uno.
+
+**Copiar pedido**, en cada uno, lo deja listo para pegarlo en WhatsApp (productos y cantidades, sin costos).
+
+**Proveedores** (sección propia; se puede apagar en Configuración): nombre, teléfono y notas, y **Copiar pedido** con lo vendido en 30 días. Se elige en el formulario de cada producto, o para
+varios a la vez: márcalos en la tabla y usa Más → **Asignar proveedor a los marcados**. Borrar un proveedor no borra sus productos.
+
 **Lo que incluye un producto compuesto** se ve en Ventas, bajo su nombre en el ticket en pantalla. Para que también salga
 impreso, márcalo en Configuración → Impresora (por computadora; viene apagado). Al reimprimir salen los componentes actuales.
+
+**Agradecer a OpenPOS** al final del ticket, con el enlace para descargarlo, también se marca ahí (por computadora; viene apagado).
 
 **Entradas y salidas de inventario**: en Productos, **Entrada de inventario** suma
 existencias (busca o escanea cada producto y pon la cantidad) y **Salida de

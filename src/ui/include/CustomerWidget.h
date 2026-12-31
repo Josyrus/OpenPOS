@@ -15,10 +15,12 @@ public:
     explicit CustomerWidget(QWidget *parent = nullptr);
 
 private:
+    void showEvent(QShowEvent *event) override;
     void clearForm();
     void refreshTable();
     void onSave();
     void onDelete();
+    void onAccount(); // estado de cuenta del elegido
 
     QLabel *m_modeLabel;
     QLineEdit *m_numberEdit;
@@ -28,6 +30,7 @@ private:
     QLineEdit *m_rfcEdit;
     QDoubleSpinBox *m_discountSpin;
     QTableWidget *m_table;
+    QLabel *m_owedLabel; // lo que deben entre todos
     QVector<Customer> m_customers;
     int m_editingId = -1;
 };

@@ -1,6 +1,8 @@
 #include "include/Theme.h"
 #include "include/Authorization.h"
 #include "include/CashCutWidget.h"
+#include "include/CustomerAccountDialog.h"
+#include "../database/include/CustomerRepository.h"
 #include "../database/include/DatabaseManager.h"
 #include "../database/include/SaleRepository.h"
 #include "../database/include/StoreConfigRepository.h"
@@ -64,9 +66,12 @@ CashCutWidget::CashCutWidget(QWidget *parent) : QWidget(parent) {
     m_outBtn = new QPushButton(QObject::tr("cut_register_out"));
     m_outBtn->setToolTip(QObject::tr("cut_money_leaves_register_without_return"));
     const User &me = SessionManager::instance().currentUser();
-    if (!me.canSell()) m_inBtn->hide();
+    m_payBtn = new QPushButton(QObject::tr("credit_payment"));
+    m_payBtn->setToolTip(QObject::tr("credit_payment_hint"));
+    if (!me.canSell()) m_inBtn->hide(), m_payBtn->hide();
     if (!me.has(Perm::Retiros)) m_outBtn->hide();
     titleRow->addWidget(m_openBtn);
+    titleRow->addWidget(m_payBtn);
     titleRow->addWidget(m_inBtn);
     titleRow->addWidget(m_outBtn);
     layout->addLayout(titleRow);
@@ -118,6 +123,12 @@ CashCutWidget::CashCutWidget(QWidget *parent) : QWidget(parent) {
     addPair(cardGrid, 0, 0, QObject::tr("cut_card"), m_cardTotalLabel, m_captions);
     addPair(cardGrid, 1, 0, QObject::tr("cut_transfer"), m_transferTotalLabel, m_captions);
     addPair(cardGrid, 2, 0, QObject::tr("cut_vouchers"), m_valeTotalLabel, m_captions);
+    m_creditTotalLabel = money(true);
+    m_creditTotalLabel->setToolTip(QObject::tr("credit_cut_hint"));
+    m_paymentsLabel = money();
+    m_paymentsLabel->setToolTip(QObject::tr("credit_cut_payments_hint"));
+    addPair(cardGrid, 3, 0, QObject::tr("common_credit") + ":", m_creditTotalLabel, m_captions);
+    addPair(cardGrid, 4, 0, QObject::tr("credit_cut_payments"), m_paymentsLabel, m_captions);
     right->addWidget(cardBox);
     auto *totalBox = m_totalBox = new QGroupBox(QObject::tr("cut_total_sold_cash_card_transfer"));
     auto *totalLay = new QVBoxLayout(totalBox);
@@ -128,9 +139,9 @@ CashCutWidget::CashCutWidget(QWidget *parent) : QWidget(parent) {
     top->addLayout(right, 2);
     layout->addLayout(top);
 
-    m_sellersTable = new QTableWidget(0, 6);
+    m_sellersTable = new QTableWidget(0, 7);
     m_sellersTable->setHorizontalHeaderLabels({QObject::tr("common_sold_user"), QObject::tr("common_cash_method"), QObject::tr("common_card"),
-                                               QObject::tr("settings_transfer"), QObject::tr("common_vouchers"), QObject::tr("cut_total_sold")});
+                                               QObject::tr("settings_transfer"), QObject::tr("common_vouchers"), QObject::tr("common_credit"), QObject::tr("cut_total_sold")});
     m_sellersTable->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
     m_sellersTable->verticalHeader()->hide();
     m_sellersTable->verticalHeader()->setDefaultSectionSize(30);
@@ -157,6 +168,7 @@ CashCutWidget::CashCutWidget(QWidget *parent) : QWidget(parent) {
     connect(m_cutBtn, &QPushButton::clicked, this, &CashCutWidget::onDoCut);
     connect(m_openBtn, &QPushButton::clicked, this, [this] { if (openDrawer(this)) loadTotals(); });
     connect(m_inBtn, &QPushButton::clicked, this, [this] { registerMovement("entrada"); });
+    connect(m_payBtn, &QPushButton::clicked, this, &CashCutWidget::payAccount);
     connect(m_outBtn, &QPushButton::clicked, this, [this] { registerMovement("salida"); });
 
     auto *historyRow = new QHBoxLayout();
@@ -254,6 +266,19 @@ void CashCutWidget::registerMovement(const QString &kind) {
     popDrawer(this);
 }
 
+void CashCutWidget::payAccount() {
+    QVector<Customer> debtors = CustomerRepository::all();
+    debtors.removeIf([](const Customer &c) { return c.balance <= 0; });
+    if (debtors.isEmpty()) return void(QMessageBox::information(this, QObject::tr("credit_payment"), QObject::tr("credit_nobody_owes")));
+    QStringList names;
+    for (const Customer &c : std::as_const(debtors)) names << QString("%1 · %2 · %3").arg(c.name, c.number, balanceText(c.balance));
+    bool ok = false;
+    const QString chosen = QInputDialog::getItem(this, QObject::tr("credit_payment"), QObject::tr("credit_who_pays"), names, 0, false, &ok);
+    if (!ok) return;
+    showCustomerAccount(debtors[names.indexOf(chosen)].id, this);
+    loadTotals();
+}
+
 void CashCutWidget::onDoCut() {
     // El corte compara contra las ventas de la central: con ventas sin subir saldría mal.
     auto &mgr = DatabaseManager::instance();
@@ -291,6 +316,7 @@ void CashCutWidget::onDoCut() {
     cut.cardTotal = m_cardTotal;
     cut.transferTotal = m_transferTotal;
     cut.valeTotal = m_valeTotal;
+    cut.creditTotal = m_creditTotal;
 
     if (!SaleRepository::createCashCut(cut)) {
         QMessageBox::critical(this, QObject::tr("common_error"), QObject::tr("cut_could_not_record_cash_count"));
@@ -312,6 +338,9 @@ void CashCutWidget::onDoCut() {
                       .arg(cut.cashIn, 0, 'f', 2)
                       .arg(cut.cashOut, 0, 'f', 2)
                       .arg(cut.registerName, cut.sellers.isEmpty() ? "-" : cut.sellers);
+    SaleRepository::loadShift(cut); // los abonos sin efectivo, para el aviso y el corte impreso
+    if (cut.creditTotal + cut.paidCard + cut.paidTransfer >= 0.005)
+        msg += "\n" + QObject::tr("credit_cut_message").arg(cut.creditTotal, 0, 'f', 2).arg(cut.paidCard, 0, 'f', 2).arg(cut.paidTransfer, 0, 'f', 2);
     TelegramService::notify("corte", msg);
 
     QGuiApplication::setOverrideCursor(Qt::WaitCursor);
@@ -329,10 +358,7 @@ void CashCutWidget::onDoCut() {
     done.setDefaultButton(print);
     done.setEscapeButton(QMessageBox::Ok); // con dos botones, Qt no sabría cuál es y no dejaría cerrarla con Esc
     done.exec();
-    if (done.clickedButton() == print) {
-        SaleRepository::loadShift(cut);
-        TicketPrinter::printCashCut(cut, StoreConfigRepository::load(), false, this);
-    }
+    if (done.clickedButton() == print) TicketPrinter::printCashCut(cut, StoreConfigRepository::load(), false, this);
 
     m_countedSpin->setValue(0);
     m_notesEdit->clear();
@@ -357,7 +383,7 @@ void CashCutWidget::loadTotals() {
     // Desde la apertura y no desde el corte anterior: lo que se movió con la caja cerrada ya va en el fondo que se contó.
     const auto since = SaleRepository::drawerOpenedAt();
     const auto sellers = since ? SaleRepository::salesBySeller(*since) : QVector<SellerTotals>();
-    m_systemTotal = m_cardTotal = m_transferTotal = m_valeTotal = m_openingTotal = m_cashIn = m_cashOut = 0;
+    m_systemTotal = m_cardTotal = m_transferTotal = m_valeTotal = m_creditTotal = m_openingTotal = m_cashIn = m_cashOut = 0;
     QStringList summary;
     m_sellersTable->setRowCount(sellers.size());
     for (int i = 0; i < sellers.size(); ++i) {
@@ -366,10 +392,11 @@ void CashCutWidget::loadTotals() {
         m_cardTotal += s.card;
         m_transferTotal += s.transfer;
         m_valeTotal += s.vale;
+        m_creditTotal += s.credit;
         summary << s.sellerName + ": " + money(s.total());
         m_sellersTable->setItem(i, 0, new QTableWidgetItem(s.sellerName));
-        const double amounts[] = {s.cash, s.card, s.transfer, s.vale, s.total()};
-        for (int k = 0; k < 5; ++k) {
+        const double amounts[] = {s.cash, s.card, s.transfer, s.vale, s.credit, s.total()};
+        for (int k = 0; k < 6; ++k) {
             auto *item = new QTableWidgetItem(money(amounts[k]));
             item->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
             m_sellersTable->setItem(i, 1 + k, item);
@@ -391,7 +418,12 @@ void CashCutWidget::loadTotals() {
     m_cardTotalLabel->setText(money(m_cardTotal));
     m_transferTotalLabel->setText(money(m_transferTotal));
     m_valeTotalLabel->setText(money(m_valeTotal));
-    m_grandTotalLabel->setText(money(m_systemTotal + m_cardTotal + m_transferTotal + m_valeTotal));
+    m_creditTotalLabel->setText(money(m_creditTotal));
+    const auto [paidCard, paidTransfer] = since ? CustomerRepository::nonCashPayments(DatabaseManager::registerId(), since->toString(Qt::ISODate),
+                                                                                     QDateTime::currentDateTime().toString(Qt::ISODate))
+                                                : std::pair<double, double>(0, 0);
+    m_paymentsLabel->setText(QObject::tr("credit_cut_payments_split").arg(paidCard, 0, 'f', 2).arg(paidTransfer, 0, 'f', 2));
+    m_grandTotalLabel->setText(money(m_systemTotal + m_cardTotal + m_transferTotal + m_valeTotal + m_creditTotal));
     emit m_countedSpin->valueChanged(m_countedSpin->value()); // la diferencia contra el nuevo esperado
 
     // A ciegas: nada de lo que deje deducir el efectivo esperado. Fondo, entradas y salidas sí: los registró él.
@@ -408,7 +440,7 @@ void CashCutWidget::loadTotals() {
     m_stateLabel->setText(open ? QObject::tr("cut_register_open") : QObject::tr("cut_register_closed_open_counting_money"));
     m_stateLabel->setStyleSheet(QString("color: %1; font-weight: bold;").arg(Theme::color(open ? "accent-text" : "danger").name()));
     m_openBtn->setVisible(!open && SessionManager::instance().currentUser().canSell());
-    for (QWidget *w : {static_cast<QWidget *>(m_inBtn), static_cast<QWidget *>(m_outBtn), static_cast<QWidget *>(m_cutBtn),
+    for (QWidget *w : {static_cast<QWidget *>(m_payBtn), static_cast<QWidget *>(m_inBtn), static_cast<QWidget *>(m_outBtn), static_cast<QWidget *>(m_cutBtn),
                        static_cast<QWidget *>(m_countedSpin), static_cast<QWidget *>(m_notesEdit)})
         w->setEnabled(open);
 }
@@ -448,7 +480,8 @@ void CashCutWidget::refreshHistory() {
 void CashCutWidget::showCut() {
     const int row = m_historyTable->currentRow();
     if (row < 0 || row >= m_cuts.size()) return;
-    const CashCut c = m_cuts[row];
+    CashCut c = m_cuts[row];
+    SaleRepository::loadShift(c);
     const bool hide = blind(); // a ciegas, sin lo que deje deducir el efectivo esperado
     QDialog dlg(this);
     dlg.setWindowTitle(QObject::tr("cut_detail").arg(c.timestamp.toString("dd/MM/yyyy HH:mm")));
@@ -478,6 +511,9 @@ void CashCutWidget::showCut() {
     add(QObject::tr("common_card"), money(c.cardTotal));
     add(QObject::tr("settings_transfer"), money(c.transferTotal));
     add(QObject::tr("common_vouchers"), money(c.valeTotal));
+    add(QObject::tr("common_credit"), money(c.creditTotal));
+    if (c.paidCard >= 0.005) add(QObject::tr("credit_paid_card"), money(c.paidCard));
+    if (c.paidTransfer >= 0.005) add(QObject::tr("credit_paid_transfer"), money(c.paidTransfer));
     if (!hide) {
         add(QObject::tr("cut_total_sold"), money(c.total()), true);
         add(QObject::tr("common_sold_user"), QString(c.sellers).replace(" · ", "\n"));
@@ -485,9 +521,7 @@ void CashCutWidget::showCut() {
     add(QObject::tr("logs_notes"), c.notes);
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close);
     connect(buttons->addButton(QObject::tr("common_print"), QDialogButtonBox::ActionRole), &QPushButton::clicked, &dlg, [&] {
-        CashCut cut = c;
-        SaleRepository::loadShift(cut);
-        TicketPrinter::printCashCut(cut, StoreConfigRepository::load(), hide, &dlg);
+        TicketPrinter::printCashCut(c, StoreConfigRepository::load(), hide, &dlg);
     });
     connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
     form->addRow(buttons);

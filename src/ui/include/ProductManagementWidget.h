@@ -32,6 +32,9 @@ private slots:
     void refreshTable();
     void onNewCategory();
     void onManageCategories();
+    void fillSuppliers(); // conserva el elegido
+    void onNewSupplier();
+    void onAssignSupplier(); // a los marcados
     void onAddCustomField();
     void removeCustomField(const QString &name);   // con confirmación: lo borra de todos los productos
     void changeCustomFieldType(const QString &name, const QString &type); // convierte los valores guardados
@@ -78,6 +81,7 @@ private:
     QLineEdit *m_titleEdit;
     QTextEdit *m_descriptionEdit;
     QComboBox *m_categoryCombo;
+    QComboBox *m_supplierCombo; // su id; -1 = sin proveedor
     QFormLayout *m_customForm;
     QMap<QString, QWidget *> m_customEdits;  // campos personalizados por nombre; el control depende del tipo
     QMap<QString, QString> m_customTypes;    // nombre -> tipo (ProductCsv::CustomTypes); sin tipo = texto
@@ -91,6 +95,8 @@ private:
     QCheckBox *m_trackStockCheck;
     QDoubleSpinBox *m_stockSpin;
     QDoubleSpinBox *m_minStockSpin;
+    QCheckBox *m_expiresCheck;
+    QSpinBox *m_expiryDaysSpin; // con cuántos días de anticipación avisar
     QCheckBox *m_warrantyCheck;
     QSpinBox *m_warrantyDaysSpin;
     QCheckBox *m_compositeSwitch;
