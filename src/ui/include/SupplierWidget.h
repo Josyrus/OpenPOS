@@ -8,7 +8,7 @@ class QLineEdit;
 class QPushButton;
 class QTableWidget;
 
-// Proveedores: alta, cambios, borrado, y copiar lo que conviene pedirle a cada uno.
+// Proveedores: alta, cambios, borrado, y el pedido de lo que le falta a cada uno.
 class SupplierWidget : public QWidget {
     Q_OBJECT
 public:
@@ -20,7 +20,7 @@ private:
     void refreshTable();
     void onSave();
     void onDelete();
-    void onCopyOrder();
+    void onOrder(); // ventana con lo que falta y cuánto pedir
 
     QLabel *m_modeLabel;
     QLineEdit *m_nameEdit;

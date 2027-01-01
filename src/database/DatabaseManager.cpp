@@ -34,7 +34,7 @@
 // Versión del esquema que esta versión de OpenPOS necesita; la de cada base está en schema_version.
 // Para cambiarlo: súbela en uno y agrega al final de migrate() un bloque if (version < N). No edites los pasos anteriores: las
 // bases que ya pasaron por ellos no los repiten. Solo agregar (columnas, tablas): puede haber cajas con la versión anterior.
-constexpr int SchemaVersion = 16;
+constexpr int SchemaVersion = 17;
 
 DatabaseManager &DatabaseManager::instance() {
     static DatabaseManager mgr;
@@ -681,7 +681,7 @@ QString DatabaseManager::backupAfterCut() {
     return backupTo(localPath(), cutBackupDir(), 5); // completas, con fotos; el historial largo está en las partes
 }
 
-QString DatabaseManager::copyTable(QSqlDatabase src, QSqlDatabase dst, const QString &t, int *rows) {
+QString DatabaseManager::copyTable(QSqlDatabase src, QSqlDatabase dst, const QString &t, int *rows, const QString &where) {
     const QSqlRecord from = src.record(t), to = dst.record(t);
     QStringList cols;
     for (int i = 0; i < from.count(); ++i)
@@ -692,7 +692,7 @@ QString DatabaseManager::copyTable(QSqlDatabase src, QSqlDatabase dst, const QSt
         return ins.lastError().text();
     QSqlQuery sel(src);
     sel.setForwardOnly(true);
-    if (!sel.exec(QString("SELECT %1 FROM %2").arg(cols.join(", "), t))) return sel.lastError().text();
+    if (!sel.exec(QString("SELECT %1 FROM %2").arg(cols.join(", "), t) + where)) return sel.lastError().text();
     while (sel.next()) {
         for (int i = 0; i < cols.size(); ++i) {
             QVariant v = sel.value(i);
@@ -872,6 +872,7 @@ void DatabaseManager::goOffline() {
     m_db.close(); // las escrituras fallan al instante en vez de esperar al servidor
     if (!m_cache.isOpen()) return;
     m_offline = true;
+    m_copied.clear(); // lo que se venda sin conexión cambia la copia: al volver se trae completa
     if (!m_probe) {
         m_probe = new QTimer();
         QObject::connect(m_probe, &QTimer::timeout, [this] { probe(); });
@@ -912,18 +913,31 @@ void DatabaseManager::sync() {
 
 void DatabaseManager::refreshCache() {
     if (!m_central || m_offline || !m_cache.isOpen() || pendingSales() > 0) return; // no pisar ventas sin subir
+    // De los productos, solo los que cambiaron: traer todas las fotos congelaría la caja. xmin (PostgreSQL) es la transacción
+    // que escribió cada renglón: cambia con cualquier cambio. Se lee antes de copiar: lo que cambie en medio se copia la próxima vez.
+    QHash<int, QString> now;
+    QStringList same{"0"};
+    QSqlQuery versions(m_db);
+    if (!versions.exec("SELECT id, xmin::text FROM products")) return;
+    while (versions.next()) {
+        const int id = versions.value(0).toInt();
+        now.insert(id, versions.value(1).toString());
+        if (m_copied.value(id) == now[id]) same << QString::number(id);
+    }
     if (!m_cache.transaction()) return;
     int rows = 0;
     for (const QString &t : {QString("roles"), QString("users"), QString("products"), QString("custom_fields"), QString("product_components"), QString("store_config"), QString("customers"), QString("promotions"), QString("product_lots")}) {
         QSqlQuery del(m_cache);
-        const QString error = del.exec("DELETE FROM " + t) ? copyTable(m_db, m_cache, t, &rows) : del.lastError().text();
+        const QString where = t == "products" ? " WHERE id NOT IN (" + same.join(',') + ")" : QString();
+        const QString error = del.exec("DELETE FROM " + t + where) ? copyTable(m_db, m_cache, t, &rows, where) : del.lastError().text();
         if (!error.isEmpty()) {
             qWarning() << "No se pudo actualizar la copia local:" << error;
             m_cache.rollback();
             return;
         }
     }
-    if (!m_cache.commit()) m_cache.rollback();
+    if (m_cache.commit()) m_copied = now;
+    else m_cache.rollback();
 }
 
 bool DatabaseManager::begin() {
@@ -1488,6 +1502,14 @@ QString DatabaseManager::migrate(QSqlDatabase db) {
             );
         )");
         column("products", "supplier_id INTEGER"); // Product::supplierId; NULL = sin proveedor
+    }
+
+    if (version < 17) { // sin ellos se leía el historial completo; Mesas, cada 2 segundos
+        run("CREATE INDEX IF NOT EXISTS table_items_session ON table_items (session_id);");
+        run("CREATE INDEX IF NOT EXISTS table_requests_session ON table_requests (session_id);");
+        run("CREATE INDEX IF NOT EXISTS sale_items_sale ON sale_items (sale_id);");
+        run("CREATE INDEX IF NOT EXISTS returns_sale ON returns (sale_id);");
+        run("CREATE INDEX IF NOT EXISTS sales_timestamp ON sales (timestamp);");
     }
 
     if (version < SchemaVersion) {

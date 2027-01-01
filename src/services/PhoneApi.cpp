@@ -136,7 +136,7 @@ static ScannerServer::Reply tables(const QString &method, const QString &path, c
             if (!p.soldByWeight)
                 list.append(QJsonObject{{"code", p.barcode}, {"title", p.title}, {"price", p.price},
                                         {"category", p.category}, {"description", p.description},
-                                        {"thumb", thumbnail(p.image, 200)}}); // nítida en los cuadros del mesero
+                                        {"thumb", p.imageSize > 0 ? thumbnail(ProductRepository::image(p.id), 200) : QString()}}); // nítida en los cuadros del mesero
         return json(QJsonDocument(list));
     }
     // Una mesa juntada a otra se atiende con la cuenta de esa otra.
@@ -220,10 +220,11 @@ static ScannerServer::Reply tables(const QString &method, const QString &path, c
         const bool confirm = request->kind == "preorden" && query.queryItemValue("ok") == "1";
         if (confirm) {
             if (request->lines.isEmpty()) return text(409, "PREORDER_UNAVAILABLE", "Los productos de esa preorden ya no están disponibles: descártala");
-            if (!RestaurantRepository::addItems(table->sessionId, request->lines)) return text(500, "ORDER_SAVE_FAILED", "No se pudo guardar el pedido");
+            if (!RestaurantRepository::addItems(table->sessionId, request->lines, request->id, me.id)) return text(500, "ORDER_SAVE_FAILED", "No se pudo guardar el pedido");
+        } else {
+            RestaurantRepository::resolveRequest(table->sessionId, request->id, me.id);
+            return text(200, "REQUEST_HANDLED", "Atendido");
         }
-        RestaurantRepository::resolveRequest(table->sessionId, request->id, me.id);
-        if (!confirm) return text(200, "REQUEST_HANDLED", "Atendido");
         table->orderNumber = RestaurantRepository::orderCount(table->sessionId);
         const bool printed = kitchenPrinter && kitchenPrinter(*table, request->lines);
         return printed ? text(200, "PREORDER_SENT", "Preorden de %1 enviada a cocina", {table->name})
@@ -285,7 +286,7 @@ ScannerServer::Reply handle(const QString &method, const QString &path, const QU
                 const Product &p = products[i];
                 found.append(QJsonObject{{"code", p.barcode}, {"title", p.title}, {"soldByWeight", p.soldByWeight != ByPiece}, {"soldByVolume", p.soldByWeight == ByVolume},
                                          {"price", p.soldByWeight ? p.price * 1000 : p.price}, // por kg, como en pantalla
-                                         {"thumb", thumbnail(p.image, 96)}});
+                                         {"thumb", p.imageSize > 0 ? thumbnail(ProductRepository::image(p.id), 96) : QString()}});
             }
         }
         return {200, QJsonDocument(found).toJson(QJsonDocument::Compact), "application/json"};
@@ -375,7 +376,7 @@ ScannerServer::Reply handle(const QString &method, const QString &path, const QU
         product->category = category;
         product->price = product->soldByWeight ? price / 1000 : price; // llega por kg
         product->active = form.queryItemValue("active") != "0";
-        if (!ProductRepository::update(*product)) return text(500, "PRODUCT_SAVE_FAILED", "No se pudo guardar el producto");
+        if (!ProductRepository::updateBasics(*product)) return text(500, "PRODUCT_SAVE_FAILED", "No se pudo guardar el producto");
         return text(200, "PRODUCT_UPDATED", "Producto actualizado: %1", {product->title});
     }
     if (path == "/photo") {
@@ -383,8 +384,7 @@ ScannerServer::Reply handle(const QString &method, const QString &path, const QU
             return text(403, "NO_PHOTO_PERMISSION", "%1 no puede cambiar fotos: abre sesión en el POS como gerente o administrador", {user.fullName});
         QImage img;
         if (!img.loadFromData(body)) return text(400, "INVALID_PHOTO", "La foto no es una imagen válida");
-        product->image = ProductRepository::encodeImage(img);
-        if (!ProductRepository::update(*product)) return text(500, "PHOTO_SAVE_FAILED", "No se pudo guardar la foto");
+        if (!ProductRepository::setImage(product->id, ProductRepository::encodeImage(img))) return text(500, "PHOTO_SAVE_FAILED", "No se pudo guardar la foto");
         return text(200, "PHOTO_SAVED", "Foto guardada para %1", {product->title});
     }
     return text(404, "UNKNOWN_ROUTE", "Ruta desconocida");

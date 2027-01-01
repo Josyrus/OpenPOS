@@ -205,10 +205,10 @@ static bool insertItems(int sessionId, const QVector<TableItem> &items, int sale
     return true;
 }
 
-bool RestaurantRepository::addItems(int sessionId, const QVector<TableItem> &items) {
+bool RestaurantRepository::addItems(int sessionId, const QVector<TableItem> &items, int requestId, int userId) {
     auto &mgr = DatabaseManager::instance();
     if (items.isEmpty() || !mgr.begin()) return false;
-    if (insertItems(sessionId, items, -1)) return mgr.commit();
+    if ((requestId == 0 || resolveRequest(sessionId, requestId, userId)) && insertItems(sessionId, items, -1)) return mgr.commit();
     mgr.rollback();
     return false;
 }

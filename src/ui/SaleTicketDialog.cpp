@@ -57,8 +57,7 @@ void showSaleTicket(int saleId, QWidget *parent, int returnId) {
     const auto sale = SaleRepository::findSale(saleId);
     if (!sale)
         return void(QMessageBox::warning(parent, QObject::tr("common_ticket"), QObject::tr("sale_ticket_original_sale_record_not_found")));
-    QVector<ReturnRecord> returns = SaleRepository::allReturns();
-    returns.removeIf([saleId](const ReturnRecord &r) { return r.saleId != saleId; });
+    const QVector<ReturnRecord> returns = SaleRepository::allReturns(false, saleId);
 
     QDialog dlg(parent);
     dlg.setWindowTitle(QObject::tr("sale_ticket_receipt_sale").arg(saleId));

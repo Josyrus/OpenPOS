@@ -154,7 +154,7 @@ QVector<QStringList> ReportRepository::rows(Report report, const QDate &from, co
     return out;
 }
 
-QVector<RestockItem> ReportRepository::restock(const QDate &from, const QDate &to, int days) {
+QVector<RestockItem> ReportRepository::restock(const QDate &from, const QDate &to, int days, bool missing) {
     QSqlDatabase &db = DatabaseManager::instance().db();
     // Los días que de verdad se vendió: una tienda con una semana de uso no reparte lo vendido entre 30 días.
     QDate start = from;
@@ -185,7 +185,7 @@ QVector<RestockItem> ReportRepository::restock(const QDate &from, const QDate &t
         // Existencias negativas = se vendió sin registrar su entrada: no se deben, solo no hay.
         const double need = r.perDay * days + r.minStock - qMax(0.0, r.stock), step = r.byWeight ? 100 : 1; // a granel, de 100 en 100 g o ml
         r.suggested = std::ceil(need / step - 1e-6) * step;
-        if (r.suggested > 0) result << r;
+        if (r.suggested > 0 || (missing && r.stock <= r.minStock)) result << r;
     }
     std::stable_sort(result.begin(), result.end(), [](const RestockItem &a, const RestockItem &b) {
         const double x = a.daysLeft(), y = b.daysLeft();
@@ -204,6 +204,12 @@ QString ReportRepository::orderText(const QVector<RestockItem> &items, int suppl
         if (r.supplierId == supplierId)
             lines << QString("• %1: %2").arg(r.title, Product::quantityText(r.suggested, r.byWeight) + (r.byWeight ? QString() : QObject::tr("common_pcs")));
     return lines.isEmpty() ? QString() : QObject::tr("restock_order_from").arg(storeName) + "\n" + lines.join('\n');
+}
+
+QVector<QStringList> ReportRepository::orderRows(const QVector<RestockItem> &items) {
+    QVector<QStringList> out{{QObject::tr("report_barcode"), QObject::tr("common_product"), QObject::tr("restock_order"), QObject::tr("report_unit")}};
+    for (const RestockItem &r : items) out << QStringList{r.barcode, r.title, amount(r.byWeight ? r.suggested / 1000 : r.suggested), unit(r.byWeight)};
+    return out;
 }
 
 QVector<QStringList> ReportRepository::restockRows(const QVector<RestockItem> &items) {

@@ -32,6 +32,9 @@ int headerRow(const QVector<QStringList> &rows); // se salta los títulos suelto
 QVector<int> guessFields(const QStringList &headers, const QVector<QStringList> &rows, const QVector<QStringList> &names);
 // Interpreta cómo se vende: "A granel", "Peso", "Por kilo" = ByWeight; "Litros", "ml" = ByVolume; "Pieza", "Pza." = ByPiece; sin valor si no se entiende.
 std::optional<SaleUnit> saleByWeight(const QString &text);
+// Catálogo de eleventa (se reconoce por su cabecera): a granel da las existencias en kg y aquí van en gramos; y un mayoreo
+// en 0 o igual al precio de venta es que no tiene. Otros archivos no se tocan. fields: lo que devolvió guessFields.
+void adaptEleventa(const QStringList &headers, const QVector<int> &fields, QVector<QStringList> &rows);
 QString toCsv(const QVector<QStringList> &rows);
 QString clean(QString v);                      // deshace lo que toCsv agrega a una celda para Excel
 QStringList fields(const Product &p);          // en el orden de FieldNames; precio y costo por kg o litro a granel; "Por peso" dice Sí, No o Litros; mayoreo "12=9.50; 50=8.00"

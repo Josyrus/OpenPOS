@@ -13,6 +13,7 @@
 #include "../database/include/StoreConfigRepository.h"
 #include "../database/include/ProductRepository.h"
 #include "../services/include/ProductCsv.h"
+#include "../services/include/SoftRestaurant.h"
 #include "../database/include/DatabaseManager.h"
 #include <QApplication>
 #include <QVBoxLayout>
@@ -1784,12 +1785,20 @@ void ProductManagementWidget::onImport() {
 }
 
 void ProductManagementWidget::importFile(const QString &path) {
-    QFile f(path);
-    if (!f.open(QIODevice::ReadOnly)) {
-        QMessageBox::warning(this, QObject::tr("common_error"), QObject::tr("common_could_not_open_file"));
-        return;
+    QVector<QStringList> rows;
+    if (path.endsWith(".zip", Qt::CaseInsensitive)) { // catálogo de Soft Restaurant
+        SoftRestaurant::Tables tables;
+        if (const QString error = SoftRestaurant::read(path, tables); !error.isEmpty())
+            return void(QMessageBox::warning(this, QObject::tr("common_error"), error));
+        rows = SoftRestaurant::products(tables);
+    } else {
+        QFile f(path);
+        if (!f.open(QIODevice::ReadOnly)) {
+            QMessageBox::warning(this, QObject::tr("common_error"), QObject::tr("common_could_not_open_file"));
+            return;
+        }
+        rows = ProductCsv::parse(ProductCsv::decode(f.readAll()));
     }
-    QVector<QStringList> rows = ProductCsv::parse(ProductCsv::decode(f.readAll()));
     const int headerRow = ProductCsv::headerRow(rows);
     rows.remove(0, headerRow);
     const int firstRow = headerRow + 2; // número en Excel de la primera fila de productos
@@ -1798,6 +1807,10 @@ void ProductManagementWidget::importFile(const QString &path) {
         return;
     }
     const QStringList headers = rows.takeFirst();
+    QVector<QStringList> fieldNames;
+    for (int i = 0; i < ProductCsv::FieldNames.size(); ++i) fieldNames << columnNames(i);
+    const QVector<int> guessedFields = ProductCsv::guessFields(headers, rows, fieldNames);
+    ProductCsv::adaptEleventa(headers, guessedFields, rows);
 
     // Vista previa del archivo; encima de cada columna, un combo con el campo al que va (las ignoradas se ven opacas).
     QDialog dlg(this);
@@ -1827,9 +1840,6 @@ void ProductManagementWidget::importFile(const QString &path) {
     QMap<QString, QString> newTypes; // columnas nuevas -> tipo elegido en su combo (de inicio, el adivinado)
     const int TypeRole = Qt::UserRole + 1; // en los "Nuevo campo (…)": el tipo de esa opción
     QStringList headerLabels;
-    QVector<QStringList> fieldNames;
-    for (int i = 0; i < ProductCsv::FieldNames.size(); ++i) fieldNames << columnNames(i);
-    const QVector<int> guessedFields = ProductCsv::guessFields(headers, rows, fieldNames);
     for (int c = 0; c < headers.size(); ++c) {
         const QString h = headers[c].trimmed();
         headerLabels << (h.isEmpty() ? QObject::tr("products_column").arg(c + 1) : h);
@@ -2040,7 +2050,7 @@ void ProductManagementWidget::importFile(const QString &path) {
         QString err = applyRow(p, r, m_customTypes, &warnings);
         // En PostgreSQL una fila fallida aborta toda la transacción: cada fila en su savepoint.
         QSqlQuery(db).exec("SAVEPOINT fila");
-        if (err.isEmpty() && !(existing ? ProductRepository::update(p)
+        if (err.isEmpty() && !(existing ? ProductRepository::update(p, false)
                                               && ProductRepository::logStockEdit(p, existing->stock, StoredText::saveReason(QObject::tr("products_product_import")),
                                                                                  SessionManager::instance().currentUser())
                                         : ProductRepository::create(p))) {
@@ -2053,6 +2063,10 @@ void ProductManagementWidget::importFile(const QString &path) {
             existing ? ++updated : ++created;
             for (const QString &w : std::as_const(warnings)) emptied << QObject::tr("products_row").arg(r + firstRow).arg(w);
         }
+    }
+    if (updated > 0 && !ProductRepository::recalcCompositePrices(db)) {
+        DatabaseManager::instance().rollback();
+        return void(QMessageBox::critical(this, QObject::tr("common_error"), QObject::tr("common_could_not_save")));
     }
     if (!DatabaseManager::instance().commit())
         return void(QMessageBox::critical(this, QObject::tr("common_error"), QObject::tr("common_could_not_save")));

@@ -20,7 +20,8 @@ static Sale fromSaleQuery(QSqlQuery &q);
 
 // Inserta la venta con sus renglones y descuenta existencias, dentro de la transacción del que llama.
 // 1 = insertada, 0 = ya estaba (mismo uuid: se subió antes), -1 = error.
-static int insertSale(QSqlDatabase &db, Sale &sale, QString *error) {
+// history: viene de otro programa; no es de ninguna caja (no entra en cortes) ni mueve existencias.
+static int insertSale(QSqlDatabase &db, Sale &sale, QString *error, bool history = false) {
     // Cada medio paga todo, nada o una parte (mixto); el resto es efectivo. Entre todos, nunca más que el total.
     const QString &pm = sale.paymentMethod;
     const double total = sale.total();
@@ -66,7 +67,7 @@ static int insertSale(QSqlDatabase &db, Sale &sale, QString *error) {
     q.bindValue(":oname", sale.orderName.isEmpty() ? QVariant() : QVariant(sale.orderName));
     q.bindValue(":takeaway", sale.takeaway);
     q.bindValue(":cref", sale.cardReference.isEmpty() ? QVariant() : QVariant(sale.cardReference));
-    q.bindValue(":reg", DatabaseManager::registerId()); // también al subir las hechas sin conexión: la copia es de esta caja
+    q.bindValue(":reg", history ? QVariant(QMetaType::fromType<QString>()) : QVariant(DatabaseManager::registerId())); // también al subir las hechas sin conexión: la copia es de esta caja
     if (!q.exec()) {
         *error = q.lastError().text();
         return -1;
@@ -124,7 +125,7 @@ static int insertSale(QSqlDatabase &db, Sale &sale, QString *error) {
             *error = iq.lastError().text();
             return -1;
         }
-        if (item.productId > 0) {
+        if (item.productId > 0 && !history) {
             if (item.lotId > 0 && (!LotRepository::settle(db, item.productId) || !LotRepository::take(db, item.lotId, item.quantity))) {
                 *error = db.lastError().text();
                 return -1;
@@ -199,6 +200,27 @@ bool SaleRepository::create(Sale &sale, bool *closeFailed) {
     return createOnce(sale, closeFailed, &unconfirmed);
 }
 
+int SaleRepository::importHistory(QVector<Sale> &sales, QString *error) {
+    auto &mgr = DatabaseManager::instance();
+    mgr.db(); // detecta si se cayó la central
+    if (mgr.isOffline() || !mgr.begin()) {
+        *error = QObject::tr("common_could_not_save");
+        return -1;
+    }
+    int added = 0;
+    for (Sale &sale : sales) {
+        const int inserted = insertSale(mgr.db(), sale, error, true);
+        if (inserted < 0) {
+            mgr.rollback();
+            return -1;
+        }
+        added += inserted;
+    }
+    if (mgr.commit()) return added;
+    *error = QObject::tr("common_could_not_save");
+    return -1;
+}
+
 int SaleRepository::uploadPending(QString *error) {
     auto &mgr = DatabaseManager::instance();
     QSqlDatabase &cache = mgr.cache();
@@ -213,8 +235,7 @@ int SaleRepository::uploadPending(QString *error) {
         QSqlQuery items(cache);
         items.prepare("SELECT * FROM sale_items WHERE sale_id = :id");
         items.bindValue(":id", s.id);
-        items.exec();
-        while (items.next()) {
+        if (items.exec()) while (items.next()) {
             SaleItem it;
             it.productId = items.value("product_id").isNull() ? -1 : items.value("product_id").toInt();
             it.title = items.value("title").toString();
@@ -226,6 +247,10 @@ int SaleRepository::uploadPending(QString *error) {
             it.lotId = items.value("lot_id").isNull() ? -1 : items.value("lot_id").toInt();
             it.promotionId = items.value("promotion_id").isNull() ? -1 : items.value("promotion_id").toInt();
             s.items << it;
+        }
+        if (items.lastError().isValid()) { // subirla sin sus renglones la dejaría en $0 y borraría la buena de aquí
+            *error = items.lastError().text();
+            return 0;
         }
     }
 
@@ -452,7 +477,7 @@ static bool planReturn(QSqlDatabase &db, const ReturnRecord &ret, QVector<Return
                 }
                 // Precio pagado por pieza, promediado (descuento de cliente, F6, vale).
                 // shortcut: cada devolución redondea a centavos por su cuenta; si se devuelve en partes puede variar un centavo.
-                r.refund = qRound(paid / r.quantity * ret.quantity * 100) / 100.0;
+                r.refund = qRound64(paid / r.quantity * ret.quantity * 100) / 100.0;
                 r.quantity = ret.quantity;
                 rows.prepend(r);
                 return true;
@@ -462,7 +487,7 @@ static bool planReturn(QSqlDatabase &db, const ReturnRecord &ret, QVector<Return
             *error = QObject::tr("returns_promotion_partly_returned").arg(ret.saleId);
             return false;
         }
-        r.refund = qRound(paid * 100) / 100.0;
+        r.refund = qRound64(paid * 100) / 100.0;
         if (productId == ret.productId) rows.prepend(r);
         else rows.append(r);
     }
@@ -527,7 +552,7 @@ static bool planCancel(QSqlDatabase &db, const ReturnRecord &ret, QVector<Return
         r.quantity = left[i];
         if (l.productId <= 0) {
             if (!withinDeadline(db, r, error)) return false;
-            r.refund = qRound(l.paid / l.quantity * r.quantity * 100) / 100.0;
+            r.refund = qRound64(l.paid / l.quantity * r.quantity * 100) / 100.0;
             rows << r;
             continue;
         }
@@ -544,7 +569,7 @@ static bool planCancel(QSqlDatabase &db, const ReturnRecord &ret, QVector<Return
     // lo pagado. Una diferencia grande es de devoluciones de antes, que no guardaban el reembolso: no se toca.
     auto biggest = std::max_element(rows.begin(), rows.end(), [](const ReturnRecord &a, const ReturnRecord &b) { return a.refund < b.refund; });
     for (const ReturnRecord &r : std::as_const(rows)) owed -= r.refund;
-    if (qAbs(owed) < 0.05) biggest->refund = qRound((biggest->refund + owed) * 100) / 100.0;
+    if (qAbs(owed) < 0.05) biggest->refund = qRound64((biggest->refund + owed) * 100) / 100.0;
     return true;
 }
 
@@ -751,7 +776,7 @@ static bool saveReturns(const ReturnRecord &ret, QVector<ReturnRecord> &rows, QS
     paid.bindValue(":id", ret.saleId);
     const double total = paid.exec() && paid.next() ? paid.value(0).toDouble() : 0;
     const double cash = !ret.refundMethod.isEmpty() ? (ret.refundMethod == "efectivo" ? refund : 0)
-                        : total > 0 ? qRound(refund * (total - paid.value(1).toDouble()) / total * 100) / 100.0 : 0;
+                        : total > 0 ? qRound64(refund * (total - paid.value(1).toDouble()) / total * 100) / 100.0 : 0;
     paid.finish();
     if (cash > 0) {
         CashMovement out{-1, ret.userId, ret.sellerName, ret.timestamp, "salida", cash, StoredText::ReturnOfSale + QString::number(ret.saleId)};
@@ -781,10 +806,11 @@ bool SaleRepository::cancelSale(const ReturnRecord &ret, QVector<ReturnRecord> *
     return saveReturns(ret, *rows, error, planCancel);
 }
 
-QVector<ReturnRecord> SaleRepository::allReturns(bool onlyUnnotified) {
+QVector<ReturnRecord> SaleRepository::allReturns(bool onlyUnnotified, int saleId) {
     QVector<ReturnRecord> result;
-    QString sql = "SELECT * FROM returns";
-    if (onlyUnnotified) sql += " WHERE admin_notified = FALSE";
+    QString sql = "SELECT * FROM returns WHERE TRUE";
+    if (onlyUnnotified) sql += " AND admin_notified = FALSE";
+    if (saleId != 0) sql += QString(" AND sale_id = %1").arg(saleId);
     sql += " ORDER BY timestamp DESC";
     QSqlQuery q(sql, DatabaseManager::instance().db());
     while (q.next()) {
@@ -828,8 +854,7 @@ QVector<TicketLine> SaleRepository::compareWithReturns(const Sale &sale, const Q
 }
 
 void SaleRepository::loadCancellation(Sale &sale) {
-    QVector<ReturnRecord> returns = allReturns();
-    returns.removeIf([&](const ReturnRecord &r) { return r.saleId != sale.id; });
+    const QVector<ReturnRecord> returns = allReturns(false, sale.id);
     if (returns.isEmpty()) return;
     double refunded = 0;
     for (const TicketLine &l : compareWithReturns(sale, returns)) {

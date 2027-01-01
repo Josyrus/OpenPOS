@@ -24,7 +24,8 @@ public:
     static QString waitingOrder(int tableId); // "" si no hay o ya venció
     static bool setWaitingOrder(int tableId, const QJsonArray &lines); // vacío = descartarlo
     static bool setPreorder(int sessionId, int requestId, const QJsonArray &lines); // vacío = cancelada (sin atender)
-    static bool addItems(int sessionId, const QVector<TableItem> &items);
+    // requestId: la preorden que se confirma. Se marca atendida por userId junto con lo agregado; si alguien ya la atendió, no se agrega nada.
+    static bool addItems(int sessionId, const QVector<TableItem> &items, int requestId = 0, int userId = -1);
     static QVector<TableItem> items(int sessionId); // lo que falta cobrar
     // Pantalla del cocinero: todo lo pedido en la visita (cobrado o no), con lo ya terminado marcado.
     static QVector<TableItem> kitchenItems(int sessionId);

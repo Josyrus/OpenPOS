@@ -104,7 +104,7 @@ double PromotionRepository::apply(QVector<SaleItem> &items, const QVector<Promot
         QVector<double> d(items.size(), 0.0);
         if (p.kind == "porcentaje") {
             for (int i = 0; i < items.size(); ++i)
-                if (matches(p, items[i])) d[i] = qRound(items[i].quantity * items[i].unitPrice * p.percent) / 100.0;
+                if (matches(p, items[i])) d[i] = qRound64(items[i].quantity * items[i].unitPrice * p.percent) / 100.0;
         } else if (p.buy > p.pay) {
             // Se cuentan las piezas de todas las líneas que entran (en categoría pueden ser productos distintos);
             // de cada "buy" se regalan buy - pay, empezando por las más baratas. Lo pesado a granel no entra.
@@ -140,11 +140,11 @@ double PromotionRepository::apply(QVector<SaleItem> &items, const QVector<Promot
         }
     if (base < 0.005) return 0;
     // Monto fijo: no da cambio, como un vale de despensa. Se reparte en proporción al importe de cada línea.
-    const double amount = qMin(base, voucher->percent ? qRound(base * voucher->value) / 100.0 : voucher->value);
+    const double amount = qMin(base, voucher->percent ? qRound64(base * voucher->value) / 100.0 : voucher->value);
     double left = amount;
     for (int k = 0; k < lines.size(); ++k) {
         SaleItem &it = items[lines[k]];
-        const double share = k == lines.size() - 1 ? left : qRound(amount * it.subtotal() / base * 100) / 100.0;
+        const double share = k == lines.size() - 1 ? left : qRound64(amount * it.subtotal() / base * 100) / 100.0;
         const double part = qBound(0.0, share, it.subtotal());
         it.discount += part;
         left -= part;

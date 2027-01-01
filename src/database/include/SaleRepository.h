@@ -11,6 +11,9 @@ public:
     // Con sale.orderId o sale.tableSession, cierra también el pedido o la cuenta de la mesa: todo o nada. *closeFailed = true si
     // fue eso lo que falló (p. ej. ya se cobró en otra caja). Sin conexión no se pueden cerrar: solo queda la venta pendiente.
     static bool create(Sale &sale, bool *closeFailed = nullptr);
+    // Ventas de otro programa, todas o ninguna: no mueven existencias ni entran en los cortes. Devuelve cuántas agregó
+    // (las que ya estaban, por su uuid, no cuentan), o -1 con el motivo en error.
+    static int importHistory(QVector<Sale> &sales, QString *error);
     // Sube a la central las ventas hechas sin conexión, una por una; devuelve cuántas subió.
     static int uploadPending(QString *error); // una que falla no detiene a las demás; *error es el de la última que falló
     static QVector<Sale> salesForDay(const QDate &day, int userId = -1);
@@ -35,7 +38,7 @@ public:
     // De ret se usan la venta, el tipo, el destino, el motivo y el reembolso. rows: lo que se registró, por producto.
     static bool cancelSale(const ReturnRecord &ret, QVector<ReturnRecord> *rows, QString *error);
     static bool previewCancel(const ReturnRecord &ret, QVector<ReturnRecord> *rows, QString *error); // lo mismo, sin guardar
-    static QVector<ReturnRecord> allReturns(bool onlyUnnotified = false);
+    static QVector<ReturnRecord> allReturns(bool onlyUnnotified = false, int saleId = 0); // saleId: solo las de esa venta
     // Los productos de la venta, en el orden del ticket, con lo devuelto en returns (que deben ser de esa venta).
     static QVector<TicketLine> compareWithReturns(const Sale &sale, const QVector<ReturnRecord> &returns);
     // Si ya se devolvió todo lo de sale, llena cancelledAt, cancelledBy y refunded, para que su ticket salga cancelado.

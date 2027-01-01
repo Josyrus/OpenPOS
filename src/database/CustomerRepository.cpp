@@ -178,7 +178,7 @@ bool CustomerRepository::creditReturn(const ReturnRecord &ret, double refund, do
     if (!q.exec()) return false;
     if (!q.next()) return true;
     const int customerId = q.value(0).toInt();
-    const double amount = qRound(qMin(refund, q.value(1).toDouble() - q.value(2).toDouble()) * 100) / 100.0;
+    const double amount = qRound64(qMin(refund, q.value(1).toDouble() - q.value(2).toDouble()) * 100) / 100.0;
     q.finish();
     if (amount < 0.005) return true;
     q.prepare("UPDATE customers SET balance = balance - ? WHERE id = ?");

@@ -12,6 +12,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON) # build/compile_commands.json para clangd 
 
 find_package(Qt6 REQUIRED COMPONENTS Widgets Sql Network PrintSupport SerialPort) # SerialPort: báscula
 find_package(OpenSSL REQUIRED COMPONENTS Crypto) # crea el certificado propio del escáner (HTTPS)
+find_package(ZLIB REQUIRED) # ZIP que exporta Soft Restaurant, y pedidos en .ods y .xlsx
 find_package(Qt6Keychain REQUIRED) # contraseña de la base central en el llavero del sistema
 find_package(ZXing REQUIRED) # lee el QR de CoDi de la captura del banco para dibujarlo limpio
 
@@ -44,6 +45,7 @@ target_link_libraries(OpenPOS PRIVATE
     OpenSSL::Crypto
     Qt6Keychain::Qt6Keychain
     ZXing::ZXing
+    ZLIB::ZLIB
 )
 if(WIN32)
     target_link_libraries(OpenPOS PRIVATE winspool) # abre el cajón de dinero
@@ -110,6 +112,13 @@ if(Qt6Test_FOUND)
         src/services/ProductCsv.cpp src/services/include/ProductCsv.h)
     target_link_libraries(ProductCsvTest PRIVATE Qt6::Core Qt6::Test)
     add_test(NAME ProductCsvTest COMMAND ProductCsvTest)
+    qt_add_executable(SoftRestaurantTest tests/SoftRestaurantTest.cpp src/services/SoftRestaurant.cpp src/services/ProductCsv.cpp)
+    target_link_libraries(SoftRestaurantTest PRIVATE Qt6::Core Qt6::Test ZLIB::ZLIB)
+    add_test(NAME SoftRestaurantTest COMMAND SoftRestaurantTest)
+    qt_add_executable(OrderFileTest tests/OrderFileTest.cpp src/services/OrderFile.cpp src/services/ProductCsv.cpp)
+    target_link_libraries(OrderFileTest PRIVATE Qt6::Gui Qt6::Test ZLIB::ZLIB)
+    add_test(NAME OrderFileTest COMMAND OrderFileTest)
+    set_tests_properties(OrderFileTest PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
     qt_add_executable(PointPaymentTest tests/PointPaymentTest.cpp src/services/PointPayment.cpp src/services/include/PointPayment.h)
     target_link_libraries(PointPaymentTest PRIVATE Qt6::Network Qt6::Test)
     add_test(NAME PointPaymentTest COMMAND PointPaymentTest)
@@ -152,7 +161,7 @@ if(Qt6Test_FOUND)
         src/services/ServerEncryption.cpp src/services/TlsIdentity.cpp)
     target_link_libraries(ServerEncryptionTest PRIVATE Qt6::Sql Qt6::Network Qt6::Test OpenSSL::Crypto)
     add_test(NAME ServerEncryptionTest COMMAND ServerEncryptionTest)
-    foreach(test ProductCsvTest CustomerDisplayTest PointPaymentTest TicketPrinterTest DatabaseTest MigrationTest PhoneApiTest) # leen openpos_es.ts (SpanishTexts.h)
+    foreach(test ProductCsvTest SoftRestaurantTest CustomerDisplayTest PointPaymentTest TicketPrinterTest DatabaseTest MigrationTest PhoneApiTest) # leen openpos_es.ts (SpanishTexts.h)
         target_compile_definitions(${test} PRIVATE OPENPOS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     endforeach()
 endif()

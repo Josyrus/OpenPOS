@@ -61,7 +61,7 @@ static Reply counterMenu(const StoreConfig &cfg, const QString &path, const QUrl
             if (cfg.menuCategories.contains(p.category)) // a granel: el precio guardado es por gramo o mililitro
                 list.append(QJsonObject{{"code", p.barcode}, {"title", p.title}, {"price", p.soldByWeight ? p.price * 1000 : p.price},
                                         {"kg", p.soldByWeight == ByWeight}, {"l", p.soldByWeight == ByVolume}, {"category", p.category}, {"description", p.description},
-                                        {"img", !p.image.isEmpty()}});
+                                        {"img", p.imageSize > 0}});
         return json(QJsonDocument(list));
     }
     if (path == "/img") {
@@ -109,7 +109,7 @@ Reply handle(const QString &method, const QString &path, const QUrlQuery &query,
         for (const Product &p : ProductRepository::all())
             if (!p.soldByWeight)
                 list.append(QJsonObject{{"code", p.barcode}, {"title", p.title}, {"price", p.price}, {"category", p.category},
-                                        {"description", p.description}, {"img", !p.image.isEmpty()},
+                                        {"description", p.description}, {"img", p.imageSize > 0},
                                         {"model", models.contains(p.id)}});
         return json(QJsonDocument(list));
     }

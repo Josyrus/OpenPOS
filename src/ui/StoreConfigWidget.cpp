@@ -5,6 +5,7 @@
 #include "../models/Restaurant.h"
 #include "include/Authorization.h"
 #include "include/StoreConfigWidget.h"
+#include "include/MigrationDialog.h"
 #include "include/SaleTicketDialog.h"
 #include "../services/include/SessionManager.h"
 #include "../services/include/TicketPrinter.h"
@@ -1163,16 +1164,17 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     updateMenuRows();
 }
 
-// Exportar, importar y eliminar la tienda: todo lo que hay en la base de esta computadora.
+// Exportar, importar y eliminar la tienda (todo lo que hay en la base de esta computadora), y traer productos de otro programa.
 void StoreConfigWidget::addStoreData(QVBoxLayout *layout) {
     auto *box = new QGroupBox(QObject::tr("store_data"));
     auto *boxLayout = new QVBoxLayout(box);
     auto *exportBtn = new QPushButton(Theme::icon("file-text"), QObject::tr("store_export"));
     auto *importBtn = new QPushButton(Theme::icon("refresh"), QObject::tr("store_import"));
+    auto *migrateBtn = new QPushButton(Theme::icon("package"), QObject::tr("migrate_title"));
     auto *deleteBtn = new QPushButton(Theme::icon("trash"), QObject::tr("store_delete"));
     for (QPushButton *b : {importBtn, deleteBtn}) b->setEnabled(!DatabaseManager::instance().isCentral()); // es de todas las cajas
     auto *buttons = new QHBoxLayout();
-    for (QPushButton *b : {exportBtn, importBtn, deleteBtn}) buttons->addWidget(b);
+    for (QPushButton *b : {exportBtn, importBtn, migrateBtn, deleteBtn}) buttons->addWidget(b);
     buttons->addStretch();
     boxLayout->addLayout(buttons);
     boxLayout->addWidget(Theme::help(QObject::tr("store_brief"), QObject::tr("store_hint")));
@@ -1234,6 +1236,9 @@ void StoreConfigWidget::addStoreData(QVBoxLayout *layout) {
     connect(importBtn, &QPushButton::clicked, this, [this, replace] {
         const QString source = QFileDialog::getOpenFileName(this, QObject::tr("store_import"), QString(), "OpenPOS (*.db)");
         if (!source.isEmpty()) replace(QObject::tr("store_import"), QObject::tr("store_import_confirm").arg(QFileInfo(source).fileName()), source);
+    });
+    connect(migrateBtn, &QPushButton::clicked, this, [this] {
+        if (const QString path = chooseMigrationFile(this); !path.isEmpty()) emit productsFileChosen(path);
     });
     connect(deleteBtn, &QPushButton::clicked, this, [replace] {
         replace(QObject::tr("store_delete"), QObject::tr("store_delete_confirm").arg(StoreConfigRepository::load().storeName), {});

@@ -5,6 +5,7 @@
 #include <QTemporaryDir>
 #include <QImage>
 #include <QSettings>
+#include <QSqlQuery>
 #include <QTimer>
 #include <QSemaphore>
 #include <QThread>
@@ -182,6 +183,16 @@ private slots:
         QVERIFY(!ProductRepository::create(b)); // código repetido
         QVERIFY(ProductRepository::setActive(b.id, false));
         QCOMPARE(ProductRepository::all(true).size(), 1);
+        QCOMPARE(ProductRepository::all(true)[0].imageSize, 0); // sin foto
+        lala.image = "foto"; // los listados solo dicen cuánto pesa
+        QVERIFY(ProductRepository::update(lala));
+        for (const Product &listed : {ProductRepository::all(true)[0], ProductRepository::search("leche")[0]}) {
+            QCOMPARE(listed.imageSize, 4);
+            QVERIFY(listed.image.isEmpty());
+        }
+        QCOMPARE(ProductRepository::image(p.id), QByteArray("foto"));
+        lala.image.clear();
+        QVERIFY(ProductRepository::update(lala));
     }
 
     void wholesalePrice() {
@@ -195,6 +206,46 @@ private slots:
         QCOMPARE(it.priceFor(12), 9.0);
         QCOMPARE(it.priceFor(50), 7.5);
         QCOMPARE(it.priceFor(100), 7.5); // llevar más nunca sale más caro
+    }
+
+    // Ventas de otro programa: ni existencias ni corte, y repetir el archivo no las duplica.
+    void importedHistory() {
+        Product p = product("SOFT-1", "Café");
+        p.stock = 5;
+        QVERIFY(ProductRepository::create(p));
+        const double before = sold();
+        const auto make = [&](const QString &uuid) {
+            Sale s;
+            s.uuid = uuid;
+            s.timestamp = QDateTime::currentDateTime();
+            s.userId = UserRepository::findByUsername("admin")->id;
+            s.sellerName = "Soft Restaurant";
+            SaleItem it;
+            it.productId = p.id;
+            it.title = p.title;
+            it.quantity = 2;
+            it.unitPrice = 30;
+            s.items = {it};
+            return s;
+        };
+        QVector<Sale> sales{make("softrestaurant-1"), make("softrestaurant-2")};
+        QString error;
+        QCOMPARE(SaleRepository::importHistory(sales, &error), 2);
+        QCOMPARE(SaleRepository::findSale(sales[0].id)->total(), 60.0);
+        QCOMPARE(ProductRepository::findById(p.id)->stock, 5.0);
+        QCOMPARE(sold(), before);
+        sales = {make("softrestaurant-2"), make("softrestaurant-3")};
+        QCOMPARE(SaleRepository::importHistory(sales, &error), 1);
+        // Una mala: no entra ninguna.
+        sales = {make("softrestaurant-4"), make("softrestaurant-5")};
+        sales[1].paymentMethod = "vales";
+        QCOMPARE(SaleRepository::importHistory(sales, &error), -1);
+        QVERIFY(!error.isEmpty());
+        QVERIFY(!SaleRepository::exists("softrestaurant-4"));
+        QSqlQuery q(DatabaseManager::instance().db()); // las demás pruebas cuentan las ventas de hoy
+        QVERIFY(q.exec("DELETE FROM sale_items WHERE sale_id IN (SELECT id FROM sales WHERE uuid LIKE 'softrestaurant-%')"));
+        QVERIFY(q.exec("DELETE FROM sales WHERE uuid LIKE 'softrestaurant-%'"));
+        QVERIFY(q.exec("DELETE FROM products WHERE barcode = 'SOFT-1'"));
     }
 
     void stockSaleReturnCut() {
@@ -500,6 +551,10 @@ private slots:
         QVERIFY(lines[1].components.isEmpty() && lines[2].components.isEmpty());
 
         pan.price = 4; // sube un componente: sube el compuesto
+        QVERIFY(ProductRepository::update(pan, false)); // al importar: se recalcula una vez, al final
+        QCOMPARE(ProductRepository::findById(torta.id)->price, 21.0);
+        QVERIFY(ProductRepository::recalcCompositePrices(DatabaseManager::instance().db()));
+        QCOMPARE(ProductRepository::findById(torta.id)->price, 23.0);
         QVERIFY(ProductRepository::update(pan));
         QCOMPARE(ProductRepository::findById(torta.id)->price, 23.0);
 
@@ -1289,6 +1344,15 @@ private slots:
         QCOMPARE(found["res-debe"].suggested, 7.0);
         QCOMPARE(found["res-quieto"].suggested, 3.0); // sin ventas, hasta su mínimo
         QCOMPARE(found["res-quieto"].daysLeft(), -1.0);
+        // En 0, sin ventas ni mínimo: no se sabe cuánto pedir, pero es un faltante.
+        const Product empty = make("res-cero", "Cero res", 0, 0);
+        const auto lists = [&](bool missing) {
+            const auto items = ReportRepository::restock(from, today, 7, missing);
+            return std::any_of(items.cbegin(), items.cend(), [](const RestockItem &i) { return i.barcode == "res-cero" && i.suggested == 0; });
+        };
+        QVERIFY(!lists(false) && lists(true));
+        QVERIFY(ProductRepository::setActive(empty.id, false));
+        QCOMPARE(ReportRepository::orderRows({found["res-jamon"]}).last(), QStringList({"res-jamon", "Jamon res", "0.2", "kg"}));
         const auto rows = ReportRepository::restockRows({found["res-jamon"]});
         QCOMPARE(rows.size(), 2);
         QCOMPARE(rows[0].size(), rows[1].size());
@@ -2116,6 +2180,10 @@ private slots:
             QCOMPARE(DatabaseManager::createSchema(db), QString());
             QVERIFY(value(db, "SELECT track_stock FROM products WHERE barcode = 'a'").toBool());
             QVERIFY(!value(db, "SELECT track_stock FROM products WHERE barcode = 'b'").toBool());
+            QVERIFY(QSqlQuery(db).exec("DROP INDEX table_items_session"));
+            QVERIFY(QSqlQuery(db).exec("UPDATE schema_version SET version = 16"));
+            QCOMPARE(DatabaseManager::createSchema(db), QString());
+            QCOMPARE(value(db, "SELECT COUNT(*) FROM sqlite_master WHERE name = 'table_items_session'").toInt(), 1);
 
             QSqlDatabase bad = openOld("mala"); // dos ventas con el mismo uuid: no se puede crear su índice único
             QVERIFY(QSqlQuery(bad).exec("INSERT INTO sales (timestamp, user_id, seller_name, total, uuid) VALUES ('hoy', 1, 'Ana', 1, 'a')"));
@@ -2125,6 +2193,44 @@ private slots:
         }
         QSqlDatabase::removeDatabase("vieja");
         QSqlDatabase::removeDatabase("mala");
+    }
+
+    void localCopyBringsOnlyWhatChanged() {
+        auto &mgr = DatabaseManager::instance();
+        if (!mgr.isCentral()) QSKIP("Solo con PostgreSQL");
+        Product same = product("copia1", "Igual"), changed = product("copia2", "Cambia"), gone = product("copia3", "Se va");
+        same.image = changed.image = "foto";
+        for (Product *p : {&same, &changed, &gone}) QVERIFY(ProductRepository::create(*p));
+        mgr.sync();
+        const auto cached = [&](int id, const QString &column) {
+            QSqlQuery q(mgr.cache());
+            return q.exec(QString("SELECT %1 FROM products WHERE id = %2").arg(column).arg(id)) && q.next() ? q.value(0) : QVariant();
+        };
+        QCOMPARE(cached(changed.id, "image").toByteArray(), QByteArray("foto"));
+        QVERIFY(QSqlQuery(mgr.cache()).exec("UPDATE products SET title = 'marca'")); // la pierde lo que se vuelva a copiar
+        Product added = product("copia2", "Nuevo"); // con el código que tenía otro
+        changed.barcode = "copia4";
+        changed.image = "otra";
+        QVERIFY(ProductRepository::update(changed) && ProductRepository::create(added));
+        QVERIFY(QSqlQuery(mgr.db()).exec(QString("DELETE FROM products WHERE id = %1").arg(gone.id)));
+        mgr.sync();
+        QCOMPARE(cached(same.id, "title").toString(), QString("marca")); // no se trajo otra vez
+        QCOMPARE(cached(changed.id, "title").toString(), QString("Cambia"));
+        QCOMPARE(cached(changed.id, "image").toByteArray(), QByteArray("otra"));
+        QCOMPARE(cached(added.id, "barcode").toString(), QString("copia2"));
+        QVERIFY(!cached(gone.id, "id").isValid());
+        for (const Product &p : {same, changed, added}) QVERIFY(QSqlQuery(mgr.db()).exec(QString("DELETE FROM products WHERE id = %1").arg(p.id)));
+        // Una venta de la que no se pueden leer sus renglones no se sube a medias: se queda aquí y se avisa.
+        QVERIFY(QSqlQuery(mgr.cache()).exec("INSERT INTO sales (timestamp, user_id, seller_name, total, uuid) VALUES ('2026-01-01T10:00:00', 1, 'Ana', 9, 'rota')"));
+        QVERIFY(QSqlQuery(mgr.cache()).exec("ALTER TABLE sale_items RENAME TO oculta"));
+        mgr.sync();
+        QVERIFY(!mgr.syncError().isEmpty());
+        QCOMPARE(mgr.pendingSales(), 1);
+        QSqlQuery uploaded(mgr.db());
+        QVERIFY(uploaded.exec("SELECT COUNT(*) FROM sales WHERE uuid = 'rota'") && uploaded.next());
+        QCOMPARE(uploaded.value(0).toInt(), 0);
+        QVERIFY(QSqlQuery(mgr.cache()).exec("ALTER TABLE oculta RENAME TO sale_items") && QSqlQuery(mgr.cache()).exec("DELETE FROM sales"));
+        QVERIFY(QSqlQuery(mgr.db()).exec("UPDATE products SET title = title")); // la siguiente prueba los trae otra vez, sin la marca
     }
 
     void sellsOfflineAndUploadsOnReconnect() {

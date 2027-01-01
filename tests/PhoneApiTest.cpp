@@ -152,6 +152,14 @@ private slots:
         QCOMPARE(p->category, QString("Panadería"));
         QCOMPARE(p->price, 3.5);
         QVERIFY(p->active);
+        auto stale = *p; // lo que leyó el teléfono; mientras, se vende una pieza
+        QVERIFY(QSqlQuery(DatabaseManager::instance().db()).exec("UPDATE products SET stock = stock - 1 WHERE barcode = '750111'"));
+        stale.price = 4;
+        QVERIFY(ProductRepository::updateBasics(stale) && ProductRepository::setImage(stale.id, "foto"));
+        QCOMPARE(ProductRepository::findById(stale.id)->stock, p->stock - 1);
+        QCOMPARE(ProductRepository::findById(stale.id)->price, 4.0);
+        QCOMPARE(ProductRepository::findById(stale.id)->image, QByteArray("foto"));
+        QVERIFY(ProductRepository::update(*p)); // como estaba
         const auto info = QJsonDocument::fromJson(call("GET", "/product", "t=" + admin + "&code=750111").body).object();
         QCOMPARE(info.value("category").toString(), QString("Panadería"));
         // Buscar por categoría, como en el teléfono sin PC.
@@ -336,6 +344,15 @@ private slots:
         QCOMPARE(again.size(), 4);
         QCOMPARE(call("POST", "/mesa/atender", "t=" + ana + mesa + first + "&ok=1").status, 200);
         QCOMPARE(call("POST", "/mesa/atender", "t=" + ana + mesa + first + "&ok=1").status, 404); // no se manda dos veces
+        { // otra caja la confirmó justo antes, o falla el guardado: todo o nada
+            const int session = RestaurantRepository::table(id)->sessionId, handled = requests[0].toObject().value("id").toInt();
+            const int waiting = again[1].toObject().value("id").toInt();
+            QVector<TableItem> lines = RestaurantRepository::request(session, waiting)->lines;
+            QVERIFY(!RestaurantRepository::addItems(session, lines, handled, 1));
+            lines.last().productId = 999999;
+            QVERIFY(!RestaurantRepository::addItems(session, lines, waiting, 1));
+            QVERIFY(RestaurantRepository::request(session, waiting).has_value()); // sigue por atender
+        }
         QCOMPARE(RestaurantRepository::table(id)->total, 50.0);
         QCOMPARE(RestaurantRepository::items(RestaurantRepository::table(id)->sessionId).first().note, QString("sin cebolla"));
         { // se dejó de vender uno de la preorden: no se confirma a medias

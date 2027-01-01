@@ -34,9 +34,11 @@ public:
     static qint64 permission(Report report); // además de ver Estadísticas
     // Qué pedir para vender [days] días más al ritmo de esas fechas sin bajar del mínimo. Por proveedor: primero el del producto
     // que se acaba antes, y al final lo que no tiene; dentro de cada uno, lo que se acaba antes.
-    static QVector<RestockItem> restock(const QDate &from, const QDate &to, int days);
+    // missing: también lo que está en 0 o en su mínimo aunque no haya con qué calcular cuánto pedir (suggested 0).
+    static QVector<RestockItem> restock(const QDate &from, const QDate &to, int days, bool missing = false);
     // Lo que hay que pedirle a un proveedor (-1 = lo que no tiene), para mandárselo. Sin costos. Vacío = nada.
     static QString orderText(const QVector<RestockItem> &items, int supplierId, const QString &storeName);
+    static QVector<QStringList> orderRows(const QVector<RestockItem> &items); // el pedido como tabla, sin costos
     static QVector<QStringList> restockRows(const QVector<RestockItem> &items); // para el CSV
     static QVector<QStringList> rows(Report report, const QDate &from, const QDate &to, QString *error); // vacío = falló
 };

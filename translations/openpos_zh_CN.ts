@@ -10817,14 +10817,176 @@ OpenPOS 每天提醒即将到期的产品，也可通过 Telegram。全部位于
         <translation>已复制</translation>
     </message>
     <message>
-        <location filename="../src/ui/SupplierWidget.cpp"/>
-        <source>restock_copy_hint</source>
-        <translation>根据最近 %1 天的销量，复制向所选供应商订购 %2 天用量的清单。可粘贴到 WhatsApp 或电子邮件中。</translation>
-    </message>
-    <message>
         <location filename="../src/database/ReportRepository.cpp"/>
         <source>restock_order_from</source>
         <translation>%1 的订单：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_migrate</source>
+        <translation>我来自其他软件</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_migrate_hint</source>
+        <translation>eleventa 或 Soft Restaurant：按步骤迁移商品。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MigrationDialog.cpp"/>
+        <source>migrate_title</source>
+        <translation>从其他软件迁移</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MigrationDialog.cpp"/>
+        <source>migrate_brief</source>
+        <translation>请按顺序操作：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MigrationDialog.cpp"/>
+        <source>migrate_eleventa_steps</source>
+        <translation>在 eleventa 中打开 &lt;b&gt;F3 Productos&lt;/b&gt;，点击 &lt;b&gt;Catálogo&lt;/b&gt;。
+部门保持为 &lt;b&gt;Todos&lt;/b&gt;，点击 &lt;b&gt;Exportar&lt;/b&gt;。只会导出列表中显示的商品：搜索框请留空。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MigrationDialog.cpp"/>
+        <source>migrate_soft_steps</source>
+        <translation>在 Soft Restaurant 中打开 &lt;b&gt;Mantenimiento → Exportar / importar datos → Catálogos → Exportar&lt;/b&gt;，勾选 &lt;b&gt;Productos&lt;/b&gt;，点击 &lt;b&gt;Exportar&lt;/b&gt;，会得到一个 ZIP 文件。
+回到这里，点击&lt;b&gt;选择文件&lt;/b&gt;并选中该 ZIP，无需解压。保存前可核对商品。
+如需迁移销售，在 &lt;b&gt;Exportar / importar datos&lt;/b&gt; 中再导出&lt;b&gt;销售（ventas）&lt;/b&gt;，会得到另一个 ZIP。商品导入后，在 &lt;b&gt;设置 → 系统 → 店铺数据 → 从其他软件迁移&lt;/b&gt; 中选择它。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MigrationDialog.cpp"/>
+        <source>migrate_excel_steps</source>
+        <translation>用 Excel 打开该文件。如果条码显示为 &lt;b&gt;7.5E+12&lt;/b&gt;，请将该列设为&lt;b&gt;数值格式、无小数&lt;/b&gt;。
+在&lt;b&gt;文件 → 另存为&lt;/b&gt;中选择类型 &lt;b&gt;CSV UTF-8（逗号分隔）&lt;/b&gt;。
+回到这里，点击&lt;b&gt;选择文件&lt;/b&gt;。保存前可核对各列和摘要。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MigrationDialog.cpp"/>
+        <source>migrate_only_products</source>
+        <translation>eleventa 仅迁移商品；Soft Restaurant 迁移商品和销售。客户和用户仍保留在原软件中：请勿删除。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MigrationDialog.cpp"/>
+        <source>migrate_choose_file</source>
+        <translation>选择文件</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MigrationDialog.cpp"/>
+        <source>migrate_file_types</source>
+        <translation>CSV 或 ZIP (*.csv *.txt *.zip)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MigrationDialog.cpp"/>
+        <source>migrate_sales_none</source>
+        <translation>文件中没有已付款的销售。已跳过（已取消、未付款或无日期）：%1。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MigrationDialog.cpp"/>
+        <source>migrate_sales_confirm</source>
+        <translation>将导入 %1 笔销售，从 %2 到 %3，合计 $%4。已跳过（已取消、未付款或无日期）：%5。
+
+请与 Soft Restaurant 的合计核对。库存和交班结算不会改变。导入后无法一次性移除：如有疑虑，请先导出店铺。
+
+是否导入？</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MigrationDialog.cpp"/>
+        <source>migrate_sales_unknown</source>
+        <translation>有 %1 种已售商品不在 OpenPOS 中：将显示编码而非名称。为避免这种情况，请先导入商品 ZIP。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MigrationDialog.cpp"/>
+        <source>migrate_sales_failed</source>
+        <translation>未导入任何销售。%1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MigrationDialog.cpp"/>
+        <source>migrate_sales_done</source>
+        <translation>已导入销售：%1。已存在：%2。</translation>
+    </message>
+    <message>
+        <location filename="../src/services/SoftRestaurant.cpp"/>
+        <source>migrate_zip_damaged</source>
+        <translation>无法读取 ZIP：文件已损坏、有密码或过大。请重新导出，或分时段导出。</translation>
+    </message>
+    <message>
+        <location filename="../src/services/SoftRestaurant.cpp"/>
+        <source>migrate_zip_unknown</source>
+        <translation>此 ZIP 不含 Soft Restaurant 的商品或销售。包含的文件：%1</translation>
+    </message>
+    <message>
+        <location filename="../src/services/SoftRestaurant.cpp"/>
+        <source>migrate_zip_columns</source>
+        <translation>未导入任何内容：%1 缺少列（%2）。
+
+现有的列：%3</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>order_make</source>
+        <translation>制作订单</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>order_make_hint</source>
+        <translation>显示所选供应商缺少的商品，填写订购数量并保存为文件。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>order_hint</source>
+        <translation>库存为 0、达到最低量或即将售完的商品。建议数量根据 %1 天的销量计算，可供 %2 天使用。可自行修改；填 0 则不包含。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>order_uncounted</source>
+        <translation>该供应商有 %1 种商品未开启库存管理，因此未列出。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>order_nothing</source>
+        <translation>%1 没有缺货：其商品均未为 0、未达到最低量，也不会很快售完。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>order_no_amounts</source>
+        <translation>请至少为一种商品填写订购数量。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>order_save</source>
+        <translation>保存订单</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>order_odt</source>
+        <translation>带表格的文档 (*.odt)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>order_xlsx</source>
+        <translation>Excel (*.xlsx)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>order_ods</source>
+        <translation>电子表格 (*.ods)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>order_file_name</source>
+        <translation>订单 %1 %2</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>order_replace</source>
+        <translation>%1 已存在。是否替换？</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>order_saved</source>
+        <translation>订单已保存至：
+%1</translation>
     </message>
 </context>
 </TS>

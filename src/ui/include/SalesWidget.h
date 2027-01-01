@@ -11,6 +11,7 @@
 #include <optional>
 
 class QLineEdit;
+class QTimer;
 class QTableWidget;
 class QLabel;
 class QDoubleSpinBox;
@@ -140,5 +141,7 @@ private:
     int m_orderId = -1;      // pedido que se está cobrando
     std::optional<Voucher> m_voucher; // vale escaneado para este ticket
     double m_voucherAmount = 0.0;     // lo que descuenta ahora
-    QHash<QByteArray, QPixmap> m_thumbs; // bytes de la imagen -> miniatura 96x96 (al editarla cambia la clave)
+    // shortcut: id y tamaño de la foto -> miniatura; una foto nueva que pese justo lo mismo se ve hasta reabrir. Si pasa, guardar su fecha.
+    QHash<std::pair<int, int>, QPixmap> m_thumbs;
+    QTimer *m_searchTimer; // un lector escribe todo el código de golpe: se busca al terminar, no en cada tecla
 };

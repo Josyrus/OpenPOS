@@ -1,4 +1,5 @@
 #pragma once
+#include <QHash>
 #include <QSqlDatabase>
 #include <QSqlQuery>
 #include <QString>
@@ -42,7 +43,7 @@ class DatabaseManager {
 public:
     static DatabaseManager &instance();
 
-    // shortcut: la contraseña de la base central queda en texto plano en OpenPOS.conf; usar un llavero del sistema si la computadora es compartida.
+    // La contraseña va en el llavero del sistema; solo si no hay llavero queda en texto plano en OpenPOS.conf (setSecret).
     static DbConnection central();
     static void saveCentral(const DbConnection &c);
     static QString secret(const QString &key); // del llavero del sistema, por computadora
@@ -132,8 +133,8 @@ private:
     static QString joinParts(QSqlDatabase db, const QString &source); // si source es una parte, le agrega las otras
     static QString packLogo(const QString &file);
     static QString unpackLogo(QSqlDatabase db, const QString &dir, QString *logo); // a dir/logo-<hash>.png; quita la tabla
-    // Copia las filas de table de src a dst (columnas en común), sin manejar la transacción. Error, o vacío.
-    static QString copyTable(QSqlDatabase src, QSqlDatabase dst, const QString &table, int *rows);
+    // Copia las filas de table (las de where, si se da) de src a dst (columnas en común), sin manejar la transacción. Error, o vacío.
+    static QString copyTable(QSqlDatabase src, QSqlDatabase dst, const QString &table, int *rows, const QString &where = {});
     void goOffline();
     void probe();      // en otro hilo, para no congelar la caja mientras el servidor no responde
     void reconnect();
@@ -146,6 +147,7 @@ private:
     bool m_offline = false;
     bool m_probing = false;
     QSqlDatabase m_cache;
+    QHash<int, QString> m_copied; // producto -> xmin de su renglón en la central cuando se copió a m_cache
     QTimer *m_probe = nullptr;
     QElapsedTimer m_lastCheck;
     QString m_error;

@@ -13,6 +13,9 @@ Qt 6 (Widgets, Sql, Network, PrintSupport, SerialPort, Svg; Test en las pruebas;
 OpenSSL (certificado propio y cifrado del servidor del escáner)
   OpenSSL Project, Apache 2.0 · https://www.openssl.org
 
+zlib (abre el ZIP que exporta Soft Restaurant y guarda los pedidos en .ods y .xlsx)
+  Jean-loup Gailly y Mark Adler, licencia zlib · https://zlib.net
+
 PostgreSQL (base de datos central, controlador QPSQL de Qt)
   PostgreSQL Global Development Group, licencia PostgreSQL · https://www.postgresql.org
 

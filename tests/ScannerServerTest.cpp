@@ -1,6 +1,9 @@
 #include <QTest>
 #include "../src/services/include/ScannerServer.h"
 #include <QSslSocket>
+#include <QTcpServer>
+#include <QTimer>
+#include <memory>
 #include <QTemporaryDir>
 #include <QFile>
 #include "../src/services/include/TlsIdentity.h"
@@ -163,6 +166,38 @@ private slots:
         client.write("POST /photo?k=x HTTP/1.1\r\nContent-Length: 999999999\r\n\r\n");
         QByteArray got;
         QTRY_VERIFY_WITH_TIMEOUT((got += client.readAll()).contains("413"), 3000);
+    }
+
+    void idleConnectionsAreClosedAndLimited() {
+        QTcpServer server;
+        connect(&server, &QTcpServer::pendingConnectionAvailable, &server, [&server] {
+            while (QTcpSocket *sock = server.nextPendingConnection())
+                ScannerServer::serve(sock, &server, [](const QString &, const QByteArray &) { return ScannerServer::Reply{200, "listo"}; }, 100);
+        });
+        QVERIFY(server.listen(QHostAddress::LocalHost, 0));
+        const auto open = [&server] { return server.findChildren<QTcpSocket *>(Qt::FindDirectChildrenOnly).size(); };
+        std::vector<std::unique_ptr<QTcpSocket>> clients;
+        for (int i = 0; i < ScannerServer::MaxConnections + 20; ++i) {
+            clients.push_back(std::make_unique<QTcpSocket>());
+            clients.back()->connectToHost(QHostAddress::LocalHost, server.serverPort());
+            QTRY_COMPARE(clients.back()->state(), QAbstractSocket::ConnectedState);
+        }
+        QTRY_COMPARE(open(), ScannerServer::MaxConnections); // las de más se cortan
+        clients.front()->write("GET / HTTP/1.1\r\n"); // media petición no alarga su minuto
+        QTest::qWait(50);
+        const auto timers = server.findChildren<QTimer *>();
+        QCOMPARE(timers.size(), ScannerServer::MaxConnections);
+        for (QTimer *t : timers) {
+            QCOMPARE(t->interval(), 60000);
+            QVERIFY(t->isActive());
+            t->start(1); // sin esperar el minuto
+        }
+        QTRY_COMPARE(open(), 0);
+        QTcpSocket client; // y se vuelve a atender
+        client.connectToHost(QHostAddress::LocalHost, server.serverPort());
+        client.write("GET / HTTP/1.1\r\n\r\n");
+        QByteArray got;
+        QTRY_VERIFY((got += client.readAll()).contains("listo"));
     }
 };
 

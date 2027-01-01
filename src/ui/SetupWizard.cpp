@@ -1,5 +1,6 @@
 #include "include/SetupWizard.h"
 #include "include/DatabaseDialog.h"
+#include "include/MigrationDialog.h"
 #include "include/Motion.h"
 #include "include/SlideBox.h"
 #include "include/Theme.h"
@@ -181,11 +182,12 @@ SetupWizard::Result SetupWizard::run(QString *productsCsv) {
     // --- Bienvenida ---
     QVBoxLayout *box = addPage(QObject::tr("setup_welcome"), QObject::tr("setup_welcome_hint"));
     auto *createBtn = choice("building-store", QObject::tr("setup_new_store"), QObject::tr("setup_new_store_hint"));
+    auto *migrateBtn = choice("package", QObject::tr("setup_migrate"), QObject::tr("setup_migrate_hint"));
     auto *openBtn = choice("file-text", QObject::tr("setup_open_store"), QObject::tr("setup_open_store_hint"));
     auto *centralBtn = choice("switch-horizontal", QObject::tr("setup_central"),
                               central ? QObject::tr("setup_central_on").arg(DatabaseManager::central().host) : QObject::tr("setup_central_hint"));
     openBtn->setEnabled(!central); // la central es de todas las cajas: no se reemplaza desde una
-    for (QPushButton *b : {createBtn, openBtn, centralBtn}) box->addWidget(b);
+    for (QPushButton *b : {createBtn, migrateBtn, openBtn, centralBtn}) box->addWidget(b);
     box->addStretch();
 
     // --- Negocio ---
@@ -420,13 +422,19 @@ SetupWizard::Result SetupWizard::run(QString *productsCsv) {
         show(step + 1);
     });
 
-    // --- Los tres caminos ---
+    // --- Los cuatro caminos ---
     const auto restart = [&] {
         WhatsNew::showIfUpdated(nullptr, true); // solo anota la versión: recién instalado no hay novedades que contar
         result = Result::Restart;
         dlg.accept();
     };
     QObject::connect(createBtn, &QPushButton::clicked, &dlg, [=] { show(Business); });
+    QObject::connect(migrateBtn, &QPushButton::clicked, &dlg, [&dlg, setCsv, show] { // igual que una nueva, con el archivo ya elegido
+        const QString path = chooseMigrationFile(&dlg);
+        if (path.isEmpty()) return;
+        setCsv(path);
+        show(Business);
+    });
     QObject::connect(openBtn, &QPushButton::clicked, &dlg, [&, restart] {
         const QString source = QFileDialog::getOpenFileName(&dlg, QObject::tr("setup_open_store"), QString(), "OpenPOS (*.db)");
         if (source.isEmpty()) return;

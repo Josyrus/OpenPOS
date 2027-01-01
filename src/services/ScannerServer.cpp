@@ -1,7 +1,9 @@
 #include "include/ScannerServer.h"
 #include "include/TlsIdentity.h"
 #include <QSslConfiguration>
+#include <QSslSocket>
 #include <QTcpSocket>
+#include <QTimer>
 #include <QUrl>
 #include <QNetworkInterface>
 #include <QRegularExpression>
@@ -119,6 +121,18 @@ void ScannerServer::onNewConnection() {
 void ScannerServer::serve(QTcpSocket *sock, QObject *context, std::function<Reply(const QString &, const QByteArray &)> respond,
                           qsizetype maxBody, const QByteArray &extraHeaders) {
     connect(sock, &QTcpSocket::disconnected, sock, &QObject::deleteLater);
+    // Las conexiones son hijas del servidor. Sin estos topes, un teléfono que abre miles y no pide nada acaba con los archivos
+    // que el sistema deja abrir, y ya no se puede guardar una venta.
+    if (context->findChildren<QTcpSocket *>(Qt::FindDirectChildrenOnly).size() > MaxConnections) return sock->abort();
+    auto *idle = new QTimer(sock); // un minuto para mandar la petición completa y, al contestar, uno sin que avance el envío
+    idle->setSingleShot(true);
+    connect(idle, &QTimer::timeout, sock, [sock] {
+        sock->abort();
+        sock->deleteLater(); // si se cortó antes de llegar aquí, ya no avisa con disconnected
+    });
+    connect(sock, &QTcpSocket::bytesWritten, idle, qOverload<>(&QTimer::start));
+    if (auto *tls = qobject_cast<QSslSocket *>(sock)) connect(tls, &QSslSocket::encryptedBytesWritten, idle, qOverload<>(&QTimer::start));
+    idle->start(IdleMs);
     auto buf = std::make_shared<QByteArray>();
     connect(sock, &QTcpSocket::readyRead, context, [sock, buf, respond, maxBody, extraHeaders] {
         *buf += sock->readAll();

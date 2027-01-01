@@ -17,14 +17,19 @@ static QString wholesaleJson(const Product &p) {
     return QString::fromUtf8(QJsonDocument(tiers).toJson(QJsonDocument::Compact));
 }
 
-static Product fromQuery(QSqlQuery &q) {
+// Lo de los listados: sin la foto, solo su tamaño. Leer las de miles de productos congela la pantalla.
+static const QString ListColumns = "id, barcode, title, description, category, length(image) AS image_size, price, cost, sold_by_weight, sold_by_volume, "
+                                   "stock, track_stock, min_stock, active, custom_fields, wholesale_prices, composite_extra, warranty_days, expiry_days, supplier_id";
+
+static Product fromQuery(QSqlQuery &q, bool listed = false) {
     Product p;
     p.id = q.value("id").toInt();
     p.barcode = q.value("barcode").toString();
     p.title = q.value("title").toString();
     p.description = q.value("description").toString();
     p.category = q.value("category").toString();
-    p.image = q.value("image").toByteArray();
+    if (listed) p.imageSize = q.value("image_size").toInt();
+    else p.image = q.value("image").toByteArray();
     p.price = q.value("price").toDouble();
     p.cost = q.value("cost").toDouble();
     p.soldByWeight = saleUnit(q.value("sold_by_weight").toBool(), q.value("sold_by_volume").toBool());
@@ -44,12 +49,19 @@ static Product fromQuery(QSqlQuery &q) {
 
 QVector<Product> ProductRepository::all(bool onlyActive) {
     QVector<Product> result;
-    QString sql = "SELECT * FROM products";
+    QString sql = "SELECT " + ListColumns + " FROM products";
     if (onlyActive) sql += " WHERE active = TRUE";
     sql += " ORDER BY title";
     QSqlQuery q(sql, DatabaseManager::instance().readDb());
-    while (q.next()) result.append(fromQuery(q));
+    while (q.next()) result.append(fromQuery(q, true));
     return result;
+}
+
+QByteArray ProductRepository::image(int id) {
+    QSqlQuery q(DatabaseManager::instance().readDb());
+    q.prepare("SELECT image FROM products WHERE id = :id");
+    q.bindValue(":id", id);
+    return q.exec() && q.next() ? q.value(0).toByteArray() : QByteArray();
 }
 
 std::optional<Product> ProductRepository::findById(int id) {
@@ -77,12 +89,12 @@ QVector<Product> ProductRepository::search(const QString &term) {
     QVector<Product> result;
     QSqlQuery q(DatabaseManager::instance().readDb());
     // Como en el teléfono: nombre, código o categoría ("vino" encuentra la categoría "Vinos y licores").
-    q.prepare("SELECT * FROM products WHERE active = TRUE AND (lower(title) LIKE :t1 OR lower(barcode) LIKE :t2 OR lower(category) LIKE :t3) ORDER BY title");
+    q.prepare("SELECT " + ListColumns + " FROM products WHERE active = TRUE AND (lower(title) LIKE :t1 OR lower(barcode) LIKE :t2 OR lower(category) LIKE :t3) ORDER BY title");
     q.bindValue(":t1", "%" + term.toLower() + "%");
     q.bindValue(":t2", "%" + term.toLower() + "%");
     q.bindValue(":t3", "%" + term.toLower() + "%");
     if (q.exec()) {
-        while (q.next()) result.append(fromQuery(q));
+        while (q.next()) result.append(fromQuery(q, true));
     }
     return result;
 }
@@ -96,6 +108,41 @@ QString ProductRepository::generateUniqueBarcode() {
     return candidate;
 }
 
+static QString customJson(const QVariantMap &custom) {
+    return QJsonDocument(QJsonObject::fromVariantMap(custom)).toJson(QJsonDocument::Compact);
+}
+
+// Lo que create() y update() guardan igual.
+static void bindFields(QSqlQuery &q, const Product &product) {
+    q.bindValue(":bc", product.barcode);
+    q.bindValue(":t", product.title);
+    q.bindValue(":d", product.description);
+    q.bindValue(":cat", product.category.isNull() ? QString("") : product.category); // QString nula = NULL, y la columna es NOT NULL
+    q.bindValue(":img", product.image);
+    q.bindValue(":p", product.price);
+    q.bindValue(":w", product.soldByWeight != ByPiece);
+    q.bindValue(":v", product.soldByWeight == ByVolume);
+    q.bindValue(":s", product.stock);
+    q.bindValue(":ts", product.trackStock);
+    q.bindValue(":ms", product.minStock);
+    q.bindValue(":a", product.active);
+    q.bindValue(":wd", qMax(0, product.warrantyDays));
+    q.bindValue(":cf", customJson(product.custom));
+    q.bindValue(":wp", wholesaleJson(product));
+    q.bindValue(":co", product.cost);
+    q.bindValue(":ed", product.expiryDays);
+    q.bindValue(":su", product.supplierId > 0 ? QVariant(product.supplierId) : QVariant(QMetaType::fromType<int>()));
+}
+
+// Solo ese campo: no pisa existencias ni imagen.
+static bool saveCustom(int id, const QVariantMap &custom) {
+    QSqlQuery q(DatabaseManager::instance().db());
+    q.prepare("UPDATE products SET custom_fields = :cf WHERE id = :id");
+    q.bindValue(":cf", customJson(custom));
+    q.bindValue(":id", id);
+    return q.exec();
+}
+
 bool ProductRepository::create(Product &product) {
     if (product.barcode.trimmed().isEmpty()) {
         product.barcode = generateUniqueBarcode();
@@ -106,24 +153,7 @@ bool ProductRepository::create(Product &product) {
         INSERT INTO products (barcode, title, description, image, price, sold_by_weight, sold_by_volume, stock, track_stock, min_stock, active, custom_fields, category, warranty_days, wholesale_prices, cost, expiry_days, supplier_id)
         VALUES (:bc, :t, :d, :img, :p, :w, :v, :s, :ts, :ms, :a, :cf, :cat, :wd, :wp, :co, :ed, :su) RETURNING id
     )");
-    q.bindValue(":bc", product.barcode);
-    q.bindValue(":t", product.title);
-    q.bindValue(":d", product.description);
-    q.bindValue(":cat", product.category.isNull() ? QString("") : product.category); // QString nula = NULL, y la columna es NOT NULL
-    q.bindValue(":img", product.image);
-    q.bindValue(":p", product.price);
-    q.bindValue(":w", product.soldByWeight != ByPiece);
-    q.bindValue(":v", product.soldByWeight == ByVolume);
-    q.bindValue(":s", product.stock);
-    q.bindValue(":ts", product.trackStock);
-    q.bindValue(":ms", product.minStock);
-    q.bindValue(":a", product.active);
-    q.bindValue(":wd", qMax(0, product.warrantyDays));
-    q.bindValue(":cf", QString(QJsonDocument(QJsonObject::fromVariantMap(product.custom)).toJson(QJsonDocument::Compact)));
-    q.bindValue(":wp", wholesaleJson(product));
-    q.bindValue(":co", product.cost);
-    q.bindValue(":ed", product.expiryDays);
-    q.bindValue(":su", product.supplierId > 0 ? QVariant(product.supplierId) : QVariant(QMetaType::fromType<int>()));
+    bindFields(q, product);
 
     const int newId = DatabaseManager::insertReturningId(q);
     if (newId < 0) return false;
@@ -131,33 +161,35 @@ bool ProductRepository::create(Product &product) {
     return true; // uno nuevo aún no es componente de nada: no cambia el precio de ningún compuesto
 }
 
-bool ProductRepository::update(const Product &product) {
+bool ProductRepository::update(const Product &product, bool recalc) {
     QSqlQuery q(DatabaseManager::instance().db());
     q.prepare(R"(
         UPDATE products SET barcode=:bc, title=:t, description=:d, image=:img,
             price=:p, sold_by_weight=:w, sold_by_volume=:v, stock=:s, track_stock=:ts, min_stock=:ms, active=:a, custom_fields=:cf, category=:cat, warranty_days=:wd, wholesale_prices=:wp, cost=:co, expiry_days=:ed, supplier_id=:su
         WHERE id=:id
     )");
-    q.bindValue(":bc", product.barcode);
-    q.bindValue(":t", product.title);
-    q.bindValue(":d", product.description);
-    q.bindValue(":cat", product.category.isNull() ? QString("") : product.category); // QString nula = NULL, y la columna es NOT NULL
-    q.bindValue(":img", product.image);
-    q.bindValue(":p", product.price);
-    q.bindValue(":w", product.soldByWeight != ByPiece);
-    q.bindValue(":v", product.soldByWeight == ByVolume);
-    q.bindValue(":s", product.stock);
-    q.bindValue(":ts", product.trackStock);
-    q.bindValue(":ms", product.minStock);
-    q.bindValue(":a", product.active);
-    q.bindValue(":wd", qMax(0, product.warrantyDays));
-    q.bindValue(":cf", QString(QJsonDocument(QJsonObject::fromVariantMap(product.custom)).toJson(QJsonDocument::Compact)));
-    q.bindValue(":wp", wholesaleJson(product));
-    q.bindValue(":co", product.cost);
-    q.bindValue(":ed", product.expiryDays);
-    q.bindValue(":su", product.supplierId > 0 ? QVariant(product.supplierId) : QVariant(QMetaType::fromType<int>()));
+    bindFields(q, product);
     q.bindValue(":id", product.id);
-    return q.exec() && recalcCompositePrices(DatabaseManager::instance().db()); // si es componente, cambia su compuesto
+    return q.exec() && (!recalc || recalcCompositePrices(DatabaseManager::instance().db())); // si es componente, cambia su compuesto
+}
+
+bool ProductRepository::updateBasics(const Product &product) {
+    QSqlQuery q(DatabaseManager::instance().db());
+    q.prepare("UPDATE products SET title = :t, category = :cat, price = :p, active = :a WHERE id = :id");
+    q.bindValue(":t", product.title);
+    q.bindValue(":cat", product.category.isNull() ? QString("") : product.category);
+    q.bindValue(":p", product.price);
+    q.bindValue(":a", product.active);
+    q.bindValue(":id", product.id);
+    return q.exec() && recalcCompositePrices(DatabaseManager::instance().db());
+}
+
+bool ProductRepository::setImage(int id, const QByteArray &image) {
+    QSqlQuery q(DatabaseManager::instance().db());
+    q.prepare("UPDATE products SET image = :img WHERE id = :id");
+    q.bindValue(":img", image);
+    q.bindValue(":id", id);
+    return q.exec();
 }
 
 bool ProductRepository::setActive(int id, bool active) {
@@ -235,11 +267,7 @@ bool ProductRepository::removeCustomField(const QString &name) {
     if (!mgr.begin()) return false;
     for (Product p : all(false)) { // también los desactivados
         if (!p.custom.remove(name)) continue;
-        QSqlQuery q(mgr.db());
-        q.prepare("UPDATE products SET custom_fields = :cf WHERE id = :id"); // solo ese campo: no pisa existencias ni imagen
-        q.bindValue(":cf", QString(QJsonDocument(QJsonObject::fromVariantMap(p.custom)).toJson(QJsonDocument::Compact)));
-        q.bindValue(":id", p.id);
-        if (!q.exec()) {
+        if (!saveCustom(p.id, p.custom)) {
             mgr.rollback();
             return false;
         }
@@ -260,11 +288,7 @@ bool ProductRepository::renameCustomField(const QString &from, const QString &to
     for (Product p : all(false)) { // también los desactivados
         if (!p.custom.contains(from)) continue;
         p.custom[to] = p.custom.take(from);
-        QSqlQuery q(mgr.db());
-        q.prepare("UPDATE products SET custom_fields = :cf WHERE id = :id"); // solo ese campo: no pisa existencias ni imagen
-        q.bindValue(":cf", QString(QJsonDocument(QJsonObject::fromVariantMap(p.custom)).toJson(QJsonDocument::Compact)));
-        q.bindValue(":id", p.id);
-        if (!q.exec()) {
+        if (!saveCustom(p.id, p.custom)) {
             mgr.rollback();
             return false;
         }
@@ -304,11 +328,7 @@ bool ProductRepository::changeCustomFieldType(const QString &name, const QString
         if (!p) continue;
         if (it.value().isEmpty()) p->custom.remove(name);
         else p->custom[name] = it.value();
-        QSqlQuery q(mgr.db());
-        q.prepare("UPDATE products SET custom_fields = :cf WHERE id = :id"); // solo ese campo: no pisa existencias ni imagen
-        q.bindValue(":cf", QString(QJsonDocument(QJsonObject::fromVariantMap(p->custom)).toJson(QJsonDocument::Compact)));
-        q.bindValue(":id", p->id);
-        if (!q.exec()) {
+        if (!saveCustom(p->id, p->custom)) {
             mgr.rollback();
             return false;
         }

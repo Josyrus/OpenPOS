@@ -25,6 +25,7 @@ public:
 
 signals:
     void saved();
+    void productsFileChosen(const QString &csv); // de otro programa: MainWindow lo abre en Productos
     void navMoved(); // las secciones pasan arriba o a un lado
 
 protected:

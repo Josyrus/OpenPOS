@@ -536,7 +536,11 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     mainLayout->addWidget(panel);
 
     connect(m_barcodeEdit, &QLineEdit::returnPressed, this, &SalesWidget::onBarcodeEntered);
-    connect(m_barcodeEdit, &QLineEdit::textChanged, this, &SalesWidget::loadProducts);
+    m_searchTimer = new QTimer(this);
+    m_searchTimer->setSingleShot(true);
+    m_searchTimer->setInterval(150);
+    connect(m_searchTimer, &QTimer::timeout, this, &SalesWidget::loadProducts);
+    connect(m_barcodeEdit, &QLineEdit::textChanged, m_searchTimer, qOverload<>(&QTimer::start));
     connect(m_barcodeEdit, &QLineEdit::textChanged, this, [this](const QString &text) {
         // Que se vea que "3*" se entendió antes de escanear.
         const auto [pieces, rest] = splitQuantity(text);
@@ -585,6 +589,7 @@ void SalesWidget::showEvent(QShowEvent *event) {
 }
 
 void SalesWidget::loadProducts() {
+    m_searchTimer->stop();
     m_productGrid->clear();
     auto products = ProductRepository::search(splitQuantity(m_barcodeEdit->text()).second);
     const bool byPrice = m_sortCombo->currentIndex() == 1, descending = m_sortBtn->isChecked();
@@ -599,17 +604,18 @@ void SalesWidget::loadProducts() {
         if (!m_category.isEmpty() && p.category != m_category) continue;
         if (m_lowStockOnly && !(p.trackStock && p.stock <= p.minStock)) continue;
         QPixmap pix;
-        if (!p.image.isEmpty()) {
-            // Cada tecla recarga la cuadrícula: decodifica y escala cada imagen una sola vez.
-            auto it = m_thumbs.find(p.image);
+        if (p.imageSize > 0) {
+            // Cada búsqueda recarga la cuadrícula: lee, decodifica y escala cada imagen una sola vez.
+            const std::pair key(p.id, p.imageSize);
+            auto it = m_thumbs.find(key);
             if (it == m_thumbs.end()) {
                 QPixmap raw;
-                raw.loadFromData(p.image);
+                raw.loadFromData(ProductRepository::image(p.id));
                 if (!raw.isNull()) { // llena la foto de la tarjeta, recortada al centro
                     raw = raw.scaled(CardW, ImageH, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
                     raw = raw.copy((raw.width() - CardW) / 2, (raw.height() - ImageH) / 2, CardW, ImageH);
                 }
-                it = m_thumbs.insert(p.image, raw);
+                it = m_thumbs.insert(key, raw);
             }
             pix = *it;
         }
@@ -655,11 +661,13 @@ void SalesWidget::loadProducts() {
 
 void SalesWidget::onBarcodeEntered() {
     const auto [pieces, code] = splitQuantity(m_barcodeEdit->text());
+    const auto product = code.isEmpty() ? std::nullopt : ProductRepository::findByBarcode(code);
+    if (!product && m_searchTimer->isActive()) loadProducts(); // Enter antes de que se buscara lo escrito
     // búsqueda por nombre con un solo resultado: Enter lo agrega
     int singleId = m_productGrid->count() == 1 ? m_productGrid->item(0)->data(Qt::UserRole).toInt() : -1;
     m_barcodeEdit->clear();
     if (code.isEmpty()) return;
-    if (auto product = ProductRepository::findByBarcode(code)) {
+    if (product) {
         addProductToCart(*product, false, pieces);
         return;
     }
@@ -1502,7 +1510,7 @@ void SalesWidget::onFinishSale() {
         QInputDialog dlg(this);
         dlg.setWindowTitle(QObject::tr("sell_voucher_payment"));
         dlg.setInputMode(QInputDialog::DoubleInput);
-        dlg.setDoubleRange(0.01, 999999);
+        dlg.setDoubleRange(0.01, 99999999); // como el fondo de caja
         dlg.setDoubleDecimals(2);
         dlg.setOkButtonText(QObject::tr("sell_ok_enter"));
         dlg.setCancelButtonText(QObject::tr("common_cancel_esc"));
@@ -1547,13 +1555,13 @@ void SalesWidget::onFinishSale() {
     }
 
     // Efectivo (o su parte en un mixto, o el anticipo de lo fiado): con cuánto paga el cliente y cuánto cambio se le da.
-    const double cashDue = method == "tarjeta" || method == "transferencia" ? 0 : qRound((due - cardPart - valePart - transferPart - creditPart) * 100) / 100.0;
+    const double cashDue = method == "tarjeta" || method == "transferencia" ? 0 : qRound64((due - cardPart - valePart - transferPart - creditPart) * 100) / 100.0;
     double received = cashDue;
     if (cashDue > 0) {
         QInputDialog dlg(this);
         dlg.setWindowTitle(QObject::tr("sell_cash_payment"));
         dlg.setInputMode(QInputDialog::DoubleInput);
-        dlg.setDoubleRange(cashDue, 999999); // menos de lo que se debe no alcanza
+        dlg.setDoubleRange(cashDue, 99999999); // menos de lo que se debe no alcanza
         dlg.setDoubleDecimals(2);
         dlg.setDoubleValue(cashDue);
         dlg.setOkButtonText(QObject::tr("sell_charge_enter"));
@@ -1748,7 +1756,7 @@ void SalesWidget::onReprint() {
 
 double SalesWidget::customerDiscount(const SaleItem &item) const {
     if (!m_customerDiner.isEmpty() && item.diner != m_customerDiner) return 0; // cuenta separada: no es lo suyo
-    return qRound(item.quantity * item.unitPrice * m_customer.discount) / 100.0; // % del importe, a centavos
+    return qRound64(item.quantity * item.unitPrice * m_customer.discount) / 100.0; // % del importe, a centavos
 }
 
 void SalesWidget::setCustomer(const Customer &customer, const QString &onlyDiner) {

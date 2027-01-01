@@ -104,8 +104,12 @@ QVector<int> guessFields(const QStringList &headers, const QVector<QStringList> 
     static const QMap<int, QStringList> aliases = {
         {Barcode, {"codigo", "clave", "sku"}},
         {Title, {"nombre", "producto", "articulo"}},
-        {Category, {"linea", "departamento"}},
-        {Price, {"precio publico", "precio al publico", "precio de venta"}}};
+        {Category, {"linea", "departamento", "grupo"}},
+        {Price, {"precio publico", "precio al publico", "precio de venta", "precio venta", "precio con impuesto"}},
+        {Cost, {"precio costo", "precio de costo"}},
+        {Stock, {"existencia", "inventario"}},
+        {MinStock, {"inv. minimo", "inventario minimo"}},
+        {Wholesale, {"precio mayoreo", "precio de mayoreo"}}};
     QVector<int> found(headers.size(), -1);
     for (int c = 0; c < headers.size(); ++c)
         for (int f = 0; f < names.size(); ++f)
@@ -129,6 +133,23 @@ QVector<int> guessFields(const QStringList &headers, const QVector<QStringList> 
     // Las listas de proveedores llaman "descripción" al nombre del producto.
     if (const int c = found.indexOf(int(Description)); c >= 0 && !found.contains(int(Title))) found[c] = Title;
     return found;
+}
+
+void adaptEleventa(const QStringList &headers, const QVector<int> &fields, QVector<QStringList> &rows) {
+    QStringList names;
+    for (const QString &h : headers) names << fold(h);
+    if (!names.contains("precio venta") || !names.contains("tipo de venta")) return;
+    const int price = fields.indexOf(int(Price)), type = names.indexOf("tipo de venta");
+    for (QStringList &row : rows) {
+        const bool bulk = saleByWeight(clean(row.value(type))).value_or(ByPiece) != ByPiece;
+        for (int c = 0; c < qMin(row.size(), fields.size()); ++c) {
+            bool ok = false;
+            const double value = parseNumber(clean(row[c]), &ok);
+            if (!ok) continue;
+            if (bulk && (fields[c] == Stock || fields[c] == MinStock)) row[c] = QString::number(value * 1000, 'g', 15);
+            if (fields[c] == Wholesale && (value == 0 || value == parseNumber(clean(row.value(price)), &ok))) row[c].clear();
+        }
+    }
 }
 
 QString toCsv(const QVector<QStringList> &rows) {

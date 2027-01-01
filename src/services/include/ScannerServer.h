@@ -19,6 +19,8 @@ public:
     static constexpr quint16 DefaultPort = 8765;
     static constexpr qsizetype MaxBody = 4 * 1024 * 1024; // una foto ya reducida por la app
 
+    static constexpr int MaxConnections = 200, IdleMs = 60 * 1000; // por servidor
+
     struct Reply {
         int status;
         QByteArray body;

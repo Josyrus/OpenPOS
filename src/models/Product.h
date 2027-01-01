@@ -13,6 +13,7 @@ struct Product {
     QString description;    // opcional
     QString category;       // vacío = sin categoría; se elige de las existentes o se crea una nueva
     QByteArray image;       // opcional, bytes PNG/JPEG guardados en la BD
+    int imageSize = 0;      // solo en los listados, que no traen image: 0 = sin foto
     double price = 0.0;     // precio de venta por pieza o POR GRAMO o mililitro (en pantalla se muestra y captura por kg o litro)
     double cost = 0.0;      // lo que le cuesta a la tienda, por pieza o por gramo como price; 0 = sin capturar. En un compuesto se calcula
     SaleUnit soldByWeight = ByPiece; // por pieza, o a granel: por peso o por volumen

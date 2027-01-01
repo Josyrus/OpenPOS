@@ -12,12 +12,18 @@ class QSqlDatabase;
 
 class ProductRepository {
 public:
+    // all() y search() no traen la foto, solo imageSize: lo que devuelven no se guarda con update(), la borraría.
     static QVector<Product> all(bool onlyActive = true);
+    static QByteArray image(int id);
     static std::optional<Product> findById(int id);
     static std::optional<Product> findByBarcode(const QString &barcode);
     static QVector<Product> search(const QString &term);
     static bool create(Product &product);
-    static bool update(const Product &product);
+    // recalc = false: quien guarda muchos llama al final a recalcCompositePrices, una sola vez.
+    static bool update(const Product &product, bool recalc = true);
+    // Desde el teléfono, sin tocar lo demás: con todo el renglón se perdería lo que otra caja vendió mientras tanto.
+    static bool updateBasics(const Product &product); // título, categoría, precio y activo
+    static bool setImage(int id, const QByteArray &image);
     static bool setActive(int id, bool active);
     // Borra el producto con su receta, modelo 3D y promociones, y lo anota en Borrados. Falla (con error) si tiene
     // historial o es componente de otro: esos solo se desactivan.

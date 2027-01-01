@@ -79,7 +79,7 @@ struct Sale {
     double total() const {
         double t = 0.0;
         for (const auto &it : items) t += it.subtotal();
-        return t - 0; // totalDiscount ya reflejado en items si se desea global
+        return t;
     }
 };
 

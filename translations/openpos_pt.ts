@@ -10817,14 +10817,176 @@ Nova seção Fornecedores: a lista sai agrupada por quem fornece, e você copia 
         <translation>Copiado</translation>
     </message>
     <message>
-        <location filename="../src/ui/SupplierWidget.cpp"/>
-        <source>restock_copy_hint</source>
-        <translation>Copia o que convém pedir ao fornecedor escolhido, conforme o vendido nos últimos %1 dias e para cobrir %2 dias. Cole no WhatsApp ou em um e-mail.</translation>
-    </message>
-    <message>
         <location filename="../src/database/ReportRepository.cpp"/>
         <source>restock_order_from</source>
         <translation>Pedido de %1:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_migrate</source>
+        <translation>Venho de outro programa</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_migrate_hint</source>
+        <translation>eleventa ou Soft Restaurant: traga seus produtos passo a passo.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MigrationDialog.cpp"/>
+        <source>migrate_title</source>
+        <translation>Migrar de outro programa</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MigrationDialog.cpp"/>
+        <source>migrate_brief</source>
+        <translation>Siga estes passos em ordem:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MigrationDialog.cpp"/>
+        <source>migrate_eleventa_steps</source>
+        <translation>No eleventa, abra &lt;b&gt;F3 Productos&lt;/b&gt; e clique em &lt;b&gt;Catálogo&lt;/b&gt;.
+Deixe o departamento em &lt;b&gt;Todos&lt;/b&gt; e clique em &lt;b&gt;Exportar&lt;/b&gt;. Só sai o que aparece na lista: deixe a busca vazia.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MigrationDialog.cpp"/>
+        <source>migrate_soft_steps</source>
+        <translation>No Soft Restaurant, abra &lt;b&gt;Mantenimiento → Exportar / importar datos → Catálogos → Exportar&lt;/b&gt;, marque &lt;b&gt;Productos&lt;/b&gt; e clique em &lt;b&gt;Exportar&lt;/b&gt;. Sai um arquivo ZIP.
+Aqui, clique em &lt;b&gt;Escolher arquivo&lt;/b&gt; e escolha esse ZIP, sem descompactar. Antes de salvar você revisa os produtos.
+Para as vendas, em &lt;b&gt;Exportar / importar datos&lt;/b&gt; exporte também as &lt;b&gt;vendas (ventas)&lt;/b&gt;: sai outro ZIP. Com os produtos já importados, escolha-o em &lt;b&gt;Configuração → Sistema → Dados da loja → Migrar de outro programa&lt;/b&gt;.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MigrationDialog.cpp"/>
+        <source>migrate_excel_steps</source>
+        <translation>Abra esse arquivo no Excel. Se os códigos aparecerem como &lt;b&gt;7.5E+12&lt;/b&gt;, coloque essa coluna no formato &lt;b&gt;Número, sem decimais&lt;/b&gt;.
+Em &lt;b&gt;Arquivo → Salvar como&lt;/b&gt;, escolha o tipo &lt;b&gt;CSV UTF-8 (delimitado por vírgulas)&lt;/b&gt;.
+Aqui, clique em &lt;b&gt;Escolher arquivo&lt;/b&gt;. Antes de salvar você revisa as colunas e um resumo.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MigrationDialog.cpp"/>
+        <source>migrate_only_products</source>
+        <translation>Do eleventa só passam os produtos; do Soft Restaurant, produtos e vendas. Clientes e usuários ficam no outro programa: não o apague.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MigrationDialog.cpp"/>
+        <source>migrate_choose_file</source>
+        <translation>Escolher arquivo</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MigrationDialog.cpp"/>
+        <source>migrate_file_types</source>
+        <translation>CSV ou ZIP (*.csv *.txt *.zip)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MigrationDialog.cpp"/>
+        <source>migrate_sales_none</source>
+        <translation>O arquivo não traz vendas pagas. Ignoradas (canceladas, não pagas ou sem data): %1.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MigrationDialog.cpp"/>
+        <source>migrate_sales_confirm</source>
+        <translation>Serão importadas %1 vendas, de %2 a %3, no total de $%4. Ignoradas (canceladas, não pagas ou sem data): %5.
+
+Compare o total com o do Soft Restaurant. Seu estoque e o fechamento de caixa não mudam. Depois não dá para removê-las juntas: na dúvida, exporte antes a sua loja.
+
+Importar?</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MigrationDialog.cpp"/>
+        <source>migrate_sales_unknown</source>
+        <translation>%1 produtos vendidos não estão no OpenPOS: aparecerão com o código em vez do nome. Para evitar isso, importe antes o ZIP de produtos.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MigrationDialog.cpp"/>
+        <source>migrate_sales_failed</source>
+        <translation>Nenhuma venda foi importada. %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MigrationDialog.cpp"/>
+        <source>migrate_sales_done</source>
+        <translation>Vendas importadas: %1. Já existiam: %2.</translation>
+    </message>
+    <message>
+        <location filename="../src/services/SoftRestaurant.cpp"/>
+        <source>migrate_zip_damaged</source>
+        <translation>Não foi possível ler o ZIP: está danificado, tem senha ou é grande demais. Exporte de novo, ou por períodos.</translation>
+    </message>
+    <message>
+        <location filename="../src/services/SoftRestaurant.cpp"/>
+        <source>migrate_zip_unknown</source>
+        <translation>Este ZIP não traz os produtos nem as vendas do Soft Restaurant. Arquivos que contém: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/services/SoftRestaurant.cpp"/>
+        <source>migrate_zip_columns</source>
+        <translation>Nada foi importado: faltam colunas em %1 (%2).
+
+Colunas que contém: %3</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>order_make</source>
+        <translation>Fazer pedido</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>order_make_hint</source>
+        <translation>Mostra o que falta do fornecedor escolhido; você define quanto pedir e salva em um arquivo.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>order_hint</source>
+        <translation>O que está em 0, no mínimo ou acabando. A quantidade sugerida vem do vendido em %1 dias, para cobrir %2. Altere se quiser; em 0 não é incluído.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>order_uncounted</source>
+        <translation>%1 produtos deste fornecedor não aparecem porque não têm o controle de estoque ativado.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>order_nothing</source>
+        <translation>Não falta nada de %1: nenhum produto está em 0, no mínimo ou acabando.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>order_no_amounts</source>
+        <translation>Informe quanto pedir de pelo menos um produto.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>order_save</source>
+        <translation>Salvar pedido</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>order_odt</source>
+        <translation>Documento com tabela (*.odt)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>order_xlsx</source>
+        <translation>Excel (*.xlsx)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>order_ods</source>
+        <translation>Planilha (*.ods)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>order_file_name</source>
+        <translation>Pedido %1 %2</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>order_replace</source>
+        <translation>%1 já existe. Substituir?</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SupplierWidget.cpp"/>
+        <source>order_saved</source>
+        <translation>Pedido salvo em:
+%1</translation>
     </message>
 </context>
 </TS>

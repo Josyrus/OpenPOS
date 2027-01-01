@@ -61,6 +61,8 @@ Al abrir OpenPOS por primera vez, la bienvenida te deja elegir cómo empezar:
 
 - **Crear una tienda:** tipo de negocio, tu usuario, ticket e impresora, y apariencia. Ese usuario
   será el administrador; no hay usuario ni contraseña de fábrica.
+- **Vengo de otro programa:** igual, pero con tus productos de eleventa o Soft Restaurant. Te dice paso a paso
+  cómo sacarlos (ver "Migrar de eleventa o Soft Restaurant").
 - **Abrir una tienda guardada:** un respaldo o un archivo exportado (`.db`). Entras con los usuarios de esa tienda.
 - **Unirme a otras cajas:** conecta esta caja a la base central y entra con los usuarios de siempre.
 
@@ -239,6 +241,30 @@ también dice en qué parte pasó. Para mandarlo a soporte: **Configuración →
 Guardar registro de errores**. OpenPOS no lo envía por su cuenta. Puede llevar mensajes de la
 base de datos con algún dato de la tienda: ábrelo antes de mandarlo si te preocupa. Se
 conserva cerca de 1 MB; lo más viejo se borra al abrir.
+
+## Migrar de eleventa o Soft Restaurant
+
+En la bienvenida (**Vengo de otro programa**) o en **Configuración → Sistema → Datos de la tienda → Migrar de otro
+programa**. De eleventa pasan los productos; de Soft Restaurant, productos y ventas. Clientes y usuarios se quedan en el
+otro programa.
+
+**Soft Restaurant** (en ZIP, sin descomprimirlos):
+
+1. Mantenimiento → Exportar / importar datos → Catálogos → Exportar, marca **Productos** y elige ese ZIP en OpenPOS.
+2. En el mismo menú exporta las **ventas** y elige ese otro ZIP. Antes de guardar ves cuántas son, las fechas y el total:
+   compáralo con el de Soft Restaurant.
+
+Las ventas importadas no cambian existencias ni entran en el corte de caja, y elegir otra vez el mismo ZIP no las
+duplica. No pasan las canceladas ni las que no están pagadas, y la propina no se suma. Lo cobrado como "otros" queda
+como transferencia.
+
+**eleventa:**
+
+1. F3 Productos → Catálogo → departamento **Todos** → Exportar.
+2. Ábrelo en Excel. Si los códigos se ven como `7.5E+12`, pon esa columna en formato Número, sin decimales.
+3. Guárdalo como **CSV UTF-8** y elígelo en OpenPOS. Revisa las columnas y el resumen antes de importar.
+
+De eleventa, las existencias a granel vienen en kg y se pasan solas a gramos.
 
 ## Exportar, importar o eliminar la tienda
 
@@ -828,8 +854,12 @@ Sale agrupado por proveedor, con su teléfono y lo que cuesta surtirse con cada 
 
 **Copiar pedido**, en cada uno, lo deja listo para pegarlo en WhatsApp (productos y cantidades, sin costos).
 
-**Proveedores** (sección propia; se puede apagar en Configuración): nombre, teléfono y notas, y **Copiar pedido** con lo vendido en 30 días. Se elige en el formulario de cada producto, o para
+**Proveedores** (sección propia; se puede apagar en Configuración): nombre, teléfono y notas, y **Hacer pedido**. Se elige en el formulario de cada producto, o para
 varios a la vez: márcalos en la tabla y usa Más → **Asignar proveedor a los marcados**. Borrar un proveedor no borra sus productos.
+
+**Hacer pedido** abre una ventana con lo que falta de ese proveedor: lo que está en 0, en su mínimo o por acabarse. Propone
+cuánto pedir según lo vendido en 30 días y lo cambias por producto; en 0 no se incluye. Se guarda como documento con tabla
+(`.odt`, para LibreOffice o Word) o como hoja de cálculo (`.ods`, `.xlsx` de Excel o `.csv`), o se copia para WhatsApp. OpenPOS no lo envía ni recuerda lo ya pedido.
 
 **Lo que incluye un producto compuesto** se ve en Ventas, bajo su nombre en el ticket en pantalla. Para que también salga
 impreso, márcalo en Configuración → Impresora (por computadora; viene apagado). Al reimprimir salen los componentes actuales.

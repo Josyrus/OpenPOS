@@ -95,6 +95,42 @@ private slots:
         QCOMPARE(piece.cost, 136.4);
     }
 
+    void otherPrograms() {
+        QVector<QStringList> names;
+        for (const QString &name : FieldNames) names << QStringList{name};
+        // Cabecera de la plantilla de eleventa, la misma con la que exporta su catálogo.
+        auto rows = parse("Codigo,Descripcion,Precio Costo,Precio Venta,Precio Mayoreo,Departamento,Existencia,Inv. Minimo,Inv. Máximo,Tipo de Venta\n"
+                          "01,Pan,10,15,12.5,Prueba,10,3,10,UNIDAD\n"
+                          "02,Queso,85,\"$1,200.00\",1200,Prueba,5.5,4,10,GRANEL\n"
+                          "03,Sal,1,2,0,Prueba,1,1,1,UNIDAD\n");
+        const QStringList headers = rows.takeFirst();
+        const QVector<int> guessed = guessFields(headers, rows, names);
+        QCOMPARE(guessed, QVector<int>({Barcode, Title, Cost, Price, Wholesale, Category, Stock, MinStock, -1, SoldByWeight}));
+        adaptEleventa(headers, guessed, rows);
+        QCOMPARE(rows[0][4], QString("12.5"));
+        QCOMPARE(rows[1][4], QString()); // igual al de venta: no hay mayoreo
+        QCOMPARE(rows[2][4], QString());
+        QVector<QVariant> targets;
+        for (int f : guessed) targets << (f < 0 ? QVariant() : QVariant(f));
+        rows[0][4].prepend("12=");
+        Product piece, bulk;
+        QCOMPARE(applyRow(piece, rows[0], targets), QString());
+        QCOMPARE(piece.stock, 10.0);
+        QCOMPARE(piece.minStock, 3.0);
+        QCOMPARE(piece.cost, 10.0);
+        QCOMPARE(applyRow(bulk, rows[1], targets), QString());
+        QCOMPARE(bulk.price, 1.2); // por gramo
+        QCOMPARE(bulk.stock, 5500.0); // gramos
+        QCOMPARE(bulk.minStock, 4000.0);
+        // Un CSV propio ya trae gramos: no se toca.
+        QVector<QStringList> own{{"Queso", "Sí", "5500"}};
+        adaptEleventa({"Título", "Por peso", "Existencias"}, {Title, SoldByWeight, Stock}, own);
+        QCOMPARE(own[0][2], QString("5500"));
+        // Soft Restaurant
+        QCOMPARE(guessFields({"Clave", "Descripción", "Grupo", "Precio sin impuesto", "Precio con impuesto"}, {}, names),
+                 QVector<int>({Barcode, Title, Category, -1, Price}));
+    }
+
     void interpretsSaleType() {
         for (const char *v : {"A granel ", "PESO", "por peso", "Kg.", "Venta por kilo", "Weight"}) QVERIFY2(saleByWeight(v) == ByWeight, v);
         for (const char *v : {"Litros", "ML", "por litro", "Volumen", "Litres", "升"}) QVERIFY2(saleByWeight(v) == ByVolume, v);

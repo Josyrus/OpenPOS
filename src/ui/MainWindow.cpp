@@ -1,6 +1,7 @@
 #include "include/Theme.h"
 #include "include/Motion.h"
 #include "include/MainWindow.h"
+#include "include/MigrationDialog.h"
 #include "include/SalesWidget.h"
 #include "include/CustomerDisplay.h"
 #include "include/Authorization.h"
@@ -223,6 +224,7 @@ void MainWindow::addSection(const QString &icon, const QString &label, QWidget *
 }
 
 void MainWindow::importProducts(const QString &csv) {
+    if (csv.endsWith(".zip", Qt::CaseInsensitive) && importSoftSales(this, csv)) return;
     for (int i = 0; i < m_nav->count(); ++i)
         if (m_nav->item(i)->data(Qt::UserRole).toString() == "package") m_nav->setCurrentRow(i);
     if (auto *products = m_stack->findChild<ProductManagementWidget *>()) products->importFile(csv);
@@ -291,7 +293,9 @@ void MainWindow::buildNavigationForRole() {
     if (on("promociones") && user.has(Perm::Promociones)) addSection("discount", QObject::tr("common_promotions"), new PromotionsWidget());
     if (any(Perm::Usuarios | Perm::UsuariosBorrar | Perm::Roles)) addSection("users", QObject::tr("main_users"), new UserManagementWidget());
     // Para todos, por la Ayuda. Adentro, solo las subsecciones que puede ver; las de solo lectura, sin poder cambiarlas.
-    addSection("settings", QObject::tr("common_settings"), new StoreConfigWidget());
+    auto *settings = new StoreConfigWidget();
+    connect(settings, &StoreConfigWidget::productsFileChosen, this, &MainWindow::importProducts);
+    addSection("settings", QObject::tr("common_settings"), settings);
     if (on("registros") && user.has(Perm::Registros)) addSection("nav-logs", QObject::tr("common_logs"),
                    Authorization::gate(Perm::Registros, QObject::tr("perm_logs"), [] { return new AdminLogsWidget(); }));
 }
