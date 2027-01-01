@@ -9759,6 +9759,81 @@ Passer en mode magasin quand même ?</translation>
         <translation>D&apos;Excel ou d&apos;un autre logiciel. Vous vérifiez les colonnes à la fin.</translation>
     </message>
     <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_products_catalog</source>
+        <translation>Utiliser une liste préchargée</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_products_catalog_hint</source>
+        <translation>Vrais aliments avec photo et code-barres. Il ne reste que le prix.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_catalog_all</source>
+        <translation>Tous les pays</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_catalog_mexico</source>
+        <translation>Mexique</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_catalog_usa</source>
+        <translation>États-Unis</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_catalog_france</source>
+        <translation>France</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_catalog_china</source>
+        <translation>Chine</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_catalog_failed</source>
+        <translation>La boutique a été créée, mais la liste de produits n&apos;a pas pu être chargée.</translation>
+    </message>
+    <message>
+        <location filename="../src/database/ProductRepository.cpp"/>
+        <source>catalog_drinks</source>
+        <translation>Boissons</translation>
+    </message>
+    <message>
+        <location filename="../src/database/ProductRepository.cpp"/>
+        <source>catalog_dairy</source>
+        <translation>Produits laitiers</translation>
+    </message>
+    <message>
+        <location filename="../src/database/ProductRepository.cpp"/>
+        <source>catalog_snacks</source>
+        <translation>Snacks salés</translation>
+    </message>
+    <message>
+        <location filename="../src/database/ProductRepository.cpp"/>
+        <source>catalog_sweets</source>
+        <translation>Confiseries et biscuits</translation>
+    </message>
+    <message>
+        <location filename="../src/database/ProductRepository.cpp"/>
+        <source>catalog_cereals</source>
+        <translation>Pains et céréales</translation>
+    </message>
+    <message>
+        <location filename="../src/database/ProductRepository.cpp"/>
+        <source>catalog_meat</source>
+        <translation>Viandes et poissons</translation>
+    </message>
+    <message>
+        <location filename="../src/database/ProductRepository.cpp"/>
+        <source>catalog_pantry</source>
+        <translation>Épicerie</translation>
+    </message>
+    <message>
         <location filename="../src/ui/WhatsNew.cpp"/>
         <source>whatsnew_look_title</source>
         <translation>Nouvelle apparence</translation>

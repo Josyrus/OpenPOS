@@ -7,6 +7,7 @@
 #include "include/ToggleSwitch.h"
 #include "include/WhatsNew.h"
 #include "../database/include/DatabaseManager.h"
+#include "../database/include/ProductRepository.h"
 #include "../database/include/StoreConfigRepository.h"
 #include "../database/include/UserRepository.h"
 #include "../services/include/SessionManager.h"
@@ -306,17 +307,28 @@ SetupWizard::Result SetupWizard::run(QString *productsCsv) {
         Theme::setDark(on);
     });
 
-    // --- Productos: aquí solo se elige el archivo; se importa al final, con el importador de Productos ---
+    // --- Productos: aquí solo se elige; el archivo se importa al final, con el importador de Productos ---
     box = addPage(QObject::tr("setup_products"), QObject::tr("setup_products_hint"));
     auto *noProductsBtn = choice("package", QObject::tr("setup_products_none"), QObject::tr("setup_products_none_hint"));
     auto *csvBtn = choice("file-text", QObject::tr("setup_products_csv"), QObject::tr("setup_products_csv_hint"));
+    auto *catalogBtn = choice("building-store", QObject::tr("setup_products_catalog"), QObject::tr("setup_products_catalog_hint"));
     auto *sources = new QButtonGroup(&dlg);
-    for (QPushButton *b : {noProductsBtn, csvBtn}) {
+    for (QPushButton *b : {noProductsBtn, catalogBtn, csvBtn}) {
         b->setCheckable(true);
         sources->addButton(b);
         box->addWidget(b);
     }
     noProductsBtn->setChecked(true);
+    auto *countryCombo = new QComboBox();
+    countryCombo->setAccessibleName(QObject::tr("setup_products_catalog"));
+    countryCombo->addItem(QObject::tr("setup_catalog_all"), QStringList{":/catalog/mx.json", ":/catalog/us.json", ":/catalog/fr.json", ":/catalog/cn.json"});
+    countryCombo->addItem(QObject::tr("setup_catalog_mexico"), QStringList{":/catalog/mx.json"});
+    countryCombo->addItem(QObject::tr("setup_catalog_usa"), QStringList{":/catalog/us.json"});
+    countryCombo->addItem(QObject::tr("setup_catalog_france"), QStringList{":/catalog/fr.json"});
+    countryCombo->addItem(QObject::tr("setup_catalog_china"), QStringList{":/catalog/cn.json"});
+    countryCombo->setVisible(false);
+    box->insertWidget(box->indexOf(catalogBtn) + 1, countryCombo);
+    QObject::connect(catalogBtn, &QPushButton::toggled, countryCombo, &QWidget::setVisible);
     auto *csvName = new QLabel();
     csvName->setTextFormat(Qt::PlainText);
     box->addWidget(csvName);
@@ -327,6 +339,10 @@ SetupWizard::Result SetupWizard::run(QString *productsCsv) {
         csvName->setText(csvName->fontMetrics().elidedText(QFileInfo(path).fileName(), Qt::ElideMiddle, 560));
     };
     QObject::connect(noProductsBtn, &QPushButton::clicked, &dlg, [setCsv] { setCsv({}); });
+    QObject::connect(catalogBtn, &QPushButton::clicked, &dlg, [=] {
+        setCsv({});
+        catalogBtn->setChecked(true);
+    });
     QObject::connect(csvBtn, &QPushButton::clicked, &dlg, [&dlg, setCsv, productsCsv] {
         const QString path = QFileDialog::getOpenFileName(&dlg, QObject::tr("products_import_products"), QString(), QObject::tr("products_csv_csv_txt"));
         setCsv(path.isEmpty() ? *productsCsv : path); // canceló: se queda como estaba
@@ -407,6 +423,12 @@ SetupWizard::Result SetupWizard::run(QString *productsCsv) {
         const auto session = UserRepository::authenticate(admin.username, passEdit->text());
         if (!session) return void(QMessageBox::warning(&dlg, "OpenPOS", QObject::tr("common_could_not_create_user")));
         SessionManager::instance().login(*session);
+        if (catalogBtn->isChecked()) {
+            QApplication::setOverrideCursor(Qt::WaitCursor);
+            const bool added = ProductRepository::addCatalog(countryCombo->currentData().toStringList());
+            QApplication::restoreOverrideCursor();
+            if (!added) QMessageBox::warning(&dlg, "OpenPOS", QObject::tr("setup_catalog_failed")); // la tienda ya quedó creada
+        }
         result = Result::Ready;
         dlg.accept();
     };

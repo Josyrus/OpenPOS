@@ -208,6 +208,38 @@ private slots:
         QCOMPARE(it.priceFor(100), 7.5); // llevar más nunca sale más caro
     }
 
+    // Catálogo de la bienvenida: todo con foto, sin precio y sin poderse vender hasta ponérselo; repetirlo no duplica ni pisa.
+    void preloadedCatalog() {
+        QStringList files;
+        for (const char *country : {"mx", "us", "fr", "cn"}) files << QString(OPENPOS_SOURCE_DIR "/resources/catalog/%1.json").arg(country);
+        const int before = ProductRepository::all(false).size();
+        QVERIFY(!ProductRepository::addCatalog({files[0], "no-existe.json"}));
+        QCOMPARE(ProductRepository::all(false).size(), before); // todo o nada
+        QVERIFY(ProductRepository::addCatalog(files));
+        QVector<Product> added;
+        for (const Product &p : ProductRepository::all(false))
+            if (p.price == 0 && !p.active) added << p;
+        QCOMPARE(ProductRepository::all(false).size(), before + added.size());
+        QVERIFY(added.size() > 200);
+        for (const Product &p : added) {
+            QVERIFY2(!p.title.isEmpty() && !p.category.isEmpty() && (p.barcode.size() == 13 || p.barcode.size() == 12), qPrintable(p.barcode));
+            QVERIFY2(!QImage::fromData(ProductRepository::image(p.id)).isNull(), qPrintable(p.barcode));
+        }
+        Product priced = *ProductRepository::findById(added[0].id), phone = added[1];
+        priced.price = phone.price = 18;
+        QVERIFY(ProductRepository::update(priced) && ProductRepository::updateBasics(phone));
+        QVERIFY(ProductRepository::findById(priced.id)->active && ProductRepository::findById(phone.id)->active);
+        QVERIFY(ProductRepository::setActive(priced.id, false));
+        priced.active = false;
+        QVERIFY(ProductRepository::update(priced)); // ya tenía precio: desactivado se queda
+        QVERIFY(!ProductRepository::findById(priced.id)->active);
+        QVERIFY(ProductRepository::addCatalog(files));
+        QCOMPARE(ProductRepository::all(false).size(), before + added.size());
+        QCOMPARE(ProductRepository::findById(priced.id)->price, 18.0);
+        QSqlQuery clean(DatabaseManager::instance().db()); // lo demás de la prueba cuenta productos
+        for (const Product &p : added) QVERIFY(clean.exec("DELETE FROM products WHERE id = " + QString::number(p.id)));
+    }
+
     // Ventas de otro programa: ni existencias ni corte, y repetir el archivo no las duplica.
     void importedHistory() {
         Product p = product("SOFT-1", "Café");

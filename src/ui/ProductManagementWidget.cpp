@@ -1171,6 +1171,8 @@ bool ProductManagementWidget::markSelected() {
 void ProductManagementWidget::onToggleActive() {
     if (m_editingId <= 0 || !Authorization::request(this, Perm::ProductosBaja, QObject::tr("products_deactivate_reactivate_product"))) return;
     const bool activate = !m_editingActive;
+    if (const auto stored = ProductRepository::findById(m_editingId); activate && stored && stored->price <= 0) // del catálogo: se vendería en $0
+        return void(QMessageBox::warning(this, QObject::tr("products_invalid_price"), QObject::tr("products_sale_price_must_greater_zero")));
     if (!activate && QMessageBox::question(this, QObject::tr("products_disable_product"),
             QObject::tr("products_disable_no_longer_appear_sales")
                 .arg(m_titleEdit->text())) != QMessageBox::Yes)

@@ -19,6 +19,9 @@ public:
     static std::optional<Product> findByBarcode(const QString &barcode);
     static QVector<Product> search(const QString &term);
     static bool create(Product &product);
+    // Catálogo precargado (resources/catalog, de scripts/build_catalog.py): agrega los que falten, todo o nada. Entran sin precio y
+    // desactivados; al ponerles precio se activan solos (update y updateBasics).
+    static bool addCatalog(const QStringList &files);
     // recalc = false: quien guarda muchos llama al final a recalcCompositePrices, una sola vez.
     static bool update(const Product &product, bool recalc = true);
     // Desde el teléfono, sin tocar lo demás: con todo el renglón se perdería lo que otra caja vendió mientras tanto.

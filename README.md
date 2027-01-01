@@ -61,6 +61,9 @@ Al abrir OpenPOS por primera vez, la bienvenida te deja elegir cómo empezar:
 
 - **Crear una tienda:** tipo de negocio, tu usuario, ticket e impresora, y apariencia. Ese usuario
   será el administrador; no hay usuario ni contraseña de fábrica.
+  Al final puedes empezar sin productos, con un CSV o con una **lista precargada** de alimentos reales de México,
+  Estados Unidos, Francia, China o todos juntos, con foto y código de barras. Llegan sin precio y desactivados:
+  al ponerle precio a uno, ya se puede vender. (Datos de Open Food Facts; se regeneran con `scripts/build_catalog.py`.)
 - **Vengo de otro programa:** igual, pero con tus productos de eleventa o Soft Restaurant. Te dice paso a paso
   cómo sacarlos (ver "Migrar de eleventa o Soft Restaurant").
 - **Abrir una tienda guardada:** un respaldo o un archivo exportado (`.db`). Entras con los usuarios de esa tienda.

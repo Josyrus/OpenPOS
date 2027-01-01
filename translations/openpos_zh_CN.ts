@@ -9759,6 +9759,81 @@ OpenPOS 即将重新启动。</translation>
         <translation>来自 Excel 或其他程序。完成后核对各列。</translation>
     </message>
     <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_products_catalog</source>
+        <translation>使用预置商品清单</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_products_catalog_hint</source>
+        <translation>真实食品，含照片和条码，只需设置价格。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_catalog_all</source>
+        <translation>所有国家</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_catalog_mexico</source>
+        <translation>墨西哥</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_catalog_usa</source>
+        <translation>美国</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_catalog_france</source>
+        <translation>法国</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_catalog_china</source>
+        <translation>中国</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_catalog_failed</source>
+        <translation>店铺已创建，但无法加载商品清单。</translation>
+    </message>
+    <message>
+        <location filename="../src/database/ProductRepository.cpp"/>
+        <source>catalog_drinks</source>
+        <translation>饮料</translation>
+    </message>
+    <message>
+        <location filename="../src/database/ProductRepository.cpp"/>
+        <source>catalog_dairy</source>
+        <translation>乳制品</translation>
+    </message>
+    <message>
+        <location filename="../src/database/ProductRepository.cpp"/>
+        <source>catalog_snacks</source>
+        <translation>零食</translation>
+    </message>
+    <message>
+        <location filename="../src/database/ProductRepository.cpp"/>
+        <source>catalog_sweets</source>
+        <translation>糖果饼干</translation>
+    </message>
+    <message>
+        <location filename="../src/database/ProductRepository.cpp"/>
+        <source>catalog_cereals</source>
+        <translation>面包谷物</translation>
+    </message>
+    <message>
+        <location filename="../src/database/ProductRepository.cpp"/>
+        <source>catalog_meat</source>
+        <translation>肉类水产</translation>
+    </message>
+    <message>
+        <location filename="../src/database/ProductRepository.cpp"/>
+        <source>catalog_pantry</source>
+        <translation>食品杂货</translation>
+    </message>
+    <message>
         <location filename="../src/ui/WhatsNew.cpp"/>
         <source>whatsnew_look_title</source>
         <translation>全新外观</translation>

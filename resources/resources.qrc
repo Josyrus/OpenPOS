@@ -10,6 +10,11 @@
         <file>designs/cristal/fondo.jpg</file>
         <file>designs/cristal/on.svg</file>
         <file>designs/cristal/off.svg</file>
+        <!-- Catálogo de la bienvenida: Open Food Facts, ver scripts/build_catalog.py -->
+        <file>catalog/mx.json</file>
+        <file>catalog/us.json</file>
+        <file>catalog/fr.json</file>
+        <file>catalog/cn.json</file>
         <file>67.jpg</file> <!-- Año Nuevo 2027, en las novedades de la 1.2.4 -->
         <file alias="icon.svg">../icon.svg</file>
         <!-- Instructivo (Configuración → Ayuda): sale de OpenPOS-Page/instructivo, ver "Publicar una versión" en README.md -->

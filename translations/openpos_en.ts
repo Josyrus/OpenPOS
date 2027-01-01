@@ -9759,6 +9759,81 @@ Switch to store anyway?</translation>
         <translation>From Excel or another program. You check the columns at the end.</translation>
     </message>
     <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_products_catalog</source>
+        <translation>Use a preloaded list</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_products_catalog_hint</source>
+        <translation>Real groceries with photo and barcode. You just set the price.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_catalog_all</source>
+        <translation>All countries</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_catalog_mexico</source>
+        <translation>Mexico</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_catalog_usa</source>
+        <translation>United States</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_catalog_france</source>
+        <translation>France</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_catalog_china</source>
+        <translation>China</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SetupWizard.cpp"/>
+        <source>setup_catalog_failed</source>
+        <translation>The store was created, but the product list could not be loaded.</translation>
+    </message>
+    <message>
+        <location filename="../src/database/ProductRepository.cpp"/>
+        <source>catalog_drinks</source>
+        <translation>Drinks</translation>
+    </message>
+    <message>
+        <location filename="../src/database/ProductRepository.cpp"/>
+        <source>catalog_dairy</source>
+        <translation>Dairy</translation>
+    </message>
+    <message>
+        <location filename="../src/database/ProductRepository.cpp"/>
+        <source>catalog_snacks</source>
+        <translation>Snacks</translation>
+    </message>
+    <message>
+        <location filename="../src/database/ProductRepository.cpp"/>
+        <source>catalog_sweets</source>
+        <translation>Sweets and cookies</translation>
+    </message>
+    <message>
+        <location filename="../src/database/ProductRepository.cpp"/>
+        <source>catalog_cereals</source>
+        <translation>Bread and cereals</translation>
+    </message>
+    <message>
+        <location filename="../src/database/ProductRepository.cpp"/>
+        <source>catalog_meat</source>
+        <translation>Meat and fish</translation>
+    </message>
+    <message>
+        <location filename="../src/database/ProductRepository.cpp"/>
+        <source>catalog_pantry</source>
+        <translation>Pantry</translation>
+    </message>
+    <message>
         <location filename="../src/ui/WhatsNew.cpp"/>
         <source>whatsnew_look_title</source>
         <translation>A new look</translation>

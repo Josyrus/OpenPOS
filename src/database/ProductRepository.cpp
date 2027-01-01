@@ -10,6 +10,7 @@
 #include <QJsonObject>
 #include <QImage>
 #include <QBuffer>
+#include <QFile>
 
 static QString wholesaleJson(const Product &p) {
     QJsonArray tiers;
@@ -161,11 +162,45 @@ bool ProductRepository::create(Product &product) {
     return true; // uno nuevo aún no es componente de nada: no cambia el precio de ningún compuesto
 }
 
+bool ProductRepository::addCatalog(const QStringList &files) {
+    // En el idioma del programa, también con productos de otro país.
+    static const QMap<QString, const char *> categories = {
+        {"drinks", QT_TRANSLATE_NOOP("QObject", "catalog_drinks")}, {"dairy", QT_TRANSLATE_NOOP("QObject", "catalog_dairy")},
+        {"snacks", QT_TRANSLATE_NOOP("QObject", "catalog_snacks")}, {"sweets", QT_TRANSLATE_NOOP("QObject", "catalog_sweets")},
+        {"cereals", QT_TRANSLATE_NOOP("QObject", "catalog_cereals")}, {"meat", QT_TRANSLATE_NOOP("QObject", "catalog_meat")},
+        {"pantry", QT_TRANSLATE_NOOP("QObject", "catalog_pantry")}};
+    auto &mgr = DatabaseManager::instance();
+    QSet<QString> known;
+    for (const Product &p : all(false)) known << p.barcode;
+    if (!mgr.begin()) return false;
+    for (const QString &path : files) {
+        QFile file(path);
+        const QJsonArray rows = file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).array() : QJsonArray();
+        bool ok = !rows.isEmpty();
+        for (const QJsonValue &row : rows) { // [código, nombre, categoría, foto en base64]
+            Product p;
+            p.barcode = row[0].toString();
+            if (known.contains(p.barcode)) continue;
+            known << p.barcode;
+            p.title = row[1].toString();
+            p.category = QObject::tr(categories.value(row[2].toString(), "catalog_pantry"));
+            p.image = QByteArray::fromBase64(row[3].toString().toLatin1());
+            p.active = false;
+            if (!(ok = create(p))) break;
+        }
+        if (!ok) {
+            mgr.rollback();
+            return false;
+        }
+    }
+    return mgr.commit();
+}
+
 bool ProductRepository::update(const Product &product, bool recalc) {
     QSqlQuery q(DatabaseManager::instance().db());
     q.prepare(R"(
         UPDATE products SET barcode=:bc, title=:t, description=:d, image=:img,
-            price=:p, sold_by_weight=:w, sold_by_volume=:v, stock=:s, track_stock=:ts, min_stock=:ms, active=:a, custom_fields=:cf, category=:cat, warranty_days=:wd, wholesale_prices=:wp, cost=:co, expiry_days=:ed, supplier_id=:su
+            price=:p, sold_by_weight=:w, sold_by_volume=:v, stock=:s, track_stock=:ts, min_stock=:ms, active=(:a OR price <= 0), custom_fields=:cf, category=:cat, warranty_days=:wd, wholesale_prices=:wp, cost=:co, expiry_days=:ed, supplier_id=:su
         WHERE id=:id
     )");
     bindFields(q, product);
@@ -175,7 +210,7 @@ bool ProductRepository::update(const Product &product, bool recalc) {
 
 bool ProductRepository::updateBasics(const Product &product) {
     QSqlQuery q(DatabaseManager::instance().db());
-    q.prepare("UPDATE products SET title = :t, category = :cat, price = :p, active = :a WHERE id = :id");
+    q.prepare("UPDATE products SET title = :t, category = :cat, price = :p, active = (:a OR price <= 0) WHERE id = :id");
     q.bindValue(":t", product.title);
     q.bindValue(":cat", product.category.isNull() ? QString("") : product.category);
     q.bindValue(":p", product.price);

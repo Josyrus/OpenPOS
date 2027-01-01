@@ -40,6 +40,13 @@ Tux, la mascota de Linux (resources/67.jpg es un dibujo basado en él; novedades
 Foto "supermarket-1232944" (resources/designs/cristal/fondo.jpg; fondo del diseño Glassmorfismo, desenfocada)
   Steve Buissinne (stevepb) en Pixabay, licencia de contenido de Pixabay · https://pixabay.com/service/license-summary/
 
+Open Food Facts (resources/catalog; lista de alimentos precargada de la bienvenida: nombres, códigos y fotos reducidas)
+  Colaboradores de Open Food Facts · https://world.openfoodfacts.org
+  Base de datos: ODbL 1.0 · https://opendatacommons.org/licenses/odbl/1-0/
+  Contenido: DbCL 1.0 · https://opendatacommons.org/licenses/dbcl/1-0/
+  Fotos: CC BY-SA 3.0 · https://creativecommons.org/licenses/by-sa/3.0/deed.es
+  (las marcas y los empaques son de sus dueños)
+
 <model-viewer> (resources/web/vendor; platillos en 3D en el menú web)
   Google, Apache 2.0 · https://modelviewer.dev
   (usa three.js, MIT · https://threejs.org)
