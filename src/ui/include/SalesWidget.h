@@ -48,6 +48,7 @@ private slots:
     void onCreateOrder(); // F8: el ticket, más lo personalizado que pida el cliente, se guarda como pedido y se imprime
     void newTicket(); // F5: el actual queda en espera en su pestaña y se empieza otro
     void onBarOrder(); // F10: nombre y notas para la comanda de barra (opcional)
+    void onDelivery(); // a domicilio: a quién y a dónde se lleva el ticket de mostrador
     void onReprint(); // F9: busca una venta ya cobrada y vuelve a imprimir su ticket
     void onChangeQuantity(); // F4: de la línea elegida, o la última
 
@@ -69,6 +70,7 @@ private:
         QString orderName;
         bool takeaway = false;
         bool counter = false;
+        Delivery delivery;
     };
     Ticket currentTicket() const;
     void switchTicket(int index); // guarda el actual (si está vacío, su pestaña se quita) y muestra ese
@@ -112,6 +114,8 @@ private:
     QPushButton *m_orderBtn;  // solo con un cliente elegido
     QPushButton *m_barBtn;    // solo con algo que preparar en el ticket
     class QCheckBox *m_takeawayCheck; // para llevar: sale en la comanda de barra; se ve junto con m_barBtn
+    QPushButton *m_deliveryBtn; // a domicilio: solo en el mostrador de un restaurante
+    Delivery m_delivery;
     QStringList m_prepCategories; // StoreConfig::prepCategories; vacía en restaurante
     bool m_counter = false;       // restaurante: "Mostrador" en vez de una mesa; sigue puesto en la siguiente venta
     bool toPrepare(const SaleItem &item) const { return m_counter || m_prepCategories.contains(item.category); } // sale en la comanda al cobrar

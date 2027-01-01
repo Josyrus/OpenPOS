@@ -5,6 +5,7 @@
 #include <QMessageBox>
 #include "../database/include/UserRepository.h"
 #include "../services/include/SessionManager.h"
+#include "../services/include/TelegramService.h"
 #include "../database/include/StoreConfigRepository.h"
 #include <QVBoxLayout>
 #include <QFormLayout>
@@ -61,9 +62,10 @@ LoginWindow::LoginWindow(QWidget *parent) : QDialog(parent) {
 }
 
 void LoginWindow::onLoginClicked() {
-    auto userOpt = UserRepository::authenticate(m_userEdit->text().trimmed(), m_passEdit->text());
+    QString error;
+    auto userOpt = UserRepository::authenticateHere(m_userEdit->text().trimmed(), m_passEdit->text(), &error);
     if (!userOpt.has_value()) {
-        m_errorLabel->setText(QObject::tr("common_wrong_user_password_user_disabled"));
+        m_errorLabel->setText(error);
         return;
     }
     if (!userOpt->canLogIn()) {
@@ -71,5 +73,6 @@ void LoginWindow::onLoginClicked() {
         return;
     }
     SessionManager::instance().login(userOpt.value());
+    TelegramService::notifyAdminLogin(*userOpt);
     accept();
 }

@@ -173,6 +173,15 @@ void printRoll(QVector<Section> sections, QWidget *parentWidget) {
     showPrintDialog(*printer, QObject::tr("common_print"), "ticket", &width, [&](QPrinter &p) { return paintRoll(p, sections, width); }, parentWidget);
 }
 
+QString paymentMethodLine(const Sale &sale) {
+    return QObject::tr("ticket_payment_method").arg(sale.paymentMethod == "mixto"           ? QObject::tr("common_mixed")
+                                                    : sale.paymentMethod == "tarjeta"       ? QObject::tr("common_card")
+                                                    : sale.paymentMethod == "transferencia" ? QObject::tr("settings_transfer")
+                                                    : sale.paymentMethod == "vales"         ? QObject::tr("common_vouchers")
+                                                    : sale.paymentMethod == "fiado"         ? QObject::tr("common_credit")
+                                                                                            : QObject::tr("common_cash_method"));
+}
+
 // Lo pagado por medios que no son efectivo: texto con %1 para el monto, y el monto.
 QVector<std::pair<QString, double>> otherPayments(const Sale &sale) {
     QVector<std::pair<QString, double>> result;
@@ -280,6 +289,7 @@ void drawTicket(Roll &roll, const Sale &sale, const StoreConfig &config) {
         left(QObject::tr("ticket_guests").arg(sale.tableName).arg(sale.guests));
         left(QObject::tr("ticket_waiter").arg(sale.waiterName));
     }
+    if (sale.delivery.isSet()) left(QObject::tr("ticket_delivery"));
     left(QObject::tr("ticket_cashier_value").arg(sale.sellerName));
     if (!sale.customerName.isEmpty()) {
         left(QObject::tr("ticket_customer_value").arg(customerLine(sale)));
@@ -305,12 +315,7 @@ void drawTicket(Roll &roll, const Sale &sale, const StoreConfig &config) {
     const auto right = [&](const QString &s) { roll.text(small, s, Qt::AlignRight); };
     if (!sale.voucherCode.isEmpty()) right(QObject::tr("ticket_voucher_applied").arg(sale.voucherCode));
     const double cashPart = sale.total() - sale.cardAmount - sale.valeAmount - sale.transferAmount - sale.creditAmount;
-    roll.text(mono(12, true), QObject::tr("ticket_payment_method").arg(sale.paymentMethod == "mixto"           ? QObject::tr("common_mixed")
-                                                                    : sale.paymentMethod == "tarjeta"       ? QObject::tr("common_card")
-                                                                    : sale.paymentMethod == "transferencia" ? QObject::tr("settings_transfer")
-                                                                    : sale.paymentMethod == "vales"         ? QObject::tr("common_vouchers")
-                                                                    : sale.paymentMethod == "fiado"         ? QObject::tr("common_credit")
-                                                                                                            : QObject::tr("common_cash_method")), Qt::AlignRight);
+    roll.text(mono(12, true), paymentMethodLine(sale), Qt::AlignRight);
     if (sale.paymentMethod == "mixto" || sale.paymentMethod == "vales" || sale.paymentMethod == "fiado") { // cuánto con cada medio
         for (const auto &[text, amount] : otherPayments(sale)) right(text.arg(amount, 0, 'f', 2));
         if (cashPart >= 0.005) right(QObject::tr("ticket_cash").arg(cashPart, 0, 'f', 2));
@@ -325,6 +330,43 @@ void drawTicket(Roll &roll, const Sale &sale, const StoreConfig &config) {
     if (QSettings().value("ticket/openpos").toBool()) {
         roll.y += 6;
         roll.text(small, QObject::tr("ticket_powered_by") + "\ngithub.com/Josyrus/OpenPOS\nhttps://josyrus.github.io/OpenPOS-Page/");
+    }
+}
+
+// Para el repartidor: a quién y a dónde, qué lleva y cómo se pagó.
+void drawDriverCopy(Roll &roll, const Sale &sale, const StoreConfig &config) {
+    const QFont title = mono(16, true), bold = mono(14, true), normal = mono(12), small = mono(11);
+    roll.text(bold, config.storeName);
+    roll.text(title, QObject::tr("ticket_driver_copy").toUpper());
+    if (sale.reprint) roll.text(normal, QObject::tr("ticket_reprint"));
+    const QString date = sale.timestamp.toString("dd/MM/yyyy HH:mm");
+    if (sale.id > 0 && !sale.pending) roll.pair(normal, date, QObject::tr("returns_notice_sale").arg(sale.id));
+    else roll.text(normal, date, Qt::AlignLeft);
+    roll.rule();
+    if (!sale.orderName.isEmpty()) roll.text(bold, QObject::tr("ticket_customer_value").arg(sale.orderName), Qt::AlignLeft);
+    roll.text(bold, QObject::tr("ticket_phone").arg(sale.delivery.phone), Qt::AlignLeft);
+    roll.text(bold, QObject::tr("ticket_address").arg(sale.delivery.address), Qt::AlignLeft);
+    if (!sale.delivery.coords.isEmpty()) {
+        roll.text(normal, QObject::tr("ticket_coordinates").arg(sale.delivery.coords), Qt::AlignLeft);
+        roll.y += 4;
+        const QImage qr = BarcodeGenerator::qrCode("https://www.google.com/maps/search/?api=1&query=" + sale.delivery.coords);
+        const qreal side = qr.width() * 5 * 96.0 / Dpi; // cada cuadrito, 5 puntos exactos de la térmica
+        roll.painter.drawImage(QRectF((roll.width - side) / 2, roll.y, side, side), qr);
+        roll.y += qRound(side) + 2;
+        roll.text(small, QObject::tr("ticket_scan_maps"));
+    }
+    roll.rule();
+    for (const SaleItem &it : sale.items) {
+        roll.text(normal, QString("%1  %2").arg(Product::quantityText(it.quantity, it.byWeight), it.title), Qt::AlignLeft);
+        if (!it.note.isEmpty()) roll.text(small, "   -> " + it.note, Qt::AlignLeft);
+    }
+    roll.rule();
+    roll.text(bold, QObject::tr("ticket_total").arg(sale.total(), 0, 'f', 2), Qt::AlignRight);
+    roll.text(normal, paymentMethodLine(sale), Qt::AlignRight);
+    const double cashPart = sale.total() - sale.cardAmount - sale.valeAmount - sale.transferAmount - sale.creditAmount;
+    if (sale.cashReceived - cashPart >= 0.005) { // el cambio que lleva
+        roll.text(small, QObject::tr("ticket_received").arg(sale.cashReceived, 0, 'f', 2), Qt::AlignRight);
+        roll.text(small, QObject::tr("ticket_change").arg(sale.cashReceived - cashPart, 0, 'f', 2), Qt::AlignRight);
     }
 }
 
@@ -616,6 +658,8 @@ void printOrder(const Order &order, const StoreConfig &config, QWidget *parentWi
 
 static QVector<Section> saleSections(const Sale &sale, const StoreConfig &config) {
     QVector<Section> sections{[&](Roll &roll) { drawTicket(roll, sale, config); }};
+    if (sale.delivery.isSet() && !sale.cancelledAt.isValid()) // cancelado: no hay nada que entregar
+        sections << [&](Roll &roll) { drawDriverCopy(roll, sale, config); };
     // Papel aparte para el negocio, si así está en Configuración → Pagos. Cancelado no: ese papel diría que está pagado.
     if (config.paymentCopy && !otherPayments(sale).isEmpty() && !sale.cancelledAt.isValid())
         sections << [&](Roll &roll) { drawPaymentCopy(roll, sale, config); };
@@ -828,7 +872,7 @@ bool paintBarOrder(QPrinter &printer, const Sale &sale, const QStringList &categ
         if (sale.reprint) roll.text(big, QObject::tr("ticket_reprint")); // que no se prepare dos veces
         roll.text(big, QObject::tr("ticket_bar_order").arg(sale.pending ? time : QString("#%1").arg(sale.id)));
         if (!sale.orderName.isEmpty()) roll.text(big, sale.orderName);
-        roll.text(big, (sale.takeaway ? QObject::tr("ticket_takeaway") : QObject::tr("ticket_eat_here")).toUpper());
+        roll.text(big, (sale.delivery.isSet() ? QObject::tr("ticket_delivery") : sale.takeaway ? QObject::tr("ticket_takeaway") : QObject::tr("ticket_eat_here")).toUpper());
         roll.text(normal, sale.timestamp.toString("dd/MM/yyyy HH:mm"));
         roll.rule();
         for (const SaleItem &it : items) {

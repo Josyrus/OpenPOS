@@ -11063,5 +11063,88 @@ Columnas que trae: %3</translation>
         <translation>Pedido guardado en:
 %1</translation>
     </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>ticket_delivery</source>
+        <translation>Entrega a domicilio</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>ticket_driver_copy</source>
+        <translation>Copia del repartidor</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>ticket_address</source>
+        <translation>Dirección: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>ticket_coordinates</source>
+        <translation>Coordenadas: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>ticket_scan_maps</source>
+        <translation>Escanea para abrir en Maps</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_delivery_address</source>
+        <translation>Dirección de entrega</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_delivery_address_hint</source>
+        <translation>Calle, número, colonia y referencias</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_delivery_coords</source>
+        <translation>Coordenadas (opcional)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_delivery_coords_hint</source>
+        <translation>Cópialas de Google Maps: 19.4326, -99.1332</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_delivery_address_required</source>
+        <translation>Escribe la dirección de entrega.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_delivery_coords_invalid</source>
+        <translation>No se encontraron coordenadas. En Google Maps, haz clic derecho sobre el lugar y clic en los números para copiarlos. Los enlaces cortos no las traen.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_delivery_remove</source>
+        <translation>Quitar entrega</translation>
+    </message>
+    <message>
+        <location filename="../src/database/UserRepository.cpp"/>
+        <source>common_too_many_attempts</source>
+        <translation>Demasiados intentos fallidos. Espera 30 segundos.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MainWindow.cpp"/>
+        <source>main_session_revoked</source>
+        <translation>Desactivaron la cuenta de %1. Otra persona debe iniciar sesión. Los tickets sin cobrar se descartan; las cuentas de las mesas no se pierden.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_admin_sign_in</source>
+        <translation>Inicio de sesión de un administrador</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TelegramService.cpp"/>
+        <source>telegram_admin_signed_in</source>
+        <translation>*Inicio de sesión de administrador*
+Usuario: %1 (%2)
+Equipo: %3
+Fecha: %4</translation>
+    </message>
 </context>
 </TS>

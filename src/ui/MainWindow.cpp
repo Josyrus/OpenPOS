@@ -23,6 +23,7 @@
 #include "../services/include/TicketPrinter.h"
 #include "../services/include/SessionManager.h"
 #include "../services/include/ScannerServer.h"
+#include "../database/include/UserRepository.h"
 #include "../services/include/PhoneApi.h"
 #include "../services/include/TelegramService.h"
 #include "../services/include/MenuServer.h"
@@ -123,6 +124,10 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         m_stack->setCurrentIndex(row);
     });
     m_nav->setCurrentRow(0);
+
+    auto *sessionTimer = new QTimer(this);
+    connect(sessionTimer, &QTimer::timeout, this, &MainWindow::checkSession);
+    sessionTimer->start(30 * 1000);
 
     QTimer::singleShot(0, this, [this, name = cfg.storeName] { CustomerDisplay::open(this, name); }); // ya en su monitor
 
@@ -359,6 +364,17 @@ void MainWindow::switchUser() {
 
     LoginWindow login(this);
     if (login.exec() != QDialog::Accepted) return; // cancelado: sigue la sesión actual
+    reopen();
+}
+
+void MainWindow::checkSession() {
+    // Con una ventana abierta (un cobro a medias) se espera a la siguiente revisión.
+    if (!isVisible() || QApplication::activeModalWidget() || QApplication::activePopupWidget()) return;
+    const User &me = SessionManager::instance().currentUser();
+    if (!UserRepository::revoked(me.id)) return;
+    QMessageBox::warning(this, QObject::tr("common_user"), QObject::tr("main_session_revoked").arg(me.fullName));
+    LoginWindow login(this);
+    if (login.exec() != QDialog::Accepted) return qApp->exit(0); // no quit(): preguntaría si cerrar, y se podría contestar que no
     reopen();
 }
 

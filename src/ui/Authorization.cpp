@@ -45,7 +45,8 @@ bool request(QWidget *parent, qint64 perm, const QString &action) {
     std::optional<User> approver;
     QObject::connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
     QObject::connect(buttons, &QDialogButtonBox::accepted, &dlg, [&] {
-        const auto who = UserRepository::authenticate(user->text().trimmed(), pass->text());
+        QString wrong;
+        const auto who = UserRepository::authenticateHere(user->text().trimmed(), pass->text(), &wrong);
         pass->clear();
         // También necesita el permiso de la acción: solo autoriza lo que él mismo podría hacer.
         if (who && who->has(Perm::Autorizar) && who->has(perm)) {
@@ -53,7 +54,7 @@ bool request(QWidget *parent, qint64 perm, const QString &action) {
             return dlg.accept();
         }
         if (++tries >= 3) return dlg.reject(); // contra probar contraseñas a ciegas
-        error->setText(!who ? QObject::tr("common_wrong_user_password_user_disabled")
+        error->setText(!who ? wrong
                             : QObject::tr("auth_cannot_authorize_action").arg(who->fullName));
         pass->setFocus();
     });

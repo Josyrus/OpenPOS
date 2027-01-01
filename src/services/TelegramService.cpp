@@ -1,6 +1,7 @@
 #include "include/TelegramService.h"
 #include "../database/include/StoreConfigRepository.h"
 #include "../database/include/SaleRepository.h"
+#include "../database/include/DatabaseManager.h"
 #include "../models/StoredText.h"
 #include <QNetworkRequest>
 #include <QNetworkReply>
@@ -124,6 +125,13 @@ void TelegramService::notifyCashMovement(const CashMovement &m) {
 void TelegramService::notifyAuthorization(const QString &action, const QString &userName, const QString &authorizerName) {
     notify("autorizaciones", QObject::tr("telegram_authorized_action_action_done_authorized")
                .arg(action, userName, authorizerName, QDateTime::currentDateTime().toString("dd/MM/yyyy HH:mm")));
+}
+
+void TelegramService::notifyAdminLogin(const User &user, bool phone) {
+    if (!user.isAdmin()) return;
+    notify("admin", QObject::tr("telegram_admin_signed_in")
+               .arg(user.fullName, user.username, DatabaseManager::registerName() + (phone ? " · " + QObject::tr("common_phone") : QString()),
+                    QDateTime::currentDateTime().toString("dd/MM/yyyy HH:mm")));
 }
 
 void TelegramService::notifyLowStock(const Product &product) {

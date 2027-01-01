@@ -367,7 +367,7 @@ Cuánto tiempo se guarda cada cosa. Confirma los plazos con el contador de la ti
 | Datos | Se guardan | Cómo se borran |
 |-------|------------|----------------|
 | Ventas, devoluciones, cortes de caja y entradas de inventario | **5 años como mínimo** (contabilidad) | La app nunca los borra. No borres ni edites a mano registros de menos de 5 años, ni corras `scripts/seed_demo.sh` o `seed_restaurant.sh` sobre una base real: borran todo eso. |
-| Clientes (nombre, teléfono, correo, RFC) | Hasta que se borran a mano | En **Clientes → Eliminar**, cuando el cliente lo pide o ya no compra. Su nombre sigue en sus ventas viejas (es parte del registro contable). |
+| Clientes (nombre, teléfono, correo, RFC) | Hasta que se borran a mano | En **Clientes → Eliminar**, cuando el cliente lo pide o ya no compra. Su nombre sigue en sus ventas viejas (es parte del registro contable), y en las entregas a domicilio también su teléfono, dirección y coordenadas. |
 | Usuarios | Mientras tengan historial | Solo se pueden eliminar sin ventas, devoluciones, cortes ni entradas; si no, se desactivan. |
 | Bitácora de borrados | Para siempre | No se borra. |
 | Respaldos de cada corte (`backups/cortes/` o la carpeta elegida) | Los 5 más recientes de cada caja | Al hacer corte se borran los más viejos, salvo los que tengan un archivo `.hold`. |
@@ -719,7 +719,9 @@ en cada teléfono. El teléfono solo actúa si esa
 persona es la que tiene la sesión abierta en esa computadora; si no, muestra
 **"No has iniciado sesión en tu lugar de trabajo"** y no deja escanear. Así
 nadie escanea, devuelve o suma inventario a nombre de otro. Tras 5 contraseñas
-incorrectas seguidas, el POS rechaza intentos durante 30 s. Las sesiones del
+incorrectas seguidas, el POS rechaza intentos durante 30 s. En la computadora
+pasa lo mismo al iniciar sesión, autorizar e importar o eliminar la tienda. Si desactivas a alguien que tiene la
+sesión abierta en una caja, en unos 30 s esa caja pide que entre otra persona. Las sesiones del
 teléfono viven en memoria: al cerrar OpenPOS, los teléfonos vuelven a iniciar
 sesión. Ya no se aceptan apps de escáner genéricas ni el modo TCP, porque no
 pueden iniciar sesión.
@@ -764,6 +766,11 @@ categorías que se preparan. Al cobrar, lo de esas categorías sale en un papel 
 **Mostrador en un restaurante**: para vender sin mesa, elige **Mostrador** en la lista de mesas de Ventas. Al
 cobrar, todo lo del ticket sale en una comanda en la impresora de cocina, para consumir aquí o **Para llevar**.
 
+**A domicilio en un restaurante**: en un ticket de **Mostrador**, usa **Entrega a domicilio** y escribe nombre, teléfono y dirección.
+Las coordenadas son opcionales: en Google Maps, clic derecho sobre el lugar y clic en los números para copiarlas. Al cobrar salen el ticket
+del cliente y el del repartidor, con los datos de entrega y, si hay coordenadas, un QR que abre el lugar en Maps. La venta se registra
+como cobrada al hacerla, también si el repartidor trae el dinero después.
+
 **QR de las mesas**: el enlace sirve mientras no se renueve. En **Mesas → Renovar QR** se
 cambian todos a la vez y se imprimen los nuevos; los anteriores dejan de funcionar. El menú
 de clientes va por HTTP sin cifrar: usa para ellos un wifi separado del de las cajas, que
@@ -788,7 +795,8 @@ si después se reimprime, también sale cancelado.
 **Telegram** avisa de lo que se marque en Configuración → Telegram → **Qué
 avisar**. Al inicio: devoluciones, corte de caja, apertura, entradas y salidas de
 efectivo, acciones autorizadas por otro usuario y productos que llegan a su
-mínimo o están por caducar. Apagados: cada venta, pedidos nuevos, tickets cancelados y reimpresos.
+mínimo o están por caducar. Apagados: cada venta, pedidos nuevos, tickets cancelados y reimpresos, e
+inicio de sesión de un administrador (en la computadora o en el teléfono; dice quién, en qué equipo y a qué hora).
 Un ticket descartado al cerrar o cambiar de usuario no cuenta como cancelado. El chat puede ser una persona o un grupo: agrega
 el bot al grupo y usa su Chat ID, que empieza con `-`. El token se pone en cada
 computadora; sin él, esa caja no avisa. Si un aviso falla, el motivo sale en la

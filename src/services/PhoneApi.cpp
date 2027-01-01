@@ -83,6 +83,7 @@ static ScannerServer::Reply login(const QByteArray &body) {
     const QString token = QByteArray(reinterpret_cast<const char *>(bytes), sizeof bytes).toHex();
     const auto saved = UserRepository::findByUsername(user->username); // authenticate pudo volver a guardar una contraseña antigua
     sessions().insert(token, {user->id, saved ? saved->passwordHash : user->passwordHash});
+    TelegramService::notifyAdminLogin(*user, true);
     const QJsonObject o{{"token", token}, {"user", user->fullName}};
     return {200, QJsonDocument(o).toJson(QJsonDocument::Compact), "application/json"};
 }

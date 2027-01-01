@@ -1,6 +1,8 @@
 #include "include/UserRepository.h"
 #include "include/DatabaseManager.h"
 #include "../services/include/PasswordUtil.h"
+#include "../services/include/AttemptLock.h"
+#include <QObject>
 #include <QSqlQuery>
 #include <QSqlError>
 #include <QDateTime>
@@ -57,6 +59,27 @@ std::optional<User> UserRepository::authenticate(const QString &username, const 
         return u;
     }
     return std::nullopt;
+}
+
+std::optional<User> UserRepository::authenticateHere(const QString &username, const QString &password, QString *error) {
+    static AttemptLock lock; // shortcut: en memoria, reabrir OpenPOS lo reinicia; guardarlo en QSettings si alguien lo usa para saltárselo
+    if (lock.locked()) {
+        *error = QObject::tr("common_too_many_attempts");
+        return std::nullopt;
+    }
+    const auto user = authenticate(username, password);
+    if (!user) { // un acierto no borra los fallos, igual que en el teléfono
+        lock.failed();
+        *error = QObject::tr("common_wrong_user_password_user_disabled");
+    }
+    return user;
+}
+
+bool UserRepository::revoked(int userId) {
+    QSqlQuery q(DatabaseManager::instance().readDb());
+    q.prepare("SELECT active FROM users WHERE id = ?");
+    q.addBindValue(userId);
+    return q.exec() && !(q.next() && q.value(0).toBool());
 }
 
 bool UserRepository::hasAdmin() {

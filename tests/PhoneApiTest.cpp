@@ -556,12 +556,16 @@ private slots:
         coffee.sellerName = "Administrador";
         coffee.orderName = "Ana";
         coffee.takeaway = true;
+        coffee.delivery = {"Av. Hidalgo 123", "55 1234 5678", "19.4326,-99.1332"};
         coffee.items = {SaleItem{latte.id, "Latte", 1, 45}, SaleItem{bag.id, "Bolsa", 1, 2}};
         coffee.items[0].note = "leche de almendra";
         QVERIFY(SaleRepository::create(coffee));
         const auto found = SaleRepository::findSale(coffee.id);
         QCOMPARE(found->orderName, QString("Ana"));
         QVERIFY(found->takeaway);
+        QCOMPARE(found->delivery.address, coffee.delivery.address);
+        QCOMPARE(found->delivery.phone, coffee.delivery.phone);
+        QCOMPARE(found->delivery.coords, coffee.delivery.coords);
         QCOMPARE(found->items[0].note, QString("leche de almendra"));
         QCOMPARE(found->items[0].category, QString("Café, té"));
         QVERIFY(found->items[1].note.isEmpty());

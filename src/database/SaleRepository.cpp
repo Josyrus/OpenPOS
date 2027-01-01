@@ -46,8 +46,8 @@ static int insertSale(QSqlDatabase &db, Sale &sale, QString *error, bool history
     q.prepare(R"(
         INSERT INTO sales (timestamp, user_id, seller_name, store_description, total_discount, total, uuid,
                            customer_name, payment_method, card_amount, voucher_code, vale_amount, transfer_amount, register_id, order_name, card_reference, takeaway,
-                           customer_id, credit_amount)
-        VALUES (:ts, :uid, :sn, :sd, :td, :total, :uuid, :cn, :pm, :card, :vc, :vale, :transfer, :reg, :oname, :cref, :takeaway, :cid, :credit) ON CONFLICT (uuid) DO NOTHING RETURNING id
+                           customer_id, credit_amount, delivery_address, delivery_phone, delivery_coords)
+        VALUES (:ts, :uid, :sn, :sd, :td, :total, :uuid, :cn, :pm, :card, :vc, :vale, :transfer, :reg, :oname, :cref, :takeaway, :cid, :credit, :daddr, :dphone, :dcoords) ON CONFLICT (uuid) DO NOTHING RETURNING id
     )");
     q.bindValue(":ts", sale.timestamp.toString(Qt::ISODate));
     q.bindValue(":uid", sale.userId);
@@ -66,6 +66,8 @@ static int insertSale(QSqlDatabase &db, Sale &sale, QString *error, bool history
     q.bindValue(":transfer", sale.transferAmount);
     q.bindValue(":oname", sale.orderName.isEmpty() ? QVariant() : QVariant(sale.orderName));
     q.bindValue(":takeaway", sale.takeaway);
+    for (const auto &[name, value] : {std::pair(":daddr", sale.delivery.address), std::pair(":dphone", sale.delivery.phone), std::pair(":dcoords", sale.delivery.coords)})
+        q.bindValue(name, value.isEmpty() ? QVariant() : QVariant(value));
     q.bindValue(":cref", sale.cardReference.isEmpty() ? QVariant() : QVariant(sale.cardReference));
     q.bindValue(":reg", history ? QVariant(QMetaType::fromType<QString>()) : QVariant(DatabaseManager::registerId())); // también al subir las hechas sin conexión: la copia es de esta caja
     if (!q.exec()) {
@@ -300,6 +302,7 @@ static Sale fromSaleQuery(QSqlQuery &q) {
     s.creditAmount = q.value("credit_amount").toDouble();
     s.orderName = q.value("order_name").toString();
     s.takeaway = q.value("takeaway").toBool();
+    s.delivery = {q.value("delivery_address").toString(), q.value("delivery_phone").toString(), q.value("delivery_coords").toString()};
     s.cardReference = q.value("card_reference").toString();
     s.paymentMethod = q.value("payment_method").toString();
     s.cardAmount = q.value("card_amount").toDouble();

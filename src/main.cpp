@@ -233,6 +233,18 @@ static bool installPendingUpdate(const QString &dbPath) {
     return QProcess::startDetached(installer, Updater::installerArgs());
 }
 
+// Los datos (base, respaldos) y la configuración (clave del escáner) solo los abre quien usa OpenPOS, no otras cuentas de la
+// computadora. En la carpeta: cubre también los archivos que se creen después. En Windows ya están en la carpeta de cada usuario.
+static void keepPrivate() {
+#ifndef Q_OS_WIN
+    for (const QString &file : {DatabaseManager::localPath(), QSettings().fileName()}) {
+        const QString dir = QFileInfo(file).path();
+        if (!QDir().mkpath(dir) || !QFile::setPermissions(dir, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner))
+            qWarning() << "No se pudo hacer privada la carpeta" << dir;
+    }
+#endif
+}
+
 int main(int argc, char *argv[]) {
     if (argc > 1 && QByteArray(argv[1]) == "--backup") return backup(argc, argv);
     QApplication app(argc, argv);
@@ -240,6 +252,7 @@ int main(int argc, char *argv[]) {
     app.setOrganizationName("OpenPOS");
     app.setDesktopFileName("OpenPOS"); // Wayland: el ícono de la ventana es el de OpenPOS.desktop
     ErrorLog::install(QFileInfo(DatabaseManager::localPath()).path() + "/errores.log", OPENPOS_VERSION);
+    keepPrivate();
     static WidgetPolish widgetPolish;
     app.installEventFilter(&widgetPolish);
 

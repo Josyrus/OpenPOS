@@ -6,6 +6,10 @@
 class UserRepository {
 public:
     static std::optional<User> authenticate(const QString &username, const QString &password);
+    // Lo mismo para las ventanas de esta computadora: tras 5 fallos entre todas, espera 30 segundos. Sin usuario, *error dice por qué.
+    static std::optional<User> authenticateHere(const QString &username, const QString &password, QString *error);
+    // Lo desactivaron o borraron después de entrar. Si no se pudo consultar, false: una falla de red no saca a nadie.
+    static bool revoked(int userId);
     static std::optional<User> findByUsername(const QString &username);
     static QVector<User> all();
     static bool hasAdmin(); // false la primera vez: la ventana de inicio pide crearlo

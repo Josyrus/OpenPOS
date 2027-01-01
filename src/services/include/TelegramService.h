@@ -5,6 +5,7 @@
 #include <functional>
 #include "../../models/Sale.h"
 #include "../../models/Product.h"
+#include "../../models/User.h"
 
 // Envía notificaciones al administrador vía bot de Telegram.
 // Solo se configura y habilita desde la cuenta de Administrador (StoreConfig).
@@ -33,6 +34,7 @@ public:
     static void notifyLowStock(const Product &product);
     static void notifyCashMovement(const CashMovement &movement); // apertura, entrada o salida de efectivo
     static void notifyAuthorization(const QString &action, const QString &userName, const QString &authorizerName);
+    static void notifyAdminLogin(const User &user, bool phone = false); // si no es administrador, no avisa
 
 signals:
     void failed(const QString &error); // un aviso no se pudo enviar

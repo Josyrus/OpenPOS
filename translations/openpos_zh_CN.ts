@@ -11063,5 +11063,88 @@ OpenPOS 每天提醒即将到期的产品，也可通过 Telegram。全部位于
         <translation>订单已保存至：
 %1</translation>
     </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>ticket_delivery</source>
+        <translation>外卖配送</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>ticket_driver_copy</source>
+        <translation>配送员联</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>ticket_address</source>
+        <translation>地址：%1</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>ticket_coordinates</source>
+        <translation>坐标：%1</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TicketPrinter.cpp"/>
+        <source>ticket_scan_maps</source>
+        <translation>扫码在地图中打开</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_delivery_address</source>
+        <translation>配送地址</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_delivery_address_hint</source>
+        <translation>街道、门牌号、小区和参照物</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_delivery_coords</source>
+        <translation>坐标（可选）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_delivery_coords_hint</source>
+        <translation>从 Google 地图复制：19.4326, -99.1332</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_delivery_address_required</source>
+        <translation>请输入配送地址。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_delivery_coords_invalid</source>
+        <translation>未找到坐标。在 Google 地图中右键点击该地点，再点击数字即可复制。短链接不包含坐标。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SalesWidget.cpp"/>
+        <source>sell_delivery_remove</source>
+        <translation>取消配送</translation>
+    </message>
+    <message>
+        <location filename="../src/database/UserRepository.cpp"/>
+        <source>common_too_many_attempts</source>
+        <translation>失败次数过多，请等待 30 秒。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MainWindow.cpp"/>
+        <source>main_session_revoked</source>
+        <translation>%1 的账户已停用，需由其他人登录。未付款的小票将被丢弃；餐桌账单会保留。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/StoreConfigWidget.cpp"/>
+        <source>settings_admin_sign_in</source>
+        <translation>管理员登录</translation>
+    </message>
+    <message>
+        <location filename="../src/services/TelegramService.cpp"/>
+        <source>telegram_admin_signed_in</source>
+        <translation>*管理员已登录*
+用户：%1（%2）
+设备：%3
+日期：%4</translation>
+    </message>
 </context>
 </TS>

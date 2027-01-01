@@ -289,8 +289,28 @@ private slots:
             QCOMPARE(pages(sale, true), 2);
             QCOMPARE(pages(sale, false), 1);
         }
+        // A domicilio: una hoja más, la del repartidor.
+        Sale delivery = base;
+        delivery.orderName = "Ana";
+        delivery.delivery = {"Av. Hidalgo 123, Centro", "55 1234 5678", "19.4326,-99.1332"};
+        QCOMPARE(pages(delivery, true), 2);
+        delivery.cancelledAt = QDateTime::currentDateTime();
+        QCOMPARE(pages(delivery, true), 1);
+        card.delivery = delivery.delivery;
+        QCOMPARE(pages(card, true), 3);
         card.cancelledAt = QDateTime::currentDateTime(); // cancelado: no hay pago que comprobar
         QCOMPARE(pages(card, true), 1);
+    }
+
+    void deliveryCoordsFromMaps() {
+        const QString ok = "19.4326,-99.1332";
+        for (const char *text : {"19.4326, -99.1332", " (19.4326,-99.1332) ", "https://www.google.com/maps?q=19.4326,-99.1332",
+                                 "https://www.google.com/maps/search/?api=1&query=19.4326%2C-99.1332", "https://www.google.com/maps/search/19.4326,+-99.1332",
+                                 "https://www.google.com/maps/place/Casa/@19.5,-99.5,17z/data=!3m1!4b1!4m5!3m4!8m2!3d19.4326!4d-99.1332"})
+            QCOMPARE(Delivery::parseCoords(text), ok);
+        for (const char *text : {"", "Av. Hidalgo 123", "119.4326,-99.1332", "95.1,-99.1", "19.4,-190.5", "https://maps.app.goo.gl/abc123",
+                                 "https://www.google.com/maps/@19.5,-99.5,17z", "https://www.google.com/maps/dir/19.4,-99.1/19.5,-99.2"})
+            QVERIFY2(Delivery::parseCoords(text).isEmpty(), text);
     }
 
 #ifndef Q_OS_WIN

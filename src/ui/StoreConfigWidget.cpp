@@ -814,7 +814,8 @@ StoreConfigWidget::StoreConfigWidget(QWidget *parent) : QWidget(parent) {
     const QStringList eventNames{QObject::tr("common_cash_count"), QObject::tr("cut_opening"), QObject::tr("settings_cash_cash_out"),
                                  QObject::tr("settings_actions_authorized_supervisor"), QObject::tr("settings_products_reach_minimum"),
                                  QObject::tr("settings_every_sale"), QObject::tr("settings_new_orders_quotes"),
-                                 QObject::tr("settings_tickets_canceled_without_payment"), QObject::tr("settings_reprinted_receipts")};
+                                 QObject::tr("settings_tickets_canceled_without_payment"), QObject::tr("settings_reprinted_receipts"),
+                                 QObject::tr("settings_admin_sign_in")};
     for (int i = 0; i < StoreConfig::TelegramEvents.size(); ++i) {
         auto *check = new QCheckBox(eventNames[i]);
         check->setCursor(Qt::PointingHandCursor);
@@ -1217,8 +1218,9 @@ void StoreConfigWidget::addStoreData(QVBoxLayout *layout) {
         form->addWidget(buttons);
         password->setFocus();
         if (dlg.exec() != QDialog::Accepted) return;
-        if (!UserRepository::authenticate(SessionManager::instance().currentUser().username, password->text()))
-            return void(QMessageBox::warning(this, title, QObject::tr("common_wrong_user_password_user_disabled")));
+        QString wrong;
+        if (!UserRepository::authenticateHere(SessionManager::instance().currentUser().username, password->text(), &wrong))
+            return void(QMessageBox::warning(this, title, wrong));
         if (m_autoSave->isActive()) { m_autoSave->stop(); onSave(); } // que la copia de la actual lleve lo recién escrito
         QApplication::setOverrideCursor(Qt::WaitCursor);
         QString saved;

@@ -34,7 +34,7 @@
 // Versión del esquema que esta versión de OpenPOS necesita; la de cada base está en schema_version.
 // Para cambiarlo: súbela en uno y agrega al final de migrate() un bloque if (version < N). No edites los pasos anteriores: las
 // bases que ya pasaron por ellos no los repiten. Solo agregar (columnas, tablas): puede haber cajas con la versión anterior.
-constexpr int SchemaVersion = 17;
+constexpr int SchemaVersion = 18;
 
 DatabaseManager &DatabaseManager::instance() {
     static DatabaseManager mgr;
@@ -1510,6 +1510,12 @@ QString DatabaseManager::migrate(QSqlDatabase db) {
         run("CREATE INDEX IF NOT EXISTS sale_items_sale ON sale_items (sale_id);");
         run("CREATE INDEX IF NOT EXISTS returns_sale ON returns (sale_id);");
         run("CREATE INDEX IF NOT EXISTS sales_timestamp ON sales (timestamp);");
+    }
+
+    if (version < 18) { // Sale::delivery
+        column("sales", "delivery_address TEXT");
+        column("sales", "delivery_phone TEXT");
+        column("sales", "delivery_coords TEXT");
     }
 
     if (version < SchemaVersion) {

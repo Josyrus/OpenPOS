@@ -482,6 +482,9 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     m_takeawayCheck = new QCheckBox(QObject::tr("ticket_takeaway"));
     m_takeawayCheck->setCursor(Qt::PointingHandCursor);
     customerRow->addWidget(m_takeawayCheck);
+    m_deliveryBtn = new QPushButton(Theme::icon("truck"), QString());
+    m_deliveryBtn->setObjectName("small");
+    customerRow->addWidget(m_deliveryBtn);
     right->addLayout(customerRow);
 
     // Subtotal, descuento (si hay) y total; abajo Cancelar y Cobrar, como en la referencia.
@@ -562,6 +565,7 @@ SalesWidget::SalesWidget(QWidget *parent) : QWidget(parent) {
     connect(m_orderBtn, &QPushButton::clicked, this, &SalesWidget::onCreateOrder);
     connect(reprintBtn, &QPushButton::clicked, this, &SalesWidget::onReprint);
     connect(m_barBtn, &QPushButton::clicked, this, &SalesWidget::onBarOrder);
+    connect(m_deliveryBtn, &QPushButton::clicked, this, &SalesWidget::onDelivery);
     connect(m_takeawayCheck, &QCheckBox::clicked, this, [this] { m_barcodeEdit->setFocus(); }); // el lector sigue escribiendo ahí
     setCustomer({}); // al final: también pinta el total
     connect(m_chargeBtn, &QPushButton::clicked, this, &SalesWidget::onFinishSale);
@@ -715,6 +719,7 @@ void SalesWidget::applyDiscounts() {
         m_voucher.reset();
         m_orderName.clear();
         m_takeawayCheck->setChecked(false);
+        m_delivery = {};
     }
     for (SaleItem &it : m_cart)
         if (!it.wholesale.isEmpty()) it.unitPrice = it.priceFor(cartQuantity(it.productId));
@@ -1252,7 +1257,10 @@ void SalesWidget::updateTotalLabel() {
                                                                         : QObject::tr("common_ticket"));
     const bool anyToPrepare = std::any_of(m_cart.cbegin(), m_cart.cend(), [this](const SaleItem &it) { return toPrepare(it); });
     m_barBtn->setVisible(anyToPrepare);
-    m_takeawayCheck->setVisible(anyToPrepare);
+    m_takeawayCheck->setVisible(anyToPrepare && !(m_counter && m_delivery.isSet())); // a domicilio ya es para llevar
+    m_deliveryBtn->setVisible(m_counter && !m_cart.isEmpty());
+    const QString delivery = QObject::tr("ticket_delivery") + (m_delivery.isSet() ? ": " + m_delivery.address : "…");
+    m_deliveryBtn->setText(m_deliveryBtn->fontMetrics().elidedText(delivery, Qt::ElideRight, 290).replace('&', "&&"));
     m_barBtn->setText(QObject::tr("sell_bar_order_f10") + (m_orderName.isEmpty() ? QString() : ": " + QString(m_orderName).replace('&', "&&")));
     m_orderBtn->setVisible(m_customer.id >= 0 && m_tableSession < 0 && m_orderId < 0); // un pedido se crea con un cliente
     refreshTabs();
@@ -1263,7 +1271,7 @@ bool SalesWidget::hasPendingSale() const {
 }
 
 SalesWidget::Ticket SalesWidget::currentTicket() const {
-    return {m_tickets[m_current].number, m_cart, m_customer, m_customerDiner, m_tableSession, m_tableName, m_orderId, m_voucher, m_orderName, m_takeawayCheck->isChecked(), m_counter};
+    return {m_tickets[m_current].number, m_cart, m_customer, m_customerDiner, m_tableSession, m_tableName, m_orderId, m_voucher, m_orderName, m_takeawayCheck->isChecked(), m_counter, m_delivery};
 }
 
 void SalesWidget::newTicket() {
@@ -1295,6 +1303,7 @@ void SalesWidget::switchTicket(int index) {
     m_orderName = t.orderName;
     m_takeawayCheck->setChecked(t.takeaway);
     m_counter = t.counter;
+    m_delivery = t.delivery;
     m_cartTable->setCurrentCell(-1, -1); // la línea elegida era del otro ticket
     setCustomer(t.customer, t.customerDiner); // recalcula descuentos y repinta
     refreshTables();
@@ -1602,7 +1611,9 @@ void SalesWidget::onFinishSale() {
     }
     const QString orderName = m_orderName; // vaciar el carrito lo quita
     sale.orderName = orderName.isEmpty() ? sale.customerName : orderName;
-    sale.takeaway = m_takeawayCheck->isChecked();
+    const Delivery delivery = m_delivery; // igual
+    if (m_counter) sale.delivery = delivery; // si al final se eligió una mesa, no se entrega
+    sale.takeaway = m_takeawayCheck->isChecked() || sale.delivery.isSet();
     const bool counter = m_counter; // con los diálogos abiertos el teléfono puede traer una mesa
     sale.orderId = m_orderId;
     sale.tableSession = m_tableSession;
@@ -1613,6 +1624,7 @@ void SalesWidget::onFinishSale() {
         m_cart = sale.items + m_cart;
         m_orderName = orderName;
         m_takeawayCheck->setChecked(sale.takeaway);
+        m_delivery = delivery;
         const auto again = voucher ? PromotionRepository::findVoucher(voucher->code) : std::nullopt;
         if (again && !again->usedAt.isValid()) m_voucher = again; // la falla fue otra: el vale sigue puesto
         refreshCartTable();
@@ -1692,7 +1704,7 @@ void SalesWidget::onBarOrder() {
     dlg.setMinimumWidth(420);
     auto *form = new QFormLayout(&dlg);
     auto *name = new QLineEdit(m_orderName.isEmpty() ? m_customer.name : m_orderName);
-    name->setMaxLength(30);
+    name->setMaxLength(60);
     form->addRow(QObject::tr("sell_bar_order_name"), name);
     QHash<int, QLineEdit *> notes; // por posición: con la ventana abierta el teléfono solo agrega líneas al final
     for (int i = 0; i < m_cart.size(); ++i) {
@@ -1714,11 +1726,56 @@ void SalesWidget::onBarOrder() {
     connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
     form->addRow(buttons);
     if (dlg.exec() == QDialog::Accepted) {
-        m_orderName = name->text().trimmed();
+        if (!m_delivery.isSet() || !name->text().trimmed().isEmpty()) m_orderName = name->text().trimmed(); // el repartidor lo necesita
         for (auto it = notes.cbegin(); it != notes.cend(); ++it)
             if (it.key() < m_cart.size()) m_cart[it.key()].note = it.value()->text().trimmed();
         refreshCartTable();
     }
+    m_barcodeEdit->setFocus();
+}
+
+void SalesWidget::onDelivery() {
+    QDialog dlg(this);
+    dlg.setWindowTitle(QObject::tr("ticket_delivery"));
+    dlg.setMinimumWidth(460);
+    auto *form = new QFormLayout(&dlg);
+    auto *name = new QLineEdit(m_orderName.isEmpty() ? m_customer.name : m_orderName);
+    name->setMaxLength(60);
+    auto *phone = new QLineEdit(m_delivery.isSet() ? m_delivery.phone : m_customer.phone);
+    phone->setMaxLength(30);
+    auto *address = new QLineEdit(m_delivery.address);
+    address->setMaxLength(200);
+    address->setPlaceholderText(QObject::tr("sell_delivery_address_hint"));
+    auto *coords = new QLineEdit(m_delivery.coords);
+    coords->setPlaceholderText(QObject::tr("sell_delivery_coords_hint"));
+    form->addRow(QObject::tr("common_name"), name);
+    form->addRow(QObject::tr("common_phone"), phone);
+    form->addRow(QObject::tr("sell_delivery_address"), address);
+    form->addRow(QObject::tr("sell_delivery_coords"), coords);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    form->addRow(buttons);
+    connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+    connect(buttons, &QDialogButtonBox::accepted, &dlg, [&] {
+        Customer c; // las mismas reglas de nombre y teléfono que en Clientes
+        c.name = name->text();
+        c.phone = phone->text();
+        const Delivery d{address->text().simplified(), phone->text().trimmed(), Delivery::parseCoords(coords->text())};
+        QString error = CustomerRepository::validate(c);
+        if (error.isEmpty() && !d.isSet()) error = QObject::tr("sell_delivery_address_required");
+        if (error.isEmpty() && d.coords.isEmpty() && !coords->text().trimmed().isEmpty()) error = QObject::tr("sell_delivery_coords_invalid");
+        if (!error.isEmpty()) return void(QMessageBox::warning(&dlg, QObject::tr("common_check_data"), error));
+        m_orderName = c.name;
+        m_delivery = d;
+        dlg.accept();
+    });
+    if (m_delivery.isSet()) {
+        auto *remove = buttons->addButton(QObject::tr("sell_delivery_remove"), QDialogButtonBox::ResetRole);
+        connect(remove, &QPushButton::clicked, &dlg, [&] {
+            m_delivery = {};
+            dlg.accept();
+        });
+    }
+    if (dlg.exec() == QDialog::Accepted) refreshCartTable();
     m_barcodeEdit->setFocus();
 }
 

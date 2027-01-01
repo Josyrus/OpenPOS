@@ -24,6 +24,7 @@ private:
     void addTables();
     void addOrders();
     void switchUser();
+    void checkSession(); // si desactivaron a quien está en la caja, pide que entre otro
     void applyMode(); // tienda o restaurante: si cambió en Configuración, rehace la ventana
     MainWindow *reopen(); // otra ventana en lugar de esta
     void addSection(const QString &icon, const QString &label, QWidget *widget);

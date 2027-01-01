@@ -1,6 +1,7 @@
 #pragma once
 #include <cmath>
 #include "SaleUnit.h"
+#include "Delivery.h"
 #include <QString>
 #include <QMap>
 #include <QDateTime>
@@ -62,6 +63,7 @@ struct Sale {
     double cashReceived = 0.0; // solo para el ticket: con cuánto pagó en efectivo (el cambio no se guarda)
     QString orderName;       // para la comanda de barra: a nombre de quién se entrega
     bool takeaway = false;   // para la comanda de barra: para llevar; si no, se consume aquí
+    Delivery delivery;       // a domicilio: sale además el ticket del repartidor
     int orderId = -1;        // solo en memoria: pedido que se completa con esta venta
     int tableSession = -1;   // solo en memoria: visita (mesa) cuya cuenta paga; las líneas sin tableItemId se suman a esa cuenta
     bool pending = false;    // solo en memoria: hecha sin conexión y sin subir; su id es de la copia local y cambia al subirla

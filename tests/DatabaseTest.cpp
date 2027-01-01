@@ -977,6 +977,28 @@ private slots:
         QCOMPARE(DatabaseManager::deletions().size(), 1);
     }
 
+    void attemptsAtRegisterAndRevokedSession() {
+        User u;
+        u.username = "bloqueo";
+        u.fullName = "Bloqueo";
+        u.active = true;
+        QVERIFY(UserRepository::create(u, "secreta1"));
+        QString error;
+        QVERIFY(UserRepository::authenticateHere("bloqueo", "secreta1", &error));
+        for (int i = 0; i < 5; ++i) {
+            QVERIFY(!UserRepository::authenticateHere("bloqueo", "mala", &error));
+            QCOMPARE(error, QObject::tr("common_wrong_user_password_user_disabled"));
+        }
+        QVERIFY(!UserRepository::authenticateHere("bloqueo", "secreta1", &error)); // ni con la buena, hasta que pase el tiempo
+        QCOMPARE(error, QObject::tr("common_too_many_attempts"));
+
+        QVERIFY(!UserRepository::revoked(u.id));
+        QVERIFY(UserRepository::setActive(u.id, false));
+        QVERIFY(UserRepository::revoked(u.id));
+        QVERIFY(QSqlQuery(DatabaseManager::instance().db()).exec("DELETE FROM users WHERE username = 'bloqueo'"));
+        QVERIFY(UserRepository::revoked(u.id));
+    }
+
     void customRoles() {
         // Usuario de antes (sin rol asignado): al abrir la base recibe el rol inicial equivalente.
         QSqlQuery old(DatabaseManager::instance().db());
@@ -1798,6 +1820,10 @@ private slots:
         notify.telegramEvents = QStringList{"ventas"};
         QVERIFY(StoreConfigRepository::save(notify));
         QVERIFY(StoreConfigRepository::load().notifies("ventas"));
+        QVERIFY(!StoreConfigRepository::load().notifies("admin")); // solo si se marca
+        notify.telegramEvents << "admin";
+        QVERIFY(StoreConfigRepository::save(notify));
+        QVERIFY(StoreConfigRepository::load().notifies("admin"));
         QVERIFY(!StoreConfigRepository::load().notifies("corte") && !StoreConfigRepository::load().notifies("devoluciones"));
         notify.telegramEvents.clear();
         notify.telegramEnabled = false;
