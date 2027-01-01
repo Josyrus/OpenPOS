@@ -180,7 +180,9 @@ private slots:
         for (int i = 0; i < ScannerServer::MaxConnections + 20; ++i) {
             clients.push_back(std::make_unique<QTcpSocket>());
             clients.back()->connectToHost(QHostAddress::LocalHost, server.serverPort());
-            QTRY_COMPARE(clients.back()->state(), QAbstractSocket::ConnectedState);
+            // Las de más se cortan al llegar: puede que nunca se alcancen a ver conectadas.
+            QTRY_COMPARE(clients.back()->state(), i < ScannerServer::MaxConnections ? QAbstractSocket::ConnectedState
+                                                                                   : QAbstractSocket::UnconnectedState);
         }
         QTRY_COMPARE(open(), ScannerServer::MaxConnections); // las de más se cortan
         clients.front()->write("GET / HTTP/1.1\r\n"); // media petición no alarga su minuto
